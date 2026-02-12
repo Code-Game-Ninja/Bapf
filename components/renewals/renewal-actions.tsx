@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { motion } from "framer-motion";
@@ -67,11 +67,13 @@ export function StatusUpdateDialog({
   );
   const [notes, setNotes] = useState(renewal?.notes || "");
 
-  // Reset when renewal changes
-  if (renewal && status !== renewal.status && !open) {
-    setStatus(renewal.status);
-    setNotes(renewal.notes || "");
-  }
+  // Reset when renewal changes or dialog opens
+  useEffect(() => {
+    if (renewal && open) {
+      setStatus(renewal.status);
+      setNotes(renewal.notes || "");
+    }
+  }, [renewal, open]);
 
   async function handleSave() {
     if (!renewal || !user) return;

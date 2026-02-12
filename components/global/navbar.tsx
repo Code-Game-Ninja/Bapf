@@ -42,6 +42,8 @@ export function Navbar({ onMenuClick, onSearchOpen }: NavbarProps) {
 
   useEffect(() => setMounted(true), []);
 
+  const isMac = typeof navigator !== "undefined" && /Mac|iPod|iPhone|iPad/.test(navigator.platform);
+
   const initials = user?.name
     ?.split(" ")
     .map((n) => n[0])
@@ -81,7 +83,7 @@ export function Navbar({ onMenuClick, onSearchOpen }: NavbarProps) {
         <Search className="w-4 h-4" />
         <span className="text-xs uppercase tracking-wider">Search...</span>
         <kbd className="ml-auto hidden md:inline-flex pointer-events-none h-5 items-center gap-1 rounded border border-border bg-muted px-1.5 font-mono text-[10px] text-muted-foreground">
-          ⌘K
+          {isMac ? "⌘K" : "Ctrl+K"}
         </kbd>
       </Button>
 

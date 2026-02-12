@@ -411,6 +411,17 @@ export default function PremiumsPage() {
                     )}
                     <div className="flex justify-end gap-1 pt-1">
                       <PremiumQuickActions premium={premium} />
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 w-7 p-0 text-[#5D5D5D] hover:text-[#F5F4F4]"
+                        onClick={() => {
+                          setSelectedPremium(premium);
+                          setDialogOpen(true);
+                        }}
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                      </Button>
                     </div>
                   </div>
                 ))}

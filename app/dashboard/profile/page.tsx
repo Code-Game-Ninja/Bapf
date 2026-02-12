@@ -46,7 +46,6 @@ import {
   UserPlus,
   Settings,
 } from "lucide-react";
-import { mutate } from "swr";
 
 // ---- Profile Update Schema ----
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { motion } from "framer-motion";
@@ -77,6 +77,21 @@ export function CustomerForm({
       pincode: editData?.pincode || "",
     },
   });
+
+  // Re-initialize form when editData changes (e.g. editing a different customer)
+  useEffect(() => {
+    if (open) {
+      form.reset({
+        name: editData?.name || "",
+        email: editData?.email || "",
+        phone: editData?.phone || "",
+        address: editData?.address || "",
+        city: editData?.city || "",
+        state: editData?.state || "",
+        pincode: editData?.pincode || "",
+      });
+    }
+  }, [editData, open, form]);
 
   const handleEmailBlur = async () => {
     const email = form.getValues("email");

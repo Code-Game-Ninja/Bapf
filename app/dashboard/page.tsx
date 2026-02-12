@@ -248,7 +248,7 @@ export default function DashboardPage() {
               </div>
             ) : (
               <div className="space-y-1">
-                {activity.map((item, idx) => (
+                {activity.map((item) => (
                   <div
                     key={item.id}
                     className="flex items-start gap-3 py-2.5 px-2 rounded-lg hover:bg-[#222] transition-colors"

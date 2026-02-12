@@ -142,6 +142,7 @@ export default function CommissionsPage() {
   };
 
   const handleDeleteRule = async (ruleId: string) => {
+    if (!confirm("Are you sure you want to delete this commission rule?")) return;
     try {
       await commissionRuleService.delete(ruleId);
       toast.success("Rule deleted");

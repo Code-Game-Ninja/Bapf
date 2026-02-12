@@ -36,6 +36,12 @@ yarn-error.log*
 .env.testing
 .env.production
 
+# firebase service account keys
+*-firebase-adminsdk-*.json
+
+# test pdf files
+/pdf
+
 # vercel
 .vercel
 

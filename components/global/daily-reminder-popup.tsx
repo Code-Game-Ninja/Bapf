@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/context/auth-context";
 import { policyService } from "@/lib/firebase/services/policy.service";
 import {
@@ -31,6 +32,7 @@ import { db } from "@/lib/firebase/config";
  */
 export function DailyReminderPopup() {
   const { user } = useAuth();
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [yesterdayCount, setYesterdayCount] = useState(0);
   const [checking, setChecking] = useState(true);
@@ -162,7 +164,7 @@ export function DailyReminderPopup() {
             size="sm"
             onClick={() => {
               handleDismiss();
-              window.location.href = "/dashboard/policies";
+              router.push("/dashboard/policies");
             }}
           >
             <FileText className="h-4 w-4 mr-1" />

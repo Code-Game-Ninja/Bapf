@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import {
   CheckCircle2,
@@ -78,11 +78,22 @@ export function CommissionStatusDialog({
   open,
   onOpenChange,
 }: StatusDialogProps) {
-  const [status, setStatus] = useState<CommissionStatus>("approved");
+  const [status, setStatus] = useState<CommissionStatus>(commission?.status || "pending");
   const [saving, setSaving] = useState(false);
+
+  // Sync status when commission changes or dialog opens
+  useEffect(() => {
+    if (commission && open) {
+      setStatus(commission.status);
+    }
+  }, [commission, open]);
 
   const handleSave = async () => {
     if (!commission) return;
+    if (status === commission.status) {
+      onOpenChange(false);
+      return;
+    }
 
     setSaving(true);
     try {
@@ -90,6 +101,10 @@ export function CommissionStatusDialog({
         await commissionService.approve(commission.id);
       } else if (status === "paid") {
         await commissionService.markPaid(commission.id);
+      } else {
+        toast.error("Cannot set status back to pending");
+        setSaving(false);
+        return;
       }
       toast.success(`Commission marked as ${status}`);
       invalidateCommissions();

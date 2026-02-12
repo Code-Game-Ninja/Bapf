@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { motion, AnimatePresence } from "framer-motion";
@@ -75,8 +74,6 @@ export function VerificationPopup({
   onConfirm,
   isSubmitting = false,
 }: VerificationPopupProps) {
-  const [allChecked, setAllChecked] = useState(false);
-
   const form = useForm<VerificationFormData>({
     resolver: zodResolver(verificationSchema),
     defaultValues: {

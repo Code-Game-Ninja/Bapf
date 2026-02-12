@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import {
   CheckCircle2,
@@ -75,9 +75,17 @@ export function PremiumStatusDialog({
   open,
   onOpenChange,
 }: StatusUpdateDialogProps) {
-  const [status, setStatus] = useState<PremiumStatus>("collected");
+  const [status, setStatus] = useState<PremiumStatus>(premium?.status || "pending");
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
+
+  // Sync status when premium changes or dialog opens
+  useEffect(() => {
+    if (premium && open) {
+      setStatus(premium.status);
+      setNotes("");
+    }
+  }, [premium, open]);
 
   const handleSave = async () => {
     if (!premium) return;

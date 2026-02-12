@@ -342,7 +342,7 @@ export default function RenewalsPage() {
             </Tabs>
 
             {/* Status filter */}
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
+            <Select value={statusFilter} onValueChange={(v) => { setStatusFilter(v); setPage(1); }}>
               <SelectTrigger className="w-[140px]">
                 <Filter className="mr-2 h-3.5 w-3.5 text-[#5D5D5D]" />
                 <SelectValue placeholder="All status" />
@@ -430,6 +430,10 @@ export default function RenewalsPage() {
                             <TableRow
                               key={renewal.id}
                               className="cursor-pointer border-[#5D5D5D]/10 transition-colors hover:bg-[#1e1e1e]"
+                              onClick={() => {
+                                setSelectedRenewal(renewal);
+                                setShowStatusDialog(true);
+                              }}
                             >
                               <TableCell className="font-mono text-sm text-[#F5F4F4]">
                                 {renewal.policy_number || "—"}

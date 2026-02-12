@@ -61,12 +61,18 @@ export default function CommissionDetailPage({
 
   const handleSave = async () => {
     if (!commission) return;
+    if (status === commission.status) return;
+
     setSaving(true);
     try {
       if (status === "approved") {
         await commissionService.approve(commission.id);
       } else if (status === "paid") {
         await commissionService.markPaid(commission.id);
+      } else {
+        toast.error("Cannot set status back to pending");
+        setSaving(false);
+        return;
       }
       toast.success(`Commission updated to ${status}`);
       invalidateCommissions();
@@ -298,9 +304,13 @@ export default function CommissionDetailPage({
                       size="sm"
                       className="w-full border-blue-500/30 text-blue-400 hover:bg-blue-500/10"
                       onClick={async () => {
-                        await commissionService.approve(commission.id);
-                        toast.success("Commission approved");
-                        invalidateCommissions();
+                        try {
+                          await commissionService.approve(commission.id);
+                          toast.success("Commission approved");
+                          invalidateCommissions();
+                        } catch {
+                          toast.error("Failed to approve commission");
+                        }
                       }}
                     >
                       <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
@@ -314,9 +324,13 @@ export default function CommissionDetailPage({
                       size="sm"
                       className="w-full border-green-500/30 text-green-400 hover:bg-green-500/10"
                       onClick={async () => {
-                        await commissionService.markPaid(commission.id);
-                        toast.success("Commission marked as paid");
-                        invalidateCommissions();
+                        try {
+                          await commissionService.markPaid(commission.id);
+                          toast.success("Commission marked as paid");
+                          invalidateCommissions();
+                        } catch {
+                          toast.error("Failed to mark commission as paid");
+                        }
                       }}
                     >
                       <Wallet className="h-3.5 w-3.5 mr-1" />
