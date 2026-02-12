@@ -32,8 +32,9 @@ export function withSecurityHeaders(response: NextResponse): NextResponse {
 
 /** Allowed origins for CORS. Add production domains here. */
 const ALLOWED_ORIGINS = [
-  "http://localhost:3000",
-  "http://localhost:3001",
+  ...(process.env.NODE_ENV !== "production"
+    ? ["http://localhost:3000", "http://localhost:3001"]
+    : []),
   process.env.NEXT_PUBLIC_APP_URL,
 ].filter(Boolean) as string[];
 

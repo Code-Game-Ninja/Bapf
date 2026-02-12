@@ -15,8 +15,9 @@ export default function proxy(request: NextRequest) {
     const origin = request.headers.get("origin") || "";
     const response = new NextResponse(null, { status: 204 });
     const allowedOrigins = [
-      "http://localhost:3000",
-      "http://localhost:3001",
+      ...(process.env.NODE_ENV !== "production"
+        ? ["http://localhost:3000", "http://localhost:3001"]
+        : []),
       process.env.NEXT_PUBLIC_APP_URL,
     ].filter(Boolean) as string[];
 

@@ -8,11 +8,16 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
+import { rateLimit } from "@/lib/security/rate-limiter";
 
 const VISION_API_KEY = process.env.GOOGLE_VISION_API_KEY || "";
 
 export async function POST(req: NextRequest) {
   try {
+    // Rate limit: 10 Vision API calls per minute per IP
+    const limited = rateLimit(req, { maxRequests: 10, windowMs: 60_000 });
+    if (limited) return limited;
+
     // Verify auth via Firebase token cookie or header
     const authHeader = req.headers.get("authorization");
     if (!authHeader?.startsWith("Bearer ")) {

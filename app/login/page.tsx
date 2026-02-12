@@ -43,9 +43,9 @@ type LoginForm = z.infer<typeof loginSchema>;
 // ---- Demo Credentials ----
 
 const DEMO_CREDENTIALS = {
-  admin: { email: "admin@bpaf.com", password: "admin123" },
-  manager: { email: "manager@bpaf.com", password: "manager123" },
-  employee: { email: "employee@bpaf.com", password: "employee123" },
+  admin: { email: "admin@bpaf.in", password: "Admin@123" },
+  manager: { email: "manager@bpaf.in", password: "Manager@123" },
+  employee: { email: "employee@bpaf.in", password: "Employee@123" },
 };
 
 // ---- Component ----

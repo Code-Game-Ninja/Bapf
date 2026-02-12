@@ -328,7 +328,10 @@ class EmailService {
     });
 
     this.isConfigured = true;
-    console.log(`[EmailService] Configured — ${host}:${port}`);
+    // Server-side only — safe to keep as debug info
+    if (process.env.NODE_ENV !== "production") {
+      console.info(`[EmailService] Configured — ${host}:${port}`);
+    }
   }
 
   /**
@@ -340,10 +343,7 @@ class EmailService {
 
     // Fallback: log to console if SMTP not configured
     if (!this.isConfigured || !this.transporter) {
-      console.log("[EmailService] (no SMTP) Would send:");
-      console.log(`  To: ${to}`);
-      console.log(`  Subject: ${options.subject}`);
-      console.log(`  Text: ${(options.text || options.subject).substring(0, 200)}...`);
+      console.warn("[EmailService] (no SMTP) Would send:", { to, subject: options.subject });
       return { success: true, messageId: "console-fallback" };
     }
 
@@ -360,7 +360,6 @@ class EmailService {
         attachments: options.attachments,
       });
 
-      console.log(`[EmailService] Sent → ${to} | ${options.subject} | ID: ${info.messageId}`);
       return { success: true, messageId: info.messageId };
     } catch (err) {
       const message = err instanceof Error ? err.message : "Unknown error";

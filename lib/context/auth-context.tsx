@@ -49,6 +49,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logoutTimerRef = useRef<NodeJS.Timeout | null>(null);
   const countdownIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const sessionExpiryRef = useRef<number>(0);
+  const loginInProgressRef = useRef(false);
 
   // ---- Cleanup timers ----
 
@@ -153,6 +154,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setFirebaseUser(fbUser);
 
       if (fbUser) {
+        // Skip duplicate Firestore read when login() already set the user
+        if (loginInProgressRef.current) {
+          loginInProgressRef.current = false;
+          setLoading(false);
+          return;
+        }
+
         try {
           const userData = await userService.getByUid(fbUser.uid);
           if (userData && userData.status === "active") {
@@ -185,6 +193,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // ---- Login ----
 
   const login = useCallback(async (email: string, password: string) => {
+    loginInProgressRef.current = true;
     const fbUser = await authService.loginWithEmail(email, password);
 
     const userData = await userService.getByUid(fbUser.uid);

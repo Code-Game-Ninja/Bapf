@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Cabin, Quicksand } from "next/font/google";
 import { ThemeProvider } from "@/components/theme-provider";
 import { AuthProvider } from "@/lib/context/auth-context";
+import { SWRProvider } from "@/components/swr-provider";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
@@ -47,10 +48,12 @@ export default function RootLayout({
           disableTransitionOnChange
         >
           <AuthProvider>
-            <TooltipProvider>
-              {children}
-              <Toaster richColors position="top-right" />
-            </TooltipProvider>
+            <SWRProvider>
+              <TooltipProvider>
+                {children}
+                <Toaster richColors position="top-right" />
+              </TooltipProvider>
+            </SWRProvider>
           </AuthProvider>
         </ThemeProvider>
       </body>
