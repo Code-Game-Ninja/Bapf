@@ -161,20 +161,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return;
         }
 
-        try {
-          const userData = await userService.getByUid(fbUser.uid);
-          if (userData && userData.status === "active") {
-            setUser(userData);
-            startSessionTimer();
-          } else {
-            // User deactivated or not found
-            await authService.logout();
+        // Retry with exponential backoff for "client is offline" errors
+        const MAX_RETRIES = 3;
+        let succeeded = false;
+        for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+          try {
+            const userData = await userService.getByUid(fbUser.uid);
+            if (userData && userData.status === "active") {
+              setUser(userData);
+              startSessionTimer();
+            } else {
+              await authService.logout();
+              setUser(null);
+              clearTimers();
+            }
+            succeeded = true;
+            break;
+          } catch (err) {
+            const msg = (err as Error)?.message || "";
+            const isOffline =
+              msg.includes("client is offline") ||
+              msg.includes("Failed to get document") ||
+              msg.includes("Failed to fetch");
+            if (isOffline && attempt < MAX_RETRIES) {
+              await new Promise((r) => setTimeout(r, 1000 * 2 ** attempt));
+              continue;
+            }
             setUser(null);
             clearTimers();
+            break;
           }
-        } catch {
-          setUser(null);
-          clearTimers();
         }
       } else {
         setUser(null);
@@ -219,8 +235,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refreshUser = useCallback(async () => {
     if (!firebaseUser) return;
-    const userData = await userService.getByUid(firebaseUser.uid);
-    if (userData) setUser(userData);
+    try {
+      const userData = await userService.getByUid(firebaseUser.uid);
+      if (userData) setUser(userData);
+    } catch {
+      // Silently ignore — user data stays stale but app doesn't crash
+    }
   }, [firebaseUser]);
 
   // ---- Context value ----

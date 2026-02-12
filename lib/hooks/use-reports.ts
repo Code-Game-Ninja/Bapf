@@ -1,11 +1,13 @@
 import useSWR from "swr";
 import { reportsService } from "@/lib/firebase/services/reports.service";
+import { useAuth } from "@/lib/context/auth-context";
 
 // ---- Executive Summary ----
 
 export function useExecutiveSummary() {
+  const { user } = useAuth();
   return useSWR(
-    "reports-executive-summary",
+    user ? "reports-executive-summary" : null,
     () => reportsService.getExecutiveSummary(),
     { revalidateOnFocus: false, refreshInterval: 120000 }
   );
@@ -14,40 +16,45 @@ export function useExecutiveSummary() {
 // ---- Policy ----
 
 export function usePolicyTypeBreakdown() {
+  const { user } = useAuth();
   return useSWR(
-    "reports-policy-type",
+    user ? "reports-policy-type" : null,
     () => reportsService.getPolicyTypeBreakdown(),
     { revalidateOnFocus: false }
   );
 }
 
 export function usePolicyStatusBreakdown() {
+  const { user } = useAuth();
   return useSWR(
-    "reports-policy-status",
+    user ? "reports-policy-status" : null,
     () => reportsService.getPolicyStatusBreakdown(),
     { revalidateOnFocus: false }
   );
 }
 
 export function useMonthlyPoliciesCreated() {
+  const { user } = useAuth();
   return useSWR(
-    "reports-monthly-policies",
+    user ? "reports-monthly-policies" : null,
     () => reportsService.getMonthlyPoliciesCreated(),
     { revalidateOnFocus: false }
   );
 }
 
 export function useTopInsurers() {
+  const { user } = useAuth();
   return useSWR(
-    "reports-top-insurers",
+    user ? "reports-top-insurers" : null,
     () => reportsService.getTopInsurers(),
     { revalidateOnFocus: false }
   );
 }
 
 export function usePolicyFinancials() {
+  const { user } = useAuth();
   return useSWR(
-    "reports-policy-financials",
+    user ? "reports-policy-financials" : null,
     () => reportsService.getPolicyFinancials(),
     { revalidateOnFocus: false }
   );
@@ -56,16 +63,18 @@ export function usePolicyFinancials() {
 // ---- Premium ----
 
 export function useMonthlyPremiumCollection() {
+  const { user } = useAuth();
   return useSWR(
-    "reports-monthly-premium",
+    user ? "reports-monthly-premium" : null,
     () => reportsService.getMonthlyPremiumCollection(),
     { revalidateOnFocus: false }
   );
 }
 
 export function usePremiumCollectionRate() {
+  const { user } = useAuth();
   return useSWR(
-    "reports-premium-rate",
+    user ? "reports-premium-rate" : null,
     () => reportsService.getPremiumCollectionRate(),
     { revalidateOnFocus: false }
   );
@@ -74,16 +83,18 @@ export function usePremiumCollectionRate() {
 // ---- Commission ----
 
 export function useCommissionSummary() {
+  const { user } = useAuth();
   return useSWR(
-    "reports-commission-summary",
+    user ? "reports-commission-summary" : null,
     () => reportsService.getCommissionSummary(),
     { revalidateOnFocus: false }
   );
 }
 
 export function useMonthlyCommissions() {
+  const { user } = useAuth();
   return useSWR(
-    "reports-monthly-commissions",
+    user ? "reports-monthly-commissions" : null,
     () => reportsService.getMonthlyCommissions(),
     { revalidateOnFocus: false }
   );
@@ -92,24 +103,27 @@ export function useMonthlyCommissions() {
 // ---- Renewal ----
 
 export function useRenewalBreakdown() {
+  const { user } = useAuth();
   return useSWR(
-    "reports-renewal-breakdown",
+    user ? "reports-renewal-breakdown" : null,
     () => reportsService.getRenewalBreakdown(),
     { revalidateOnFocus: false }
   );
 }
 
 export function useMonthlyRenewals() {
+  const { user } = useAuth();
   return useSWR(
-    "reports-monthly-renewals",
+    user ? "reports-monthly-renewals" : null,
     () => reportsService.getMonthlyRenewals(),
     { revalidateOnFocus: false }
   );
 }
 
 export function useRenewalConversionRate() {
+  const { user } = useAuth();
   return useSWR(
-    "reports-renewal-rate",
+    user ? "reports-renewal-rate" : null,
     () => reportsService.getRenewalConversionRate(),
     { revalidateOnFocus: false }
   );
@@ -118,8 +132,9 @@ export function useRenewalConversionRate() {
 // ---- Customer ----
 
 export function useMonthlyCustomerGrowth() {
+  const { user } = useAuth();
   return useSWR(
-    "reports-customer-growth",
+    user ? "reports-customer-growth" : null,
     () => reportsService.getMonthlyCustomerGrowth(),
     { revalidateOnFocus: false }
   );
@@ -128,8 +143,9 @@ export function useMonthlyCustomerGrowth() {
 // ---- Attendance ----
 
 export function useAttendanceOverview(year: number, month: number) {
+  const { user } = useAuth();
   return useSWR(
-    `reports-attendance-${year}-${month}`,
+    user ? `reports-attendance-${year}-${month}` : null,
     () => reportsService.getAttendanceOverview(year, month),
     { revalidateOnFocus: false }
   );

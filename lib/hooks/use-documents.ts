@@ -1,13 +1,15 @@
 import useSWR, { mutate } from "swr";
 import { documentService } from "@/lib/firebase/services/document.service";
 import { Document as DocType } from "@/lib/types";
+import { useAuth } from "@/lib/context/auth-context";
 
 /**
  * SWR hook: Get all recent documents
  */
 export function useDocuments() {
+  const { user } = useAuth();
   return useSWR<DocType[]>(
-    "documents-recent",
+    user ? "documents-recent" : null,
     () => documentService.getRecent(),
     { revalidateOnFocus: false }
   );
@@ -50,8 +52,9 @@ export function useDocumentsByType(docType: string | null) {
  * SWR hook: Get document stats
  */
 export function useDocumentStats() {
+  const { user } = useAuth();
   return useSWR(
-    "documents-stats",
+    user ? "documents-stats" : null,
     () => documentService.getStats(),
     { revalidateOnFocus: false }
   );

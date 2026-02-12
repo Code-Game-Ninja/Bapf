@@ -1,15 +1,17 @@
 import useSWR, { mutate } from "swr";
 import { renewalService } from "@/lib/firebase/services/renewal.service";
 import { Renewal, RenewalStatus } from "@/lib/types";
+import { useAuth } from "@/lib/context/auth-context";
 
 /**
  * SWR hook: Fetch all renewals (optionally by status)
  */
 export function useRenewals(status?: RenewalStatus) {
+  const { user } = useAuth();
   const key = status ? `renewals-status-${status}` : "renewals-all";
 
   return useSWR<Renewal[]>(
-    key,
+    user ? key : null,
     () =>
       status
         ? renewalService.getByStatus(status)
@@ -47,8 +49,9 @@ export function useRenewalsByPolicy(policyId: string | null) {
  * SWR hook: Get renewals due within N days
  */
 export function useRenewalsDueWithin(days: number) {
+  const { user } = useAuth();
   return useSWR<Renewal[]>(
-    `renewals-due-${days}`,
+    user ? `renewals-due-${days}` : null,
     () => renewalService.getDueWithinDays(days),
     {
       revalidateOnFocus: false,
@@ -61,8 +64,9 @@ export function useRenewalsDueWithin(days: number) {
  * SWR hook: Get overdue renewals
  */
 export function useOverdueRenewals() {
+  const { user } = useAuth();
   return useSWR<Renewal[]>(
-    "renewals-overdue",
+    user ? "renewals-overdue" : null,
     () => renewalService.getOverdue(),
     {
       revalidateOnFocus: false,
@@ -75,8 +79,9 @@ export function useOverdueRenewals() {
  * SWR hook: Calendar view data (grouped by day for a month)
  */
 export function useRenewalCalendar(year: number, month: number) {
+  const { user } = useAuth();
   return useSWR<Record<string, Renewal[]>>(
-    `renewals-calendar-${year}-${month}`,
+    user ? `renewals-calendar-${year}-${month}` : null,
     () => renewalService.getGroupedByMonth(year, month),
     {
       revalidateOnFocus: false,
@@ -89,8 +94,9 @@ export function useRenewalCalendar(year: number, month: number) {
  * SWR hook: Renewal stats
  */
 export function useRenewalStats() {
+  const { user } = useAuth();
   return useSWR(
-    "renewal-stats",
+    user ? "renewal-stats" : null,
     () => renewalService.getStats(),
     {
       revalidateOnFocus: false,
@@ -103,8 +109,9 @@ export function useRenewalStats() {
  * SWR hook: Renewal count
  */
 export function useRenewalCount() {
+  const { user } = useAuth();
   return useSWR<number>(
-    "renewal-count",
+    user ? "renewal-count" : null,
     () => renewalService.count(),
     { refreshInterval: 60000 }
   );

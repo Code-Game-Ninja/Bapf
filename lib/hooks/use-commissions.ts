@@ -4,15 +4,17 @@ import {
   commissionRuleService,
 } from "@/lib/firebase/services/commission.service";
 import { Commission, CommissionRule, CommissionStatus } from "@/lib/types";
+import { useAuth } from "@/lib/context/auth-context";
 
 /**
  * SWR hook: Fetch all commissions (optionally by status)
  */
 export function useCommissions(status?: CommissionStatus) {
+  const { user } = useAuth();
   const key = status ? `commissions-status-${status}` : "commissions-all";
 
   return useSWR<Commission[]>(
-    key,
+    user ? key : null,
     () =>
       status
         ? commissionService.getByStatus(status)
@@ -61,8 +63,9 @@ export function useCommissionsByUser(userId: string | null) {
  * SWR hook: Commission stats
  */
 export function useCommissionStats() {
+  const { user } = useAuth();
   return useSWR(
-    "commission-stats",
+    user ? "commission-stats" : null,
     () => commissionService.getStats(),
     {
       revalidateOnFocus: false,
@@ -86,8 +89,9 @@ export function useUserCommissionSummary(userId: string | null) {
  * SWR hook: Commission count
  */
 export function useCommissionCount() {
+  const { user } = useAuth();
   return useSWR<number>(
-    "commission-count",
+    user ? "commission-count" : null,
     () => commissionService.count(),
     { refreshInterval: 60000 }
   );
@@ -99,8 +103,9 @@ export function useCommissionCount() {
  * SWR hook: Get all commission rules
  */
 export function useCommissionRules() {
+  const { user } = useAuth();
   return useSWR<CommissionRule[]>(
-    "commission-rules",
+    user ? "commission-rules" : null,
     () => commissionRuleService.getAll([], "policy_type", "asc"),
     { revalidateOnFocus: false }
   );
@@ -110,8 +115,9 @@ export function useCommissionRules() {
  * SWR hook: Active rules grouped by policy type
  */
 export function useCommissionRulesGrouped() {
+  const { user } = useAuth();
   return useSWR<Record<string, CommissionRule[]>>(
-    "commission-rules-grouped",
+    user ? "commission-rules-grouped" : null,
     () => commissionRuleService.getActiveGrouped(),
     { revalidateOnFocus: false }
   );

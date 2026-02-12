@@ -4,6 +4,7 @@ import {
   holidayService,
 } from "@/lib/firebase/services/attendance.service";
 import { Attendance, Holiday } from "@/lib/types";
+import { useAuth } from "@/lib/context/auth-context";
 
 /**
  * SWR hook: Get today's attendance record for a user
@@ -23,8 +24,9 @@ export function useTodayAttendance(userId: string | null) {
  * SWR hook: Get all attendance records for today (admin view)
  */
 export function useTodayAllAttendance() {
+  const { user } = useAuth();
   return useSWR<Attendance[]>(
-    "attendance-today-all",
+    user ? "attendance-today-all" : null,
     () => attendanceService.getTodayAll(),
     {
       revalidateOnFocus: true,
@@ -108,8 +110,9 @@ export function useUserCalendar(
  * SWR hook: Today's stats (admin dashboard)
  */
 export function useTodayStats() {
+  const { user } = useAuth();
   return useSWR(
-    "attendance-today-stats",
+    user ? "attendance-today-stats" : null,
     () => attendanceService.getTodayStats(),
     {
       revalidateOnFocus: true,
@@ -122,8 +125,9 @@ export function useTodayStats() {
  * SWR hook: Get holidays for a year
  */
 export function useHolidays(year: number) {
+  const { user } = useAuth();
   return useSWR<Holiday[]>(
-    `holidays-${year}`,
+    user ? `holidays-${year}` : null,
     () => holidayService.getByYear(year),
     { revalidateOnFocus: false }
   );

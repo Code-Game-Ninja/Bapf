@@ -43,56 +43,68 @@ export function DailyReminderPopup() {
       return;
     }
 
+    // Defer to avoid the initial burst of Firestore reads during auth hydration
+    await new Promise((r) => setTimeout(r, 3000));
+
     const today = new Date();
     const todayStr = today.toISOString().split("T")[0]; // YYYY-MM-DD
 
-    try {
-      // 1. Check if already dismissed today
-      const reminderRef = doc(db, "daily_reminders", `${user.id}_${todayStr}`);
-      const reminderSnap = await getDocs(
-        query(
-          collection(db, "daily_reminders"),
-          where("user_id", "==", user.id),
-          where("date", "==", todayStr)
-        )
-      );
+    const MAX_RETRIES = 2;
+    for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+      try {
+        // 1. Check if already dismissed today
+        const reminderSnap = await getDocs(
+          query(
+            collection(db, "daily_reminders"),
+            where("user_id", "==", user.id),
+            where("date", "==", todayStr)
+          )
+        );
 
-      if (!reminderSnap.empty) {
-        // Already dismissed today
-        setChecking(false);
-        return;
+        if (!reminderSnap.empty) {
+          // Already dismissed today
+          setChecking(false);
+          return;
+        }
+
+        // 2. Check yesterday's policy uploads
+        const yesterday = new Date(today);
+        yesterday.setDate(yesterday.getDate() - 1);
+        const dayBefore = new Date(yesterday);
+        dayBefore.setHours(0, 0, 0, 0);
+        const dayAfter = new Date(yesterday);
+        dayAfter.setHours(23, 59, 59, 999);
+
+        // Get policies created by this user yesterday
+        const allPolicies = await policyService.getByAssignedTo(user.id);
+        const yesterdayPolicies = allPolicies.filter((p) => {
+          const createdAt = p.createdAt;
+          if (!createdAt) return false;
+          const date =
+            createdAt && typeof createdAt === "object" && "toDate" in createdAt && createdAt.toDate
+              ? createdAt.toDate()
+              : new Date(createdAt as unknown as string);
+          return date >= dayBefore && date <= dayAfter;
+        });
+
+        setYesterdayCount(yesterdayPolicies.length);
+
+        if (yesterdayPolicies.length === 0) {
+          setOpen(true);
+        }
+        break; // Success — exit retry loop
+      } catch (error) {
+        const msg = (error as Error)?.message || "";
+        const isOffline =
+          msg.includes("client is offline") || msg.includes("Failed to get document");
+        if (isOffline && attempt < MAX_RETRIES) {
+          await new Promise((r) => setTimeout(r, 1500 * 2 ** attempt));
+          continue;
+        }
+        // Non-offline error or retries exhausted — fail quietly
       }
-
-      // 2. Check yesterday's policy uploads
-      const yesterday = new Date(today);
-      yesterday.setDate(yesterday.getDate() - 1);
-      const dayBefore = new Date(yesterday);
-      dayBefore.setHours(0, 0, 0, 0);
-      const dayAfter = new Date(yesterday);
-      dayAfter.setHours(23, 59, 59, 999);
-
-      // Get policies created by this user yesterday
-      const allPolicies = await policyService.getByAssignedTo(user.id);
-      const yesterdayPolicies = allPolicies.filter((p) => {
-        const createdAt = p.createdAt;
-        if (!createdAt) return false;
-        const date =
-          createdAt && typeof createdAt === "object" && "toDate" in createdAt && createdAt.toDate
-            ? createdAt.toDate()
-            : new Date(createdAt as unknown as string);
-        return date >= dayBefore && date <= dayAfter;
-      });
-
-      setYesterdayCount(yesterdayPolicies.length);
-
-      if (yesterdayPolicies.length === 0) {
-        setOpen(true);
-      }
-    } catch (error) {
-      console.error("Daily reminder check failed:", error);
-    } finally {
-      setChecking(false);
     }
+    setChecking(false);
   }, [user]);
 
   useEffect(() => {

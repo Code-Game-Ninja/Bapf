@@ -2,16 +2,18 @@ import useSWR, { mutate } from "swr";
 import { customerService } from "@/lib/firebase/services/customer.service";
 import { Customer } from "@/lib/types";
 import { QueryFilter } from "@/lib/firebase/services/base.service";
+import { useAuth } from "@/lib/context/auth-context";
 
 /**
  * SWR hook: Fetch all customers (with optional filters)
  */
 export function useCustomers(filters?: QueryFilter[]) {
+  const { user } = useAuth();
   const key = filters
     ? `customers-${JSON.stringify(filters)}`
     : "customers-all";
 
-  return useSWR<Customer[]>(key, () =>
+  return useSWR<Customer[]>(user ? key : null, () =>
     customerService.getAll(filters, "name", "asc")
   , {
     revalidateOnFocus: false,
@@ -59,7 +61,8 @@ export function useCustomerSearch(query: string) {
  * SWR hook: Customer count
  */
 export function useCustomerCount() {
-  return useSWR<number>("customer-count", () => customerService.count(), {
+  const { user } = useAuth();
+  return useSWR<number>(user ? "customer-count" : null, () => customerService.count(), {
     refreshInterval: 60000,
   });
 }

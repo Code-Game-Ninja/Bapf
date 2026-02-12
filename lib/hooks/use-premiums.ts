@@ -1,15 +1,17 @@
 import useSWR, { mutate } from "swr";
 import { premiumService } from "@/lib/firebase/services/premium.service";
 import { Premium, PremiumStatus } from "@/lib/types";
+import { useAuth } from "@/lib/context/auth-context";
 
 /**
  * SWR hook: Fetch all premiums (optionally by status)
  */
 export function usePremiums(status?: PremiumStatus) {
+  const { user } = useAuth();
   const key = status ? `premiums-status-${status}` : "premiums-all";
 
   return useSWR<Premium[]>(
-    key,
+    user ? key : null,
     () =>
       status
         ? premiumService.getByStatus(status)
@@ -47,8 +49,9 @@ export function usePremiumsByPolicy(policyId: string | null) {
  * SWR hook: Get overdue premiums
  */
 export function useOverduePremiums() {
+  const { user } = useAuth();
   return useSWR<Premium[]>(
-    "premiums-overdue",
+    user ? "premiums-overdue" : null,
     () => premiumService.getOverdue(),
     {
       revalidateOnFocus: false,
@@ -61,8 +64,9 @@ export function useOverduePremiums() {
  * SWR hook: Premium stats
  */
 export function usePremiumStats() {
+  const { user } = useAuth();
   return useSWR(
-    "premium-stats",
+    user ? "premium-stats" : null,
     () => premiumService.getStats(),
     {
       revalidateOnFocus: false,
@@ -75,8 +79,9 @@ export function usePremiumStats() {
  * SWR hook: Monthly summary
  */
 export function usePremiumMonthlySummary(year: number) {
+  const { user } = useAuth();
   return useSWR(
-    `premium-monthly-${year}`,
+    user ? `premium-monthly-${year}` : null,
     () => premiumService.getMonthlySummary(year),
     {
       revalidateOnFocus: false,
@@ -89,8 +94,9 @@ export function usePremiumMonthlySummary(year: number) {
  * SWR hook: Premium count
  */
 export function usePremiumCount() {
+  const { user } = useAuth();
   return useSWR<number>(
-    "premium-count",
+    user ? "premium-count" : null,
     () => premiumService.count(),
     { refreshInterval: 60000 }
   );

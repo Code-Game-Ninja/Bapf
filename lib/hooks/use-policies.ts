@@ -2,16 +2,18 @@ import useSWR, { mutate } from "swr";
 import { policyService } from "@/lib/firebase/services/policy.service";
 import { Policy, PolicyStatus, PolicyType } from "@/lib/types";
 import { QueryFilter } from "@/lib/firebase/services/base.service";
+import { useAuth } from "@/lib/context/auth-context";
 
 /**
  * SWR hook: Fetch all policies (with optional filters)
  */
 export function usePolicies(filters?: QueryFilter[]) {
+  const { user } = useAuth();
   const key = filters
     ? `policies-${JSON.stringify(filters)}`
     : "policies-all";
 
-  return useSWR<Policy[]>(key, () =>
+  return useSWR<Policy[]>(user ? key : null, () =>
     policyService.getAll(filters, "createdAt", "desc")
   , {
     revalidateOnFocus: false,
@@ -56,8 +58,9 @@ export function usePoliciesByAssignee(userId: string | null) {
  * SWR hook: Get policy expiry buckets
  */
 export function useExpiryBuckets() {
+  const { user } = useAuth();
   return useSWR(
-    "policy-expiry-buckets",
+    user ? "policy-expiry-buckets" : null,
     () => policyService.getExpiryBuckets(),
     {
       revalidateOnFocus: false,
@@ -70,8 +73,9 @@ export function useExpiryBuckets() {
  * SWR hook: Get weekly expiring policies
  */
 export function useWeeklyExpiring(weeksAhead: number = 4) {
+  const { user } = useAuth();
   return useSWR<Policy[]>(
-    `policies-weekly-${weeksAhead}`,
+    user ? `policies-weekly-${weeksAhead}` : null,
     () => policyService.getWeeklyExpiring(weeksAhead),
     {
       revalidateOnFocus: false,
@@ -84,11 +88,12 @@ export function useWeeklyExpiring(weeksAhead: number = 4) {
  * SWR hook: Policy count
  */
 export function usePolicyCount(filters?: QueryFilter[]) {
+  const { user } = useAuth();
   const key = filters
     ? `policy-count-${JSON.stringify(filters)}`
     : "policy-count";
 
-  return useSWR<number>(key, () => policyService.count(filters), {
+  return useSWR<number>(user ? key : null, () => policyService.count(filters), {
     refreshInterval: 60000,
   });
 }

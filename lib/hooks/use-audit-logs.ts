@@ -1,9 +1,11 @@
 import useSWR, { mutate } from "swr";
 import { auditLogService } from "@/lib/firebase/services/audit-log.service";
 import { AuditAction } from "@/lib/types";
+import { useAuth } from "@/lib/context/auth-context";
 
 export function useAuditLogs() {
-  return useSWR("audit-logs-recent", () => auditLogService.getRecent(200));
+  const { user } = useAuth();
+  return useSWR(user ? "audit-logs-recent" : null, () => auditLogService.getRecent(200));
 }
 
 export function useAuditLogsByUser(userId?: string) {
@@ -28,7 +30,8 @@ export function useAuditLogsByModule(module?: string) {
 }
 
 export function useAuditStats() {
-  return useSWR("audit-logs-stats", () => auditLogService.getStats());
+  const { user } = useAuth();
+  return useSWR(user ? "audit-logs-stats" : null, () => auditLogService.getStats());
 }
 
 export function invalidateAuditLogs() {

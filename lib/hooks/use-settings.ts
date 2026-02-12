@@ -2,6 +2,7 @@ import useSWR, { mutate } from "swr";
 import { notificationService } from "@/lib/firebase/services/notification.service";
 import { settingsService } from "@/lib/firebase/services/settings.service";
 import { userService } from "@/lib/firebase/services/user.service";
+import { useAuth } from "@/lib/context/auth-context";
 
 // ---- Notification Hooks ----
 
@@ -41,7 +42,8 @@ export function invalidateNotifications(userId?: string) {
 // ---- Settings Hooks ----
 
 export function useSettings() {
-  return useSWR("settings-all", () => settingsService.getAllSettings());
+  const { user } = useAuth();
+  return useSWR(user ? "settings-all" : null, () => settingsService.getAllSettings());
 }
 
 export function useSettingsByCategory(category?: string) {
@@ -67,11 +69,13 @@ export function invalidateSettings() {
 // ---- User Management Hooks ----
 
 export function useUsers() {
-  return useSWR("users-all", () => userService.getAll([], "name", "asc"));
+  const { user } = useAuth();
+  return useSWR(user ? "users-all" : null, () => userService.getAll([], "name", "asc"));
 }
 
 export function useActiveUsers() {
-  return useSWR("users-active", () => userService.getActiveUsers());
+  const { user } = useAuth();
+  return useSWR(user ? "users-active" : null, () => userService.getActiveUsers());
 }
 
 export function useUsersByRole(role?: string) {

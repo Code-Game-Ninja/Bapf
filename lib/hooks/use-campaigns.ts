@@ -1,11 +1,13 @@
 import useSWR, { mutate } from "swr";
 import { campaignService } from "@/lib/firebase/services/campaign.service";
 import { archiveService } from "@/lib/firebase/services/archive.service";
+import { useAuth } from "@/lib/context/auth-context";
 
 // ---- Campaign Hooks ----
 
 export function useCampaigns() {
-  return useSWR("campaigns-all", () => campaignService.getRecent());
+  const { user } = useAuth();
+  return useSWR(user ? "campaigns-all" : null, () => campaignService.getRecent());
 }
 
 export function useCampaignsByStatus(status?: string) {
@@ -16,7 +18,8 @@ export function useCampaignsByStatus(status?: string) {
 }
 
 export function useCampaignStats() {
-  return useSWR("campaigns-stats", () => campaignService.getStats());
+  const { user } = useAuth();
+  return useSWR(user ? "campaigns-stats" : null, () => campaignService.getStats());
 }
 
 export function useCampaign(id?: string) {
@@ -37,23 +40,28 @@ export function invalidateCampaigns() {
 // ---- Archive Hooks ----
 
 export function useArchives() {
-  return useSWR("archives-all", () => archiveService.getAllInactive());
+  const { user } = useAuth();
+  return useSWR(user ? "archives-all" : null, () => archiveService.getAllInactive());
 }
 
 export function useArchivedPolicies() {
-  return useSWR("archives-archived", () => archiveService.getArchived());
+  const { user } = useAuth();
+  return useSWR(user ? "archives-archived" : null, () => archiveService.getArchived());
 }
 
 export function useCancelledPolicies() {
-  return useSWR("archives-cancelled", () => archiveService.getCancelled());
+  const { user } = useAuth();
+  return useSWR(user ? "archives-cancelled" : null, () => archiveService.getCancelled());
 }
 
 export function useExpiredPolicies() {
-  return useSWR("archives-expired", () => archiveService.getExpired());
+  const { user } = useAuth();
+  return useSWR(user ? "archives-expired" : null, () => archiveService.getExpired());
 }
 
 export function useArchiveStats() {
-  return useSWR("archives-stats", () => archiveService.getStats());
+  const { user } = useAuth();
+  return useSWR(user ? "archives-stats" : null, () => archiveService.getStats());
 }
 
 export function invalidateArchives() {
