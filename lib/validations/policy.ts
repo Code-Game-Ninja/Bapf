@@ -61,7 +61,7 @@ export const policySchema = z.object({
     .or(z.literal("")),
   policy_type: z.enum([
     "motor", "health", "life", "fire", "marine", "liability", "travel", "other",
-  ], { message: "Policy type is required" }),
+  ] as const, { error: "Policy type is required" }),
   customer_id: z
     .string()
     .min(1, "Customer is required"),
@@ -75,7 +75,7 @@ export const policySchema = z.object({
     .string()
     .min(1, "End date is required"),
   premium_amount: z
-    .number({ message: "Premium amount is required" })
+    .number({ error: "Premium amount is required" })
     .positive("Premium must be positive"),
   sum_insured: z
     .number()
@@ -124,19 +124,19 @@ export type PolicyFormData = z.infer<typeof policySchema>;
  */
 export const verificationSchema = z.object({
   policyNumberCorrect: z.literal(true, {
-    message: "Must confirm policy number",
+    error: "Must confirm policy number",
   }),
   datesCorrect: z.literal(true, {
-    message: "Must confirm dates",
+    error: "Must confirm dates",
   }),
   premiumCorrect: z.literal(true, {
-    message: "Must confirm premium amount",
+    error: "Must confirm premium amount",
   }),
   customerCorrect: z.literal(true, {
-    message: "Must confirm customer details",
+    error: "Must confirm customer details",
   }),
   finalConfirmation: z.literal(true, {
-    message: "Must give final confirmation",
+    error: "Must give final confirmation",
   }),
 });
 

@@ -341,7 +341,7 @@ export function PolicyForm({
           assigned_to_name: data.assigned_to_name || user.name || "",
           pdf_url: pdfUrl,
           lockedForEmployee: false,
-          verification_confirmed: isEmployee ? true : false,
+          verification_confirmed: isEmployee,
           remark: data.remark || undefined,
           branch_id: data.branch_id || user.branch_id || "",
           created_by: user.uid,
@@ -441,6 +441,7 @@ export function PolicyForm({
                       type="file"
                       accept=".pdf,.jpg,.jpeg,.png,.webp,.bmp,.tiff,.tif,.gif"
                       className="hidden"
+                      aria-label="Upload policy document"
                       onChange={handleFileInput}
                     />
                   </div>

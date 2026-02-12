@@ -381,6 +381,7 @@ export function BulkImport({ open, onOpenChange, onSuccess }: BulkImportProps) {
                 type="file"
                 accept=".csv"
                 className="hidden"
+                aria-label="Upload CSV file"
                 onChange={handleFileUpload}
               />
             </div>
