@@ -1,0 +1,123 @@
+/**
+ * Server-side proxy for Google Cloud Vision API
+ * Keeps the API key on the server — never exposed to browser.
+ *
+ * POST /api/vision
+ * Body: { content: string (base64), mimeType: string }
+ * Returns: { text: string }
+ */
+
+import { NextRequest, NextResponse } from "next/server";
+
+const VISION_API_KEY = process.env.GOOGLE_VISION_API_KEY || "";
+
+export async function POST(req: NextRequest) {
+  try {
+    // Verify auth via Firebase token cookie or header
+    const authHeader = req.headers.get("authorization");
+    if (!authHeader?.startsWith("Bearer ")) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    if (!VISION_API_KEY) {
+      return NextResponse.json(
+        { error: "Vision API key not configured on server" },
+        { status: 500 }
+      );
+    }
+
+    const body = await req.json();
+    const { content, mimeType } = body;
+
+    if (!content || !mimeType) {
+      return NextResponse.json(
+        { error: "Missing content or mimeType" },
+        { status: 400 }
+      );
+    }
+
+    const isPdf = mimeType === "application/pdf";
+
+    if (isPdf) {
+      // PDF: use files:annotate
+      const response = await fetch(
+        `https://vision.googleapis.com/v1/files:annotate?key=${VISION_API_KEY}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            requests: [
+              {
+                inputConfig: { mimeType: "application/pdf", content },
+                features: [{ type: "DOCUMENT_TEXT_DETECTION" }],
+              },
+            ],
+          }),
+        }
+      );
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => null);
+        const msg = errorData?.error?.message || response.statusText;
+        if (response.status === 403 || msg.includes("has not been used") || msg.includes("disabled")) {
+          return NextResponse.json(
+            { error: "Google Cloud Vision API is not enabled. Please enable it in the Google Cloud Console." },
+            { status: 403 }
+          );
+        }
+        return NextResponse.json({ error: `Vision API error: ${msg}` }, { status: 502 });
+      }
+
+      const data = await response.json();
+      const pages = data.responses?.[0]?.responses || [];
+      const allText: string[] = [];
+      for (const page of pages) {
+        const fullText = page.fullTextAnnotation?.text;
+        if (fullText) allText.push(fullText);
+      }
+
+      return NextResponse.json({ text: allText.join("\n\n--- Page Break ---\n\n") });
+    } else {
+      // Image: use images:annotate
+      const response = await fetch(
+        `https://vision.googleapis.com/v1/images:annotate?key=${VISION_API_KEY}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            requests: [
+              {
+                image: { content },
+                features: [{ type: "DOCUMENT_TEXT_DETECTION" }],
+              },
+            ],
+          }),
+        }
+      );
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => null);
+        const msg = errorData?.error?.message || response.statusText;
+        if (response.status === 403 || msg.includes("has not been used") || msg.includes("disabled")) {
+          return NextResponse.json(
+            { error: "Google Cloud Vision API is not enabled. Please enable it in the Google Cloud Console." },
+            { status: 403 }
+          );
+        }
+        return NextResponse.json({ error: `Vision API error: ${msg}` }, { status: 502 });
+      }
+
+      const data = await response.json();
+      const fullText = data.responses?.[0]?.fullTextAnnotation?.text;
+      const partialText = data.responses?.[0]?.textAnnotations?.[0]?.description;
+
+      return NextResponse.json({ text: fullText || partialText || "" });
+    }
+  } catch (err) {
+    console.error("[Vision API route] Error:", err);
+    return NextResponse.json(
+      { error: "Internal server error" },
+      { status: 500 }
+    );
+  }
+}

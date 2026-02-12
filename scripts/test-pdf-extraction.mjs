@@ -6,7 +6,7 @@
  * Usage:
  *   node scripts/test-pdf-extraction.mjs <path-to-file>
  *
- * Expects NEXT_PUBLIC_GOOGLE_VISION_API_KEY in .env.local or environment.
+ * Expects GOOGLE_VISION_API_KEY in .env.local or environment.
  *
  * Supported file types: PDF, JPEG, PNG, WEBP, BMP, TIFF, GIF
  */
@@ -29,9 +29,9 @@ if (existsSync(envPath)) {
   }
 }
 
-const VISION_API_KEY = process.env.NEXT_PUBLIC_GOOGLE_VISION_API_KEY;
+const VISION_API_KEY = process.env.GOOGLE_VISION_API_KEY;
 if (!VISION_API_KEY) {
-  console.error("❌ NEXT_PUBLIC_GOOGLE_VISION_API_KEY is not set.");
+  console.error("❌ GOOGLE_VISION_API_KEY is not set.");
   console.error("   Set it in .env.local or pass as environment variable.");
   process.exit(1);
 }

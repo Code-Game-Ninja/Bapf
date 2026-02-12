@@ -588,8 +588,8 @@ export default function CommissionsPage() {
                         </span>
                         <span className="text-[#EEAE9D] font-medium">
                           {rule.commission_type === "percentage"
-                            ? `${rule.value}%`
-                            : `₹${rule.value.toLocaleString("en-IN")}`}
+                            ? `${rule.value ?? 0}%`
+                            : `₹${(rule.value ?? 0).toLocaleString("en-IN")}`}
                         </span>
                       </div>
                       {rule.insurer_name && (

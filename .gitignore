@@ -57,3 +57,4 @@ next-env.d.ts
 /firestore-debug.log
 /firestore-emulator-debug.log
 .vercel
+.env*.local

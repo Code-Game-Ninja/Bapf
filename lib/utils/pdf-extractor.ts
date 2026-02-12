@@ -20,8 +20,7 @@
  * - Confidence scoring
  */
 
-const VISION_API_KEY = process.env.NEXT_PUBLIC_GOOGLE_VISION_API_KEY || "";
-const VISION_API_URL = `https://vision.googleapis.com/v1/images:annotate?key=${VISION_API_KEY}`;
+import { auth } from "@/lib/firebase/config";
 
 // Supported MIME types for extraction
 export const SUPPORTED_EXTRACT_TYPES = [
@@ -210,101 +209,39 @@ async function fileToBase64(file: File): Promise<string> {
  * For Images: uses DOCUMENT_TEXT_DETECTION with image content
  */
 export async function extractTextFromFile(file: File): Promise<string> {
-  if (!VISION_API_KEY) {
-    throw new Error("Google Vision API key is not configured. Set NEXT_PUBLIC_GOOGLE_VISION_API_KEY in .env.local");
-  }
-
   if (!isSupportedFileType(file.type)) {
     throw new Error(`Unsupported file type: ${file.type}. Supported: PDF, JPEG, PNG, WEBP, BMP, TIFF, GIF`);
   }
 
-  const base64Content = await fileToBase64(file);
-  const isPdf = file.type === "application/pdf";
-
-  if (isPdf) {
-    // For PDFs, use files:annotate with inputConfig (supports multi-page)
-    // However, the REST API images:annotate also works for single-page PDF via inline
-    // We use files:asyncBatchAnnotate for multi-page, but simpler approach:
-    // Send as inline content — Vision API handles PDF pages
-
-    const requestBody = {
-      requests: [
-        {
-          inputConfig: {
-            mimeType: "application/pdf",
-            content: base64Content,
-          },
-          features: [{ type: "DOCUMENT_TEXT_DETECTION" }],
-        },
-      ],
-    };
-
-    // Use files:annotate endpoint for PDFs
-    const filesUrl = `https://vision.googleapis.com/v1/files:annotate?key=${VISION_API_KEY}`;
-    const response = await fetch(filesUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(requestBody),
-    });
-
-    if (!response.ok) {
-      const errorData = await response.json().catch(() => null);
-      const msg = errorData?.error?.message || response.statusText;
-      if (response.status === 403 || msg.includes('has not been used') || msg.includes('disabled')) {
-        throw new Error('Google Cloud Vision API is not enabled for this project. Please enable it in the Google Cloud Console and try again.');
-      }
-      throw new Error(`Google Vision API error: ${msg}`);
-    }
-
-    const data = await response.json();
-    const pages = data.responses?.[0]?.responses || [];
-    const allText: string[] = [];
-
-    for (const page of pages) {
-      const fullText = page.fullTextAnnotation?.text;
-      if (fullText) {
-        allText.push(fullText);
-      }
-    }
-
-    return allText.join("\n\n--- Page Break ---\n\n");
-  } else {
-    // For images, use images:annotate
-    const requestBody = {
-      requests: [
-        {
-          image: { content: base64Content },
-          features: [{ type: "DOCUMENT_TEXT_DETECTION" }],
-        },
-      ],
-    };
-
-    const response = await fetch(VISION_API_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(requestBody),
-    });
-
-    if (!response.ok) {
-      const errorData = await response.json().catch(() => null);
-      const msg = errorData?.error?.message || response.statusText;
-      if (response.status === 403 || msg.includes('has not been used') || msg.includes('disabled')) {
-        throw new Error('Google Cloud Vision API is not enabled for this project. Please enable it in the Google Cloud Console and try again.');
-      }
-      throw new Error(`Google Vision API error: ${msg}`);
-    }
-
-    const data = await response.json();
-    const fullText = data.responses?.[0]?.fullTextAnnotation?.text;
-
-    if (!fullText) {
-      // No text detected — might be a blank/non-text image
-      const partialText = data.responses?.[0]?.textAnnotations?.[0]?.description;
-      return partialText || "";
-    }
-
-    return fullText;
+  // Get Firebase auth token for the server-side route
+  const user = auth.currentUser;
+  if (!user) {
+    throw new Error("You must be signed in to extract text from documents.");
   }
+  const idToken = await user.getIdToken();
+
+  const base64Content = await fileToBase64(file);
+
+  const response = await fetch("/api/vision", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${idToken}`,
+    },
+    body: JSON.stringify({
+      content: base64Content,
+      mimeType: file.type,
+    }),
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => null);
+    const msg = errorData?.error || response.statusText;
+    throw new Error(msg);
+  }
+
+  const data = await response.json();
+  return data.text || "";
 }
 
 /**

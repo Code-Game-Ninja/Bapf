@@ -60,7 +60,7 @@ cp .env.example .env.local
 | `NEXT_PUBLIC_FIREBASE_*` | Firebase client config | Firebase Console → Project Settings → General → Web app |
 | `FIREBASE_ADMIN_CLIENT_EMAIL` | Service account email | Service Account JSON → `client_email` |
 | `FIREBASE_ADMIN_PRIVATE_KEY` | Service account private key | Service Account JSON → `private_key` (keep quotes!) |
-| `NEXT_PUBLIC_GOOGLE_VISION_API_KEY` | Vision API key | Google Cloud Console → APIs → Credentials |
+| `GOOGLE_VISION_API_KEY` | Vision API key (server-side only) | Google Cloud Console → APIs → Credentials |
 | `NEXT_PUBLIC_APP_URL` | Production URL | Your domain (e.g., `https://portal.bpaf.in`) |
 
 ### Optional Variables
@@ -362,7 +362,7 @@ company-template, email
 | Issue | Solution |
 |-------|----------|
 | `INVALID_CREDENTIAL` error | Check `FIREBASE_ADMIN_PRIVATE_KEY` — must include header/footer, `\n` replaced with actual newlines |
-| PDF extraction fails | Verify `NEXT_PUBLIC_GOOGLE_VISION_API_KEY` and Vision API is enabled in GCP |
+| PDF extraction fails | Verify `GOOGLE_VISION_API_KEY` and Vision API is enabled in GCP |
 | Emails not sending | Check SMTP credentials; service falls back to console logging if unconfigured |
 | Rate limit 429 errors | API routes have 5 req/min limit; adjust in `rate-limiter.ts` |
 | Build fails on Vercel | Ensure Node.js 20+, check env vars are set |

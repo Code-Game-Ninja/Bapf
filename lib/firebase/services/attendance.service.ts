@@ -78,7 +78,7 @@ class AttendanceService extends BaseFirestoreService<Attendance> {
       date: today,
       check_in: Timestamp.now(),
       status: this.determineCheckInStatus(),
-      branch_id: branchId,
+      ...(branchId ? { branch_id: branchId } : {}),
     } as Omit<Attendance, "id" | "createdAt" | "updatedAt">);
   }
 
