@@ -27,6 +27,8 @@ import {
 import {
   commissionRuleService,
 } from "@/lib/firebase/services/commission.service";
+import { auditLogService } from "@/lib/firebase/services/audit-log.service";
+import { useAuth } from "@/lib/context/auth-context";
 import { invalidateCommissions } from "@/lib/hooks/use-commissions";
 import {
   commissionRuleSchema,
@@ -55,6 +57,7 @@ export function CommissionRuleFormDialog({
   rule,
   onSaved,
 }: RuleFormDialogProps) {
+  const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const isEdit = !!rule;
@@ -105,6 +108,12 @@ export function CommissionRuleFormDialog({
         toast.success("Rule created");
       }
       invalidateCommissions();
+      if (user) {
+        auditLogService.logAction(
+          user.uid, user.name || "", isEdit ? "update" : "create", "commissions",
+          `${isEdit ? "Updated" : "Created"} commission rule (${data.policy_type}, ${data.commission_type}: ${data.value})`
+        ).catch(() => {});
+      }
       setOpen(false);
       reset();
       onSaved?.();

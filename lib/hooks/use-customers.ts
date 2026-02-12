@@ -3,9 +3,16 @@ import { customerService } from "@/lib/firebase/services/customer.service";
 import { Customer } from "@/lib/types";
 import { QueryFilter } from "@/lib/firebase/services/base.service";
 import { useAuth } from "@/lib/context/auth-context";
+import {
+  useFirestoreCollection,
+  useFirestoreDoc,
+  QueryFilter as RTFilter,
+} from "./use-firestore";
+
+// ─── Real-time hooks (onSnapshot) ──────────────────────────────────
 
 /**
- * SWR hook: Fetch all customers (with optional filters)
+ * Real-time: all customers (with optional filters)
  */
 export function useCustomers(filters?: QueryFilter[]) {
   const { user } = useAuth();
@@ -13,35 +20,43 @@ export function useCustomers(filters?: QueryFilter[]) {
     ? `customers-${JSON.stringify(filters)}`
     : "customers-all";
 
-  return useSWR<Customer[]>(user ? key : null, () =>
-    customerService.getAll(filters, "name", "asc")
-  , {
-    revalidateOnFocus: false,
-    refreshInterval: 30000,
-  });
+  return useFirestoreCollection<Customer>(
+    user ? key : null,
+    "customers",
+    filters as RTFilter[] | undefined,
+    "name",
+    "asc"
+  );
 }
 
 /**
- * SWR hook: Fetch a single customer by ID
+ * Real-time: single customer by ID
  */
 export function useCustomer(id: string | null) {
-  return useSWR<Customer | null>(
+  return useFirestoreDoc<Customer>(
     id ? `customer-${id}` : null,
-    () => (id ? customerService.getById(id) : null),
-    { revalidateOnFocus: false }
+    "customers",
+    id
   );
 }
 
 /**
- * SWR hook: Fetch a customer by their 4-digit UID
+ * Real-time: customer by their 4-digit UID
  */
 export function useCustomerByUID(uid: string | null) {
-  return useSWR<Customer | null>(
+  const result = useFirestoreCollection<Customer>(
     uid ? `customer-uid-${uid}` : null,
-    () => (uid ? customerService.getByUID(uid) : null),
-    { revalidateOnFocus: false }
+    "customers",
+    uid ? [{ field: "uid", operator: "==", value: uid }] : undefined
   );
+
+  return {
+    ...result,
+    data: result.data?.[0] || null,
+  };
 }
+
+// ─── SWR polling hooks (derived / aggregated) ──────────────────────
 
 /**
  * SWR hook: Search customers

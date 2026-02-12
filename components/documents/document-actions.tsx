@@ -26,6 +26,8 @@ import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { documentService } from "@/lib/firebase/services/document.service";
+import { auditLogService } from "@/lib/firebase/services/audit-log.service";
+import { useAuth } from "@/lib/context/auth-context";
 import { invalidateDocuments } from "@/lib/hooks/use-documents";
 import { friendlyError } from "@/lib/utils/friendly-error";
 import {
@@ -100,6 +102,7 @@ export function UploadDialog({
   trigger,
   onSuccess,
 }: UploadDialogProps) {
+  const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -146,6 +149,13 @@ export function UploadDialog({
 
       toast.success("Document uploaded successfully");
       invalidateDocuments();
+      if (user) {
+        auditLogService.logAction(
+          user.uid, user.name || "", "create", "documents",
+          `Uploaded document (${data.document_type}) by ${userId}`,
+          undefined, true
+        ).catch(() => {});
+      }
       setOpen(false);
       setSelectedFile(null);
       reset();
@@ -330,6 +340,7 @@ interface DeleteDocButtonProps {
 }
 
 export function DeleteDocButton({ docId, onDeleted }: DeleteDocButtonProps) {
+  const { user } = useAuth();
   const [loading, setLoading] = useState(false);
 
   const handleDelete = async () => {
@@ -340,6 +351,12 @@ export function DeleteDocButton({ docId, onDeleted }: DeleteDocButtonProps) {
       await documentService.deleteWithFile(docId);
       toast.success("Document deleted");
       invalidateDocuments();
+      if (user) {
+        auditLogService.logAction(
+          user.uid, user.name || "", "delete", "documents",
+          `Deleted document ${docId}`
+        ).catch(() => {});
+      }
       onDeleted?.();
     } catch (err) {
       toast.error(

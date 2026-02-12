@@ -44,6 +44,7 @@ import {
   invalidateUsers,
 } from "@/lib/hooks/use-settings";
 import { userService } from "@/lib/firebase/services/user.service";
+import { auditLogService } from "@/lib/firebase/services/audit-log.service";
 import { friendlyError } from "@/lib/utils/friendly-error";
 import {
   createUserSchema,
@@ -131,6 +132,12 @@ export default function UserManagementPage() {
 
       toast.success(`User "${data.name}" created successfully`);
       invalidateUsers();
+      if (dbUser) {
+        auditLogService.logAction(
+          dbUser.uid || dbUser.id, dbUser.name || "", "create", "users",
+          `Created user: ${data.name} (${data.email}, role: ${data.role})`
+        ).catch(() => {});
+      }
       setCreateOpen(false);
       reset();
     } catch (err) {
@@ -146,6 +153,12 @@ export default function UserManagementPage() {
       await userService.setStatus(userId, newStatus);
       toast.success(`User ${newStatus === "active" ? "activated" : "deactivated"}`);
       invalidateUsers();
+      if (dbUser) {
+        auditLogService.logAction(
+          dbUser.uid || dbUser.id, dbUser.name || "", "update", "users",
+          `${newStatus === "active" ? "Activated" : "Deactivated"} user ${userId}`
+        ).catch(() => {});
+      }
     } catch (err) {
       toast.error(friendlyError(err, "Failed to update status"));
     }

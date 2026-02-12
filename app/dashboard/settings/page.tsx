@@ -41,6 +41,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { settingsService } from "@/lib/firebase/services/settings.service";
+import { auditLogService } from "@/lib/firebase/services/audit-log.service";
 import { friendlyError } from "@/lib/utils/friendly-error";
 import {
   useSettings,
@@ -129,6 +130,12 @@ export default function SettingsPage() {
       await settingsService.upsert(data.key, data.value, data.category, data.description);
       toast.success("Setting saved");
       invalidateSettings();
+      if (dbUser) {
+        auditLogService.logAction(
+          dbUser.uid || dbUser.id, dbUser.name || "", "config_change", "settings",
+          `Added/updated setting: ${data.key} = [REDACTED]`
+        ).catch(() => {});
+      }
       setAddOpen(false);
       reset();
     } catch (err) {
@@ -145,6 +152,12 @@ export default function SettingsPage() {
       } as never);
       toast.success(`"${key}" updated`);
       invalidateSettings();
+      if (dbUser) {
+        auditLogService.logAction(
+          dbUser.uid || dbUser.id, dbUser.name || "", "config_change", "settings",
+          `Inline-updated setting: ${key} = [REDACTED]`
+        ).catch(() => {});
+      }
       setEditingId(null);
     } catch (err) {
       toast.error(friendlyError(err, "Failed to update"));
@@ -157,6 +170,12 @@ export default function SettingsPage() {
       await settingsService.delete(id);
       toast.success("Setting deleted");
       invalidateSettings();
+      if (dbUser) {
+        auditLogService.logAction(
+          dbUser.uid || dbUser.id, dbUser.name || "", "delete", "settings",
+          `Deleted setting: ${key}`
+        ).catch(() => {});
+      }
     } catch (err) {
       toast.error(friendlyError(err, "Failed to delete"));
     }

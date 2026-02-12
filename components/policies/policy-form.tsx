@@ -61,11 +61,14 @@ import {
 } from "@/lib/validations/policy";
 import { policyService } from "@/lib/firebase/services/policy.service";
 import { customerService } from "@/lib/firebase/services/customer.service";
+import { auditLogService } from "@/lib/firebase/services/audit-log.service";
 import { extractPolicyDataFromFile, isSupportedFileType, type ExtractedPolicyData } from "@/lib/utils/pdf-extractor";
 import { uploadPolicyDocument } from "@/lib/utils/storage";
 import { useAuth } from "@/lib/context/auth-context";
 import { invalidatePolicies } from "@/lib/hooks/use-policies";
 import { friendlyError } from "@/lib/utils/friendly-error";
+import { doc, setDoc, getDoc, increment } from "firebase/firestore";
+import { db } from "@/lib/firebase/config";
 import type { Policy, Customer, UserRole } from "@/lib/types";
 
 // ---- Props ----
@@ -324,6 +327,12 @@ export function PolicyForm({
           remark: data.remark || undefined,
         });
         toast.success("Policy updated successfully");
+
+        // Audit log: policy update
+        auditLogService.logAction(
+          user.uid, user.name || "", "update", "policies",
+          `Updated policy ${editPolicy.id} (${data.policy_type}) for ${data.customer_name}`
+        ).catch(() => {});
       } else {
         // Create new policy
         await policyService.createPolicy({
@@ -349,11 +358,26 @@ export function PolicyForm({
         } as any);
         toast.success("Policy created successfully");
 
-        // Track employee finalization
+        // Audit log: policy create
+        auditLogService.logAction(
+          user.uid, user.name || "", "create", "policies",
+          `Created policy (${data.policy_type}) for ${data.customer_name}`,
+          undefined, !!pdfUrl
+        ).catch(() => {});
+
+        // Track employee daily policy count in Firestore (replaces localStorage)
         if (isEmployee) {
-          const key = `employee_policies_${user.uid}_${new Date().toISOString().split("T")[0]}`;
-          const count = parseInt(localStorage.getItem(key) || "0");
-          localStorage.setItem(key, String(count + 1));
+          // Use local date for daily stats to avoid timezone issues
+          const today = new Date();
+          const offset = today.getTimezoneOffset();
+          const localDate = new Date(today.getTime() - offset * 60 * 1000);
+          const todayStr = localDate.toISOString().split("T")[0];
+          const statRef = doc(db, "employee_daily_stats", `${user.uid}_${todayStr}`);
+          setDoc(statRef, {
+            user_id: user.uid,
+            date: todayStr,
+            policy_count: increment(1),
+          }, { merge: true }).catch(() => {});
         }
       }
 

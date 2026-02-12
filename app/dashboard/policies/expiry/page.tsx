@@ -38,6 +38,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { usePolicies } from "@/lib/hooks/use-policies";
 import { useAuth } from "@/lib/context/auth-context";
 import { renewalService } from "@/lib/firebase/services/renewal.service";
+import { auditLogService } from "@/lib/firebase/services/audit-log.service";
 import {
   ExpiryBucket,
   EXPIRY_BUCKETS,
@@ -118,6 +119,10 @@ export default function PolicyExpiryPage() {
         toast.success("Renewal created", {
           description: `Renewal record created for ${policy.policy_number}`,
         });
+        auditLogService.logAction(
+          dbUser.uid || dbUser.id, dbUser.name || "", "create", "renewals",
+          `Created renewal from expiring policy ${policy.policy_number}`
+        ).catch(() => {});
         router.push("/dashboard/renewals");
       } catch (error: unknown) {
         const msg = error instanceof Error ? error.message : "Failed to create renewal";

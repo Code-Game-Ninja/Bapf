@@ -28,6 +28,8 @@ import {
 import { Label } from "@/components/ui/label";
 
 import { commissionService } from "@/lib/firebase/services/commission.service";
+import { auditLogService } from "@/lib/firebase/services/audit-log.service";
+import { useAuth } from "@/lib/context/auth-context";
 import { invalidateCommissions } from "@/lib/hooks/use-commissions";
 import { COMMISSION_STATUSES } from "@/lib/validations/commission";
 import type { Commission, CommissionStatus } from "@/lib/types";
@@ -78,6 +80,7 @@ export function CommissionStatusDialog({
   open,
   onOpenChange,
 }: StatusDialogProps) {
+  const { user } = useAuth();
   const [status, setStatus] = useState<CommissionStatus>(commission?.status || "pending");
   const [saving, setSaving] = useState(false);
 
@@ -108,6 +111,12 @@ export function CommissionStatusDialog({
       }
       toast.success(`Commission marked as ${status}`);
       invalidateCommissions();
+      if (user) {
+        auditLogService.logAction(
+          user.uid, user.name || "", "update", "commissions",
+          `Updated commission ${commission.id} status to ${status}`
+        ).catch(() => {});
+      }
       onOpenChange(false);
     } catch (err) {
       toast.error("Failed to update commission");
@@ -184,6 +193,7 @@ export function CommissionQuickActions({
   commission,
   onStatusChange,
 }: QuickActionsProps) {
+  const { user } = useAuth();
   const [loading, setLoading] = useState<string | null>(null);
 
   if (commission.status === "paid") return null;
@@ -200,6 +210,12 @@ export function CommissionQuickActions({
         `Commission marked as ${action === "approved" ? "Approved" : "Paid"}`
       );
       invalidateCommissions();
+      if (user) {
+        auditLogService.logAction(
+          user.uid, user.name || "", "update", "commissions",
+          `Quick-action: marked commission ${commission.id} as ${action}`
+        ).catch(() => {});
+      }
       onStatusChange?.();
     } catch {
       toast.error("Failed to update commission");

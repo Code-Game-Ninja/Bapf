@@ -2,48 +2,56 @@ import useSWR, { mutate } from "swr";
 import { renewalService } from "@/lib/firebase/services/renewal.service";
 import { Renewal, RenewalStatus } from "@/lib/types";
 import { useAuth } from "@/lib/context/auth-context";
+import { useFirestoreCollection, useFirestoreDoc } from "./use-firestore";
+
+// ─── Real-time hooks (onSnapshot) ──────────────────────────────────
 
 /**
- * SWR hook: Fetch all renewals (optionally by status)
+ * Real-time: all renewals (optionally by status)
  */
 export function useRenewals(status?: RenewalStatus) {
   const { user } = useAuth();
   const key = status ? `renewals-status-${status}` : "renewals-all";
 
-  return useSWR<Renewal[]>(
+  return useFirestoreCollection<Renewal>(
     user ? key : null,
-    () =>
-      status
-        ? renewalService.getByStatus(status)
-        : renewalService.getAll([], "due_date", "asc"),
-    {
-      revalidateOnFocus: false,
-      refreshInterval: 30000,
-    }
+    "renewals",
+    status ? [{ field: "status", operator: "==", value: status }] : undefined,
+    "due_date",
+    "asc"
   );
 }
 
 /**
- * SWR hook: Fetch a single renewal by ID
+ * Real-time: single renewal by ID
+ */
+/**
+ * Real-time: single renewal by ID
  */
 export function useRenewal(id: string | null) {
-  return useSWR<Renewal | null>(
-    id ? `renewal-${id}` : null,
-    () => (id ? renewalService.getById(id) : null),
-    { revalidateOnFocus: false }
+  const { user } = useAuth();
+  return useFirestoreDoc<Renewal>(
+    user && id ? `renewal-${id}` : null,
+    "renewals",
+    id
   );
 }
 
 /**
- * SWR hook: Get renewals for a specific policy
+ * Real-time: renewals for a specific policy
  */
 export function useRenewalsByPolicy(policyId: string | null) {
-  return useSWR<Renewal[]>(
-    policyId ? `renewals-policy-${policyId}` : null,
-    () => (policyId ? renewalService.getByPolicy(policyId) : []),
-    { revalidateOnFocus: false }
+  const { user } = useAuth();
+  return useFirestoreCollection<Renewal>(
+    user && policyId ? `renewals-policy-${policyId}` : null,
+    "renewals",
+    policyId ? [{ field: "policyId", operator: "==", value: policyId }] : undefined,
+    "due_date",
+    "asc"
   );
 }
+
+// ─── SWR polling hooks (derived / aggregated) ──────────────────────
 
 /**
  * SWR hook: Get renewals due within N days

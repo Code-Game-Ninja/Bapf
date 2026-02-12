@@ -36,6 +36,7 @@ import { PolicyForm } from "@/components/policies/policy-form";
 import { usePolicy } from "@/lib/hooks/use-policies";
 import { useCustomer } from "@/lib/hooks/use-customers";
 import { policyService } from "@/lib/firebase/services/policy.service";
+import { auditLogService } from "@/lib/firebase/services/audit-log.service";
 import { friendlyError } from "@/lib/utils/friendly-error";
 import { useAuth } from "@/lib/context/auth-context";
 import { pageTransition, staggerContainer, staggerItem } from "@/lib/utils/animations";
@@ -113,6 +114,10 @@ export default function PolicyDetailPage() {
       toast.success("Remark saved");
       mutate();
       setRemark("");
+      auditLogService.logAction(
+        user.uid, user.name || "", "update", "policies",
+        `Added remark on policy ${policy.id}`
+      ).catch(() => {});
     } catch (err: any) {
       toast.error(friendlyError(err, "Failed to save remark"));
     } finally {
@@ -132,6 +137,10 @@ export default function PolicyDetailPage() {
         toast.success("Policy locked for employee editing");
       }
       mutate();
+      auditLogService.logAction(
+        user.uid, user.name || "", "update", "policies",
+        `${policy.lockedForEmployee ? "Unlocked" : "Locked"} policy ${policy.id}`
+      ).catch(() => {});
     } catch (err: any) {
       toast.error(friendlyError(err, "Failed to toggle lock"));
     } finally {

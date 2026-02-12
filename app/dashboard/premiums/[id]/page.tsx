@@ -33,6 +33,8 @@ import {
 import { usePremium, invalidatePremiums } from "@/lib/hooks/use-premiums";
 import { premiumService } from "@/lib/firebase/services/premium.service";
 import { policyService } from "@/lib/firebase/services/policy.service";
+import { auditLogService } from "@/lib/firebase/services/audit-log.service";
+import { useAuth } from "@/lib/context/auth-context";
 import { PREMIUM_STATUSES } from "@/lib/validations/premium";
 import { staggerContainer, staggerItem } from "@/lib/utils/animations";
 import type { Policy, PremiumStatus } from "@/lib/types";
@@ -44,6 +46,7 @@ export default function PremiumDetailPage({
 }) {
   const { id } = use(params);
   const router = useRouter();
+  const { user } = useAuth();
 
   const { data: premium, isLoading } = usePremium(id);
   const [policy, setPolicy] = useState<Policy | null>(null);
@@ -67,6 +70,12 @@ export default function PremiumDetailPage({
       await premiumService.updateStatus(premium.id, status, notes || undefined);
       toast.success(`Premium updated to ${status}`);
       invalidatePremiums();
+      if (user) {
+        auditLogService.logAction(
+          user.uid, user.name || "", "update", "premiums",
+          `Updated premium ${premium.id} status to ${status}`
+        ).catch(() => {});
+      }
     } catch {
       toast.error("Failed to update premium");
     } finally {

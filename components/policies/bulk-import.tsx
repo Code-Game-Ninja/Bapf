@@ -46,6 +46,7 @@ import {
 import { csvPolicyRowSchema, type CSVPolicyRow } from "@/lib/validations/policy";
 import { policyService } from "@/lib/firebase/services/policy.service";
 import { customerService } from "@/lib/firebase/services/customer.service";
+import { auditLogService } from "@/lib/firebase/services/audit-log.service";
 import { useAuth } from "@/lib/context/auth-context";
 import { invalidatePolicies } from "@/lib/hooks/use-policies";
 
@@ -261,6 +262,14 @@ export function BulkImport({ open, onOpenChange, onSuccess }: BulkImportProps) {
     setImportResults({ success, failed, total: validRows.length });
     setIsImporting(false);
     invalidatePolicies();
+
+    // Audit log: bulk import
+    if (user && success > 0) {
+      auditLogService.logAction(
+        user.uid, user.name || "", "bulk_import", "policies",
+        `Bulk imported ${success} policies (${failed} failed) from CSV`
+      ).catch(() => {});
+    }
 
     if (success > 0) {
       toast.success(`Imported ${success} policies successfully`);

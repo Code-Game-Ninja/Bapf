@@ -5,59 +5,78 @@ import {
 } from "@/lib/firebase/services/commission.service";
 import { Commission, CommissionRule, CommissionStatus } from "@/lib/types";
 import { useAuth } from "@/lib/context/auth-context";
+import { useFirestoreCollection, useFirestoreDoc } from "./use-firestore";
+
+// ─── Real-time hooks (onSnapshot) ──────────────────────────────────
 
 /**
- * SWR hook: Fetch all commissions (optionally by status)
+ * Real-time: all commissions (optionally by status)
  */
 export function useCommissions(status?: CommissionStatus) {
   const { user } = useAuth();
   const key = status ? `commissions-status-${status}` : "commissions-all";
 
-  return useSWR<Commission[]>(
+  return useFirestoreCollection<Commission>(
     user ? key : null,
-    () =>
-      status
-        ? commissionService.getByStatus(status)
-        : commissionService.getAll([], "createdAt", "desc"),
-    {
-      revalidateOnFocus: false,
-      refreshInterval: 30000,
-    }
+    "commissions",
+    status ? [{ field: "status", operator: "==", value: status }] : undefined,
+    "createdAt",
+    "desc"
   );
 }
 
 /**
- * SWR hook: Fetch a single commission by ID
+ * Real-time: single commission by ID
  */
 export function useCommission(id: string | null) {
-  return useSWR<Commission | null>(
+  return useFirestoreDoc<Commission>(
     id ? `commission-${id}` : null,
-    () => (id ? commissionService.getById(id) : null),
-    { revalidateOnFocus: false }
+    "commissions",
+    id
   );
 }
 
 /**
- * SWR hook: Get commissions for a specific policy
+ * Real-time: commissions for a specific policy
  */
 export function useCommissionsByPolicy(policyId: string | null) {
-  return useSWR<Commission[]>(
+  return useFirestoreCollection<Commission>(
     policyId ? `commissions-policy-${policyId}` : null,
-    () => (policyId ? commissionService.getByPolicy(policyId) : []),
-    { revalidateOnFocus: false }
+    "commissions",
+    policyId ? [{ field: "policyId", operator: "==", value: policyId }] : undefined,
+    "createdAt",
+    "desc"
   );
 }
 
 /**
- * SWR hook: Get commissions by user
+ * Real-time: commissions by user
  */
 export function useCommissionsByUser(userId: string | null) {
-  return useSWR<Commission[]>(
+  return useFirestoreCollection<Commission>(
     userId ? `commissions-user-${userId}` : null,
-    () => (userId ? commissionService.getByUser(userId) : []),
-    { revalidateOnFocus: false }
+    "commissions",
+    userId ? [{ field: "userId", operator: "==", value: userId }] : undefined,
+    "createdAt",
+    "desc"
   );
 }
+
+/**
+ * Real-time: all commission rules
+ */
+export function useCommissionRules() {
+  const { user } = useAuth();
+  return useFirestoreCollection<CommissionRule>(
+    user ? "commission-rules" : null,
+    "commission_rules",
+    undefined,
+    "policy_type",
+    "asc"
+  );
+}
+
+// ─── SWR polling hooks (derived / aggregated) ──────────────────────
 
 /**
  * SWR hook: Commission stats
@@ -81,7 +100,7 @@ export function useUserCommissionSummary(userId: string | null) {
   return useSWR(
     userId ? `commission-user-summary-${userId}` : null,
     () => (userId ? commissionService.getUserSummary(userId) : null),
-    { revalidateOnFocus: false }
+    { revalidateOnFocus: false, refreshInterval: 60000 }
   );
 }
 
@@ -97,20 +116,6 @@ export function useCommissionCount() {
   );
 }
 
-// ---- Commission Rules ----
-
-/**
- * SWR hook: Get all commission rules
- */
-export function useCommissionRules() {
-  const { user } = useAuth();
-  return useSWR<CommissionRule[]>(
-    user ? "commission-rules" : null,
-    () => commissionRuleService.getAll([], "policy_type", "asc"),
-    { revalidateOnFocus: false }
-  );
-}
-
 /**
  * SWR hook: Active rules grouped by policy type
  */
@@ -119,7 +124,7 @@ export function useCommissionRulesGrouped() {
   return useSWR<Record<string, CommissionRule[]>>(
     user ? "commission-rules-grouped" : null,
     () => commissionRuleService.getActiveGrouped(),
-    { revalidateOnFocus: false }
+    { revalidateOnFocus: false, refreshInterval: 60000 }
   );
 }
 

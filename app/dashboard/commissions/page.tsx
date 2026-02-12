@@ -60,6 +60,7 @@ import {
   commissionService,
   commissionRuleService,
 } from "@/lib/firebase/services/commission.service";
+import { auditLogService } from "@/lib/firebase/services/audit-log.service";
 import { useAuth } from "@/lib/context/auth-context";
 import { COMMISSION_STATUSES } from "@/lib/validations/commission";
 import { staggerContainer, staggerItem } from "@/lib/utils/animations";
@@ -124,6 +125,10 @@ export default function CommissionsPage() {
         `Created ${result.created} commissions (${result.skipped} skipped, ${result.noRule} no matching rules)`
       );
       invalidateCommissions();
+      auditLogService.logAction(
+        dbUser.uid || dbUser.id, dbUser.name || "", "create", "commissions",
+        `Bulk calculated commissions: ${result.created} created, ${result.skipped} skipped`
+      ).catch(() => {});
     } catch {
       toast.error("Failed to calculate commissions");
     } finally {
@@ -136,6 +141,12 @@ export default function CommissionsPage() {
       await commissionRuleService.toggleActive(rule.id, !rule.isActive);
       toast.success(rule.isActive ? "Rule disabled" : "Rule enabled");
       invalidateCommissions();
+      if (dbUser) {
+        auditLogService.logAction(
+          dbUser.uid || dbUser.id, dbUser.name || "", "update", "commissions",
+          `${rule.isActive ? "Disabled" : "Enabled"} commission rule ${rule.id}`
+        ).catch(() => {});
+      }
     } catch {
       toast.error("Failed to toggle rule");
     }
@@ -147,6 +158,12 @@ export default function CommissionsPage() {
       await commissionRuleService.delete(ruleId);
       toast.success("Rule deleted");
       invalidateCommissions();
+      if (dbUser) {
+        auditLogService.logAction(
+          dbUser.uid || dbUser.id, dbUser.name || "", "delete", "commissions",
+          `Deleted commission rule ${ruleId}`
+        ).catch(() => {});
+      }
     } catch {
       toast.error("Failed to delete rule");
     }

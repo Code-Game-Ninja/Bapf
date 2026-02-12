@@ -20,6 +20,8 @@ import { Switch } from "@/components/ui/switch";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Holiday } from "@/lib/types";
 import { holidayService } from "@/lib/firebase/services/attendance.service";
+import { auditLogService } from "@/lib/firebase/services/audit-log.service";
+import { useAuth } from "@/lib/context/auth-context";
 import { useHolidays } from "@/lib/hooks/use-attendance";
 import { friendlyError } from "@/lib/utils/friendly-error";
 import {
@@ -34,6 +36,7 @@ interface HolidayManagerProps {
 }
 
 export function HolidayManager({ year }: HolidayManagerProps) {
+  const { user } = useAuth();
   const { data: holidays, isLoading } = useHolidays(year);
   const [open, setOpen] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -63,6 +66,12 @@ export function HolidayManager({ year }: HolidayManagerProps) {
       await holidayService.createHoliday(data);
       toast.success("Holiday added");
       mutate(`holidays-${year}`);
+      if (user) {
+        auditLogService.logAction(
+          user.uid, user.name || "", "create", "attendance",
+          `Added holiday: ${data.name} on ${data.date}`
+        ).catch(() => {});
+      }
       setOpen(false);
       reset();
     } catch (err) {
@@ -80,6 +89,12 @@ export function HolidayManager({ year }: HolidayManagerProps) {
       await holidayService.delete(id);
       toast.success("Holiday deleted");
       mutate(`holidays-${year}`);
+      if (user) {
+        auditLogService.logAction(
+          user.uid, user.name || "", "delete", "attendance",
+          `Deleted holiday ${id}`
+        ).catch(() => {});
+      }
     } catch (err) {
       toast.error(
         friendlyError(err, "Failed to delete")

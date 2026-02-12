@@ -74,9 +74,10 @@ export default function AttendancePage() {
   );
 
   // Data hooks
-  const { data: todayRecord, isLoading: todayLoading } = useTodayAttendance(
+  const { data: todayRecords, isLoading: todayLoading } = useTodayAttendance(
     dbUser?.id || null
   );
+  const todayRecord = todayRecords?.[0] ?? null;
   const { data: todayAll } = useTodayAllAttendance();
   const { data: todayStats } = useTodayStats();
   const { data: myMonthRecords } = useUserMonthAttendance(

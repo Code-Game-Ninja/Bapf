@@ -105,7 +105,24 @@ export function CustomerLookup() {
           </motion.div>
         )}
 
-        {!isLoading && searchUID && !customer && (
+        {!isLoading && error && (
+          <motion.div
+            key="error"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            className="bg-card border border-red-500/20 rounded-xl p-8 text-center"
+          >
+            <p className="text-red-400 font-cabin font-bold uppercase tracking-wider">
+              Error
+            </p>
+            <p className="text-muted-foreground text-sm mt-1">
+              Failed to lookup customer. Please try again.
+            </p>
+          </motion.div>
+        )}
+
+        {!isLoading && !error && searchUID && !customer && (
           <motion.div
             key="not-found"
             initial={{ opacity: 0, y: 8 }}

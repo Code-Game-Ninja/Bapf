@@ -26,6 +26,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Attendance, AttendanceStatus } from "@/lib/types";
 import { attendanceService } from "@/lib/firebase/services/attendance.service";
+import { auditLogService } from "@/lib/firebase/services/audit-log.service";
 import { invalidateAttendance } from "@/lib/hooks/use-attendance";
 import { friendlyError } from "@/lib/utils/friendly-error";
 import {
@@ -89,6 +90,10 @@ export function CheckInOutButton({
         toast.success("Checked out successfully");
       }
       invalidateAttendance();
+      auditLogService.logAction(
+        userId, userName, !isCheckedIn ? "create" : "update", "attendance",
+        `${!isCheckedIn ? "Checked in" : "Checked out"} for ${userName}`
+      ).catch(() => {});
       onSuccess?.();
     } catch (err) {
       toast.error(
@@ -171,6 +176,10 @@ export function OverrideDialog({
       );
       toast.success("Attendance status overridden");
       invalidateAttendance();
+      auditLogService.logAction(
+        attendance.user_id, adminName, "update", "attendance",
+        `Admin override: ${attendance.user_name} status changed to ${data.status} (reason: ${data.reason})`
+      ).catch(() => {});
       setOpen(false);
       reset();
     } catch (err) {

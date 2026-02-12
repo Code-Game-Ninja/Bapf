@@ -2,72 +2,92 @@ import useSWR, { mutate } from "swr";
 import { documentService } from "@/lib/firebase/services/document.service";
 import { Document as DocType } from "@/lib/types";
 import { useAuth } from "@/lib/context/auth-context";
+import { useFirestoreCollection, useFirestoreDoc } from "./use-firestore";
+
+// ─── Real-time hooks (onSnapshot) ──────────────────────────────────
 
 /**
- * SWR hook: Get all recent documents
+ * Real-time: all recent documents
  */
 export function useDocuments() {
   const { user } = useAuth();
-  return useSWR<DocType[]>(
+  return useFirestoreCollection<DocType>(
     user ? "documents-recent" : null,
-    () => documentService.getRecent(),
-    { revalidateOnFocus: false }
+    "documents",
+    undefined,
+    "createdAt",
+    "desc",
+    200
   );
 }
 
 /**
- * SWR hook: Get documents for a policy
+ * Real-time: documents for a policy
+ */
+/**
+ * Real-time: documents for a policy
  */
 export function usePolicyDocuments(policyId: string | null) {
-  return useSWR<DocType[]>(
-    policyId ? `documents-policy-${policyId}` : null,
-    () => (policyId ? documentService.getByPolicy(policyId) : []),
-    { revalidateOnFocus: false }
+  const { user } = useAuth();
+  return useFirestoreCollection<DocType>(
+    user && policyId ? `documents-policy-${policyId}` : null,
+    "documents",
+    policyId ? [{ field: "policyId", operator: "==", value: policyId }] : undefined,
+    "createdAt",
+    "desc"
   );
 }
 
 /**
- * SWR hook: Get documents for a customer
+ * Real-time: documents for a customer
  */
 export function useCustomerDocuments(customerId: string | null) {
-  return useSWR<DocType[]>(
-    customerId ? `documents-customer-${customerId}` : null,
-    () => (customerId ? documentService.getByCustomer(customerId) : []),
-    { revalidateOnFocus: false }
+  const { user } = useAuth();
+  return useFirestoreCollection<DocType>(
+    user && customerId ? `documents-customer-${customerId}` : null,
+    "documents",
+    customerId ? [{ field: "customerId", operator: "==", value: customerId }] : undefined,
+    "createdAt",
+    "desc"
   );
 }
 
 /**
- * SWR hook: Get documents by type
+ * Real-time: documents by type
  */
 export function useDocumentsByType(docType: string | null) {
-  return useSWR<DocType[]>(
-    docType ? `documents-type-${docType}` : null,
-    () => (docType ? documentService.getByType(docType) : []),
-    { revalidateOnFocus: false }
+  const { user } = useAuth();
+  return useFirestoreCollection<DocType>(
+    user && docType ? `documents-type-${docType}` : null,
+    "documents",
+    docType ? [{ field: "type", operator: "==", value: docType }] : undefined,
+    "createdAt",
+    "desc"
   );
 }
 
 /**
- * SWR hook: Get document stats
+ * Real-time: single document by ID
+ */
+export function useDocument(id: string | null) {
+  return useFirestoreDoc<DocType>(
+    id ? `document-${id}` : null,
+    "documents",
+    id
+  );
+}
+
+// ─── SWR polling hooks (derived / aggregated) ──────────────────────
+
+/**
+ * SWR hook: Document stats
  */
 export function useDocumentStats() {
   const { user } = useAuth();
   return useSWR(
     user ? "documents-stats" : null,
     () => documentService.getStats(),
-    { revalidateOnFocus: false }
-  );
-}
-
-/**
- * SWR hook: Get single document by ID
- */
-export function useDocument(id: string | null) {
-  return useSWR<DocType | null>(
-    id ? `document-${id}` : null,
-    () => (id ? documentService.getById(id) : null),
-    { revalidateOnFocus: false }
+    { revalidateOnFocus: false, refreshInterval: 60000 }
   );
 }
 

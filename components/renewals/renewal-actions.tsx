@@ -35,6 +35,7 @@ import {
 } from "@/components/ui/select";
 
 import { renewalService } from "@/lib/firebase/services/renewal.service";
+import { auditLogService } from "@/lib/firebase/services/audit-log.service";
 import { useAuth } from "@/lib/context/auth-context";
 import { invalidateRenewals } from "@/lib/hooks/use-renewals";
 import { friendlyError } from "@/lib/utils/friendly-error";
@@ -89,6 +90,10 @@ export function StatusUpdateDialog({
       );
       toast.success(`Renewal marked as "${status}"`);
       invalidateRenewals();
+      auditLogService.logAction(
+        user.uid, user.name || "", "update", "renewals",
+        `Updated renewal ${renewal.id} status to ${status}`
+      ).catch(() => {});
       onSuccess?.();
       onOpenChange(false);
     } catch (err: any) {
@@ -242,6 +247,10 @@ export function RenewalQuickActions({
       await renewalService.updateStatus(renewal.id, newStatus, user.uid);
       toast.success(`Marked as "${newStatus}"`);
       invalidateRenewals();
+      auditLogService.logAction(
+        user.uid, user.name || "", "update", "renewals",
+        `Quick-action: marked renewal ${renewal.id} as ${newStatus}`
+      ).catch(() => {});
       onStatusChange?.();
     } catch (err: any) {
       toast.error(friendlyError(err, "Update failed"));

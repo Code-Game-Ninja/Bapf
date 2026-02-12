@@ -35,6 +35,8 @@ import {
 } from "@/lib/hooks/use-commissions";
 import { commissionService } from "@/lib/firebase/services/commission.service";
 import { policyService } from "@/lib/firebase/services/policy.service";
+import { auditLogService } from "@/lib/firebase/services/audit-log.service";
+import { useAuth } from "@/lib/context/auth-context";
 import { COMMISSION_STATUSES } from "@/lib/validations/commission";
 import { staggerContainer, staggerItem } from "@/lib/utils/animations";
 import type { Policy, CommissionStatus } from "@/lib/types";
@@ -46,6 +48,7 @@ export default function CommissionDetailPage({
 }) {
   const { id } = use(params);
   const router = useRouter();
+  const { user } = useAuth();
 
   const { data: commission, isLoading } = useCommission(id);
   const [policy, setPolicy] = useState<Policy | null>(null);
@@ -76,6 +79,12 @@ export default function CommissionDetailPage({
       }
       toast.success(`Commission updated to ${status}`);
       invalidateCommissions();
+      if (user) {
+        auditLogService.logAction(
+          user.uid, user.name || "", "update", "commissions",
+          `Updated commission ${commission.id} status to ${status}`
+        ).catch(() => {});
+      }
     } catch {
       toast.error("Failed to update commission");
     } finally {
@@ -308,6 +317,7 @@ export default function CommissionDetailPage({
                           await commissionService.approve(commission.id);
                           toast.success("Commission approved");
                           invalidateCommissions();
+                          if (user) { auditLogService.logAction(user.uid, user.name || "", "update", "commissions", `Approved commission ${commission.id}`).catch(() => {}); }
                         } catch {
                           toast.error("Failed to approve commission");
                         }
@@ -328,6 +338,7 @@ export default function CommissionDetailPage({
                           await commissionService.markPaid(commission.id);
                           toast.success("Commission marked as paid");
                           invalidateCommissions();
+                          if (user) { auditLogService.logAction(user.uid, user.name || "", "update", "commissions", `Marked commission ${commission.id} as paid`).catch(() => {}); }
                         } catch {
                           toast.error("Failed to mark commission as paid");
                         }

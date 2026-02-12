@@ -2,48 +2,56 @@ import useSWR, { mutate } from "swr";
 import { premiumService } from "@/lib/firebase/services/premium.service";
 import { Premium, PremiumStatus } from "@/lib/types";
 import { useAuth } from "@/lib/context/auth-context";
+import { useFirestoreCollection, useFirestoreDoc } from "./use-firestore";
+
+// ─── Real-time hooks (onSnapshot) ──────────────────────────────────
 
 /**
- * SWR hook: Fetch all premiums (optionally by status)
+ * Real-time: all premiums (optionally by status)
  */
 export function usePremiums(status?: PremiumStatus) {
   const { user } = useAuth();
   const key = status ? `premiums-status-${status}` : "premiums-all";
 
-  return useSWR<Premium[]>(
+  return useFirestoreCollection<Premium>(
     user ? key : null,
-    () =>
-      status
-        ? premiumService.getByStatus(status)
-        : premiumService.getAll([], "createdAt", "desc"),
-    {
-      revalidateOnFocus: false,
-      refreshInterval: 30000,
-    }
+    "premiums",
+    status ? [{ field: "status", operator: "==", value: status }] : undefined,
+    "createdAt",
+    "desc"
   );
 }
 
 /**
- * SWR hook: Fetch a single premium by ID
+ * Real-time: single premium by ID
+ */
+/**
+ * Real-time: single premium by ID
  */
 export function usePremium(id: string | null) {
-  return useSWR<Premium | null>(
-    id ? `premium-${id}` : null,
-    () => (id ? premiumService.getById(id) : null),
-    { revalidateOnFocus: false }
+  const { user } = useAuth();
+  return useFirestoreDoc<Premium>(
+    user && id ? `premium-${id}` : null,
+    "premiums",
+    id
   );
 }
 
 /**
- * SWR hook: Get premiums for a specific policy
+ * Real-time: premiums for a specific policy
  */
 export function usePremiumsByPolicy(policyId: string | null) {
-  return useSWR<Premium[]>(
-    policyId ? `premiums-policy-${policyId}` : null,
-    () => (policyId ? premiumService.getByPolicy(policyId) : []),
-    { revalidateOnFocus: false }
+  const { user } = useAuth();
+  return useFirestoreCollection<Premium>(
+    user && policyId ? `premiums-policy-${policyId}` : null,
+    "premiums",
+    policyId ? [{ field: "policyId", operator: "==", value: policyId }] : undefined,
+    "createdAt",
+    "desc"
   );
 }
+
+// ─── SWR polling hooks (derived / aggregated) ──────────────────────
 
 /**
  * SWR hook: Get overdue premiums

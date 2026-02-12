@@ -1,11 +1,18 @@
 import useSWR, { mutate } from "swr";
 import { policyService } from "@/lib/firebase/services/policy.service";
-import { Policy, PolicyStatus, PolicyType } from "@/lib/types";
+import { Policy } from "@/lib/types";
 import { QueryFilter } from "@/lib/firebase/services/base.service";
 import { useAuth } from "@/lib/context/auth-context";
+import {
+  useFirestoreCollection,
+  useFirestoreDoc,
+  QueryFilter as RTFilter,
+} from "./use-firestore";
+
+// ─── Real-time hooks (onSnapshot) ──────────────────────────────────
 
 /**
- * SWR hook: Fetch all policies (with optional filters)
+ * Real-time: all policies (with optional filters)
  */
 export function usePolicies(filters?: QueryFilter[]) {
   const { user } = useAuth();
@@ -13,46 +20,59 @@ export function usePolicies(filters?: QueryFilter[]) {
     ? `policies-${JSON.stringify(filters)}`
     : "policies-all";
 
-  return useSWR<Policy[]>(user ? key : null, () =>
-    policyService.getAll(filters, "createdAt", "desc")
-  , {
-    revalidateOnFocus: false,
-    refreshInterval: 30000,
-  });
+  return useFirestoreCollection<Policy>(
+    user ? key : null,
+    "policies",
+    filters as RTFilter[] | undefined,
+    "createdAt",
+    "desc"
+  );
 }
 
 /**
- * SWR hook: Fetch a single policy by ID
+ * Real-time: single policy by ID
+ */
+/**
+ * Real-time: single policy by ID
  */
 export function usePolicy(id: string | null) {
-  return useSWR<Policy | null>(
-    id ? `policy-${id}` : null,
-    () => (id ? policyService.getById(id) : null),
-    { revalidateOnFocus: false }
+  const { user } = useAuth();
+  return useFirestoreDoc<Policy>(
+    user && id ? `policy-${id}` : null,
+    "policies",
+    id
   );
 }
 
 /**
- * SWR hook: Get policies by customer
+ * Real-time: policies by customer
  */
 export function usePoliciesByCustomer(customerId: string | null) {
-  return useSWR<Policy[]>(
-    customerId ? `policies-customer-${customerId}` : null,
-    () => (customerId ? policyService.getByCustomer(customerId) : []),
-    { revalidateOnFocus: false }
+  const { user } = useAuth();
+  return useFirestoreCollection<Policy>(
+    user && customerId ? `policies-customer-${customerId}` : null,
+    "policies",
+    customerId ? [{ field: "customerId", operator: "==", value: customerId }] : undefined,
+    "createdAt",
+    "desc"
   );
 }
 
 /**
- * SWR hook: Get policies assigned to an employee
+ * Real-time: policies assigned to an employee
  */
 export function usePoliciesByAssignee(userId: string | null) {
-  return useSWR<Policy[]>(
-    userId ? `policies-assignee-${userId}` : null,
-    () => (userId ? policyService.getByAssignedTo(userId) : []),
-    { revalidateOnFocus: false }
+  const { user } = useAuth();
+  return useFirestoreCollection<Policy>(
+    user && userId ? `policies-assignee-${userId}` : null,
+    "policies",
+    userId ? [{ field: "assignedTo", operator: "==", value: userId }] : undefined,
+    "createdAt",
+    "desc"
   );
 }
+
+// ─── SWR polling hooks (derived / aggregated) ──────────────────────
 
 /**
  * SWR hook: Get policy expiry buckets

@@ -5,46 +5,88 @@ import {
 } from "@/lib/firebase/services/attendance.service";
 import { Attendance, Holiday } from "@/lib/types";
 import { useAuth } from "@/lib/context/auth-context";
+import { useFirestoreCollection } from "./use-firestore";
+
+// ─── Real-time hooks (onSnapshot) ──────────────────────────────────
 
 /**
- * SWR hook: Get today's attendance record for a user
+ * Real-time: today's attendance record for a user
+ */
+import { useState, useEffect } from "react";
+// ... imports
+
+/**
+ * Real-time: today's attendance record for a user
  */
 export function useTodayAttendance(userId: string | null) {
-  return useSWR<Attendance | null>(
-    userId ? `attendance-today-${userId}` : null,
-    () => (userId ? attendanceService.getTodayForUser(userId) : null),
-    {
-      revalidateOnFocus: true,
-      refreshInterval: 30000,
-    }
+  const [today, setToday] = useState(() => new Date().toISOString().split("T")[0]);
+
+  useEffect(() => {
+    const now = new Date();
+    const tomorrow = new Date(now);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    tomorrow.setHours(0, 0, 0, 0);
+    const msUntilMidnight = tomorrow.getTime() - now.getTime();
+
+    const timer = setTimeout(() => {
+      setToday(new Date().toISOString().split("T")[0]);
+    }, msUntilMidnight);
+
+    return () => clearTimeout(timer);
+  }, [today]);
+
+  return useFirestoreCollection<Attendance>(
+    userId ? `attendance-today-${userId}-${today}` : null,
+    "attendance",
+    userId
+      ? [
+          { field: "userId", operator: "==", value: userId },
+          { field: "date", operator: "==", value: today },
+        ]
+      : undefined
   );
 }
 
 /**
- * SWR hook: Get all attendance records for today (admin view)
+ * Real-time: all attendance records for today (admin view)
  */
 export function useTodayAllAttendance() {
   const { user } = useAuth();
-  return useSWR<Attendance[]>(
-    user ? "attendance-today-all" : null,
-    () => attendanceService.getTodayAll(),
-    {
-      revalidateOnFocus: true,
-      refreshInterval: 30000,
-    }
+  const [today, setToday] = useState(() => new Date().toISOString().split("T")[0]);
+
+  useEffect(() => {
+    const now = new Date();
+    const tomorrow = new Date(now);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    tomorrow.setHours(0, 0, 0, 0);
+    const msUntilMidnight = tomorrow.getTime() - now.getTime();
+
+    const timer = setTimeout(() => {
+      setToday(new Date().toISOString().split("T")[0]);
+    }, msUntilMidnight);
+
+    return () => clearTimeout(timer);
+  }, [today]);
+
+  return useFirestoreCollection<Attendance>(
+    user ? `attendance-today-all-${today}` : null,
+    "attendance",
+    [{ field: "date", operator: "==", value: today }]
   );
 }
 
 /**
- * SWR hook: Get attendance for a specific date
+ * Real-time: attendance for a specific date
  */
 export function useAttendanceByDate(dateStr: string | null) {
-  return useSWR<Attendance[]>(
+  return useFirestoreCollection<Attendance>(
     dateStr ? `attendance-date-${dateStr}` : null,
-    () => (dateStr ? attendanceService.getByDate(dateStr) : []),
-    { revalidateOnFocus: false }
+    "attendance",
+    dateStr ? [{ field: "date", operator: "==", value: dateStr }] : undefined
   );
 }
+
+// ─── SWR polling hooks (derived / aggregated) ──────────────────────
 
 /**
  * SWR hook: Get user's attendance for a month
@@ -60,7 +102,7 @@ export function useUserMonthAttendance(
       userId
         ? attendanceService.getByUserMonth(userId, year, month)
         : [],
-    { revalidateOnFocus: false }
+    { revalidateOnFocus: false, refreshInterval: 60000 }
   );
 }
 
@@ -115,7 +157,7 @@ export function useTodayStats() {
     user ? "attendance-today-stats" : null,
     () => attendanceService.getTodayStats(),
     {
-      revalidateOnFocus: true,
+      revalidateOnFocus: false,
       refreshInterval: 30000,
     }
   );
@@ -129,7 +171,7 @@ export function useHolidays(year: number) {
   return useSWR<Holiday[]>(
     user ? `holidays-${year}` : null,
     () => holidayService.getByYear(year),
-    { revalidateOnFocus: false }
+    { revalidateOnFocus: false, refreshInterval: 60000 }
   );
 }
 

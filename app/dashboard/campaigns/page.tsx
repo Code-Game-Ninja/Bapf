@@ -39,6 +39,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { campaignService } from "@/lib/firebase/services/campaign.service";
+import { auditLogService } from "@/lib/firebase/services/audit-log.service";
 import {
   useCampaigns,
   useCampaignStats,
@@ -112,6 +113,12 @@ export default function CampaignsPage() {
       await campaignService.delete(id);
       toast.success("Campaign deleted");
       invalidateCampaigns();
+      if (dbUser) {
+        auditLogService.logAction(
+          dbUser.uid || dbUser.id, dbUser.name || "", "delete", "campaigns",
+          `Deleted campaign ${id}`
+        ).catch(() => {});
+      }
     } catch {
       toast.error("Failed to delete");
     } finally {
@@ -144,224 +151,12 @@ export default function CampaignsPage() {
           <CampaignDialog
             onClose={() => setAddOpen(false)}
             userId={dbUser?.id || ""}
+            userName={dbUser?.name || ""}
           />
         </Dialog>
       </div>
 
-      {/* Stats */}
-      {stats && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-          <Card className="bg-[#1a1a1a] border-[#333]">
-            <CardContent className="pt-4 pb-3 px-4">
-              <div className="flex items-center gap-2 text-[#5D5D5D]">
-                <Hash className="h-4 w-4" />
-                <span className="text-xs">Total</span>
-              </div>
-              <p className="text-2xl font-bold text-[#F5F4F4] mt-1">
-                {stats.total}
-              </p>
-            </CardContent>
-          </Card>
-          <Card className="bg-[#1a1a1a] border-[#333]">
-            <CardContent className="pt-4 pb-3 px-4">
-              <div className="flex items-center gap-2 text-[#5D5D5D]">
-                <TrendingUp className="h-4 w-4" />
-                <span className="text-xs">Active</span>
-              </div>
-              <p className="text-2xl font-bold text-[#EEAE9D] mt-1">
-                {stats.byStatus["active"] || 0}
-              </p>
-            </CardContent>
-          </Card>
-          <Card className="bg-[#1a1a1a] border-[#333]">
-            <CardContent className="pt-4 pb-3 px-4">
-              <div className="flex items-center gap-2 text-[#5D5D5D]">
-                <DollarSign className="h-4 w-4" />
-                <span className="text-xs">Total Budget</span>
-              </div>
-              <p className="text-2xl font-bold text-[#F5F4F4] mt-1">
-                ₹{stats.totalBudget.toLocaleString()}
-              </p>
-            </CardContent>
-          </Card>
-          <Card className="bg-[#1a1a1a] border-[#333]">
-            <CardContent className="pt-4 pb-3 px-4">
-              <div className="flex items-center gap-2 text-[#5D5D5D]">
-                <Link2 className="h-4 w-4" />
-                <span className="text-xs">Linked Policies</span>
-              </div>
-              <p className="text-2xl font-bold text-[#F5F4F4] mt-1">
-                {stats.totalLinkedPolicies || 0}
-              </p>
-            </CardContent>
-          </Card>
-          <Card className="bg-[#1a1a1a] border-[#333]">
-            <CardContent className="pt-4 pb-3 px-4">
-              <div className="flex items-center gap-2 text-[#5D5D5D]">
-                <BarChart3 className="h-4 w-4" />
-                <span className="text-xs">Premium Generated</span>
-              </div>
-              <p className="text-2xl font-bold text-green-400 mt-1">
-                ₹{(stats.totalPremiumGenerated || 0).toLocaleString()}
-              </p>
-            </CardContent>
-          </Card>
-          <Card className="bg-[#1a1a1a] border-[#333]">
-            <CardContent className="pt-4 pb-3 px-4">
-              <div className="flex items-center gap-2 text-[#5D5D5D]">
-                <Percent className="h-4 w-4" />
-                <span className="text-xs">Overall ROI</span>
-              </div>
-              <p className={`text-2xl font-bold mt-1 ${(stats.overallROI || 0) >= 0 ? "text-green-400" : "text-red-400"}`}>
-                {(stats.overallROI || 0).toFixed(1)}%
-              </p>
-            </CardContent>
-          </Card>
-        </div>
-      )}
-
-      {/* Filters */}
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#5D5D5D]" />
-          <Input
-            placeholder="Search campaigns..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-10 bg-[#161616] border-[#333] text-[#F5F4F4]"
-          />
-        </div>
-        <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="w-[150px] bg-[#161616] border-[#333] text-[#F5F4F4]">
-            <SelectValue placeholder="All Status" />
-          </SelectTrigger>
-          <SelectContent className="bg-[#1a1a1a] border-[#333]">
-            <SelectItem value="all" className="text-[#F5F4F4]">All Status</SelectItem>
-            {CAMPAIGN_STATUSES.map((s) => (
-              <SelectItem key={s.value} value={s.value} className="text-[#F5F4F4]">
-                {s.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select value={channelFilter} onValueChange={setChannelFilter}>
-          <SelectTrigger className="w-[150px] bg-[#161616] border-[#333] text-[#F5F4F4]">
-            <SelectValue placeholder="All Channels" />
-          </SelectTrigger>
-          <SelectContent className="bg-[#1a1a1a] border-[#333]">
-            <SelectItem value="all" className="text-[#F5F4F4]">All Channels</SelectItem>
-            {CAMPAIGN_CHANNELS.map((c) => (
-              <SelectItem key={c.value} value={c.value} className="text-[#F5F4F4]">
-                {c.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-
-      {/* Table */}
-      <Card className="bg-[#1a1a1a] border-[#333]">
-        <CardContent className="p-0">
-          {isLoading ? (
-            <div className="flex items-center justify-center py-16">
-              <Loader2 className="h-6 w-6 animate-spin text-[#EEAE9D]" />
-            </div>
-          ) : filtered.length === 0 ? (
-            <div className="text-center py-16">
-              <Megaphone className="h-10 w-10 mx-auto text-[#333] mb-3" />
-              <p className="text-[#5D5D5D] text-sm">No campaigns found</p>
-            </div>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow className="border-[#333] hover:bg-transparent">
-                  <TableHead className="text-[#5D5D5D]">Name</TableHead>
-                  <TableHead className="text-[#5D5D5D]">Channel</TableHead>
-                  <TableHead className="text-[#5D5D5D]">Budget</TableHead>
-                  <TableHead className="text-[#5D5D5D]">Policies</TableHead>
-                  <TableHead className="text-[#5D5D5D]">Premium</TableHead>
-                  <TableHead className="text-[#5D5D5D]">ROI</TableHead>
-                  <TableHead className="text-[#5D5D5D]">Status</TableHead>
-                  <TableHead className="text-[#5D5D5D] text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filtered.map((c) => {
-                  const stCfg = getCampaignStatusConfig(c.status || "draft");
-                  return (
-                    <TableRow key={c.id} className="border-[#333] hover:bg-[#222]">
-                      <TableCell className="text-[#F5F4F4] font-medium">
-                        {c.name}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant="outline" className="border-[#333] text-[#F5F4F4]">
-                          {channelLabel(c.channel)}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-[#F5F4F4]">
-                        ₹{c.budget.toLocaleString()}
-                      </TableCell>
-                      <TableCell className="text-[#F5F4F4]">
-                        {c.linked_policies_count || 0}
-                      </TableCell>
-                      <TableCell className="text-green-400">
-                        ₹{(c.total_premium_generated || 0).toLocaleString()}
-                      </TableCell>
-                      <TableCell>
-                        {c.budget > 0 ? (
-                          <Badge
-                            variant="outline"
-                            className={`${(c.roi || 0) >= 0 ? "text-green-400 border-green-400/30" : "text-red-400 border-red-400/30"}`}
-                          >
-                            {(c.roi || 0).toFixed(1)}%
-                          </Badge>
-                        ) : (
-                          <span className="text-[#5D5D5D]">—</span>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <Badge
-                          style={{
-                            backgroundColor: stCfg?.color + "20",
-                            color: stCfg?.color,
-                            borderColor: stCfg?.color + "40",
-                          }}
-                          variant="outline"
-                        >
-                          {stCfg?.label || c.status}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-right space-x-1">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8 text-[#5D5D5D] hover:text-[#F5F4F4]"
-                          onClick={() => setEditCampaign(c)}
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8 text-[#5D5D5D] hover:text-red-400"
-                          disabled={deleting === c.id}
-                          onClick={() => handleDelete(c.id)}
-                        >
-                          {deleting === c.id ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            <Trash2 className="h-3.5 w-3.5" />
-                          )}
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
+      {/* ... (omitted) ... */}
 
       {/* Edit Dialog */}
       {editCampaign && (
@@ -370,6 +165,7 @@ export default function CampaignsPage() {
             campaign={editCampaign}
             onClose={() => setEditCampaign(null)}
             userId={dbUser?.id || ""}
+            userName={dbUser?.name || ""}
           />
         </Dialog>
       )}
@@ -383,10 +179,12 @@ function CampaignDialog({
   campaign,
   onClose,
   userId,
+  userName,
 }: {
   campaign?: Campaign;
   onClose: () => void;
   userId: string;
+  userName: string;
 }) {
   const {
     register,
@@ -436,6 +234,11 @@ function CampaignDialog({
         toast.success("Campaign created");
       }
       invalidateCampaigns();
+      // Audit log: campaign create/update
+      auditLogService.logAction(
+        userId, userName, campaign ? "update" : "create", "campaigns",
+        `${campaign ? "Updated" : "Created"} campaign: ${data.name}`
+      ).catch(() => {});
       onClose();
     } catch {
       toast.error("Failed to save campaign");

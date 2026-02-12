@@ -381,6 +381,10 @@ function ProfileEditDialog({
         bio: data.bio || undefined,
       });
       toast.success("Profile updated");
+      auditLogService.logAction(
+        user.id, user.name || "", "update", "profile",
+        `Updated profile: name=${data.name}`
+      ).catch(() => {});
       if (onSaved) onSaved();
       onClose();
     } catch {

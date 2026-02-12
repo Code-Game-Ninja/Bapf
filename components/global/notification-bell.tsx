@@ -2,18 +2,19 @@
 
 import { useAuth } from "@/lib/context/auth-context";
 import { useRouter } from "next/navigation";
-import { useUnreadCount } from "@/lib/hooks/use-settings";
+import { useUnreadNotifications } from "@/lib/hooks/use-settings";
 import { Button } from "@/components/ui/button";
 import { Bell } from "lucide-react";
 
 /**
  * Notification bell icon with unread badge.
- * Drop into the top navbar or header.
+ * Uses real-time onSnapshot for instant updates.
  */
 export function NotificationBell() {
   const { user: dbUser } = useAuth();
   const router = useRouter();
-  const { data: count } = useUnreadCount(dbUser?.id);
+  const { data: unread } = useUnreadNotifications(dbUser?.id);
+  const count = unread?.length ?? 0;
 
   return (
     <Button

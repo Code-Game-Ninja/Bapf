@@ -39,6 +39,7 @@ import { useRenewal, invalidateRenewals } from "@/lib/hooks/use-renewals";
 import { usePolicy } from "@/lib/hooks/use-policies";
 import { renewalService } from "@/lib/firebase/services/renewal.service";
 import { customerService } from "@/lib/firebase/services/customer.service";
+import { auditLogService } from "@/lib/firebase/services/audit-log.service";
 import { useAuth } from "@/lib/context/auth-context";
 import { RENEWAL_STATUSES } from "@/lib/validations/renewal";
 import { sendWhatsAppReminder } from "@/lib/utils/whatsapp";
@@ -92,6 +93,10 @@ export default function RenewalDetailPage({
       );
       toast.success(`Status updated to "${newStatus}"`);
       invalidateRenewals();
+      auditLogService.logAction(
+        user.uid, user.name || "", "update", "renewals",
+        `Updated renewal ${renewal.id} status to ${newStatus}`
+      ).catch(() => {});
       setNewStatus("");
       setNotes("");
     } catch (err: any) {
@@ -131,6 +136,10 @@ export default function RenewalDetailPage({
           "WhatsApp reminder sent"
         );
         invalidateRenewals();
+        auditLogService.logAction(
+          user.uid, user.name || "", "update", "renewals",
+          `Sent WhatsApp reminder & marked renewal ${renewal.id} as contacted`
+        ).catch(() => {});
       }
     } catch {
       toast.error("Failed to send reminder");

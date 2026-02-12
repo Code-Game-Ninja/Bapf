@@ -19,6 +19,7 @@ import {
   invalidateNotifications,
 } from "@/lib/hooks/use-settings";
 import { notificationService } from "@/lib/firebase/services/notification.service";
+import { auditLogService } from "@/lib/firebase/services/audit-log.service";
 import { NOTIFICATION_TYPES } from "@/lib/validations/settings";
 import {
   Bell,
@@ -107,6 +108,10 @@ export default function NotificationsPage() {
       await notificationService.clearAll(userId);
       toast.success("All notifications cleared");
       invalidateNotifications(userId);
+      auditLogService.logAction(
+        dbUser.uid || dbUser.id, dbUser.name || "", "delete", "notifications",
+        "Cleared all notifications"
+      ).catch(() => {});
     } catch {
       toast.error("Failed to clear notifications");
     } finally {

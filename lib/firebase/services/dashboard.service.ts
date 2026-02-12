@@ -49,14 +49,15 @@ class DashboardService {
    * Get headline stats for the dashboard
    */
   async getStats(): Promise<DashboardStats> {
+    // Use Promise.allSettled so one failing service doesn't crash the whole dashboard
     const [
-      allPolicies,
-      allCustomers,
-      renewalStats,
-      premiumStats,
-      attendanceStats,
-      commissionStats,
-    ] = await Promise.all([
+      policiesResult,
+      customersResult,
+      renewalResult,
+      premiumResult,
+      attendanceResult,
+      commissionResult,
+    ] = await Promise.allSettled([
       policyService.getAll([], "createdAt", "desc"),
       customerService.getAll([], "name", "asc"),
       renewalService.getStats(),
@@ -64,6 +65,21 @@ class DashboardService {
       attendanceService.getTodayStats(),
       commissionService.getStats(),
     ]);
+
+    const allPolicies = policiesResult.status === "fulfilled" ? policiesResult.value : [];
+    const allCustomers = customersResult.status === "fulfilled" ? customersResult.value : [];
+    const renewalStats = renewalResult.status === "fulfilled" ? renewalResult.value : { totalDue: 0, contacted: 0, renewed: 0, lost: 0, overdue: 0 };
+    const premiumStats = premiumResult.status === "fulfilled" ? premiumResult.value : { totalCollected: 0, totalPending: 0, totalOverdue: 0, amountCollected: 0, amountPending: 0, amountOverdue: 0 };
+    const attendanceStats = attendanceResult.status === "fulfilled" ? attendanceResult.value : { present: 0, absent: 0, late: 0, halfDay: 0, leave: 0, notMarked: 0, total: 0 };
+    const commissionStats = commissionResult.status === "fulfilled" ? commissionResult.value : { totalPending: 0, totalApproved: 0, totalPaid: 0, amountPending: 0, amountApproved: 0, amountPaid: 0, totalAmount: 0 };
+
+    // Log any failures for debugging
+    if (policiesResult.status === "rejected") console.warn("[Dashboard] policies fetch failed:", policiesResult.reason);
+    if (customersResult.status === "rejected") console.warn("[Dashboard] customers fetch failed:", customersResult.reason);
+    if (renewalResult.status === "rejected") console.warn("[Dashboard] renewals fetch failed:", renewalResult.reason);
+    if (premiumResult.status === "rejected") console.warn("[Dashboard] premiums fetch failed:", premiumResult.reason);
+    if (attendanceResult.status === "rejected") console.warn("[Dashboard] attendance fetch failed:", attendanceResult.reason);
+    if (commissionResult.status === "rejected") console.warn("[Dashboard] commissions fetch failed:", commissionResult.reason);
 
     const activePolicies = allPolicies.filter((p) => p.status === "active").length;
 

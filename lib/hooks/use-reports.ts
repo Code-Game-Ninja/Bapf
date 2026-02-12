@@ -20,7 +20,7 @@ export function usePolicyTypeBreakdown() {
   return useSWR(
     user ? "reports-policy-type" : null,
     () => reportsService.getPolicyTypeBreakdown(),
-    { revalidateOnFocus: false }
+    { revalidateOnFocus: false, refreshInterval: 120000 }
   );
 }
 
@@ -29,7 +29,7 @@ export function usePolicyStatusBreakdown() {
   return useSWR(
     user ? "reports-policy-status" : null,
     () => reportsService.getPolicyStatusBreakdown(),
-    { revalidateOnFocus: false }
+    { revalidateOnFocus: false, refreshInterval: 120000 }
   );
 }
 
@@ -38,7 +38,7 @@ export function useMonthlyPoliciesCreated() {
   return useSWR(
     user ? "reports-monthly-policies" : null,
     () => reportsService.getMonthlyPoliciesCreated(),
-    { revalidateOnFocus: false }
+    { revalidateOnFocus: false, refreshInterval: 120000 }
   );
 }
 
@@ -47,7 +47,7 @@ export function useTopInsurers() {
   return useSWR(
     user ? "reports-top-insurers" : null,
     () => reportsService.getTopInsurers(),
-    { revalidateOnFocus: false }
+    { revalidateOnFocus: false, refreshInterval: 120000 }
   );
 }
 
@@ -56,7 +56,7 @@ export function usePolicyFinancials() {
   return useSWR(
     user ? "reports-policy-financials" : null,
     () => reportsService.getPolicyFinancials(),
-    { revalidateOnFocus: false }
+    { revalidateOnFocus: false, refreshInterval: 120000 }
   );
 }
 
@@ -67,7 +67,7 @@ export function useMonthlyPremiumCollection() {
   return useSWR(
     user ? "reports-monthly-premium" : null,
     () => reportsService.getMonthlyPremiumCollection(),
-    { revalidateOnFocus: false }
+    { revalidateOnFocus: false, refreshInterval: 120000 }
   );
 }
 
@@ -76,7 +76,7 @@ export function usePremiumCollectionRate() {
   return useSWR(
     user ? "reports-premium-rate" : null,
     () => reportsService.getPremiumCollectionRate(),
-    { revalidateOnFocus: false }
+    { revalidateOnFocus: false, refreshInterval: 120000 }
   );
 }
 
@@ -87,7 +87,7 @@ export function useCommissionSummary() {
   return useSWR(
     user ? "reports-commission-summary" : null,
     () => reportsService.getCommissionSummary(),
-    { revalidateOnFocus: false }
+    { revalidateOnFocus: false, refreshInterval: 120000 }
   );
 }
 
@@ -96,7 +96,7 @@ export function useMonthlyCommissions() {
   return useSWR(
     user ? "reports-monthly-commissions" : null,
     () => reportsService.getMonthlyCommissions(),
-    { revalidateOnFocus: false }
+    { revalidateOnFocus: false, refreshInterval: 120000 }
   );
 }
 
@@ -107,7 +107,7 @@ export function useRenewalBreakdown() {
   return useSWR(
     user ? "reports-renewal-breakdown" : null,
     () => reportsService.getRenewalBreakdown(),
-    { revalidateOnFocus: false }
+    { revalidateOnFocus: false, refreshInterval: 120000 }
   );
 }
 
@@ -116,7 +116,7 @@ export function useMonthlyRenewals() {
   return useSWR(
     user ? "reports-monthly-renewals" : null,
     () => reportsService.getMonthlyRenewals(),
-    { revalidateOnFocus: false }
+    { revalidateOnFocus: false, refreshInterval: 120000 }
   );
 }
 
@@ -125,7 +125,7 @@ export function useRenewalConversionRate() {
   return useSWR(
     user ? "reports-renewal-rate" : null,
     () => reportsService.getRenewalConversionRate(),
-    { revalidateOnFocus: false }
+    { revalidateOnFocus: false, refreshInterval: 120000 }
   );
 }
 
@@ -136,7 +136,7 @@ export function useMonthlyCustomerGrowth() {
   return useSWR(
     user ? "reports-customer-growth" : null,
     () => reportsService.getMonthlyCustomerGrowth(),
-    { revalidateOnFocus: false }
+    { revalidateOnFocus: false, refreshInterval: 120000 }
   );
 }
 
@@ -147,6 +147,6 @@ export function useAttendanceOverview(year: number, month: number) {
   return useSWR(
     user ? `reports-attendance-${year}-${month}` : null,
     () => reportsService.getAttendanceOverview(year, month),
-    { revalidateOnFocus: false }
+    { revalidateOnFocus: false, refreshInterval: 120000 }
   );
 }

@@ -29,7 +29,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 
 import { premiumService } from "@/lib/firebase/services/premium.service";
+import { auditLogService } from "@/lib/firebase/services/audit-log.service";
 import { invalidatePremiums } from "@/lib/hooks/use-premiums";
+import { useAuth } from "@/lib/context/auth-context";
 import { PREMIUM_STATUSES } from "@/lib/validations/premium";
 import type { Premium, PremiumStatus } from "@/lib/types";
 
@@ -75,6 +77,7 @@ export function PremiumStatusDialog({
   open,
   onOpenChange,
 }: StatusUpdateDialogProps) {
+  const { user } = useAuth();
   const [status, setStatus] = useState<PremiumStatus>(premium?.status || "pending");
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
@@ -95,6 +98,12 @@ export function PremiumStatusDialog({
       await premiumService.updateStatus(premium.id, status, notes || undefined);
       toast.success(`Premium marked as ${status}`);
       invalidatePremiums();
+      if (user) {
+        auditLogService.logAction(
+          user.uid, user.name || "", "update", "premiums",
+          `Updated premium ${premium.id} status to ${status}`
+        ).catch(() => {});
+      }
       onOpenChange(false);
       setNotes("");
     } catch (err) {
