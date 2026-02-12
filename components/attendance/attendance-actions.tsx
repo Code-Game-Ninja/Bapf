@@ -27,6 +27,7 @@ import { Label } from "@/components/ui/label";
 import { Attendance, AttendanceStatus } from "@/lib/types";
 import { attendanceService } from "@/lib/firebase/services/attendance.service";
 import { invalidateAttendance } from "@/lib/hooks/use-attendance";
+import { friendlyError } from "@/lib/utils/friendly-error";
 import {
   ATTENDANCE_STATUSES,
   attendanceOverrideSchema,
@@ -91,7 +92,7 @@ export function CheckInOutButton({
       onSuccess?.();
     } catch (err) {
       toast.error(
-        err instanceof Error ? err.message : "Action failed"
+        friendlyError(err, "Action failed")
       );
     } finally {
       setLoading(false);
@@ -174,7 +175,7 @@ export function OverrideDialog({
       reset();
     } catch (err) {
       toast.error(
-        err instanceof Error ? err.message : "Override failed"
+        friendlyError(err, "Override failed")
       );
     } finally {
       setLoading(false);

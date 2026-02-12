@@ -41,6 +41,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { settingsService } from "@/lib/firebase/services/settings.service";
+import { friendlyError } from "@/lib/utils/friendly-error";
 import {
   useSettings,
   invalidateSettings,
@@ -131,7 +132,7 @@ export default function SettingsPage() {
       setAddOpen(false);
       reset();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to save");
+      toast.error(friendlyError(err, "Failed to save"));
     } finally {
       setSaving(false);
     }
@@ -146,7 +147,7 @@ export default function SettingsPage() {
       invalidateSettings();
       setEditingId(null);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to update");
+      toast.error(friendlyError(err, "Failed to update"));
     }
   };
 
@@ -157,7 +158,7 @@ export default function SettingsPage() {
       toast.success("Setting deleted");
       invalidateSettings();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to delete");
+      toast.error(friendlyError(err, "Failed to delete"));
     }
   };
 

@@ -43,6 +43,7 @@ import { useAuth } from "@/lib/context/auth-context";
 import { RENEWAL_STATUSES } from "@/lib/validations/renewal";
 import { sendWhatsAppReminder } from "@/lib/utils/whatsapp";
 import { fadeIn } from "@/lib/utils/animations";
+import { friendlyError } from "@/lib/utils/friendly-error";
 import type { RenewalStatus } from "@/lib/types";
 
 function getStatusColor(status: RenewalStatus): string {
@@ -94,7 +95,7 @@ export default function RenewalDetailPage({
       setNewStatus("");
       setNotes("");
     } catch (err: any) {
-      toast.error(err.message || "Failed to update");
+      toast.error(friendlyError(err, "Failed to update"));
     } finally {
       setIsUpdating(false);
     }

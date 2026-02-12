@@ -11,6 +11,7 @@ import { customerService } from "@/lib/firebase/services/customer.service";
 import { auditLogService } from "@/lib/firebase/services/audit-log.service";
 import { useAuth } from "@/lib/context/auth-context";
 import { invalidateCustomers } from "@/lib/hooks/use-customers";
+import { friendlyError } from "@/lib/utils/friendly-error";
 import {
   customerSchema,
   CustomerFormData,
@@ -168,8 +169,7 @@ export function CustomerForm({
         onSuccess?.(result);
       }
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : "Failed to save customer";
-      toast.error(message);
+      toast.error(friendlyError(error, "Failed to save customer"));
     } finally {
       setSaving(false);
     }

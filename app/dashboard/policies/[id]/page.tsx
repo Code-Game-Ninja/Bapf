@@ -36,6 +36,7 @@ import { PolicyForm } from "@/components/policies/policy-form";
 import { usePolicy } from "@/lib/hooks/use-policies";
 import { useCustomer } from "@/lib/hooks/use-customers";
 import { policyService } from "@/lib/firebase/services/policy.service";
+import { friendlyError } from "@/lib/utils/friendly-error";
 import { useAuth } from "@/lib/context/auth-context";
 import { pageTransition, staggerContainer, staggerItem } from "@/lib/utils/animations";
 import type { Policy } from "@/lib/types";
@@ -113,7 +114,7 @@ export default function PolicyDetailPage() {
       mutate();
       setRemark("");
     } catch (err: any) {
-      toast.error(err.message || "Failed to save remark");
+      toast.error(friendlyError(err, "Failed to save remark"));
     } finally {
       setIsSavingRemark(false);
     }
@@ -132,7 +133,7 @@ export default function PolicyDetailPage() {
       }
       mutate();
     } catch (err: any) {
-      toast.error(err.message || "Failed to toggle lock");
+      toast.error(friendlyError(err, "Failed to toggle lock"));
     } finally {
       setIsLocking(false);
     }

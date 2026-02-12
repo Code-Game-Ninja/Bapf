@@ -21,6 +21,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Holiday } from "@/lib/types";
 import { holidayService } from "@/lib/firebase/services/attendance.service";
 import { useHolidays } from "@/lib/hooks/use-attendance";
+import { friendlyError } from "@/lib/utils/friendly-error";
 import {
   holidaySchema,
   type HolidayFormData,
@@ -66,7 +67,7 @@ export function HolidayManager({ year }: HolidayManagerProps) {
       reset();
     } catch (err) {
       toast.error(
-        err instanceof Error ? err.message : "Failed to add holiday"
+        friendlyError(err, "Failed to add holiday")
       );
     } finally {
       setCreating(false);
@@ -81,7 +82,7 @@ export function HolidayManager({ year }: HolidayManagerProps) {
       mutate(`holidays-${year}`);
     } catch (err) {
       toast.error(
-        err instanceof Error ? err.message : "Failed to delete"
+        friendlyError(err, "Failed to delete")
       );
     } finally {
       setDeletingId(null);

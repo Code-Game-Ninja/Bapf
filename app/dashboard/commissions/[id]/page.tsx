@@ -54,7 +54,7 @@ export default function CommissionDetailPage({
 
   useEffect(() => {
     if (commission?.policy_id) {
-      policyService.getById(commission.policy_id).then(setPolicy);
+      policyService.getById(commission.policy_id).then(setPolicy).catch(() => {});
       setStatus(commission.status);
     }
   }, [commission]);

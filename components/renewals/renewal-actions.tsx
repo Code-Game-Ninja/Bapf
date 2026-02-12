@@ -37,6 +37,7 @@ import {
 import { renewalService } from "@/lib/firebase/services/renewal.service";
 import { useAuth } from "@/lib/context/auth-context";
 import { invalidateRenewals } from "@/lib/hooks/use-renewals";
+import { friendlyError } from "@/lib/utils/friendly-error";
 import {
   renewalUpdateSchema,
   RENEWAL_STATUSES,
@@ -92,7 +93,7 @@ export function StatusUpdateDialog({
       onOpenChange(false);
     } catch (err: any) {
       console.error("Renewal update error:", err);
-      toast.error(err.message || "Failed to update renewal");
+      toast.error(friendlyError(err, "Failed to update renewal"));
     } finally {
       setIsSubmitting(false);
     }
@@ -243,7 +244,7 @@ export function RenewalQuickActions({
       invalidateRenewals();
       onStatusChange?.();
     } catch (err: any) {
-      toast.error(err.message || "Update failed");
+      toast.error(friendlyError(err, "Update failed"));
     } finally {
       setLoading(null);
     }

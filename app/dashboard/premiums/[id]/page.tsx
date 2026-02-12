@@ -54,7 +54,7 @@ export default function PremiumDetailPage({
   // Load linked policy
   useEffect(() => {
     if (premium?.policy_id) {
-      policyService.getById(premium.policy_id).then(setPolicy);
+      policyService.getById(premium.policy_id).then(setPolicy).catch(() => {});
       setStatus(premium.status);
       setNotes(premium.notes || "");
     }

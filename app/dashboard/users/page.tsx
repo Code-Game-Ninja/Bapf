@@ -44,6 +44,7 @@ import {
   invalidateUsers,
 } from "@/lib/hooks/use-settings";
 import { userService } from "@/lib/firebase/services/user.service";
+import { friendlyError } from "@/lib/utils/friendly-error";
 import {
   createUserSchema,
   type CreateUserFormData,
@@ -133,7 +134,7 @@ export default function UserManagementPage() {
       setCreateOpen(false);
       reset();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to create user");
+      toast.error(friendlyError(err, "Failed to create user"));
     } finally {
       setCreating(false);
     }
@@ -146,7 +147,7 @@ export default function UserManagementPage() {
       toast.success(`User ${newStatus === "active" ? "activated" : "deactivated"}`);
       invalidateUsers();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to update status");
+      toast.error(friendlyError(err, "Failed to update status"));
     }
   };
 

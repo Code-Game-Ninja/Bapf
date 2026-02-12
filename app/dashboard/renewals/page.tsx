@@ -62,6 +62,7 @@ import { customerService } from "@/lib/firebase/services/customer.service";
 import { useAuth } from "@/lib/context/auth-context";
 import { RENEWAL_STATUSES } from "@/lib/validations/renewal";
 import { sendWhatsAppReminder } from "@/lib/utils/whatsapp";
+import { friendlyError } from "@/lib/utils/friendly-error";
 import { staggerContainer, staggerItem } from "@/lib/utils/animations";
 import type { Renewal, RenewalStatus } from "@/lib/types";
 
@@ -162,7 +163,7 @@ export default function RenewalsPage() {
       toast.success(`Created ${created} renewal(s), skipped ${skipped} existing`);
       invalidateRenewals();
     } catch (err: any) {
-      toast.error(err.message || "Failed to generate renewals");
+      toast.error(friendlyError(err, "Failed to generate renewals"));
     } finally {
       setIsGenerating(false);
     }

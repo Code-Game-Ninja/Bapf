@@ -65,6 +65,7 @@ import { extractPolicyDataFromFile, isSupportedFileType, type ExtractedPolicyDat
 import { uploadPolicyDocument } from "@/lib/utils/storage";
 import { useAuth } from "@/lib/context/auth-context";
 import { invalidatePolicies } from "@/lib/hooks/use-policies";
+import { friendlyError } from "@/lib/utils/friendly-error";
 import type { Policy, Customer, UserRole } from "@/lib/types";
 
 // ---- Props ----
@@ -361,7 +362,7 @@ export function PolicyForm({
       onOpenChange(false);
     } catch (err: any) {
       console.error("Policy save error:", err);
-      toast.error(err.message || "Failed to save policy");
+      toast.error(friendlyError(err, "Failed to save policy"));
     } finally {
       setIsSubmitting(false);
       setIsUploading(false);

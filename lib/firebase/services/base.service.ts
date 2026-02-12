@@ -190,8 +190,16 @@ export abstract class BaseFirestoreService<T extends { id: string }> {
     }
 
     const q = query(this.collectionRef, ...constraints);
-    const snapshot = await getCountFromServer(q);
-    return snapshot.data().count;
+
+    try {
+      // Prefer server count (fast, no document downloads)
+      const snapshot = await getCountFromServer(q);
+      return snapshot.data().count;
+    } catch {
+      // Fallback: count locally from cache when offline
+      const snapshot = await getDocs(q);
+      return snapshot.size;
+    }
   }
 
   // ---- ATOMIC COUNTER ----

@@ -27,6 +27,7 @@ import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { documentService } from "@/lib/firebase/services/document.service";
 import { invalidateDocuments } from "@/lib/hooks/use-documents";
+import { friendlyError } from "@/lib/utils/friendly-error";
 import {
   DOCUMENT_TYPES,
   documentUploadSchema,
@@ -151,7 +152,7 @@ export function UploadDialog({
       onSuccess?.();
     } catch (err) {
       toast.error(
-        err instanceof Error ? err.message : "Upload failed"
+        friendlyError(err, "Upload failed")
       );
     } finally {
       setUploading(false);
@@ -342,7 +343,7 @@ export function DeleteDocButton({ docId, onDeleted }: DeleteDocButtonProps) {
       onDeleted?.();
     } catch (err) {
       toast.error(
-        err instanceof Error ? err.message : "Delete failed"
+        friendlyError(err, "Delete failed")
       );
     } finally {
       setLoading(false);

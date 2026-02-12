@@ -34,6 +34,7 @@ import {
 } from "@/components/ui/command";
 import { customerService } from "@/lib/firebase/services/customer.service";
 import { policyService } from "@/lib/firebase/services/policy.service";
+import { useAuth } from "@/lib/context/auth-context";
 
 interface SearchItem {
   label: string;
@@ -69,6 +70,7 @@ interface GlobalSearchProps {
 
 export function GlobalSearch({ open, onOpenChange }: GlobalSearchProps) {
   const router = useRouter();
+  const { user } = useAuth();
   const [query, setQuery] = useState("");
   const [liveResults, setLiveResults] = useState<SearchItem[]>([]);
   const [searching, setSearching] = useState(false);
@@ -99,6 +101,9 @@ export function GlobalSearch({ open, onOpenChange }: GlobalSearchProps) {
       setLiveResults([]);
       return;
     }
+
+    // Don't search if user isn't authenticated yet
+    if (!user) return;
 
     const timeout = setTimeout(async () => {
       setSearching(true);
@@ -162,7 +167,7 @@ export function GlobalSearch({ open, onOpenChange }: GlobalSearchProps) {
     }, 300);
 
     return () => clearTimeout(timeout);
-  }, [query]);
+  }, [query, user]);
 
   const handleSelect = (href: string) => {
     onOpenChange(false);
