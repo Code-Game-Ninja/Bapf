@@ -240,7 +240,11 @@ async function seedUsers() {
       let firebaseUser;
       try {
         firebaseUser = await auth.getUserByEmail(u.email);
-        console.log(`  ↳ Auth user exists: ${u.email} (${firebaseUser.uid})`);
+        await auth.updateUser(firebaseUser.uid, {
+          password: u.password,
+          displayName: u.name,
+        });
+        console.log(`  ↳ Auth user exists & updated: ${u.email} (${firebaseUser.uid})`);
       } catch {
         firebaseUser = await auth.createUser({
           email: u.email,

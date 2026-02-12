@@ -66,7 +66,7 @@ import {
 } from "lucide-react";
 
 export default function UserManagementPage() {
-  const { user: dbUser } = useAuth();
+  const { user: dbUser, firebaseUser } = useAuth();
   const { data: users, isLoading } = useUsers();
 
   const [search, setSearch] = useState("");
@@ -122,9 +122,13 @@ export default function UserManagementPage() {
   const onCreateUser = async (data: CreateUserFormData) => {
     try {
       setCreating(true);
+      const token = await firebaseUser?.getIdToken();
       const res = await fetch("/api/users/create", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify(data),
       });
       const result = await res.json();

@@ -40,13 +40,16 @@ const loginSchema = z.object({
 
 type LoginForm = z.infer<typeof loginSchema>;
 
-// ---- Demo Credentials ----
+// ---- Demo Credentials (dev-only — stripped from production bundle) ----
 
-const DEMO_CREDENTIALS = {
-  admin: { email: "admin@bpaf.in", password: "Admin@123" },
-  manager: { email: "manager@bpaf.in", password: "Manager@123" },
-  employee: { email: "employee@bpaf.in", password: "Employee@123" },
-};
+const DEMO_CREDENTIALS =
+  process.env.NODE_ENV !== "production"
+    ? {
+        admin: { email: "admin@bpaf.in", password: "Admin@123" },
+        manager: { email: "manager@bpaf.in", password: "Manager@123" },
+        employee: { email: "employee@bpaf.in", password: "Employee@123" },
+      }
+    : null;
 
 // ---- Component ----
 
@@ -92,7 +95,8 @@ export default function LoginPage() {
     }
   };
 
-  const fillDemo = (role: keyof typeof DEMO_CREDENTIALS) => {
+  const fillDemo = (role: "admin" | "manager" | "employee") => {
+    if (!DEMO_CREDENTIALS) return;
     const creds = DEMO_CREDENTIALS[role];
     setValue("email", creds.email);
     setValue("password", creds.password);
@@ -292,27 +296,29 @@ export default function LoginPage() {
               </Dialog>
             </div>
 
-            {/* Demo Mode */}
-            <div className="mt-6 pt-4 border-t border-[#5D5D5D]/20">
-              <p className="text-xs text-[#5D5D5D] text-center mb-3 uppercase tracking-wider font-cabin">
-                Demo Mode
-              </p>
-              <div className="grid grid-cols-3 gap-2">
-                {(["admin", "manager", "employee"] as const).map((role) => (
-                  <Button
-                    key={role}
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => fillDemo(role)}
-                    disabled={isLoading}
-                    className="border-[#5D5D5D]/30 text-[#F5F4F4]/70 hover:bg-[#EEAE9D]/10 hover:border-[#EEAE9D]/40 hover:text-[#EEAE9D] uppercase text-xs font-cabin"
-                  >
-                    {role}
-                  </Button>
-                ))}
+            {/* Demo Mode — only visible in development */}
+            {DEMO_CREDENTIALS && (
+              <div className="mt-6 pt-4 border-t border-[#5D5D5D]/20">
+                <p className="text-xs text-[#5D5D5D] text-center mb-3 uppercase tracking-wider font-cabin">
+                  Demo Mode
+                </p>
+                <div className="grid grid-cols-3 gap-2">
+                  {(["admin", "manager", "employee"] as const).map((role) => (
+                    <Button
+                      key={role}
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => fillDemo(role)}
+                      disabled={isLoading}
+                      className="border-[#5D5D5D]/30 text-[#F5F4F4]/70 hover:bg-[#EEAE9D]/10 hover:border-[#EEAE9D]/40 hover:text-[#EEAE9D] uppercase text-xs font-cabin"
+                    >
+                      {role}
+                    </Button>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
           </CardContent>
         </Card>
 

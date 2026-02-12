@@ -9,6 +9,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { rateLimit } from "@/lib/security/rate-limiter";
+import { getAdminAuth } from "@/lib/firebase/admin";
 
 const VISION_API_KEY = process.env.GOOGLE_VISION_API_KEY || "";
 
@@ -18,10 +19,20 @@ export async function POST(req: NextRequest) {
     const limited = rateLimit(req, { maxRequests: 10, windowMs: 60_000 });
     if (limited) return limited;
 
-    // Verify auth via Firebase token cookie or header
+    // Verify auth via Firebase ID token
     const authHeader = req.headers.get("authorization");
     if (!authHeader?.startsWith("Bearer ")) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const idToken = authHeader.split("Bearer ")[1];
+    try {
+      await getAdminAuth().verifyIdToken(idToken);
+    } catch {
+      return NextResponse.json(
+        { error: "Unauthorized — invalid or expired token" },
+        { status: 401 }
+      );
     }
 
     if (!VISION_API_KEY) {
