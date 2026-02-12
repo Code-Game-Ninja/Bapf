@@ -138,10 +138,7 @@ service cloud.firestore {
 
       allow update: if isReasonableSize()
                     && (isAdmin()
-                        || (isManager() && isSameBranch(resource.data.branch_id))
-                        || (isEmployee()
-                            && resource.data.assigned_to == request.auth.uid
-                            && resource.data.lockedForEmployee != true));
+                        || (isManager() && isSameBranch(resource.data.branch_id)));
 
       allow delete: if isAdmin();
     }
@@ -158,23 +155,24 @@ service cloud.firestore {
     }
 
     // ---- PREMIUMS ----
-    // Admin/Manager: full access
+    // Admin: full CRUD
+    // Manager: read only (view + export)
     // Employee: no access
     match /premiums/{premiumId} {
       allow read: if isAdminOrManager();
-      allow create: if isAdminOrManager() && isReasonableSize();
-      allow update: if isAdminOrManager() && isReasonableSize();
+      allow create: if isAdmin() && isReasonableSize();
+      allow update: if isAdmin() && isReasonableSize();
       allow delete: if isAdmin();
     }
 
     // ---- COMMISSIONS ----
-    // Admin/Manager: read + create + update
-    // Only admin can delete
+    // Admin: full CRUD
+    // Manager: read only (view + export)
     // Employee: no access
     match /commissions/{commissionId} {
       allow read: if isAdminOrManager();
-      allow create: if isAdminOrManager() && isReasonableSize();
-      allow update: if isAdminOrManager() && isReasonableSize();
+      allow create: if isAdmin() && isReasonableSize();
+      allow update: if isAdmin() && isReasonableSize();
       allow delete: if isAdmin();
     }
 
@@ -289,10 +287,11 @@ service cloud.firestore {
 
     // ---- COUNTERS ----
     // Used for auto-increment (customer UID, policy number)
-    // Only admin/manager can write counters — employees go through services
+    // All authenticated users need write access — employees create customers/policies
+    // which require atomic counter increments via runTransaction
     match /counters/{counterId} {
       allow read: if isAuthenticated();
-      allow write: if isAdminOrManager();
+      allow write: if isAuthenticated();
     }
 
     // ---- DAILY REMINDERS ----

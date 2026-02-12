@@ -23,7 +23,7 @@ Every user is assigned exactly one role in User Management → Edit User.
 | **Renewals** | View, Create, Edit, Delete, Export | View, Create, Edit, Export | View only |
 | **Premiums** | View, Create, Edit, Delete, Export | View, Export | — No access — |
 | **Commissions** | View, Create, Edit, Delete, Export | View, Export | — No access — |
-| **Attendance** | View, Create, Edit, Delete, Export | View, Create, Edit, Export | View, Create |
+| **Attendance** | View, Create, Edit, Delete, Export | View, Create, Edit, Export | View, Create, Edit (own) |
 | **Documents** | View, Create, Edit, Delete, Export | View, Create, Edit, Export | View, Create |
 | **Notifications** | View, Create, Edit, Delete | View, Edit | View, Edit |
 | **Campaigns** | View, Create, Edit, Delete, Export | View, Create, Edit, Export | — No access — |
@@ -57,6 +57,7 @@ Every user is assigned exactly one role in User Management → Edit User.
 ### Employee
 - **Limited access** — primarily data entry and viewing.
 - Can **create** customers, policies, attendance records, and documents.
+- Can **edit** their own attendance records (e.g., check-out).
 - Can **view** renewals, archives, and dashboard (read-only).
 - **Cannot** access premiums, commissions, campaigns, reports, audit logs, users, or settings.
 - Can edit their own profile and notification preferences.

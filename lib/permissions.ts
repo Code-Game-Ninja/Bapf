@@ -67,7 +67,7 @@ const PERMISSIONS: Record<UserRole, Partial<Record<AppModule, Action[]>>> = {
     customers: ["view", "create"],
     policies: ["view", "create"],
     renewals: ["view"],
-    attendance: ["view", "create"],
+    attendance: ["view", "create", "edit"],
     documents: ["view", "create"],
     notifications: ["view", "edit"],
     archives: ["view"],
