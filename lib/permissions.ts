@@ -1,0 +1,159 @@
+import { UserRole } from "@/lib/types";
+
+// ---- Module Definitions ----
+
+export type AppModule =
+  | "dashboard"
+  | "customers"
+  | "policies"
+  | "renewals"
+  | "premiums"
+  | "commissions"
+  | "attendance"
+  | "documents"
+  | "notifications"
+  | "campaigns"
+  | "reports"
+  | "audit-logs"
+  | "archives"
+  | "users"
+  | "settings"
+  | "profile";
+
+export type Action = "view" | "create" | "edit" | "delete" | "export";
+
+// ---- Permission Matrix ----
+
+/**
+ * Defines which actions each role may perform on each module.
+ */
+const PERMISSIONS: Record<UserRole, Partial<Record<AppModule, Action[]>>> = {
+  admin: {
+    dashboard: ["view"],
+    customers: ["view", "create", "edit", "delete", "export"],
+    policies: ["view", "create", "edit", "delete", "export"],
+    renewals: ["view", "create", "edit", "delete", "export"],
+    premiums: ["view", "create", "edit", "delete", "export"],
+    commissions: ["view", "create", "edit", "delete", "export"],
+    attendance: ["view", "create", "edit", "delete", "export"],
+    documents: ["view", "create", "edit", "delete", "export"],
+    notifications: ["view", "create", "edit", "delete"],
+    campaigns: ["view", "create", "edit", "delete", "export"],
+    reports: ["view", "export"],
+    "audit-logs": ["view", "export"],
+    archives: ["view", "export"],
+    users: ["view", "create", "edit", "delete"],
+    settings: ["view", "edit"],
+    profile: ["view", "edit"],
+  },
+  manager: {
+    dashboard: ["view"],
+    customers: ["view", "create", "edit", "export"],
+    policies: ["view", "create", "edit", "export"],
+    renewals: ["view", "create", "edit", "export"],
+    premiums: ["view", "export"],
+    commissions: ["view", "export"],
+    attendance: ["view", "create", "edit", "export"],
+    documents: ["view", "create", "edit", "export"],
+    notifications: ["view", "edit"],
+    campaigns: ["view", "create", "edit", "export"],
+    reports: ["view", "export"],
+    "audit-logs": ["view", "export"],
+    archives: ["view", "export"],
+    profile: ["view", "edit"],
+  },
+  employee: {
+    dashboard: ["view"],
+    customers: ["view", "create"],
+    policies: ["view", "create"],
+    renewals: ["view"],
+    attendance: ["view", "create"],
+    documents: ["view", "create"],
+    notifications: ["view", "edit"],
+    archives: ["view"],
+    profile: ["view", "edit"],
+  },
+};
+
+// ---- Helper Functions ----
+
+/**
+ * Check if a role has permission to perform an action on a module.
+ */
+export function hasPermission(
+  role: UserRole | null,
+  module: AppModule,
+  action: Action = "view"
+): boolean {
+  if (!role) return false;
+  const modulePermissions = PERMISSIONS[role]?.[module];
+  if (!modulePermissions) return false;
+  return modulePermissions.includes(action);
+}
+
+/**
+ * Get all modules accessible by a given role.
+ */
+export function getAccessibleModules(role: UserRole | null): AppModule[] {
+  if (!role) return [];
+  const rolePermissions = PERMISSIONS[role];
+  if (!rolePermissions) return [];
+  return Object.keys(rolePermissions) as AppModule[];
+}
+
+/**
+ * Get the filtered sidebar menu items for a given role.
+ * Returns menu entries with label, href, and icon name.
+ */
+export interface MenuItemConfig {
+  label: string;
+  href: string;
+  icon: string;
+  children?: { label: string; href: string }[];
+}
+
+const ALL_MENU_ITEMS: (MenuItemConfig & { roles: UserRole[] })[] = [
+  { label: "Dashboard", href: "/dashboard", icon: "LayoutDashboard", roles: ["admin", "manager", "employee"] },
+  { label: "Customers", href: "/dashboard/customers", icon: "Users", roles: ["admin", "manager", "employee"] },
+  {
+    label: "Policies",
+    href: "/dashboard/policies",
+    icon: "FileText",
+    roles: ["admin", "manager", "employee"],
+    children: [
+      { label: "All Policies", href: "/dashboard/policies" },
+      { label: "Expiry View", href: "/dashboard/policies/expiry" },
+      { label: "Weekly View", href: "/dashboard/policies/weekly" },
+    ],
+  },
+  { label: "Renewals", href: "/dashboard/renewals", icon: "CalendarClock", roles: ["admin", "manager", "employee"] },
+  { label: "Premiums", href: "/dashboard/premiums", icon: "DollarSign", roles: ["admin", "manager"] },
+  { label: "Commissions", href: "/dashboard/commissions", icon: "Wallet", roles: ["admin", "manager"] },
+  { label: "Attendance", href: "/dashboard/attendance", icon: "Clock", roles: ["admin", "manager", "employee"] },
+  { label: "Documents", href: "/dashboard/documents", icon: "FolderOpen", roles: ["admin", "manager", "employee"] },
+  { label: "Notifications", href: "/dashboard/notifications", icon: "Bell", roles: ["admin", "manager", "employee"] },
+  { label: "Campaigns", href: "/dashboard/campaigns", icon: "Megaphone", roles: ["admin", "manager"] },
+  { label: "Reports", href: "/dashboard/reports", icon: "BarChart3", roles: ["admin", "manager"] },
+  { label: "Audit Logs", href: "/dashboard/audit-logs", icon: "Shield", roles: ["admin", "manager"] },
+  { label: "Archives", href: "/dashboard/archives", icon: "Archive", roles: ["admin", "manager", "employee"] },
+  { label: "User Management", href: "/dashboard/users", icon: "UserCog", roles: ["admin"] },
+  { label: "Settings", href: "/dashboard/settings", icon: "Settings", roles: ["admin"] },
+];
+
+/**
+ * Get sidebar menu items filtered for a given role.
+ */
+export function getMenuItemsForRole(role: UserRole | null): MenuItemConfig[] {
+  if (!role) return [];
+  return ALL_MENU_ITEMS
+    .filter((item) => item.roles.includes(role))
+    .map(({ label, href, icon, children }) => ({ label, href, icon, children }));
+}
+
+/**
+ * Get all allowed actions for a role on a specific module.
+ */
+export function getAllowedActions(role: UserRole | null, module: AppModule): Action[] {
+  if (!role) return [];
+  return PERMISSIONS[role]?.[module] ?? [];
+}

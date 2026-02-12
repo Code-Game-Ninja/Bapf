@@ -1,0 +1,506 @@
+"use client";
+
+import { useState, useMemo } from "react";
+import { motion } from "framer-motion";
+import { toast } from "sonner";
+import { useRouter } from "next/navigation";
+import {
+  Plus,
+  Search,
+  FileSpreadsheet,
+  Filter,
+  Shield,
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  Calendar,
+  IndianRupee,
+  Building2,
+  AlertCircle,
+} from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Skeleton } from "@/components/ui/skeleton";
+
+import { PolicyForm } from "@/components/policies/policy-form";
+import { BulkImport } from "@/components/policies/bulk-import";
+import { usePolicies, usePolicyCount } from "@/lib/hooks/use-policies";
+import { useAuth } from "@/lib/context/auth-context";
+import { POLICY_TYPES } from "@/lib/validations/policy";
+import { staggerContainer, staggerItem } from "@/lib/utils/animations";
+import type { Policy, PolicyType } from "@/lib/types";
+
+const PAGE_SIZE = 20;
+
+const STATUS_COLORS: Record<string, string> = {
+  active: "bg-green-500/20 text-green-400",
+  expired: "bg-red-500/20 text-red-400",
+  cancelled: "bg-yellow-500/20 text-yellow-400",
+  archived: "bg-[#5D5D5D]/20 text-[#5D5D5D]",
+};
+
+export default function PoliciesPage() {
+  const { user } = useAuth();
+  const router = useRouter();
+  const isEmployee = user?.role === "employee";
+  const isAdmin = user?.role === "admin" || user?.role === "manager";
+
+  // State
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [showBulkImport, setShowBulkImport] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [typeFilter, setTypeFilter] = useState<string>("all");
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [currentPage, setCurrentPage] = useState(1);
+
+  // Fetch
+  const { data: allPolicies, isLoading, error, mutate } = usePolicies();
+  const { data: totalCount } = usePolicyCount();
+
+  // Filter + search
+  const filteredPolicies = useMemo(() => {
+    if (!allPolicies) return [];
+
+    let result = [...allPolicies];
+
+    // Employee sees only assigned policies
+    if (isEmployee && user) {
+      result = result.filter((p) => p.assigned_to === user.uid);
+    }
+
+    // Type filter
+    if (typeFilter !== "all") {
+      result = result.filter((p) => p.policy_type === typeFilter);
+    }
+
+    // Status filter
+    if (statusFilter !== "all") {
+      result = result.filter((p) => p.status === statusFilter);
+    }
+
+    // Search
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      result = result.filter(
+        (p) =>
+          p.policy_number?.toLowerCase().includes(q) ||
+          p.customer_name?.toLowerCase().includes(q) ||
+          p.insurer_name?.toLowerCase().includes(q) ||
+          p.assigned_to_name?.toLowerCase().includes(q)
+      );
+    }
+
+    return result;
+  }, [allPolicies, searchQuery, typeFilter, statusFilter, isEmployee, user]);
+
+  // Pagination
+  const totalPages = Math.ceil(filteredPolicies.length / PAGE_SIZE);
+  const paginatedPolicies = filteredPolicies.slice(
+    (currentPage - 1) * PAGE_SIZE,
+    currentPage * PAGE_SIZE
+  );
+
+  function formatDate(timestamp: any): string {
+    if (!timestamp) return "—";
+    try {
+      const date = timestamp.seconds
+        ? new Date(timestamp.seconds * 1000)
+        : new Date(timestamp);
+      return date.toLocaleDateString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+      });
+    } catch {
+      return "—";
+    }
+  }
+
+  function formatCurrency(amount: number): string {
+    return `₹${amount.toLocaleString("en-IN")}`;
+  }
+
+  // Check if policy is expiring soon (within 30 days)
+  function isExpiringSoon(policy: Policy): boolean {
+    if (!policy.end_date) return false;
+    try {
+      const endMs = policy.end_date.seconds
+        ? policy.end_date.seconds * 1000
+        : new Date(policy.end_date as any).getTime();
+      const daysLeft = (endMs - Date.now()) / (1000 * 60 * 60 * 24);
+      return daysLeft > 0 && daysLeft <= 30;
+    } catch {
+      return false;
+    }
+  }
+
+  return (
+    <motion.div
+      variants={staggerContainer}
+      initial="hidden"
+      animate="visible"
+      className="space-y-6"
+    >
+      {/* Header */}
+      <motion.div
+        variants={staggerItem}
+        className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
+      >
+        <div>
+          <h1 className="font-cabin text-2xl font-bold text-[#F5F4F4]">
+            Policies
+          </h1>
+          <p className="text-sm text-[#5D5D5D]">
+            {isEmployee
+              ? "Your assigned policies"
+              : `${totalCount ?? "..."} total policies`}
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          {isAdmin && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setShowBulkImport(true)}
+              className="flex items-center gap-2"
+            >
+              <FileSpreadsheet className="h-4 w-4" />
+              <span className="hidden sm:inline">CSV Import</span>
+            </Button>
+          )}
+          <Button
+            size="sm"
+            onClick={() => setShowAddForm(true)}
+            className="flex items-center gap-2 bg-[#EEAE9D] text-[#161616] hover:bg-[#EEAE9D]/90"
+          >
+            <Plus className="h-4 w-4" />
+            <span className="hidden sm:inline">Add Policy</span>
+          </Button>
+        </div>
+      </motion.div>
+
+      {/* Filters */}
+      <motion.div
+        variants={staggerItem}
+        className="flex flex-col gap-3 sm:flex-row sm:items-center"
+      >
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5D5D5D]" />
+          <Input
+            placeholder="Search policies..."
+            value={searchQuery}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setCurrentPage(1);
+            }}
+            className="pl-9"
+          />
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Select
+            value={typeFilter}
+            onValueChange={(v) => {
+              setTypeFilter(v);
+              setCurrentPage(1);
+            }}
+          >
+            <SelectTrigger className="w-[140px]">
+              <Filter className="mr-1 h-3.5 w-3.5" />
+              <SelectValue placeholder="Type" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Types</SelectItem>
+              {POLICY_TYPES.map((t) => (
+                <SelectItem key={t.value} value={t.value}>
+                  {t.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Select
+            value={statusFilter}
+            onValueChange={(v) => {
+              setStatusFilter(v);
+              setCurrentPage(1);
+            }}
+          >
+            <SelectTrigger className="w-[130px]">
+              <SelectValue placeholder="Status" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Status</SelectItem>
+              <SelectItem value="active">Active</SelectItem>
+              <SelectItem value="expired">Expired</SelectItem>
+              <SelectItem value="cancelled">Cancelled</SelectItem>
+              <SelectItem value="archived">Archived</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </motion.div>
+
+      {/* Loading */}
+      {isLoading && (
+        <div className="space-y-3">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <Skeleton key={i} className="h-16 w-full rounded-lg" />
+          ))}
+        </div>
+      )}
+
+      {/* Error */}
+      {error && (
+        <Card className="border-red-500/30 bg-red-500/5">
+          <CardContent className="flex items-center gap-3 p-4">
+            <AlertCircle className="h-5 w-5 text-red-400" />
+            <p className="text-sm text-red-400">
+              Failed to load policies. Please try again.
+            </p>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Desktop Table */}
+      {!isLoading && !error && (
+        <>
+          <motion.div variants={staggerItem} className="hidden md:block">
+            <div className="rounded-lg border border-[#5D5D5D]/20">
+              <Table>
+                <TableHeader>
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead>Policy #</TableHead>
+                    <TableHead>Type</TableHead>
+                    <TableHead>Customer</TableHead>
+                    <TableHead>Insurer</TableHead>
+                    <TableHead className="text-right">Premium</TableHead>
+                    <TableHead>Expiry</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead className="w-16" />
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {paginatedPolicies.length === 0 ? (
+                    <TableRow>
+                      <TableCell
+                        colSpan={8}
+                        className="h-32 text-center text-[#5D5D5D]"
+                      >
+                        {searchQuery || typeFilter !== "all" || statusFilter !== "all"
+                          ? "No policies match your filters"
+                          : "No policies yet. Create your first policy!"}
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    paginatedPolicies.map((policy) => (
+                      <TableRow
+                        key={policy.id}
+                        className="cursor-pointer transition-colors hover:bg-[#5D5D5D]/5"
+                        onClick={() =>
+                          router.push(`/dashboard/policies/${policy.id}`)
+                        }
+                      >
+                        <TableCell className="font-mono text-sm font-medium">
+                          {policy.policy_number}
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="outline" className="text-xs capitalize">
+                            {policy.policy_type}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-sm">
+                          {policy.customer_name}
+                        </TableCell>
+                        <TableCell className="text-sm text-[#5D5D5D]">
+                          {policy.insurer_name || "—"}
+                        </TableCell>
+                        <TableCell className="text-right font-mono text-sm">
+                          {formatCurrency(policy.premium_amount)}
+                        </TableCell>
+                        <TableCell>
+                          <span
+                            className={`text-sm ${
+                              isExpiringSoon(policy)
+                                ? "font-medium text-yellow-400"
+                                : "text-[#5D5D5D]"
+                            }`}
+                          >
+                            {formatDate(policy.end_date)}
+                            {isExpiringSoon(policy) && (
+                              <AlertCircle className="ml-1 inline h-3.5 w-3.5" />
+                            )}
+                          </span>
+                        </TableCell>
+                        <TableCell>
+                          <Badge
+                            className={`text-xs capitalize ${
+                              STATUS_COLORS[policy.status] || ""
+                            }`}
+                          >
+                            {policy.status}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              router.push(`/dashboard/policies/${policy.id}`);
+                            }}
+                          >
+                            <Eye className="h-4 w-4" />
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          </motion.div>
+
+          {/* Mobile Cards */}
+          <motion.div
+            variants={staggerItem}
+            className="space-y-3 md:hidden"
+          >
+            {paginatedPolicies.length === 0 ? (
+              <Card>
+                <CardContent className="p-6 text-center text-sm text-[#5D5D5D]">
+                  {searchQuery || typeFilter !== "all"
+                    ? "No policies match your filters"
+                    : "No policies yet"}
+                </CardContent>
+              </Card>
+            ) : (
+              paginatedPolicies.map((policy) => (
+                <motion.div
+                  key={policy.id}
+                  variants={staggerItem}
+                  onClick={() =>
+                    router.push(`/dashboard/policies/${policy.id}`)
+                  }
+                >
+                  <Card className="cursor-pointer transition-colors hover:border-[#EEAE9D]/30">
+                    <CardContent className="p-4">
+                      <div className="flex items-start justify-between">
+                        <div className="space-y-1">
+                          <p className="font-mono text-sm font-bold">
+                            {policy.policy_number}
+                          </p>
+                          <p className="text-sm text-[#F5F4F4]">
+                            {policy.customer_name}
+                          </p>
+                        </div>
+                        <Badge
+                          className={`text-xs capitalize ${
+                            STATUS_COLORS[policy.status] || ""
+                          }`}
+                        >
+                          {policy.status}
+                        </Badge>
+                      </div>
+
+                      <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-[#5D5D5D]">
+                        <span className="flex items-center gap-1">
+                          <Shield className="h-3 w-3" />
+                          {policy.policy_type}
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <IndianRupee className="h-3 w-3" />
+                          {formatCurrency(policy.premium_amount)}
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <Calendar className="h-3 w-3" />
+                          {formatDate(policy.end_date)}
+                        </span>
+                        {policy.insurer_name && (
+                          <span className="flex items-center gap-1">
+                            <Building2 className="h-3 w-3" />
+                            {policy.insurer_name}
+                          </span>
+                        )}
+                      </div>
+                    </CardContent>
+                  </Card>
+                </motion.div>
+              ))
+            )}
+          </motion.div>
+
+          {/* Pagination */}
+          {totalPages > 1 && (
+            <motion.div
+              variants={staggerItem}
+              className="flex items-center justify-between"
+            >
+              <p className="text-xs text-[#5D5D5D]">
+                Showing {(currentPage - 1) * PAGE_SIZE + 1}–
+                {Math.min(currentPage * PAGE_SIZE, filteredPolicies.length)} of{" "}
+                {filteredPolicies.length}
+              </p>
+              <div className="flex items-center gap-1">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="h-8 w-8"
+                  disabled={currentPage === 1}
+                  onClick={() => setCurrentPage((p) => p - 1)}
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </Button>
+                <span className="px-3 text-sm">
+                  {currentPage} / {totalPages}
+                </span>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="h-8 w-8"
+                  disabled={currentPage === totalPages}
+                  onClick={() => setCurrentPage((p) => p + 1)}
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+              </div>
+            </motion.div>
+          )}
+        </>
+      )}
+
+      {/* Dialogs */}
+      <PolicyForm
+        open={showAddForm}
+        onOpenChange={setShowAddForm}
+        onSuccess={() => mutate()}
+      />
+      {isAdmin && (
+        <BulkImport
+          open={showBulkImport}
+          onOpenChange={setShowBulkImport}
+          onSuccess={() => mutate()}
+        />
+      )}
+    </motion.div>
+  );
+}

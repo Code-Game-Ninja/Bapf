@@ -1,0 +1,525 @@
+"use client";
+
+import { useState, useMemo } from "react";
+import { useAuth } from "@/lib/context/auth-context";
+import { useRouter } from "next/navigation";
+import { format } from "date-fns";
+import { toast } from "sonner";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Timestamp } from "firebase/firestore";
+import {
+  AttendanceStatusBadge,
+  CheckInOutButton,
+  OverrideDialog,
+} from "@/components/attendance/attendance-actions";
+import { AttendanceCalendar } from "@/components/attendance/attendance-calendar";
+import { HolidayManager } from "@/components/attendance/holiday-manager";
+import {
+  useTodayAttendance,
+  useTodayAllAttendance,
+  useTodayStats,
+  useUserMonthAttendance,
+  useUserMonthlyStats,
+  useHolidays,
+  useAttendanceByDate,
+} from "@/lib/hooks/use-attendance";
+import {
+  Clock,
+  Users,
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  Loader2,
+  UserCheck,
+  UserX,
+  AlertTriangle,
+  Palmtree,
+  Eye,
+} from "lucide-react";
+
+export default function AttendancePage() {
+  const { user: dbUser } = useAuth();
+  const router = useRouter();
+  const isAdmin = dbUser?.role === "admin" || dbUser?.role === "manager";
+
+  // Date state
+  const now = new Date();
+  const [calYear, setCalYear] = useState(now.getFullYear());
+  const [calMonth, setCalMonth] = useState(now.getMonth() + 1);
+  const [selectedDate, setSelectedDate] = useState(
+    `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`
+  );
+
+  // Data hooks
+  const { data: todayRecord, isLoading: todayLoading } = useTodayAttendance(
+    dbUser?.id || null
+  );
+  const { data: todayAll } = useTodayAllAttendance();
+  const { data: todayStats } = useTodayStats();
+  const { data: myMonthRecords } = useUserMonthAttendance(
+    dbUser?.id || null,
+    calYear,
+    calMonth
+  );
+  const { data: myStats } = useUserMonthlyStats(
+    dbUser?.id || null,
+    calYear,
+    calMonth
+  );
+  const { data: holidays } = useHolidays(calYear);
+  const { data: dateRecords } = useAttendanceByDate(
+    isAdmin ? selectedDate : null
+  );
+
+  // Navigation
+  const goMonth = (dir: number) => {
+    let m = calMonth + dir;
+    let y = calYear;
+    if (m < 1) {
+      m = 12;
+      y--;
+    }
+    if (m > 12) {
+      m = 1;
+      y++;
+    }
+    setCalMonth(m);
+    setCalYear(y);
+  };
+
+  const formatTime = (ts?: Timestamp) => {
+    if (!ts) return "—";
+    const d = ts.toDate();
+    return d.toLocaleTimeString("en-IN", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    });
+  };
+
+  if (!dbUser) return null;
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-[#F5F4F4] font-[family-name:var(--font-cabin)]">
+            Attendance
+          </h1>
+          <p className="text-[#5D5D5D] text-sm mt-1">
+            {format(new Date(), "EEEE, dd MMMM yyyy")}
+          </p>
+        </div>
+
+        {/* Check-in/out */}
+        <div className="flex items-center gap-3">
+          {todayLoading ? (
+            <Loader2 className="h-5 w-5 animate-spin text-[#EEAE9D]" />
+          ) : (
+            <CheckInOutButton
+              userId={dbUser.id}
+              userName={dbUser.name || dbUser.email}
+              todayRecord={todayRecord}
+            />
+          )}
+          {todayRecord?.check_in && (
+            <span className="text-xs text-[#5D5D5D]">
+              In: {formatTime(todayRecord.check_in)}
+              {todayRecord.check_out &&
+                ` | Out: ${formatTime(todayRecord.check_out)}`}
+              {todayRecord.worked_hours != null &&
+                ` | ${todayRecord.worked_hours}h`}
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* Stats Cards */}
+      {isAdmin && todayStats && (
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+          <Card className="bg-[#1a1a1a] border-[#333]">
+            <CardContent className="pt-4 pb-3 px-4">
+              <div className="flex items-center gap-2">
+                <UserCheck className="h-4 w-4 text-green-400" />
+                <span className="text-xs text-[#5D5D5D]">Present</span>
+              </div>
+              <p className="text-2xl font-bold text-[#F5F4F4] mt-1">
+                {todayStats.present}
+              </p>
+            </CardContent>
+          </Card>
+          <Card className="bg-[#1a1a1a] border-[#333]">
+            <CardContent className="pt-4 pb-3 px-4">
+              <div className="flex items-center gap-2">
+                <UserX className="h-4 w-4 text-red-400" />
+                <span className="text-xs text-[#5D5D5D]">Absent</span>
+              </div>
+              <p className="text-2xl font-bold text-[#F5F4F4] mt-1">
+                {todayStats.absent}
+              </p>
+            </CardContent>
+          </Card>
+          <Card className="bg-[#1a1a1a] border-[#333]">
+            <CardContent className="pt-4 pb-3 px-4">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="h-4 w-4 text-orange-400" />
+                <span className="text-xs text-[#5D5D5D]">Late</span>
+              </div>
+              <p className="text-2xl font-bold text-[#F5F4F4] mt-1">
+                {todayStats.late}
+              </p>
+            </CardContent>
+          </Card>
+          <Card className="bg-[#1a1a1a] border-[#333]">
+            <CardContent className="pt-4 pb-3 px-4">
+              <div className="flex items-center gap-2">
+                <Clock className="h-4 w-4 text-yellow-400" />
+                <span className="text-xs text-[#5D5D5D]">Half Day</span>
+              </div>
+              <p className="text-2xl font-bold text-[#F5F4F4] mt-1">
+                {todayStats.halfDay}
+              </p>
+            </CardContent>
+          </Card>
+          <Card className="bg-[#1a1a1a] border-[#333]">
+            <CardContent className="pt-4 pb-3 px-4">
+              <div className="flex items-center gap-2">
+                <Palmtree className="h-4 w-4 text-blue-400" />
+                <span className="text-xs text-[#5D5D5D]">Leave</span>
+              </div>
+              <p className="text-2xl font-bold text-[#F5F4F4] mt-1">
+                {todayStats.leave}
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {/* Tabs */}
+      <Tabs defaultValue="my-attendance" className="space-y-4">
+        <TabsList className="bg-[#1a1a1a] border border-[#333]">
+          <TabsTrigger
+            value="my-attendance"
+            className="data-[state=active]:bg-[#EEAE9D] data-[state=active]:text-[#161616]"
+          >
+            <CalendarDays className="h-4 w-4 mr-1.5" />
+            My Attendance
+          </TabsTrigger>
+          {isAdmin && (
+            <TabsTrigger
+              value="team"
+              className="data-[state=active]:bg-[#EEAE9D] data-[state=active]:text-[#161616]"
+            >
+              <Users className="h-4 w-4 mr-1.5" />
+              Team
+            </TabsTrigger>
+          )}
+          {isAdmin && (
+            <TabsTrigger
+              value="holidays"
+              className="data-[state=active]:bg-[#EEAE9D] data-[state=active]:text-[#161616]"
+            >
+              <Palmtree className="h-4 w-4 mr-1.5" />
+              Holidays
+            </TabsTrigger>
+          )}
+        </TabsList>
+
+        {/* ---- My Attendance Tab ---- */}
+        <TabsContent value="my-attendance" className="space-y-4">
+          {/* Month nav */}
+          <div className="flex items-center gap-3">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => goMonth(-1)}
+              className="text-[#5D5D5D] hover:text-[#F5F4F4]"
+            >
+              <ChevronLeft className="h-5 w-5" />
+            </Button>
+            <span className="text-[#F5F4F4] font-medium min-w-[140px] text-center">
+              {new Date(calYear, calMonth - 1).toLocaleDateString("en-IN", {
+                month: "long",
+                year: "numeric",
+              })}
+            </span>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => goMonth(1)}
+              className="text-[#5D5D5D] hover:text-[#F5F4F4]"
+            >
+              <ChevronRight className="h-5 w-5" />
+            </Button>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            {/* Calendar */}
+            <div className="lg:col-span-2">
+              <AttendanceCalendar
+                year={calYear}
+                month={calMonth}
+                records={myMonthRecords || []}
+                holidays={holidays}
+              />
+            </div>
+
+            {/* Stats for month */}
+            <Card className="bg-[#1a1a1a] border-[#333]">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-[#F5F4F4] text-lg">
+                  Monthly Stats
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {myStats ? (
+                  <>
+                    <StatRow
+                      label="Present"
+                      value={myStats.present}
+                      color="#4ade80"
+                    />
+                    <StatRow
+                      label="Absent"
+                      value={myStats.absent}
+                      color="#f87171"
+                    />
+                    <StatRow
+                      label="Half Day"
+                      value={myStats.halfDay}
+                      color="#fbbf24"
+                    />
+                    <StatRow
+                      label="Late"
+                      value={myStats.late}
+                      color="#fb923c"
+                    />
+                    <StatRow
+                      label="Leave"
+                      value={myStats.leave}
+                      color="#60a5fa"
+                    />
+                    <div className="border-t border-[#333] pt-3 mt-3">
+                      <StatRow
+                        label="Total Hours"
+                        value={`${myStats.totalWorkedHours}h`}
+                        color="#EEAE9D"
+                      />
+                      <StatRow
+                        label="Avg/Day"
+                        value={`${myStats.avgWorkedHours}h`}
+                        color="#EEAE9D"
+                      />
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-[#5D5D5D] text-sm">No data yet</p>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
+
+        {/* ---- Team Tab (Admin) ---- */}
+        {isAdmin && (
+          <TabsContent value="team" className="space-y-4">
+            <div className="flex items-center gap-3">
+              <Input
+                type="date"
+                value={selectedDate}
+                onChange={(e) => setSelectedDate(e.target.value)}
+                className="w-auto bg-[#161616] border-[#333] text-[#F5F4F4]"
+              />
+            </div>
+
+            <Card className="bg-[#1a1a1a] border-[#333]">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-[#F5F4F4] text-lg">
+                  Team Attendance —{" "}
+                  {new Date(selectedDate + "T00:00:00").toLocaleDateString(
+                    "en-IN",
+                    {
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
+                    }
+                  )}
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                {!dateRecords?.length ? (
+                  <p className="text-[#5D5D5D] text-sm text-center py-6">
+                    No records for this date
+                  </p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow className="border-[#333]">
+                          <TableHead className="text-[#5D5D5D]">
+                            Name
+                          </TableHead>
+                          <TableHead className="text-[#5D5D5D]">
+                            Status
+                          </TableHead>
+                          <TableHead className="text-[#5D5D5D]">
+                            Check In
+                          </TableHead>
+                          <TableHead className="text-[#5D5D5D]">
+                            Check Out
+                          </TableHead>
+                          <TableHead className="text-[#5D5D5D]">
+                            Hours
+                          </TableHead>
+                          <TableHead className="text-[#5D5D5D]">
+                            Actions
+                          </TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {dateRecords.map((record) => (
+                          <TableRow
+                            key={record.id}
+                            className="border-[#333] cursor-pointer hover:bg-[#161616]"
+                            onClick={() =>
+                              router.push(
+                                `/dashboard/attendance/${record.id}`
+                              )
+                            }
+                          >
+                            <TableCell className="text-[#F5F4F4]">
+                              {record.user_name || "Unknown"}
+                            </TableCell>
+                            <TableCell>
+                              <AttendanceStatusBadge
+                                status={record.status}
+                              />
+                            </TableCell>
+                            <TableCell className="text-[#5D5D5D]">
+                              {formatTime(record.check_in)}
+                            </TableCell>
+                            <TableCell className="text-[#5D5D5D]">
+                              {formatTime(record.check_out)}
+                            </TableCell>
+                            <TableCell className="text-[#F5F4F4]">
+                              {record.worked_hours != null
+                                ? `${record.worked_hours}h`
+                                : "—"}
+                            </TableCell>
+                            <TableCell
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <div className="flex items-center gap-1">
+                                <OverrideDialog
+                                  attendance={record}
+                                  adminName={
+                                    dbUser?.name || dbUser?.email || ""
+                                  }
+                                />
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8 text-[#5D5D5D]"
+                                  onClick={() =>
+                                    router.push(
+                                      `/dashboard/attendance/${record.id}`
+                                    )
+                                  }
+                                >
+                                  <Eye className="h-4 w-4" />
+                                </Button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+        )}
+
+        {/* ---- Holidays Tab (Admin) ---- */}
+        {isAdmin && (
+          <TabsContent value="holidays">
+            <div className="flex items-center gap-3 mb-4">
+              <Select
+                value={String(calYear)}
+                onValueChange={(v) => setCalYear(Number(v))}
+              >
+                <SelectTrigger className="w-[120px] bg-[#161616] border-[#333] text-[#F5F4F4]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="bg-[#1a1a1a] border-[#333]">
+                  {[now.getFullYear() - 1, now.getFullYear(), now.getFullYear() + 1].map(
+                    (y) => (
+                      <SelectItem
+                        key={y}
+                        value={String(y)}
+                        className="text-[#F5F4F4]"
+                      >
+                        {y}
+                      </SelectItem>
+                    )
+                  )}
+                </SelectContent>
+              </Select>
+            </div>
+            <HolidayManager year={calYear} />
+          </TabsContent>
+        )}
+      </Tabs>
+    </div>
+  );
+}
+
+// ---- Helper Component ----
+
+function StatRow({
+  label,
+  value,
+  color,
+}: {
+  label: string;
+  value: number | string;
+  color: string;
+}) {
+  return (
+    <div className="flex items-center justify-between">
+      <div className="flex items-center gap-2">
+        <div
+          className="w-2.5 h-2.5 rounded-full"
+          style={{ backgroundColor: color }}
+        />
+        <span className="text-sm text-[#5D5D5D]">{label}</span>
+      </div>
+      <span className="text-sm font-medium text-[#F5F4F4]">{value}</span>
+    </div>
+  );
+}

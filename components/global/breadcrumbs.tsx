@@ -1,0 +1,108 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { ChevronRight, Home } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Fragment } from "react";
+
+// ---- Route Label Map ----
+
+const ROUTE_LABELS: Record<string, string> = {
+  dashboard: "Dashboard",
+  customers: "Customers",
+  policies: "Policies",
+  renewals: "Renewals",
+  premiums: "Premiums",
+  commissions: "Commissions",
+  attendance: "Attendance",
+  documents: "Documents",
+  notifications: "Notifications",
+  campaigns: "Campaigns",
+  reports: "Reports",
+  "audit-logs": "Audit Logs",
+  archives: "Archives",
+  users: "User Management",
+  settings: "Settings",
+  profile: "Profile",
+  expiry: "Expiry View",
+  weekly: "Weekly View",
+};
+
+interface BreadcrumbItem {
+  label: string;
+  href: string;
+  isLast: boolean;
+}
+
+// ---- Component ----
+
+export function Breadcrumbs() {
+  const pathname = usePathname();
+
+  // Skip rendering on the main dashboard page
+  if (pathname === "/dashboard") return null;
+
+  // Build breadcrumb items from path segments
+  const segments = pathname.split("/").filter(Boolean);
+  const items: BreadcrumbItem[] = [];
+
+  let currentPath = "";
+  for (let i = 0; i < segments.length; i++) {
+    const segment = segments[i];
+    currentPath += `/${segment}`;
+    const isLast = i === segments.length - 1;
+
+    // Skip "dashboard" as first breadcrumb — use Home icon instead
+    if (i === 0 && segment === "dashboard") continue;
+
+    // Check if this is a dynamic segment (likely an ID)
+    const isDynamic = /^[a-zA-Z0-9]{15,}$/.test(segment);
+    const label = isDynamic
+      ? "Details"
+      : ROUTE_LABELS[segment] || segment.charAt(0).toUpperCase() + segment.slice(1).replace(/-/g, " ");
+
+    items.push({ label, href: currentPath, isLast });
+  }
+
+  if (items.length === 0) return null;
+
+  return (
+    <nav aria-label="Breadcrumb" className="mb-4">
+      <ol className="flex items-center gap-1 text-xs font-quicksand text-[#5D5D5D]">
+        {/* Home / Dashboard */}
+        <li>
+          <Link
+            href="/dashboard"
+            className="flex items-center gap-1 hover:text-[#EEAE9D] transition-colors"
+          >
+            <Home className="w-3.5 h-3.5" />
+            <span className="uppercase tracking-wider hidden sm:inline">Dashboard</span>
+          </Link>
+        </li>
+
+        {items.map((item) => (
+          <Fragment key={item.href}>
+            <li className="flex items-center">
+              <ChevronRight className="w-3 h-3 text-[#5D5D5D]/50 mx-1" />
+            </li>
+            <li>
+              {item.isLast ? (
+                <span className={cn("uppercase tracking-wider text-[#F5F4F4]")}>
+                  {item.label}
+                </span>
+              ) : (
+                <Link
+                  href={item.href}
+                  className="uppercase tracking-wider hover:text-[#EEAE9D] transition-colors"
+                >
+                  {item.label}
+                </Link>
+              )}
+            </li>
+          </Fragment>
+        ))}
+      </ol>
+    </nav>
+  );
+}

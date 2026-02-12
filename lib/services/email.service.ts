@@ -1,0 +1,443 @@
+/**
+ * Email Sender Service
+ *
+ * Uses Nodemailer to send transactional emails.
+ * Configure SMTP via environment variables in .env.local:
+ *
+ *   SMTP_HOST=smtp.gmail.com
+ *   SMTP_PORT=587
+ *   SMTP_USER=your-email@gmail.com
+ *   SMTP_PASS=your-app-password
+ *   SMTP_FROM="BP & AF Insurance <noreply@bpaf.in>"
+ *
+ * For Gmail: enable 2FA and create an App Password.
+ * For production: use SendGrid, AWS SES, or similar.
+ */
+
+import nodemailer from "nodemailer";
+
+// ---- Types ----
+
+export interface EmailOptions {
+  to: string | string[];
+  subject: string;
+  html: string;
+  text?: string;
+  cc?: string | string[];
+  bcc?: string | string[];
+  replyTo?: string;
+  attachments?: Array<{
+    filename: string;
+    content: string | Buffer;
+    contentType?: string;
+  }>;
+}
+
+export type EmailTemplateData = Record<string, string | number | undefined>;
+
+// ---- Email Templates ----
+
+const TEMPLATES = {
+  /**
+   * Welcome email for new user accounts
+   */
+  welcome: (data: { name: string; email: string; role: string; loginUrl: string }) => ({
+    subject: "Welcome to BP & AF Insurance Portal",
+    html: `
+      <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e5e5e5; border-radius: 8px; overflow: hidden;">
+        <div style="background: #161616; padding: 24px 32px;">
+          <h1 style="color: #EEAE9D; margin: 0; font-size: 24px;">BP & AF Insurance</h1>
+        </div>
+        <div style="padding: 32px;">
+          <h2 style="color: #161616; margin: 0 0 16px;">Welcome, ${data.name}!</h2>
+          <p style="color: #5D5D5D; line-height: 1.6;">
+            Your account has been created on the BP & AF Insurance Portal as <strong>${data.role}</strong>.
+          </p>
+          <p style="color: #5D5D5D; line-height: 1.6;">
+            You can log in using your email: <strong>${data.email}</strong>
+          </p>
+          <div style="margin: 24px 0;">
+            <a href="${data.loginUrl}" style="background: #EEAE9D; color: #161616; padding: 12px 24px; border-radius: 6px; text-decoration: none; font-weight: 600; display: inline-block;">
+              Log In to Portal
+            </a>
+          </div>
+          <p style="color: #9ca3af; font-size: 13px;">
+            If you did not request this account, please contact your administrator.
+          </p>
+        </div>
+        <div style="background: #f9f9f9; padding: 16px 32px; border-top: 1px solid #e5e5e5;">
+          <p style="color: #9ca3af; font-size: 12px; margin: 0;">
+            &copy; ${new Date().getFullYear()} BP & AF Insurance Broker Pvt. Ltd.
+          </p>
+        </div>
+      </div>
+    `,
+  }),
+
+  /**
+   * Policy expiry reminder email
+   */
+  policyExpiryReminder: (data: {
+    customerName: string;
+    policyNumber: string;
+    policyType: string;
+    expiryDate: string;
+    daysRemaining: number;
+    agentName: string;
+    agentPhone?: string;
+  }) => ({
+    subject: `Policy Expiry Reminder — ${data.policyNumber} expires in ${data.daysRemaining} days`,
+    html: `
+      <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e5e5e5; border-radius: 8px; overflow: hidden;">
+        <div style="background: #161616; padding: 24px 32px;">
+          <h1 style="color: #EEAE9D; margin: 0; font-size: 24px;">BP & AF Insurance</h1>
+        </div>
+        <div style="padding: 32px;">
+          <h2 style="color: #161616; margin: 0 0 16px;">Policy Expiry Reminder</h2>
+          <p style="color: #5D5D5D; line-height: 1.6;">
+            Dear <strong>${data.customerName}</strong>,
+          </p>
+          <p style="color: #5D5D5D; line-height: 1.6;">
+            Your <strong>${data.policyType}</strong> policy is expiring soon. Please find the details below:
+          </p>
+          <table style="width: 100%; border-collapse: collapse; margin: 16px 0;">
+            <tr>
+              <td style="padding: 8px 12px; background: #f9f9f9; color: #5D5D5D; border: 1px solid #e5e5e5; width: 40%;">Policy Number</td>
+              <td style="padding: 8px 12px; border: 1px solid #e5e5e5; font-weight: 600;">${data.policyNumber}</td>
+            </tr>
+            <tr>
+              <td style="padding: 8px 12px; background: #f9f9f9; color: #5D5D5D; border: 1px solid #e5e5e5;">Policy Type</td>
+              <td style="padding: 8px 12px; border: 1px solid #e5e5e5;">${data.policyType}</td>
+            </tr>
+            <tr>
+              <td style="padding: 8px 12px; background: #f9f9f9; color: #5D5D5D; border: 1px solid #e5e5e5;">Expiry Date</td>
+              <td style="padding: 8px 12px; border: 1px solid #e5e5e5; color: #ef4444; font-weight: 600;">${data.expiryDate}</td>
+            </tr>
+            <tr>
+              <td style="padding: 8px 12px; background: #f9f9f9; color: #5D5D5D; border: 1px solid #e5e5e5;">Days Remaining</td>
+              <td style="padding: 8px 12px; border: 1px solid #e5e5e5; color: ${data.daysRemaining <= 7 ? "#ef4444" : "#f59e0b"}; font-weight: 600;">${data.daysRemaining} days</td>
+            </tr>
+          </table>
+          <p style="color: #5D5D5D; line-height: 1.6;">
+            To ensure uninterrupted coverage, please contact your agent for renewal:
+          </p>
+          <p style="color: #161616; font-weight: 600;">
+            ${data.agentName}${data.agentPhone ? ` — ${data.agentPhone}` : ""}
+          </p>
+        </div>
+        <div style="background: #f9f9f9; padding: 16px 32px; border-top: 1px solid #e5e5e5;">
+          <p style="color: #9ca3af; font-size: 12px; margin: 0;">
+            &copy; ${new Date().getFullYear()} BP & AF Insurance Broker Pvt. Ltd. | This is an automated reminder.
+          </p>
+        </div>
+      </div>
+    `,
+  }),
+
+  /**
+   * Renewal confirmation email
+   */
+  renewalConfirmation: (data: {
+    customerName: string;
+    policyNumber: string;
+    newPolicyNumber?: string;
+    policyType: string;
+    newExpiryDate: string;
+    premiumAmount: number;
+  }) => ({
+    subject: `Renewal Confirmed — ${data.policyNumber}`,
+    html: `
+      <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e5e5e5; border-radius: 8px; overflow: hidden;">
+        <div style="background: #161616; padding: 24px 32px;">
+          <h1 style="color: #EEAE9D; margin: 0; font-size: 24px;">BP & AF Insurance</h1>
+        </div>
+        <div style="padding: 32px;">
+          <h2 style="color: #22c55e; margin: 0 0 16px;">Renewal Confirmed &#10003;</h2>
+          <p style="color: #5D5D5D; line-height: 1.6;">
+            Dear <strong>${data.customerName}</strong>,
+          </p>
+          <p style="color: #5D5D5D; line-height: 1.6;">
+            Your ${data.policyType} policy has been successfully renewed.
+          </p>
+          <table style="width: 100%; border-collapse: collapse; margin: 16px 0;">
+            <tr>
+              <td style="padding: 8px 12px; background: #f9f9f9; color: #5D5D5D; border: 1px solid #e5e5e5; width: 40%;">Previous Policy</td>
+              <td style="padding: 8px 12px; border: 1px solid #e5e5e5;">${data.policyNumber}</td>
+            </tr>
+            ${data.newPolicyNumber ? `
+            <tr>
+              <td style="padding: 8px 12px; background: #f9f9f9; color: #5D5D5D; border: 1px solid #e5e5e5;">New Policy</td>
+              <td style="padding: 8px 12px; border: 1px solid #e5e5e5; font-weight: 600;">${data.newPolicyNumber}</td>
+            </tr>` : ""}
+            <tr>
+              <td style="padding: 8px 12px; background: #f9f9f9; color: #5D5D5D; border: 1px solid #e5e5e5;">Valid Until</td>
+              <td style="padding: 8px 12px; border: 1px solid #e5e5e5; color: #22c55e; font-weight: 600;">${data.newExpiryDate}</td>
+            </tr>
+            <tr>
+              <td style="padding: 8px 12px; background: #f9f9f9; color: #5D5D5D; border: 1px solid #e5e5e5;">Premium</td>
+              <td style="padding: 8px 12px; border: 1px solid #e5e5e5; font-weight: 600;">&#8377;${data.premiumAmount.toLocaleString("en-IN")}</td>
+            </tr>
+          </table>
+          <p style="color: #9ca3af; font-size: 13px;">
+            Thank you for choosing BP & AF Insurance.
+          </p>
+        </div>
+        <div style="background: #f9f9f9; padding: 16px 32px; border-top: 1px solid #e5e5e5;">
+          <p style="color: #9ca3af; font-size: 12px; margin: 0;">
+            &copy; ${new Date().getFullYear()} BP & AF Insurance Broker Pvt. Ltd.
+          </p>
+        </div>
+      </div>
+    `,
+  }),
+
+  /**
+   * Commission payout notification email
+   */
+  commissionPayout: (data: {
+    agentName: string;
+    amount: number;
+    policyCount: number;
+    period: string;
+  }) => ({
+    subject: `Commission Payout — ₹${data.amount.toLocaleString("en-IN")}`,
+    html: `
+      <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e5e5e5; border-radius: 8px; overflow: hidden;">
+        <div style="background: #161616; padding: 24px 32px;">
+          <h1 style="color: #EEAE9D; margin: 0; font-size: 24px;">BP & AF Insurance</h1>
+        </div>
+        <div style="padding: 32px;">
+          <h2 style="color: #161616; margin: 0 0 16px;">Commission Payout</h2>
+          <p style="color: #5D5D5D; line-height: 1.6;">
+            Dear <strong>${data.agentName}</strong>,
+          </p>
+          <p style="color: #5D5D5D; line-height: 1.6;">
+            Your commission payout for <strong>${data.period}</strong> has been processed.
+          </p>
+          <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 20px; text-align: center; margin: 20px 0;">
+            <p style="color: #5D5D5D; margin: 0 0 8px; font-size: 14px;">Total Payout</p>
+            <p style="color: #22c55e; margin: 0; font-size: 32px; font-weight: 700;">&#8377;${data.amount.toLocaleString("en-IN")}</p>
+            <p style="color: #5D5D5D; margin: 8px 0 0; font-size: 14px;">
+              across ${data.policyCount} ${data.policyCount === 1 ? "policy" : "policies"}
+            </p>
+          </div>
+        </div>
+        <div style="background: #f9f9f9; padding: 16px 32px; border-top: 1px solid #e5e5e5;">
+          <p style="color: #9ca3af; font-size: 12px; margin: 0;">
+            &copy; ${new Date().getFullYear()} BP & AF Insurance Broker Pvt. Ltd.
+          </p>
+        </div>
+      </div>
+    `,
+  }),
+
+  /**
+   * Password reset notification (post-reset confirmation)
+   */
+  passwordReset: (data: { name: string }) => ({
+    subject: "Password Reset — BP & AF Insurance Portal",
+    html: `
+      <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e5e5e5; border-radius: 8px; overflow: hidden;">
+        <div style="background: #161616; padding: 24px 32px;">
+          <h1 style="color: #EEAE9D; margin: 0; font-size: 24px;">BP & AF Insurance</h1>
+        </div>
+        <div style="padding: 32px;">
+          <h2 style="color: #161616; margin: 0 0 16px;">Password Reset</h2>
+          <p style="color: #5D5D5D; line-height: 1.6;">
+            Dear <strong>${data.name}</strong>,
+          </p>
+          <p style="color: #5D5D5D; line-height: 1.6;">
+            Your password has been successfully reset. If you did not initiate this change, please contact your administrator immediately.
+          </p>
+        </div>
+        <div style="background: #f9f9f9; padding: 16px 32px; border-top: 1px solid #e5e5e5;">
+          <p style="color: #9ca3af; font-size: 12px; margin: 0;">
+            &copy; ${new Date().getFullYear()} BP & AF Insurance Broker Pvt. Ltd.
+          </p>
+        </div>
+      </div>
+    `,
+  }),
+
+  /**
+   * Generic notification email
+   */
+  generic: (data: { recipientName: string; title: string; body: string; ctaText?: string; ctaUrl?: string }) => ({
+    subject: data.title,
+    html: `
+      <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e5e5e5; border-radius: 8px; overflow: hidden;">
+        <div style="background: #161616; padding: 24px 32px;">
+          <h1 style="color: #EEAE9D; margin: 0; font-size: 24px;">BP & AF Insurance</h1>
+        </div>
+        <div style="padding: 32px;">
+          <p style="color: #5D5D5D; line-height: 1.6;">
+            Dear <strong>${data.recipientName}</strong>,
+          </p>
+          <p style="color: #5D5D5D; line-height: 1.6;">
+            ${data.body}
+          </p>
+          ${data.ctaText && data.ctaUrl ? `
+          <div style="margin: 24px 0;">
+            <a href="${data.ctaUrl}" style="background: #EEAE9D; color: #161616; padding: 12px 24px; border-radius: 6px; text-decoration: none; font-weight: 600; display: inline-block;">
+              ${data.ctaText}
+            </a>
+          </div>` : ""}
+        </div>
+        <div style="background: #f9f9f9; padding: 16px 32px; border-top: 1px solid #e5e5e5;">
+          <p style="color: #9ca3af; font-size: 12px; margin: 0;">
+            &copy; ${new Date().getFullYear()} BP & AF Insurance Broker Pvt. Ltd.
+          </p>
+        </div>
+      </div>
+    `,
+  }),
+};
+
+// ---- Email Service ----
+
+class EmailService {
+  private transporter: nodemailer.Transporter | null = null;
+  private isConfigured = false;
+
+  constructor() {
+    this.init();
+  }
+
+  /**
+   * Initialize the SMTP transporter from environment variables.
+   */
+  private init() {
+    const host = process.env.SMTP_HOST;
+    const port = parseInt(process.env.SMTP_PORT || "587", 10);
+    const user = process.env.SMTP_USER;
+    const pass = process.env.SMTP_PASS;
+
+    if (!host || !user || !pass) {
+      console.warn(
+        "[EmailService] SMTP not configured. Set SMTP_HOST, SMTP_USER, SMTP_PASS in .env.local. Emails will be logged to console."
+      );
+      this.isConfigured = false;
+      return;
+    }
+
+    this.transporter = nodemailer.createTransport({
+      host,
+      port,
+      secure: port === 465,
+      auth: { user, pass },
+    });
+
+    this.isConfigured = true;
+    console.log(`[EmailService] Configured — ${host}:${port}`);
+  }
+
+  /**
+   * Send an email. Falls back to console logging if SMTP is not configured.
+   */
+  async send(options: EmailOptions): Promise<{ success: boolean; messageId?: string; error?: string }> {
+    const from = process.env.SMTP_FROM || process.env.SMTP_USER || "noreply@bpaf.in";
+    const to = Array.isArray(options.to) ? options.to.join(", ") : options.to;
+
+    // Fallback: log to console if SMTP not configured
+    if (!this.isConfigured || !this.transporter) {
+      console.log("[EmailService] (no SMTP) Would send:");
+      console.log(`  To: ${to}`);
+      console.log(`  Subject: ${options.subject}`);
+      console.log(`  Text: ${(options.text || options.subject).substring(0, 200)}...`);
+      return { success: true, messageId: "console-fallback" };
+    }
+
+    try {
+      const info = await this.transporter.sendMail({
+        from,
+        to,
+        cc: options.cc,
+        bcc: options.bcc,
+        replyTo: options.replyTo,
+        subject: options.subject,
+        html: options.html,
+        text: options.text || options.subject,
+        attachments: options.attachments,
+      });
+
+      console.log(`[EmailService] Sent → ${to} | ${options.subject} | ID: ${info.messageId}`);
+      return { success: true, messageId: info.messageId };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Unknown error";
+      console.error(`[EmailService] Failed → ${to} | ${options.subject} | Error: ${message}`);
+      return { success: false, error: message };
+    }
+  }
+
+  /**
+   * Verify the SMTP connection is working.
+   */
+  async verify(): Promise<boolean> {
+    if (!this.transporter) return false;
+    try {
+      await this.transporter.verify();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  // ---- Template Methods ----
+
+  async sendWelcome(to: string, data: Parameters<typeof TEMPLATES.welcome>[0]) {
+    const { subject, html } = TEMPLATES.welcome(data);
+    return this.send({ to, subject, html });
+  }
+
+  async sendPolicyExpiryReminder(to: string, data: Parameters<typeof TEMPLATES.policyExpiryReminder>[0]) {
+    const { subject, html } = TEMPLATES.policyExpiryReminder(data);
+    return this.send({ to, subject, html });
+  }
+
+  async sendRenewalConfirmation(to: string, data: Parameters<typeof TEMPLATES.renewalConfirmation>[0]) {
+    const { subject, html } = TEMPLATES.renewalConfirmation(data);
+    return this.send({ to, subject, html });
+  }
+
+  async sendCommissionPayout(to: string, data: Parameters<typeof TEMPLATES.commissionPayout>[0]) {
+    const { subject, html } = TEMPLATES.commissionPayout(data);
+    return this.send({ to, subject, html });
+  }
+
+  async sendPasswordReset(to: string, data: Parameters<typeof TEMPLATES.passwordReset>[0]) {
+    const { subject, html } = TEMPLATES.passwordReset(data);
+    return this.send({ to, subject, html });
+  }
+
+  async sendGeneric(to: string | string[], data: Parameters<typeof TEMPLATES.generic>[0]) {
+    const { subject, html } = TEMPLATES.generic(data);
+    return this.send({ to, subject, html });
+  }
+
+  /**
+   * Send email to multiple recipients (bulk).
+   * Sends individually to avoid exposing recipient list.
+   */
+  async sendBulk(
+    recipients: Array<{ email: string; name: string }>,
+    templateFn: (name: string) => { subject: string; html: string }
+  ): Promise<{ sent: number; failed: number }> {
+    let sent = 0;
+    let failed = 0;
+
+    for (const r of recipients) {
+      const { subject, html } = templateFn(r.name);
+      const result = await this.send({ to: r.email, subject, html });
+      if (result.success) sent++;
+      else failed++;
+    }
+
+    return { sent, failed };
+  }
+}
+
+// Singleton export
+export const emailService = new EmailService();
+
+// Re-export templates for custom usage
+export { TEMPLATES as emailTemplates };

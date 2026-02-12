@@ -1,0 +1,90 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // Helper: Check if the user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Helper: Check file size (10 MB limit for documents)
+    function isValidDocSize() {
+      return request.resource.size < 10 * 1024 * 1024;
+    }
+
+    // Helper: Check if file is an allowed document type
+    function isAllowedDocType() {
+      return request.resource.contentType.matches('application/pdf')
+          || request.resource.contentType.matches('image/jpeg')
+          || request.resource.contentType.matches('image/png')
+          || request.resource.contentType.matches('image/webp')
+          || request.resource.contentType.matches('text/csv');
+    }
+
+    // Helper: Check if file is an allowed image type
+    function isAllowedImageType() {
+      return request.resource.contentType.matches('image/jpeg')
+          || request.resource.contentType.matches('image/png')
+          || request.resource.contentType.matches('image/webp');
+    }
+
+    // ---- POLICY DOCUMENTS ----
+    match /policies/{policyId}/{allPaths=**} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidDocSize() && isAllowedDocType();
+      allow update: if isAuthenticated() && isValidDocSize() && isAllowedDocType();
+      allow delete: if isAuthenticated();
+    }
+
+    // ---- CUSTOMER DOCUMENTS ----
+    match /customers/{customerId}/{allPaths=**} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidDocSize() && isAllowedDocType();
+      allow update: if isAuthenticated() && isValidDocSize() && isAllowedDocType();
+      allow delete: if isAuthenticated();
+    }
+
+    // ---- GENERAL DOCUMENTS ----
+    match /documents/{allPaths=**} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidDocSize() && isAllowedDocType();
+      allow update: if isAuthenticated() && isValidDocSize() && isAllowedDocType();
+      allow delete: if isAuthenticated();
+    }
+
+    // ---- USER AVATARS ----
+    // Only the user themselves can upload/delete their avatar
+    // 2 MB limit, images only
+    match /avatars/{userId}/{allPaths=**} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && request.auth.uid == userId
+                    && request.resource.size < 2 * 1024 * 1024
+                    && isAllowedImageType();
+      allow update: if isAuthenticated() && request.auth.uid == userId
+                    && request.resource.size < 2 * 1024 * 1024
+                    && isAllowedImageType();
+      allow delete: if isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // ---- COMPANY LOGOS ----
+    // Read: all authenticated
+    // Write: all authenticated (admin check at app level via Admin SDK)
+    // 5 MB limit, images only
+    match /logos/{allPaths=**} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated()
+                    && request.resource.size < 5 * 1024 * 1024
+                    && isAllowedImageType();
+      allow update: if isAuthenticated()
+                    && request.resource.size < 5 * 1024 * 1024
+                    && isAllowedImageType();
+      allow delete: if isAuthenticated();
+    }
+
+    // ---- DENY ALL OTHER PATHS ----
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,352 @@
+"use client";
+
+import { useState } from "react";
+import { useAuth } from "@/lib/context/auth-context";
+import { toast } from "sonner";
+import {
+  Card,
+  CardContent,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { archiveService } from "@/lib/firebase/services/archive.service";
+import {
+  useArchives,
+  useArchivedPolicies,
+  useCancelledPolicies,
+  useExpiredPolicies,
+  useArchiveStats,
+  invalidateArchives,
+} from "@/lib/hooks/use-campaigns";
+import {
+  ARCHIVE_STATUSES,
+  getArchiveStatusConfig,
+} from "@/lib/validations/campaign";
+import {
+  Archive,
+  Search,
+  Loader2,
+  RotateCcw,
+  FileX,
+  Clock,
+  XCircle,
+  AlertTriangle,
+  Hash,
+} from "lucide-react";
+import { Policy } from "@/lib/types";
+
+export default function ArchivesPage() {
+  const { user: dbUser } = useAuth();
+  const { data: allInactive, isLoading: loadingAll } = useArchives();
+  const { data: archived, isLoading: loadingArchived } = useArchivedPolicies();
+  const { data: cancelled, isLoading: loadingCancelled } = useCancelledPolicies();
+  const { data: expired, isLoading: loadingExpired } = useExpiredPolicies();
+  const { data: stats } = useArchiveStats();
+
+  const [search, setSearch] = useState("");
+  const [restoringId, setRestoringId] = useState<string | null>(null);
+  const [tab, setTab] = useState("all");
+
+  const handleRestore = async (id: string) => {
+    if (!confirm("Restore this policy to active status?")) return;
+    setRestoringId(id);
+    try {
+      await archiveService.restorePolicy(id);
+      toast.success("Policy restored to active");
+      invalidateArchives();
+    } catch {
+      toast.error("Failed to restore policy");
+    } finally {
+      setRestoringId(null);
+    }
+  };
+
+  const filterPolicies = (list: Policy[] | undefined) => {
+    if (!list) return [];
+    if (!search) return list;
+    const q = search.toLowerCase();
+    return list.filter(
+      (p) =>
+        p.policy_number.toLowerCase().includes(q) ||
+        p.customer_name.toLowerCase().includes(q) ||
+        p.policy_type.toLowerCase().includes(q) ||
+        (p.insurer_name || "").toLowerCase().includes(q)
+    );
+  };
+
+  const currentData =
+    tab === "all"
+      ? allInactive
+      : tab === "archived"
+      ? archived
+      : tab === "cancelled"
+      ? cancelled
+      : expired;
+
+  const currentLoading =
+    tab === "all"
+      ? loadingAll
+      : tab === "archived"
+      ? loadingArchived
+      : tab === "cancelled"
+      ? loadingCancelled
+      : loadingExpired;
+
+  const filteredData = filterPolicies(currentData);
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div>
+        <h1 className="text-2xl font-bold text-[#F5F4F4] font-[family-name:var(--font-cabin)]">
+          Archives
+        </h1>
+        <p className="text-[#5D5D5D] text-sm mt-1">
+          View archived, cancelled and expired policies
+        </p>
+      </div>
+
+      {/* Stats */}
+      {stats && (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <Card className="bg-[#1a1a1a] border-[#333]">
+            <CardContent className="pt-4 pb-3 px-4">
+              <div className="flex items-center gap-2 text-[#5D5D5D]">
+                <Hash className="h-4 w-4" />
+                <span className="text-xs">Total Inactive</span>
+              </div>
+              <p className="text-2xl font-bold text-[#F5F4F4] mt-1">
+                {stats.total}
+              </p>
+            </CardContent>
+          </Card>
+          <Card className="bg-[#1a1a1a] border-[#333]">
+            <CardContent className="pt-4 pb-3 px-4">
+              <div className="flex items-center gap-2 text-[#5D5D5D]">
+                <Archive className="h-4 w-4" />
+                <span className="text-xs">Archived</span>
+              </div>
+              <p className="text-2xl font-bold text-[#F5F4F4] mt-1">
+                {stats.archived}
+              </p>
+            </CardContent>
+          </Card>
+          <Card className="bg-[#1a1a1a] border-[#333]">
+            <CardContent className="pt-4 pb-3 px-4">
+              <div className="flex items-center gap-2 text-[#5D5D5D]">
+                <XCircle className="h-4 w-4" />
+                <span className="text-xs">Cancelled</span>
+              </div>
+              <p className="text-2xl font-bold text-red-400 mt-1">
+                {stats.cancelled}
+              </p>
+            </CardContent>
+          </Card>
+          <Card className="bg-[#1a1a1a] border-[#333]">
+            <CardContent className="pt-4 pb-3 px-4">
+              <div className="flex items-center gap-2 text-[#5D5D5D]">
+                <AlertTriangle className="h-4 w-4" />
+                <span className="text-xs">Expired</span>
+              </div>
+              <p className="text-2xl font-bold text-amber-400 mt-1">
+                {stats.expired}
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {/* Tabs + Search */}
+      <Tabs value={tab} onValueChange={setTab} className="space-y-4">
+        <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center justify-between">
+          <TabsList className="bg-[#1a1a1a] border border-[#333]">
+            <TabsTrigger
+              value="all"
+              className="data-[state=active]:bg-[#333] data-[state=active]:text-[#F5F4F4] text-[#5D5D5D]"
+            >
+              All ({stats?.total || 0})
+            </TabsTrigger>
+            <TabsTrigger
+              value="archived"
+              className="data-[state=active]:bg-[#333] data-[state=active]:text-[#F5F4F4] text-[#5D5D5D]"
+            >
+              Archived ({stats?.archived || 0})
+            </TabsTrigger>
+            <TabsTrigger
+              value="cancelled"
+              className="data-[state=active]:bg-[#333] data-[state=active]:text-[#F5F4F4] text-[#5D5D5D]"
+            >
+              Cancelled ({stats?.cancelled || 0})
+            </TabsTrigger>
+            <TabsTrigger
+              value="expired"
+              className="data-[state=active]:bg-[#333] data-[state=active]:text-[#F5F4F4] text-[#5D5D5D]"
+            >
+              Expired ({stats?.expired || 0})
+            </TabsTrigger>
+          </TabsList>
+
+          <div className="relative w-full sm:w-[280px]">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#5D5D5D]" />
+            <Input
+              placeholder="Search policies..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-10 bg-[#161616] border-[#333] text-[#F5F4F4]"
+            />
+          </div>
+        </div>
+
+        {/* Content (same table for all tabs) */}
+        {["all", "archived", "cancelled", "expired"].map((t) => (
+          <TabsContent key={t} value={t}>
+            <PolicyArchiveTable
+              policies={filteredData}
+              isLoading={currentLoading}
+              onRestore={handleRestore}
+              restoringId={restoringId}
+              isAdmin={
+                dbUser?.role === "admin" || dbUser?.role === "manager"
+              }
+            />
+          </TabsContent>
+        ))}
+      </Tabs>
+    </div>
+  );
+}
+
+// ---- Archive Table ----
+
+function PolicyArchiveTable({
+  policies,
+  isLoading,
+  onRestore,
+  restoringId,
+  isAdmin,
+}: {
+  policies: Policy[];
+  isLoading: boolean;
+  onRestore: (id: string) => void;
+  restoringId: string | null;
+  isAdmin: boolean;
+}) {
+  if (isLoading) {
+    return (
+      <Card className="bg-[#1a1a1a] border-[#333]">
+        <CardContent className="flex items-center justify-center py-16">
+          <Loader2 className="h-6 w-6 animate-spin text-[#EEAE9D]" />
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (policies.length === 0) {
+    return (
+      <Card className="bg-[#1a1a1a] border-[#333]">
+        <CardContent className="text-center py-16">
+          <FileX className="h-10 w-10 mx-auto text-[#333] mb-3" />
+          <p className="text-[#5D5D5D] text-sm">No policies found</p>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <Card className="bg-[#1a1a1a] border-[#333]">
+      <CardContent className="p-0">
+        <Table>
+          <TableHeader>
+            <TableRow className="border-[#333] hover:bg-transparent">
+              <TableHead className="text-[#5D5D5D]">Policy #</TableHead>
+              <TableHead className="text-[#5D5D5D]">Customer</TableHead>
+              <TableHead className="text-[#5D5D5D]">Type</TableHead>
+              <TableHead className="text-[#5D5D5D]">Insurer</TableHead>
+              <TableHead className="text-[#5D5D5D]">Status</TableHead>
+              <TableHead className="text-[#5D5D5D]">End Date</TableHead>
+              {isAdmin && (
+                <TableHead className="text-[#5D5D5D] text-right">Action</TableHead>
+              )}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {policies.map((p) => {
+              const stCfg = getArchiveStatusConfig(p.status);
+              return (
+                <TableRow key={p.id} className="border-[#333] hover:bg-[#222]">
+                  <TableCell className="text-[#F5F4F4] font-medium font-mono text-sm">
+                    {p.policy_number}
+                  </TableCell>
+                  <TableCell className="text-[#F5F4F4]">
+                    {p.customer_name}
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant="outline" className="border-[#333] text-[#F5F4F4]">
+                      {p.policy_type}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-[#5D5D5D]">
+                    {p.insurer_name || "—"}
+                  </TableCell>
+                  <TableCell>
+                    {stCfg ? (
+                      <Badge
+                        style={{
+                          backgroundColor: stCfg.color + "20",
+                          color: stCfg.color,
+                          borderColor: stCfg.color + "40",
+                        }}
+                        variant="outline"
+                      >
+                        {stCfg.label}
+                      </Badge>
+                    ) : (
+                      <Badge variant="outline" className="border-[#333] text-[#F5F4F4]">
+                        {p.status}
+                      </Badge>
+                    )}
+                  </TableCell>
+                  <TableCell className="text-[#5D5D5D] text-sm">
+                    {p.end_date
+                      ? p.end_date.toDate().toLocaleDateString("en-IN")
+                      : "—"}
+                  </TableCell>
+                  {isAdmin && (
+                    <TableCell className="text-right">
+                      {(p.status === "archived" || p.status === "cancelled") && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="text-[#EEAE9D] hover:text-[#e8a08f] hover:bg-[#EEAE9D]/10"
+                          disabled={restoringId === p.id}
+                          onClick={() => onRestore(p.id)}
+                        >
+                          {restoringId === p.id ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" />
+                          ) : (
+                            <RotateCcw className="h-3.5 w-3.5 mr-1" />
+                          )}
+                          Restore
+                        </Button>
+                      )}
+                    </TableCell>
+                  )}
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </CardContent>
+    </Card>
+  );
+}

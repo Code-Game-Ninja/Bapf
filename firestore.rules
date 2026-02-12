@@ -1,0 +1,317 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ============================================================
+    // HELPER FUNCTIONS
+    // ============================================================
+
+    // Check if the user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Get the user document from Firestore (cached per request)
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    // Check if user has a specific role
+    function hasRole(role) {
+      return isAuthenticated() && getUserData().role == role;
+    }
+
+    function isAdmin() {
+      return hasRole('admin');
+    }
+
+    function isManager() {
+      return hasRole('manager');
+    }
+
+    function isEmployee() {
+      return hasRole('employee');
+    }
+
+    function isAdminOrManager() {
+      return isAuthenticated() && getUserData().role in ['admin', 'manager'];
+    }
+
+    // Check if the authenticated user owns the document
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Check if user belongs to the same branch as a given branchId
+    function isSameBranch(branchId) {
+      return isAuthenticated() && getUserData().branch_id == branchId;
+    }
+
+    // Limit document size to prevent abuse (max 1 MB per doc)
+    function isReasonableSize() {
+      return request.resource.size < 1048576;
+    }
+
+    // Validate a string field exists and is non-empty
+    function isNonEmptyString(field) {
+      return field is string && field.size() > 0;
+    }
+
+    // ============================================================
+    // COLLECTION RULES — deny by default
+    // ============================================================
+
+    // ---- USERS ----
+    // Admin: full CRUD
+    // Manager: read same-branch users
+    // Employee: read own document only
+    // Self-update: protected fields (role, branch_id, status) cannot be changed
+    match /users/{userId} {
+      allow read: if isAdmin()
+                  || (isManager() && isSameBranch(resource.data.branch_id))
+                  || isOwner(userId);
+
+      allow create: if isAdmin()
+                    && isReasonableSize()
+                    && isNonEmptyString(request.resource.data.role)
+                    && request.resource.data.role in ['admin', 'manager', 'employee'];
+
+      allow update: if isReasonableSize()
+                    && (isAdmin()
+                        || (isOwner(userId)
+                            && !request.resource.data.diff(resource.data).affectedKeys()
+                                .hasAny(['role', 'branch_id', 'status'])));
+
+      allow delete: if isAdmin();
+    }
+
+    // ---- BRANCHES ----
+    match /branches/{branchId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin() && isReasonableSize();
+    }
+
+    // ---- ROLES ----
+    match /roles/{roleId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin() && isReasonableSize();
+    }
+
+    // ---- SYSTEM CONFIG ----
+    match /system_config/{configId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin() && isReasonableSize();
+    }
+
+    // ---- CUSTOMERS ----
+    // Admin/Manager: full CRUD
+    // Employee: read + create (no update/delete)
+    // Note: Customer docs have no branch_id — all authenticated can read
+    match /customers/{customerId} {
+      allow read: if isAuthenticated();
+
+      allow create: if isAuthenticated()
+                    && isReasonableSize()
+                    && isNonEmptyString(request.resource.data.name);
+
+      allow update: if isAdminOrManager() && isReasonableSize();
+
+      allow delete: if isAdmin();
+    }
+
+    // ---- POLICIES ----
+    // Admin: full CRUD
+    // Manager: read (own branch), create, update (own branch)
+    // Employee: read (assigned only), create, update ONLY if NOT locked
+    match /policies/{policyId} {
+      allow read: if isAdmin()
+                  || (isManager() && isSameBranch(resource.data.branch_id))
+                  || (isEmployee() && resource.data.assigned_to == request.auth.uid);
+
+      allow create: if isAuthenticated()
+                    && isReasonableSize()
+                    && isNonEmptyString(request.resource.data.policy_type)
+                    && isNonEmptyString(request.resource.data.customer_id)
+                    && request.resource.data.premium_amount is number
+                    && request.resource.data.premium_amount > 0;
+
+      allow update: if isReasonableSize()
+                    && (isAdmin()
+                        || (isManager() && isSameBranch(resource.data.branch_id))
+                        || (isEmployee()
+                            && resource.data.assigned_to == request.auth.uid
+                            && resource.data.lockedForEmployee != true));
+
+      allow delete: if isAdmin();
+    }
+
+    // ---- RENEWALS ----
+    // Admin/Manager: full CRUD
+    // Employee: read only (app-level filtering by assigned policies)
+    // Note: Renewal has no assigned_to field — access via authenticated read
+    match /renewals/{renewalId} {
+      allow read: if isAuthenticated();
+      allow create: if isAdminOrManager() && isReasonableSize();
+      allow update: if isAdminOrManager() && isReasonableSize();
+      allow delete: if isAdmin();
+    }
+
+    // ---- PREMIUMS ----
+    // Admin/Manager: full access
+    // Employee: no access
+    match /premiums/{premiumId} {
+      allow read: if isAdminOrManager();
+      allow create: if isAdminOrManager() && isReasonableSize();
+      allow update: if isAdminOrManager() && isReasonableSize();
+      allow delete: if isAdmin();
+    }
+
+    // ---- COMMISSIONS ----
+    // Admin/Manager: read + create + update
+    // Only admin can delete
+    // Employee: no access
+    match /commissions/{commissionId} {
+      allow read: if isAdminOrManager();
+      allow create: if isAdminOrManager() && isReasonableSize();
+      allow update: if isAdminOrManager() && isReasonableSize();
+      allow delete: if isAdmin();
+    }
+
+    // ---- COMMISSION RULES ----
+    // Admin: full CRUD
+    // Manager: read only
+    match /commission_rules/{ruleId} {
+      allow read: if isAdminOrManager();
+      allow write: if isAdmin() && isReasonableSize();
+    }
+
+    // ---- ATTENDANCE ----
+    // Admin: full access
+    // Manager: read + update (own branch — for overrides)
+    // Employee: read own, create own (user_id must match auth), update own (cannot touch override fields)
+    match /attendance/{attendanceId} {
+      allow read: if isAdmin()
+                  || (isManager() && isSameBranch(resource.data.branch_id))
+                  || (isEmployee() && resource.data.user_id == request.auth.uid);
+
+      allow create: if isAuthenticated()
+                    && isReasonableSize()
+                    && request.resource.data.user_id == request.auth.uid
+                    && isNonEmptyString(request.resource.data.date);
+
+      allow update: if isReasonableSize()
+                    && (isAdmin()
+                        || (isManager() && isSameBranch(resource.data.branch_id))
+                        || (isEmployee()
+                            && resource.data.user_id == request.auth.uid
+                            && !request.resource.data.diff(resource.data).affectedKeys()
+                                .hasAny(['status', 'override_by', 'override_reason'])));
+
+      allow delete: if isAdmin();
+    }
+
+    // ---- POLICY VERIFICATION LOG ----
+    // Immutable: create only, no update/delete ever
+    match /policy_verification_log/{logId} {
+      allow read: if isAdminOrManager();
+      allow create: if isAuthenticated() && isReasonableSize();
+      allow update, delete: if false;
+    }
+
+    // ---- NOTIFICATIONS ----
+    // Users can only access their own notifications
+    match /notifications/{notificationId} {
+      allow read: if isAuthenticated()
+                  && resource.data.user_id == request.auth.uid;
+
+      allow create: if isAuthenticated() && isReasonableSize();
+
+      allow update: if isAuthenticated()
+                    && resource.data.user_id == request.auth.uid
+                    && isReasonableSize();
+
+      allow delete: if isAuthenticated()
+                    && resource.data.user_id == request.auth.uid;
+    }
+
+    // ---- DOCUMENTS ----
+    // All authenticated can read (no branch_id on Document records)
+    // Create: authenticated
+    // Update: admin/manager only
+    // Delete: admin only
+    match /documents/{documentId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isReasonableSize();
+      allow update: if isAdminOrManager() && isReasonableSize();
+      allow delete: if isAdmin();
+    }
+
+    // ---- CAMPAIGNS ----
+    // Admin/Manager: full CRUD
+    // Employee: no access
+    match /campaigns/{campaignId} {
+      allow read: if isAdminOrManager();
+      allow create: if isAdminOrManager() && isReasonableSize();
+      allow update: if isAdminOrManager() && isReasonableSize();
+      allow delete: if isAdmin();
+    }
+
+    // ---- AUDIT LOGS ----
+    // IMMUTABLE: append-only, no update/delete ever
+    // Admin/Manager: read
+    // Employee: no read access
+    match /audit_logs/{logId} {
+      allow read: if isAdminOrManager();
+      allow create: if isAuthenticated() && isReasonableSize();
+      allow update, delete: if false;
+    }
+
+    // ---- WEEKLY AGGREGATIONS ----
+    // Read: admin/manager
+    // Write: deny all client writes (Cloud Functions only)
+    match /weekly_aggregations/{aggId} {
+      allow read: if isAdminOrManager();
+      allow write: if false;
+    }
+
+    // ---- COMPANY TEMPLATES ----
+    match /company_templates/{templateId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin() && isReasonableSize();
+    }
+
+    // ---- HOLIDAYS ----
+    match /holidays/{holidayId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin() && isReasonableSize();
+    }
+
+    // ---- COUNTERS ----
+    // Used for auto-increment (customer UID, policy number)
+    // Only admin/manager can write counters — employees go through services
+    match /counters/{counterId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdminOrManager();
+    }
+
+    // ---- DAILY REMINDERS ----
+    match /daily_reminders/{reminderId} {
+      allow read: if isAuthenticated()
+                  && resource.data.user_id == request.auth.uid;
+
+      allow create: if isAuthenticated()
+                    && isReasonableSize()
+                    && request.resource.data.user_id == request.auth.uid;
+
+      allow update: if isAuthenticated()
+                    && resource.data.user_id == request.auth.uid
+                    && isReasonableSize();
+
+      allow delete: if isAdmin();
+    }
+
+    // ---- CATCH-ALL: DENY EVERYTHING ELSE ----
+    // Any collection not explicitly matched above is denied
+  }
+}

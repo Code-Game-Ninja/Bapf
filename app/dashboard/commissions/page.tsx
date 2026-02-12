@@ -1,0 +1,631 @@
+"use client";
+
+import { useState, useMemo, useCallback } from "react";
+import { motion } from "framer-motion";
+import { toast } from "sonner";
+import { useRouter } from "next/navigation";
+import {
+  Wallet,
+  Search,
+  Filter,
+  CheckCircle2,
+  Clock,
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  Loader2,
+  RefreshCw,
+  Calculator,
+  Settings,
+  DollarSign,
+} from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
+
+import {
+  CommissionStatusBadge,
+  CommissionStatusDialog,
+  CommissionQuickActions,
+} from "@/components/commissions/commission-actions";
+import { CommissionRuleFormDialog } from "@/components/commissions/commission-rule-form";
+import {
+  useCommissions,
+  useCommissionStats,
+  useCommissionRules,
+  invalidateCommissions,
+} from "@/lib/hooks/use-commissions";
+import {
+  commissionService,
+  commissionRuleService,
+} from "@/lib/firebase/services/commission.service";
+import { useAuth } from "@/lib/context/auth-context";
+import { COMMISSION_STATUSES } from "@/lib/validations/commission";
+import { staggerContainer, staggerItem } from "@/lib/utils/animations";
+import type { Commission, CommissionRule, CommissionStatus } from "@/lib/types";
+
+const PAGE_SIZE = 20;
+
+export default function CommissionsPage() {
+  const router = useRouter();
+  const { user: dbUser } = useAuth();
+  const isAdminOrManager =
+    dbUser?.role === "admin" || dbUser?.role === "manager";
+
+  // ---- State ----
+  const [tab, setTab] = useState<"commissions" | "rules">("commissions");
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [calculating, setCalculating] = useState(false);
+
+  // Status dialog
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [selectedCommission, setSelectedCommission] =
+    useState<Commission | null>(null);
+
+  // ---- Data ----
+  const { data: commissions, isLoading } = useCommissions(
+    statusFilter !== "all" ? (statusFilter as CommissionStatus) : undefined
+  );
+  const { data: stats } = useCommissionStats();
+  const { data: rules, isLoading: rulesLoading } = useCommissionRules();
+
+  // ---- Memoized ----
+  const filtered = useMemo(() => {
+    if (!commissions) return [];
+    if (!search.trim()) return commissions;
+
+    const term = search.toLowerCase();
+    return commissions.filter(
+      (c) =>
+        (c.policy_number || "").toLowerCase().includes(term) ||
+        (c.user_name || "").toLowerCase().includes(term)
+    );
+  }, [commissions, search]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const paginated = useMemo(
+    () => filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+    [filtered, page]
+  );
+
+  // ---- Handlers ----
+  const handleBulkCalculate = useCallback(async () => {
+    if (!dbUser) return;
+    setCalculating(true);
+    try {
+      const result = await commissionService.bulkCalculate(
+        dbUser.id,
+        dbUser.name
+      );
+      toast.success(
+        `Created ${result.created} commissions (${result.skipped} skipped, ${result.noRule} no matching rules)`
+      );
+      invalidateCommissions();
+    } catch {
+      toast.error("Failed to calculate commissions");
+    } finally {
+      setCalculating(false);
+    }
+  }, [dbUser]);
+
+  const handleToggleRule = async (rule: CommissionRule) => {
+    try {
+      await commissionRuleService.toggleActive(rule.id, !rule.isActive);
+      toast.success(rule.isActive ? "Rule disabled" : "Rule enabled");
+      invalidateCommissions();
+    } catch {
+      toast.error("Failed to toggle rule");
+    }
+  };
+
+  const handleDeleteRule = async (ruleId: string) => {
+    try {
+      await commissionRuleService.delete(ruleId);
+      toast.success("Rule deleted");
+      invalidateCommissions();
+    } catch {
+      toast.error("Failed to delete rule");
+    }
+  };
+
+  // ---- Render ----
+  return (
+    <motion.div
+      initial="hidden"
+      animate="visible"
+      variants={staggerContainer}
+      className="space-y-6"
+    >
+      {/* Header */}
+      <motion.div
+        variants={staggerItem}
+        className="flex items-center justify-between"
+      >
+        <div>
+          <h1 className="text-2xl font-bold text-[#F5F4F4] flex items-center gap-2">
+            <Wallet className="h-6 w-6 text-[#EEAE9D]" />
+            Commission Tracking
+          </h1>
+          <p className="text-sm text-[#5D5D5D] mt-1">
+            Manage commissions and commission rules
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          {isAdminOrManager && tab === "commissions" && (
+            <Button
+              onClick={handleBulkCalculate}
+              disabled={calculating}
+              className="bg-[#EEAE9D] text-[#161616] hover:bg-[#e89d8a]"
+            >
+              {calculating ? (
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              ) : (
+                <Calculator className="h-4 w-4 mr-2" />
+              )}
+              Calculate All
+            </Button>
+          )}
+          {isAdminOrManager && tab === "rules" && (
+            <CommissionRuleFormDialog />
+          )}
+        </div>
+      </motion.div>
+
+      {/* Stats Cards */}
+      <motion.div
+        variants={staggerItem}
+        className="grid grid-cols-2 md:grid-cols-4 gap-3"
+      >
+        {[
+          {
+            label: "Pending",
+            count: stats?.totalPending ?? 0,
+            amount: stats?.amountPending ?? 0,
+            icon: Clock,
+            color: "#EEAE9D",
+          },
+          {
+            label: "Approved",
+            count: stats?.totalApproved ?? 0,
+            amount: stats?.amountApproved ?? 0,
+            icon: CheckCircle2,
+            color: "#60a5fa",
+          },
+          {
+            label: "Paid",
+            count: stats?.totalPaid ?? 0,
+            amount: stats?.amountPaid ?? 0,
+            icon: Wallet,
+            color: "#4ade80",
+          },
+          {
+            label: "Total",
+            count:
+              (stats?.totalPending ?? 0) +
+              (stats?.totalApproved ?? 0) +
+              (stats?.totalPaid ?? 0),
+            amount: stats?.totalAmount ?? 0,
+            icon: DollarSign,
+            color: "#F5F4F4",
+          },
+        ].map((stat) => (
+          <Card key={stat.label} className="bg-[#1a1a1a] border-[#2a2a2a]">
+            <CardContent className="p-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs text-[#5D5D5D]">{stat.label}</p>
+                  <p
+                    className="text-xl font-bold"
+                    style={{ color: stat.color }}
+                  >
+                    {stat.count}
+                  </p>
+                  <p className="text-xs text-[#5D5D5D] mt-0.5">
+                    ₹{stat.amount.toLocaleString("en-IN")}
+                  </p>
+                </div>
+                <stat.icon
+                  className="h-8 w-8 opacity-20"
+                  style={{ color: stat.color }}
+                />
+              </div>
+            </CardContent>
+          </Card>
+        ))}
+      </motion.div>
+
+      {/* Tabs: Commissions / Rules */}
+      <motion.div variants={staggerItem}>
+        <Tabs
+          value={tab}
+          onValueChange={(v) => setTab(v as "commissions" | "rules")}
+        >
+          <TabsList className="bg-[#1a1a1a] border border-[#2a2a2a]">
+            <TabsTrigger
+              value="commissions"
+              className="data-[state=active]:bg-[#EEAE9D] data-[state=active]:text-[#161616]"
+            >
+              <Wallet className="h-4 w-4 mr-1" />
+              Commissions
+            </TabsTrigger>
+            <TabsTrigger
+              value="rules"
+              className="data-[state=active]:bg-[#EEAE9D] data-[state=active]:text-[#161616]"
+            >
+              <Settings className="h-4 w-4 mr-1" />
+              Rules
+            </TabsTrigger>
+          </TabsList>
+
+          {/* Commission List Tab */}
+          <TabsContent value="commissions" className="mt-4 space-y-4">
+            {/* Filters */}
+            <div className="flex flex-col md:flex-row gap-3">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#5D5D5D]" />
+                <Input
+                  value={search}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    setPage(1);
+                  }}
+                  placeholder="Search by policy number or agent..."
+                  className="pl-9 bg-[#1a1a1a] border-[#2a2a2a] text-[#F5F4F4]"
+                />
+              </div>
+
+              <Select
+                value={statusFilter}
+                onValueChange={(v) => {
+                  setStatusFilter(v);
+                  setPage(1);
+                }}
+              >
+                <SelectTrigger className="w-full md:w-[180px] bg-[#1a1a1a] border-[#2a2a2a] text-[#F5F4F4]">
+                  <Filter className="h-4 w-4 mr-2 text-[#5D5D5D]" />
+                  <SelectValue placeholder="All Statuses" />
+                </SelectTrigger>
+                <SelectContent className="bg-[#1a1a1a] border-[#2a2a2a]">
+                  <SelectItem value="all">All Statuses</SelectItem>
+                  {COMMISSION_STATUSES.map((s) => (
+                    <SelectItem key={s.value} value={s.value}>
+                      <span style={{ color: s.color }}>{s.label}</span>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Table */}
+            <Card className="bg-[#1a1a1a] border-[#2a2a2a] overflow-hidden">
+              {isLoading ? (
+                <div className="p-6 space-y-3">
+                  {Array.from({ length: 5 }).map((_, i) => (
+                    <Skeleton key={i} className="h-12 w-full bg-[#2a2a2a]" />
+                  ))}
+                </div>
+              ) : filtered.length === 0 ? (
+                <div className="p-12 text-center text-[#5D5D5D]">
+                  <Wallet className="h-8 w-8 mx-auto mb-2 opacity-40" />
+                  No commissions found
+                </div>
+              ) : (
+                <>
+                  {/* Desktop Table */}
+                  <div className="hidden md:block overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow className="border-[#2a2a2a] hover:bg-transparent">
+                          <TableHead className="text-[#5D5D5D]">
+                            Policy #
+                          </TableHead>
+                          <TableHead className="text-[#5D5D5D]">
+                            Agent
+                          </TableHead>
+                          <TableHead className="text-[#5D5D5D] text-right">
+                            Amount
+                          </TableHead>
+                          <TableHead className="text-[#5D5D5D]">
+                            Status
+                          </TableHead>
+                          <TableHead className="text-[#5D5D5D] text-right">
+                            Actions
+                          </TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {paginated.map((commission) => (
+                          <TableRow
+                            key={commission.id}
+                            className="border-[#2a2a2a] hover:bg-[#222]"
+                          >
+                            <TableCell className="text-[#F5F4F4] font-medium font-mono text-sm">
+                              {commission.policy_number || "—"}
+                            </TableCell>
+                            <TableCell className="text-[#5D5D5D]">
+                              {commission.user_name || "—"}
+                            </TableCell>
+                            <TableCell className="text-[#F5F4F4] text-right font-medium">
+                              ₹
+                              {commission.amount?.toLocaleString("en-IN")}
+                            </TableCell>
+                            <TableCell>
+                              <CommissionStatusBadge
+                                status={commission.status}
+                              />
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <div className="flex items-center justify-end gap-1">
+                                <CommissionQuickActions
+                                  commission={commission}
+                                />
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  className="h-7 w-7 p-0 text-[#5D5D5D] hover:text-[#F5F4F4]"
+                                  onClick={() => {
+                                    setSelectedCommission(commission);
+                                    setDialogOpen(true);
+                                  }}
+                                >
+                                  <Eye className="h-3.5 w-3.5" />
+                                </Button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+
+                  {/* Mobile Cards */}
+                  <div className="md:hidden divide-y divide-[#2a2a2a]">
+                    {paginated.map((commission) => (
+                      <div key={commission.id} className="p-4 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[#F5F4F4] font-medium font-mono text-sm">
+                            {commission.policy_number || "—"}
+                          </span>
+                          <CommissionStatusBadge status={commission.status} />
+                        </div>
+                        <div className="flex items-center justify-between text-sm">
+                          <span className="text-[#5D5D5D]">
+                            {commission.user_name || "—"}
+                          </span>
+                          <span className="text-[#F5F4F4] font-medium">
+                            ₹{commission.amount?.toLocaleString("en-IN")}
+                          </span>
+                        </div>
+                        <div className="flex justify-end gap-1 pt-1">
+                          <CommissionQuickActions commission={commission} />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Pagination */}
+                  {totalPages > 1 && (
+                    <div className="flex items-center justify-between p-4 border-t border-[#2a2a2a]">
+                      <span className="text-xs text-[#5D5D5D]">
+                        Page {page} of {totalPages} · {filtered.length} total
+                      </span>
+                      <div className="flex gap-1">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setPage((p) => Math.max(1, p - 1))}
+                          disabled={page === 1}
+                          className="h-7 border-[#2a2a2a] text-[#F5F4F4]"
+                        >
+                          <ChevronLeft className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() =>
+                            setPage((p) => Math.min(totalPages, p + 1))
+                          }
+                          disabled={page === totalPages}
+                          className="h-7 border-[#2a2a2a] text-[#F5F4F4]"
+                        >
+                          <ChevronRight className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+            </Card>
+          </TabsContent>
+
+          {/* Rules Tab */}
+          <TabsContent value="rules" className="mt-4">
+            <Card className="bg-[#1a1a1a] border-[#2a2a2a] overflow-hidden">
+              {rulesLoading ? (
+                <div className="p-6 space-y-3">
+                  {Array.from({ length: 3 }).map((_, i) => (
+                    <Skeleton key={i} className="h-12 w-full bg-[#2a2a2a]" />
+                  ))}
+                </div>
+              ) : !rules || rules.length === 0 ? (
+                <div className="p-12 text-center text-[#5D5D5D]">
+                  <Settings className="h-8 w-8 mx-auto mb-2 opacity-40" />
+                  <p>No commission rules configured</p>
+                  <p className="text-xs mt-1">
+                    Add rules to auto-calculate commissions
+                  </p>
+                </div>
+              ) : (
+                <div className="hidden md:block overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="border-[#2a2a2a] hover:bg-transparent">
+                        <TableHead className="text-[#5D5D5D]">
+                          Policy Type
+                        </TableHead>
+                        <TableHead className="text-[#5D5D5D]">Type</TableHead>
+                        <TableHead className="text-[#5D5D5D] text-right">
+                          Value
+                        </TableHead>
+                        <TableHead className="text-[#5D5D5D]">
+                          Premium Range
+                        </TableHead>
+                        <TableHead className="text-[#5D5D5D]">
+                          Insurer
+                        </TableHead>
+                        <TableHead className="text-[#5D5D5D]">Active</TableHead>
+                        <TableHead className="text-[#5D5D5D] text-right">
+                          Actions
+                        </TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {rules.map((rule) => (
+                        <TableRow
+                          key={rule.id}
+                          className="border-[#2a2a2a] hover:bg-[#222]"
+                        >
+                          <TableCell className="text-[#F5F4F4] capitalize font-medium">
+                            {rule.policy_type}
+                          </TableCell>
+                          <TableCell>
+                            <Badge
+                              variant="outline"
+                              className="text-xs border-[#2a2a2a] text-[#5D5D5D]"
+                            >
+                              {rule.commission_type === "percentage"
+                                ? "%"
+                                : "₹"}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-[#EEAE9D] text-right font-medium">
+                            {rule.commission_type === "percentage"
+                              ? `${rule.value ?? 0}%`
+                              : `₹${(rule.value ?? 0).toLocaleString("en-IN")}`}
+                          </TableCell>
+                          <TableCell className="text-[#5D5D5D] text-sm">
+                            {rule.min_premium || rule.max_premium
+                              ? `₹${(rule.min_premium ?? 0).toLocaleString("en-IN")} – ₹${(rule.max_premium ?? 0).toLocaleString("en-IN") || "∞"}`
+                              : "Any"}
+                          </TableCell>
+                          <TableCell className="text-[#5D5D5D] text-sm">
+                            {rule.insurer_name || "All"}
+                          </TableCell>
+                          <TableCell>
+                            <Switch
+                              checked={rule.isActive}
+                              onCheckedChange={() => handleToggleRule(rule)}
+                              className="data-[state=checked]:bg-[#EEAE9D]"
+                            />
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex items-center justify-end gap-1">
+                              <CommissionRuleFormDialog
+                                rule={rule}
+                                onSaved={() => invalidateCommissions()}
+                              />
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-7 px-2 text-xs border-red-500/30 text-red-400 hover:bg-red-500/10"
+                                onClick={() => handleDeleteRule(rule.id)}
+                              >
+                                Delete
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+
+              {/* Mobile rules view */}
+              {rules && rules.length > 0 && (
+                <div className="md:hidden divide-y divide-[#2a2a2a]">
+                  {rules.map((rule) => (
+                    <div key={rule.id} className="p-4 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[#F5F4F4] capitalize font-medium">
+                          {rule.policy_type}
+                        </span>
+                        <Switch
+                          checked={rule.isActive}
+                          onCheckedChange={() => handleToggleRule(rule)}
+                          className="data-[state=checked]:bg-[#EEAE9D]"
+                        />
+                      </div>
+                      <div className="flex items-center justify-between text-sm">
+                        <span className="text-[#5D5D5D]">
+                          {rule.commission_type === "percentage"
+                            ? "Percentage"
+                            : "Flat"}
+                        </span>
+                        <span className="text-[#EEAE9D] font-medium">
+                          {rule.commission_type === "percentage"
+                            ? `${rule.value}%`
+                            : `₹${rule.value.toLocaleString("en-IN")}`}
+                        </span>
+                      </div>
+                      {rule.insurer_name && (
+                        <p className="text-xs text-[#5D5D5D]">
+                          Insurer: {rule.insurer_name}
+                        </p>
+                      )}
+                      <div className="flex justify-end gap-1 pt-1">
+                        <CommissionRuleFormDialog
+                          rule={rule}
+                          onSaved={() => invalidateCommissions()}
+                        />
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 px-2 text-xs border-red-500/30 text-red-400 hover:bg-red-500/10"
+                          onClick={() => handleDeleteRule(rule.id)}
+                        >
+                          Delete
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+          </TabsContent>
+        </Tabs>
+      </motion.div>
+
+      {/* Status Dialog */}
+      <CommissionStatusDialog
+        commission={selectedCommission}
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+      />
+    </motion.div>
+  );
+}

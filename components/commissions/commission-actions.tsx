@@ -1,0 +1,234 @@
+"use client";
+
+import { useState } from "react";
+import { toast } from "sonner";
+import {
+  CheckCircle2,
+  Clock,
+  Wallet,
+  Loader2,
+} from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Label } from "@/components/ui/label";
+
+import { commissionService } from "@/lib/firebase/services/commission.service";
+import { invalidateCommissions } from "@/lib/hooks/use-commissions";
+import { COMMISSION_STATUSES } from "@/lib/validations/commission";
+import type { Commission, CommissionStatus } from "@/lib/types";
+
+// ---- Status Badge ----
+
+export function CommissionStatusBadge({
+  status,
+}: {
+  status: CommissionStatus;
+}) {
+  const config = COMMISSION_STATUSES.find((s) => s.value === status);
+  const icon =
+    status === "paid" ? (
+      <CheckCircle2 className="h-3 w-3" />
+    ) : status === "approved" ? (
+      <Wallet className="h-3 w-3" />
+    ) : (
+      <Clock className="h-3 w-3" />
+    );
+
+  return (
+    <Badge
+      variant="outline"
+      className="gap-1 text-xs font-medium"
+      style={{
+        borderColor: config?.color,
+        color: config?.color,
+        backgroundColor: `${config?.color}15`,
+      }}
+    >
+      {icon}
+      {config?.label || status}
+    </Badge>
+  );
+}
+
+// ---- Status Update Dialog ----
+
+interface StatusDialogProps {
+  commission: Commission | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+export function CommissionStatusDialog({
+  commission,
+  open,
+  onOpenChange,
+}: StatusDialogProps) {
+  const [status, setStatus] = useState<CommissionStatus>("approved");
+  const [saving, setSaving] = useState(false);
+
+  const handleSave = async () => {
+    if (!commission) return;
+
+    setSaving(true);
+    try {
+      if (status === "approved") {
+        await commissionService.approve(commission.id);
+      } else if (status === "paid") {
+        await commissionService.markPaid(commission.id);
+      }
+      toast.success(`Commission marked as ${status}`);
+      invalidateCommissions();
+      onOpenChange(false);
+    } catch (err) {
+      toast.error("Failed to update commission");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="bg-[#1a1a1a] border-[#2a2a2a]">
+        <DialogHeader>
+          <DialogTitle className="text-[#F5F4F4]">
+            Update Commission Status
+          </DialogTitle>
+          <DialogDescription className="text-[#5D5D5D]">
+            {commission
+              ? `Policy: ${commission.policy_number} · Amount: ₹${commission.amount?.toLocaleString("en-IN")}`
+              : ""}
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-4 pt-2">
+          <div className="space-y-2">
+            <Label className="text-[#F5F4F4]">Status</Label>
+            <Select
+              value={status}
+              onValueChange={(v) => setStatus(v as CommissionStatus)}
+            >
+              <SelectTrigger className="bg-[#161616] border-[#2a2a2a] text-[#F5F4F4]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className="bg-[#1a1a1a] border-[#2a2a2a]">
+                {COMMISSION_STATUSES.map((s) => (
+                  <SelectItem key={s.value} value={s.value}>
+                    <span style={{ color: s.color }}>{s.label}</span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+              className="border-[#2a2a2a] text-[#5D5D5D]"
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleSave}
+              disabled={saving}
+              className="bg-[#EEAE9D] text-[#161616] hover:bg-[#e89d8a]"
+            >
+              {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Save
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ---- Quick Actions ----
+
+interface QuickActionsProps {
+  commission: Commission;
+  onStatusChange?: () => void;
+}
+
+export function CommissionQuickActions({
+  commission,
+  onStatusChange,
+}: QuickActionsProps) {
+  const [loading, setLoading] = useState<string | null>(null);
+
+  if (commission.status === "paid") return null;
+
+  const handleAction = async (action: "approved" | "paid") => {
+    setLoading(action);
+    try {
+      if (action === "approved") {
+        await commissionService.approve(commission.id);
+      } else {
+        await commissionService.markPaid(commission.id);
+      }
+      toast.success(
+        `Commission marked as ${action === "approved" ? "Approved" : "Paid"}`
+      );
+      invalidateCommissions();
+      onStatusChange?.();
+    } catch {
+      toast.error("Failed to update commission");
+    } finally {
+      setLoading(null);
+    }
+  };
+
+  return (
+    <div className="flex gap-1">
+      {commission.status === "pending" && (
+        <Button
+          size="sm"
+          variant="outline"
+          className="h-7 px-2 text-xs border-blue-500/30 text-blue-400 hover:bg-blue-500/10"
+          onClick={() => handleAction("approved")}
+          disabled={loading !== null}
+        >
+          {loading === "approved" ? (
+            <Loader2 className="h-3 w-3 animate-spin" />
+          ) : (
+            <CheckCircle2 className="h-3 w-3 mr-1" />
+          )}
+          Approve
+        </Button>
+      )}
+
+      {(commission.status === "pending" ||
+        commission.status === "approved") && (
+        <Button
+          size="sm"
+          variant="outline"
+          className="h-7 px-2 text-xs border-green-500/30 text-green-400 hover:bg-green-500/10"
+          onClick={() => handleAction("paid")}
+          disabled={loading !== null}
+        >
+          {loading === "paid" ? (
+            <Loader2 className="h-3 w-3 animate-spin" />
+          ) : (
+            <Wallet className="h-3 w-3 mr-1" />
+          )}
+          Mark Paid
+        </Button>
+      )}
+    </div>
+  );
+}

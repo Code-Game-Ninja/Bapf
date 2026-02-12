@@ -1,0 +1,237 @@
+"use client";
+
+import { useState } from "react";
+import { toast } from "sonner";
+import {
+  CheckCircle2,
+  AlertCircle,
+  Clock,
+  Loader2,
+} from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+
+import { premiumService } from "@/lib/firebase/services/premium.service";
+import { invalidatePremiums } from "@/lib/hooks/use-premiums";
+import { PREMIUM_STATUSES } from "@/lib/validations/premium";
+import type { Premium, PremiumStatus } from "@/lib/types";
+
+// ---- Status Badge ----
+
+export function PremiumStatusBadge({ status }: { status: PremiumStatus }) {
+  const config = PREMIUM_STATUSES.find((s) => s.value === status);
+  const icon =
+    status === "collected" ? (
+      <CheckCircle2 className="h-3 w-3" />
+    ) : status === "overdue" ? (
+      <AlertCircle className="h-3 w-3" />
+    ) : (
+      <Clock className="h-3 w-3" />
+    );
+
+  return (
+    <Badge
+      variant="outline"
+      className="gap-1 text-xs font-medium"
+      style={{
+        borderColor: config?.color,
+        color: config?.color,
+        backgroundColor: `${config?.color}15`,
+      }}
+    >
+      {icon}
+      {config?.label || status}
+    </Badge>
+  );
+}
+
+// ---- Status Update Dialog ----
+
+interface StatusUpdateDialogProps {
+  premium: Premium | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+export function PremiumStatusDialog({
+  premium,
+  open,
+  onOpenChange,
+}: StatusUpdateDialogProps) {
+  const [status, setStatus] = useState<PremiumStatus>("collected");
+  const [notes, setNotes] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const handleSave = async () => {
+    if (!premium) return;
+
+    setSaving(true);
+    try {
+      await premiumService.updateStatus(premium.id, status, notes || undefined);
+      toast.success(`Premium marked as ${status}`);
+      invalidatePremiums();
+      onOpenChange(false);
+      setNotes("");
+    } catch (err) {
+      toast.error("Failed to update premium");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="bg-[#1a1a1a] border-[#2a2a2a]">
+        <DialogHeader>
+          <DialogTitle className="text-[#F5F4F4]">
+            Update Premium Status
+          </DialogTitle>
+          <DialogDescription className="text-[#5D5D5D]">
+            {premium
+              ? `Period: ${premium.period} · Amount: ₹${premium.amount?.toLocaleString("en-IN")}`
+              : ""}
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-4 pt-2">
+          <div className="space-y-2">
+            <Label className="text-[#F5F4F4]">Status</Label>
+            <Select
+              value={status}
+              onValueChange={(v) => setStatus(v as PremiumStatus)}
+            >
+              <SelectTrigger className="bg-[#161616] border-[#2a2a2a] text-[#F5F4F4]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className="bg-[#1a1a1a] border-[#2a2a2a]">
+                {PREMIUM_STATUSES.map((s) => (
+                  <SelectItem key={s.value} value={s.value}>
+                    <span style={{ color: s.color }}>{s.label}</span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-2">
+            <Label className="text-[#F5F4F4]">Notes (optional)</Label>
+            <Textarea
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Add collection notes..."
+              className="bg-[#161616] border-[#2a2a2a] text-[#F5F4F4] min-h-[80px]"
+              maxLength={500}
+            />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+              className="border-[#2a2a2a] text-[#5D5D5D]"
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleSave}
+              disabled={saving}
+              className="bg-[#EEAE9D] text-[#161616] hover:bg-[#e89d8a]"
+            >
+              {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Save
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ---- Quick Actions ----
+
+interface QuickActionsProps {
+  premium: Premium;
+  onStatusChange?: () => void;
+}
+
+export function PremiumQuickActions({
+  premium,
+  onStatusChange,
+}: QuickActionsProps) {
+  const [loading, setLoading] = useState<string | null>(null);
+
+  if (premium.status === "collected") return null;
+
+  const handleAction = async (action: "collected" | "overdue") => {
+    setLoading(action);
+    try {
+      if (action === "collected") {
+        await premiumService.markCollected(premium.id);
+      } else {
+        await premiumService.markOverdue(premium.id);
+      }
+      toast.success(
+        `Premium marked as ${action === "collected" ? "Collected" : "Overdue"}`
+      );
+      invalidatePremiums();
+      onStatusChange?.();
+    } catch {
+      toast.error("Failed to update premium");
+    } finally {
+      setLoading(null);
+    }
+  };
+
+  return (
+    <div className="flex gap-1">
+      <Button
+        size="sm"
+        variant="outline"
+        className="h-7 px-2 text-xs border-green-500/30 text-green-400 hover:bg-green-500/10"
+        onClick={() => handleAction("collected")}
+        disabled={loading !== null}
+      >
+        {loading === "collected" ? (
+          <Loader2 className="h-3 w-3 animate-spin" />
+        ) : (
+          <CheckCircle2 className="h-3 w-3 mr-1" />
+        )}
+        Collected
+      </Button>
+
+      {premium.status !== "overdue" && (
+        <Button
+          size="sm"
+          variant="outline"
+          className="h-7 px-2 text-xs border-red-500/30 text-red-400 hover:bg-red-500/10"
+          onClick={() => handleAction("overdue")}
+          disabled={loading !== null}
+        >
+          {loading === "overdue" ? (
+            <Loader2 className="h-3 w-3 animate-spin" />
+          ) : (
+            <AlertCircle className="h-3 w-3 mr-1" />
+          )}
+          Overdue
+        </Button>
+      )}
+    </div>
+  );
+}

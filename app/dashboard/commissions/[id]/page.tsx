@@ -1,0 +1,346 @@
+"use client";
+
+import { use, useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { motion } from "framer-motion";
+import { toast } from "sonner";
+import {
+  ArrowLeft,
+  Wallet,
+  CheckCircle2,
+  Clock,
+  FileText,
+  Loader2,
+  User,
+} from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
+
+import {
+  CommissionStatusBadge,
+} from "@/components/commissions/commission-actions";
+import {
+  useCommission,
+  invalidateCommissions,
+} from "@/lib/hooks/use-commissions";
+import { commissionService } from "@/lib/firebase/services/commission.service";
+import { policyService } from "@/lib/firebase/services/policy.service";
+import { COMMISSION_STATUSES } from "@/lib/validations/commission";
+import { staggerContainer, staggerItem } from "@/lib/utils/animations";
+import type { Policy, CommissionStatus } from "@/lib/types";
+
+export default function CommissionDetailPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = use(params);
+  const router = useRouter();
+
+  const { data: commission, isLoading } = useCommission(id);
+  const [policy, setPolicy] = useState<Policy | null>(null);
+  const [status, setStatus] = useState<CommissionStatus>("pending");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (commission?.policy_id) {
+      policyService.getById(commission.policy_id).then(setPolicy);
+      setStatus(commission.status);
+    }
+  }, [commission]);
+
+  const handleSave = async () => {
+    if (!commission) return;
+    setSaving(true);
+    try {
+      if (status === "approved") {
+        await commissionService.approve(commission.id);
+      } else if (status === "paid") {
+        await commissionService.markPaid(commission.id);
+      }
+      toast.success(`Commission updated to ${status}`);
+      invalidateCommissions();
+    } catch {
+      toast.error("Failed to update commission");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div className="space-y-6">
+        <Skeleton className="h-8 w-48 bg-[#2a2a2a]" />
+        <Skeleton className="h-64 w-full bg-[#2a2a2a]" />
+      </div>
+    );
+  }
+
+  if (!commission) {
+    return (
+      <div className="text-center py-20">
+        <Wallet className="h-12 w-12 mx-auto text-[#5D5D5D] mb-4" />
+        <p className="text-[#5D5D5D]">Commission not found</p>
+        <Button
+          variant="outline"
+          className="mt-4 border-[#2a2a2a] text-[#F5F4F4]"
+          onClick={() => router.push("/dashboard/commissions")}
+        >
+          Back to Commissions
+        </Button>
+      </div>
+    );
+  }
+
+  const isTerminal = commission.status === "paid";
+
+  return (
+    <motion.div
+      initial="hidden"
+      animate="visible"
+      variants={staggerContainer}
+      className="space-y-6"
+    >
+      {/* Back + Header */}
+      <motion.div variants={staggerItem}>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => router.push("/dashboard/commissions")}
+          className="text-[#5D5D5D] hover:text-[#F5F4F4] mb-2"
+        >
+          <ArrowLeft className="h-4 w-4 mr-1" />
+          Back to Commissions
+        </Button>
+
+        <div className="flex items-center gap-3">
+          <h1 className="text-2xl font-bold text-[#F5F4F4]">
+            {commission.policy_number || "Commission"}
+          </h1>
+          <CommissionStatusBadge status={commission.status} />
+        </div>
+      </motion.div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Left: Commission Details */}
+        <motion.div variants={staggerItem} className="lg:col-span-2 space-y-6">
+          <Card className="bg-[#1a1a1a] border-[#2a2a2a]">
+            <CardHeader>
+              <CardTitle className="text-[#F5F4F4] text-base">
+                Commission Details
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <p className="text-xs text-[#5D5D5D]">Policy Number</p>
+                  <p className="text-[#F5F4F4] font-mono text-sm">
+                    {commission.policy_number || "—"}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-[#5D5D5D]">Amount</p>
+                  <p className="text-[#EEAE9D] font-bold text-lg">
+                    ₹{commission.amount?.toLocaleString("en-IN")}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-[#5D5D5D]">Status</p>
+                  <CommissionStatusBadge status={commission.status} />
+                </div>
+                <div>
+                  <p className="text-xs text-[#5D5D5D]">Paid Date</p>
+                  <p className="text-[#F5F4F4]">
+                    {commission.paid_date
+                      ? commission.paid_date.toDate().toLocaleDateString("en-IN")
+                      : "—"}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-[#5D5D5D]">Agent</p>
+                  <div className="flex items-center gap-1.5 mt-0.5">
+                    <User className="h-3.5 w-3.5 text-[#5D5D5D]" />
+                    <span className="text-[#F5F4F4]">
+                      {commission.user_name || "—"}
+                    </span>
+                  </div>
+                </div>
+                <div>
+                  <p className="text-xs text-[#5D5D5D]">Created</p>
+                  <p className="text-[#F5F4F4]">
+                    {commission.createdAt
+                      ?.toDate()
+                      .toLocaleDateString("en-IN")}
+                  </p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Linked Policy */}
+          {policy && (
+            <Card className="bg-[#1a1a1a] border-[#2a2a2a]">
+              <CardHeader>
+                <CardTitle className="text-[#F5F4F4] text-base flex items-center gap-2">
+                  <FileText className="h-4 w-4 text-[#EEAE9D]" />
+                  Linked Policy
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <p className="text-xs text-[#5D5D5D]">Policy Number</p>
+                    <p className="text-[#F5F4F4] font-mono text-sm">
+                      {policy.policy_number}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-[#5D5D5D]">Customer</p>
+                    <p className="text-[#F5F4F4]">{policy.customer_name}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-[#5D5D5D]">Type</p>
+                    <p className="text-[#F5F4F4] capitalize">
+                      {policy.policy_type}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-[#5D5D5D]">Premium</p>
+                    <p className="text-[#F5F4F4]">
+                      ₹{policy.premium_amount?.toLocaleString("en-IN")}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-[#5D5D5D]">Insurer</p>
+                    <p className="text-[#F5F4F4]">
+                      {policy.insurer_name || "—"}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-[#5D5D5D]">Status</p>
+                    <p className="text-[#F5F4F4] capitalize">
+                      {policy.status}
+                    </p>
+                  </div>
+                </div>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="mt-4 border-[#2a2a2a] text-[#EEAE9D]"
+                  onClick={() =>
+                    router.push(`/dashboard/policies/${policy.id}`)
+                  }
+                >
+                  View Full Policy
+                </Button>
+              </CardContent>
+            </Card>
+          )}
+        </motion.div>
+
+        {/* Right: Status Update */}
+        <motion.div variants={staggerItem}>
+          {!isTerminal ? (
+            <Card className="bg-[#1a1a1a] border-[#2a2a2a]">
+              <CardHeader>
+                <CardTitle className="text-[#F5F4F4] text-base">
+                  Update Status
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="space-y-2">
+                  <Label className="text-[#F5F4F4]">Status</Label>
+                  <Select
+                    value={status}
+                    onValueChange={(v) => setStatus(v as CommissionStatus)}
+                  >
+                    <SelectTrigger className="bg-[#161616] border-[#2a2a2a] text-[#F5F4F4]">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className="bg-[#1a1a1a] border-[#2a2a2a]">
+                      {COMMISSION_STATUSES.map((s) => (
+                        <SelectItem key={s.value} value={s.value}>
+                          <span style={{ color: s.color }}>{s.label}</span>
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <Button
+                  onClick={handleSave}
+                  disabled={saving}
+                  className="w-full bg-[#EEAE9D] text-[#161616] hover:bg-[#e89d8a]"
+                >
+                  {saving && (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  )}
+                  Save Changes
+                </Button>
+
+                {/* Quick actions */}
+                <div className="border-t border-[#2a2a2a] pt-4 space-y-2">
+                  <p className="text-xs text-[#5D5D5D]">Quick Actions</p>
+                  {commission.status === "pending" && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="w-full border-blue-500/30 text-blue-400 hover:bg-blue-500/10"
+                      onClick={async () => {
+                        await commissionService.approve(commission.id);
+                        toast.success("Commission approved");
+                        invalidateCommissions();
+                      }}
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
+                      Approve
+                    </Button>
+                  )}
+                  {(commission.status === "pending" ||
+                    commission.status === "approved") && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="w-full border-green-500/30 text-green-400 hover:bg-green-500/10"
+                      onClick={async () => {
+                        await commissionService.markPaid(commission.id);
+                        toast.success("Commission marked as paid");
+                        invalidateCommissions();
+                      }}
+                    >
+                      <Wallet className="h-3.5 w-3.5 mr-1" />
+                      Mark Paid
+                    </Button>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          ) : (
+            <Card className="bg-[#1a1a1a] border-[#2a2a2a]">
+              <CardContent className="p-6 text-center">
+                <CheckCircle2 className="h-10 w-10 text-green-400 mx-auto mb-3" />
+                <p className="text-[#F5F4F4] font-medium">Commission Paid</p>
+                <p className="text-xs text-[#5D5D5D] mt-1">
+                  {commission.paid_date
+                    ? `On ${commission.paid_date.toDate().toLocaleDateString("en-IN")}`
+                    : "Date not recorded"}
+                </p>
+              </CardContent>
+            </Card>
+          )}
+        </motion.div>
+      </div>
+    </motion.div>
+  );
+}

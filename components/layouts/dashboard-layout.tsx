@@ -1,0 +1,131 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { motion } from "framer-motion";
+import { useAuth } from "@/lib/context/auth-context";
+import { Sidebar } from "@/components/global/sidebar";
+import { Navbar } from "@/components/global/navbar";
+import { GlobalSearch } from "@/components/global/search";
+import { Breadcrumbs } from "@/components/global/breadcrumbs";
+import { DailyReminderPopup } from "@/components/global/daily-reminder-popup";
+import { ErrorBoundary } from "@/components/error-boundary";
+import { useIsMobile } from "@/lib/hooks/use-media-query";
+import { Skeleton } from "@/components/ui/skeleton";
+
+interface DashboardLayoutProps {
+  children: React.ReactNode;
+}
+
+export function DashboardLayout({ children }: DashboardLayoutProps) {
+  const router = useRouter();
+  const { user, loading } = useAuth();
+  const isMobile = useIsMobile();
+
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+
+  // Close mobile menu on route change (handled by pathname in sidebar)
+  useEffect(() => {
+    if (!isMobile) setMobileMenuOpen(false);
+  }, [isMobile]);
+
+  // Auth guard — redirect to login if not authenticated
+  useEffect(() => {
+    if (!loading && !user) {
+      router.replace("/login");
+    }
+  }, [loading, user, router]);
+
+  // Loading state
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background flex">
+        {/* Skeleton sidebar */}
+        <div className="hidden lg:flex flex-col w-[250px] border-r border-border bg-card p-4 gap-4">
+          <Skeleton className="h-10 w-full" />
+          <Skeleton className="h-6 w-3/4" />
+          <Skeleton className="h-6 w-full" />
+          <Skeleton className="h-6 w-2/3" />
+          <Skeleton className="h-6 w-full" />
+          <Skeleton className="h-6 w-4/5" />
+          <Skeleton className="h-6 w-full" />
+        </div>
+        <div className="flex-1 flex flex-col">
+          {/* Skeleton navbar */}
+          <div className="h-16 border-b border-border flex items-center px-4 gap-4">
+            <Skeleton className="h-9 w-64" />
+            <div className="flex-1" />
+            <Skeleton className="h-8 w-8 rounded-full" />
+            <Skeleton className="h-8 w-8 rounded-full" />
+            <Skeleton className="h-8 w-24" />
+          </div>
+          {/* Skeleton content */}
+          <div className="p-6 space-y-4">
+            <Skeleton className="h-8 w-1/3" />
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <Skeleton className="h-32" />
+              <Skeleton className="h-32" />
+              <Skeleton className="h-32" />
+              <Skeleton className="h-32" />
+            </div>
+            <Skeleton className="h-64 w-full" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Not authenticated — show nothing while redirecting
+  if (!user) return null;
+
+  const sidebarWidth = sidebarCollapsed ? 60 : 250;
+
+  return (
+    <div className="min-h-screen bg-background">
+      {/* Sidebar */}
+      <Sidebar
+        collapsed={sidebarCollapsed}
+        onToggleCollapse={() => setSidebarCollapsed(!sidebarCollapsed)}
+        mobileOpen={mobileMenuOpen}
+        onMobileClose={() => setMobileMenuOpen(false)}
+      />
+
+      {/* Main content area */}
+      <motion.div
+        className="flex flex-col min-h-screen"
+        animate={{
+          marginLeft: isMobile ? 0 : sidebarWidth,
+        }}
+        transition={{ duration: 0.2, ease: [0.4, 0, 0.2, 1] }}
+      >
+        {/* Navbar */}
+        <Navbar
+          onMenuClick={() => setMobileMenuOpen(true)}
+          onSearchOpen={() => setSearchOpen(true)}
+        />
+
+        {/* Page content */}
+        <main className="flex-1 p-4 md:p-6">
+          <Breadcrumbs />
+          <ErrorBoundary>
+            <motion.div
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.2 }}
+            >
+              {children}
+            </motion.div>
+          </ErrorBoundary>
+        </main>
+      </motion.div>
+
+      {/* Global search */}
+      <GlobalSearch open={searchOpen} onOpenChange={setSearchOpen} />
+
+      {/* Daily reminder popup (employees/managers only) */}
+      <DailyReminderPopup />
+    </div>
+  );
+}
