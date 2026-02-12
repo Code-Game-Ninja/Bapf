@@ -245,7 +245,7 @@ export default function CommissionsPage() {
                     {stat.count}
                   </p>
                   <p className="text-xs text-[#5D5D5D] mt-0.5">
-                    ₹{stat.amount.toLocaleString("en-IN")}
+                    ₹{Number(stat.amount ?? 0).toLocaleString("en-IN")}
                   </p>
                 </div>
                 <stat.icon
@@ -524,12 +524,12 @@ export default function CommissionsPage() {
                           </TableCell>
                           <TableCell className="text-[#EEAE9D] text-right font-medium">
                             {rule.commission_type === "percentage"
-                              ? `${rule.value ?? 0}%`
-                              : `₹${(rule.value ?? 0).toLocaleString("en-IN")}`}
+                              ? `${Number(rule.value ?? 0)}%`
+                              : `₹${Number(rule.value ?? 0).toLocaleString("en-IN")}`}
                           </TableCell>
                           <TableCell className="text-[#5D5D5D] text-sm">
                             {rule.min_premium || rule.max_premium
-                              ? `₹${(rule.min_premium ?? 0).toLocaleString("en-IN")} – ₹${(rule.max_premium ?? 0).toLocaleString("en-IN") || "∞"}`
+                              ? `₹${Number(rule.min_premium ?? 0).toLocaleString("en-IN")} – ₹${Number(rule.max_premium ?? 0).toLocaleString("en-IN") || "∞"}`
                               : "Any"}
                           </TableCell>
                           <TableCell className="text-[#5D5D5D] text-sm">
@@ -588,8 +588,8 @@ export default function CommissionsPage() {
                         </span>
                         <span className="text-[#EEAE9D] font-medium">
                           {rule.commission_type === "percentage"
-                            ? `${rule.value ?? 0}%`
-                            : `₹${(rule.value ?? 0).toLocaleString("en-IN")}`}
+                            ? `${Number(rule.value ?? 0)}%`
+                            : `₹${Number(rule.value ?? 0).toLocaleString("en-IN")}`}
                         </span>
                       </div>
                       {rule.insurer_name && (
