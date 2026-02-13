@@ -1,5 +1,16 @@
 /**
- * Rate Limiter — In-memory sliding window rate limiter for API routes.
+ * Rate Limiter — In-memory sliding window with LRU eviction.
+ *
+ * Works reliably on serverless platforms (Vercel Edge, etc.) within
+ * a single instance. For multi-instance production deployments,
+ * replace with @upstash/ratelimit + Upstash Redis for distributed
+ * rate limiting across all serverless workers.
+ *
+ * Features:
+ * - Sliding window algorithm (accurate per-window counting)
+ * - LRU eviction when store exceeds MAX_ENTRIES (prevents memory leaks)
+ * - Automatic stale entry cleanup
+ * - Retry-After + X-RateLimit-* headers on 429 responses
  *
  * Usage in API route:
  *   import { rateLimit } from "@/lib/security/rate-limiter";
@@ -15,6 +26,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 interface RateLimitEntry {
   timestamps: number[];
+  lastAccessed: number;
 }
 
 interface RateLimitOptions {
@@ -26,8 +38,11 @@ interface RateLimitOptions {
   keyGenerator?: (req: NextRequest) => string;
 }
 
-// In-memory store — resets on server restart (suitable for serverless edge)
+// In-memory store — LRU-evicted to prevent unbounded growth
 const store = new Map<string, RateLimitEntry>();
+
+/** Max entries before LRU eviction kicks in */
+const MAX_ENTRIES = 10_000;
 
 // Cleanup stale entries every 5 minutes
 let lastCleanup = Date.now();
@@ -41,6 +56,17 @@ function cleanup(windowMs: number) {
   for (const [key, entry] of store.entries()) {
     entry.timestamps = entry.timestamps.filter((t) => now - t < windowMs);
     if (entry.timestamps.length === 0) store.delete(key);
+  }
+
+  // LRU eviction if store is still too large
+  if (store.size > MAX_ENTRIES) {
+    const entries = [...store.entries()].sort(
+      (a, b) => a[1].lastAccessed - b[1].lastAccessed
+    );
+    const toRemove = entries.slice(0, store.size - MAX_ENTRIES);
+    for (const [key] of toRemove) {
+      store.delete(key);
+    }
   }
 }
 
@@ -76,9 +102,11 @@ export function rateLimit(
 
   let entry = store.get(key);
   if (!entry) {
-    entry = { timestamps: [] };
+    entry = { timestamps: [], lastAccessed: now };
     store.set(key, entry);
   }
+
+  entry.lastAccessed = now;
 
   // Remove expired timestamps
   entry.timestamps = entry.timestamps.filter((t) => now - t < windowMs);

@@ -9,6 +9,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { rateLimit } from "@/lib/security/rate-limiter";
+import { csrfProtection } from "@/lib/security/csrf";
 import { getAdminAuth } from "@/lib/firebase/admin";
 
 const VISION_API_KEY = process.env.GOOGLE_VISION_API_KEY || "";
@@ -18,6 +19,10 @@ export async function POST(req: NextRequest) {
     // Rate limit: 10 Vision API calls per minute per IP
     const limited = rateLimit(req, { maxRequests: 10, windowMs: 60_000 });
     if (limited) return limited;
+
+    // CSRF protection
+    const csrfBlocked = csrfProtection(req);
+    if (csrfBlocked) return csrfBlocked;
 
     // Verify auth via Firebase ID token
     const authHeader = req.headers.get("authorization");

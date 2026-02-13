@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAdminAuth, getAdminDb } from "@/lib/firebase/admin";
 import { Timestamp } from "firebase-admin/firestore";
 import { rateLimit } from "@/lib/security/rate-limiter";
+import { csrfProtection } from "@/lib/security/csrf";
 import { z } from "zod";
 
 // ---- Request validation schema ----
@@ -28,6 +29,10 @@ export async function POST(request: NextRequest) {
   // Rate limit: 5 user creations per minute per IP
   const limited = rateLimit(request, { maxRequests: 5, windowMs: 60_000 });
   if (limited) return limited;
+
+  // CSRF protection
+  const csrfBlocked = csrfProtection(request);
+  if (csrfBlocked) return csrfBlocked;
 
   try {
     // ---- Auth verification: must be admin ----

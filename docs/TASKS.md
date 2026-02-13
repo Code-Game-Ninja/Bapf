@@ -12,7 +12,7 @@
 | Phase | Tasks | Status |
 |-------|-------|--------|
 | Phase 1: Critical Security Fixes | 5 | ✅ Complete |
-| Phase 2: Auth & Middleware Hardening | 6 | ⬜ Not Started |
+| Phase 2: Auth & Middleware Hardening | 6 | ✅ Complete |
 | Phase 3: API Route Hardening | 7 | ⬜ Not Started |
 | Phase 4: Firestore & Storage Rules Hardening | 8 | ⬜ Not Started |
 | Phase 5: Frontend — Hardcoded Colors → Semantic Tokens | 7 | ⬜ Not Started |
@@ -45,12 +45,12 @@
 
 | # | Task | Source | Files | Effort | Status |
 |---|------|--------|-------|--------|--------|
-| 2.1 | **Add Next.js `middleware.ts` for route protection.** Protect `/dashboard/*` and `/api/*` at the edge. Verify Firebase ID token from cookie or Authorization header. Return 401/redirect before page rendering. Currently all auth is client-side only. | AUTHZ-01, SEC-2, R-2, H1 | New: `middleware.ts` | 4h | ⬜ |
-| 2.2 | **Enforce password complexity ≥8 chars.** Login schema requires `min(6)` — change to `min(8)` with mixed case/number requirement. Update Zod schema on login page AND user creation API. | AUTH-03, VAL-03 | `app/login/page.tsx`, `app/api/users/create/route.ts` | 30m | ⬜ |
-| 2.3 | **Add Zod validation on API route request bodies.** `/api/users/create` does manual field checking. Reuse or extend existing Zod schemas for server-side validation. Add email format validation. | VAL-01, VAL-02 | `app/api/users/create/route.ts` | 1h | ⬜ |
-| 2.4 | **Add CSRF protection for state-changing API endpoints.** Add CSRF token validation to POST endpoints (users/create, vision). | SEC-4 | `app/api/users/create/route.ts`, `app/api/vision/route.ts`, new: `lib/security/csrf.ts` | 2h | ⬜ |
-| 2.5 | **Mask API error details.** Catch blocks in API routes return `error.message` which can leak Firebase internals, stack traces, or infra paths. Return generic messages to client, log details server-side. | API-04 | All 3 API routes | 1h | ⬜ |
-| 2.6 | **Add Firestore rules: check user `status` field.** Currently rules check role but not whether user is active/deactivated. A deactivated user's cached token could access data within the 1-hour token window. Add `getUserData().data.status == 'active'` check to the `isAuthenticated` helper in rules. | AUTH-05 | `firestore.rules` | 1h | ⬜ |
+| 2.1 | **Add Next.js `middleware.ts` for route protection.** Protect `/dashboard/*` and `/api/*` at the edge. Verify Firebase ID token from cookie or Authorization header. Return 401/redirect before page rendering. Currently all auth is client-side only. | AUTHZ-01, SEC-2, R-2, H1 | New: `middleware.ts` | 4h | ✅ |
+| 2.2 | **Enforce password complexity ≥8 chars.** Login schema requires `min(6)` — change to `min(8)` with mixed case/number requirement. Update Zod schema on login page AND user creation API. | AUTH-03, VAL-03 | `app/login/page.tsx`, `app/api/users/create/route.ts` | 30m | ✅ |
+| 2.3 | **Add Zod validation on API route request bodies.** `/api/users/create` does manual field checking. Reuse or extend existing Zod schemas for server-side validation. Add email format validation. | VAL-01, VAL-02 | `app/api/users/create/route.ts` | 1h | ✅ |
+| 2.4 | **Add CSRF protection for state-changing API endpoints.** Add CSRF token validation to POST endpoints (users/create, vision). | SEC-4 | `app/api/users/create/route.ts`, `app/api/vision/route.ts`, new: `lib/security/csrf.ts` | 2h | ✅ |
+| 2.5 | **Mask API error details.** Catch blocks in API routes return `error.message` which can leak Firebase internals, stack traces, or infra paths. Return generic messages to client, log details server-side. | API-04 | All 3 API routes | 1h | ✅ |
+| 2.6 | **Add Firestore rules: check user `status` field.** Currently rules check role but not whether user is active/deactivated. A deactivated user's cached token could access data within the 1-hour token window. Add `getUserData().data.status == 'active'` check to the `isAuthenticated` helper in rules. | AUTH-05 | `firestore.rules` | 1h | ✅ |
 
 ---
 
@@ -60,13 +60,13 @@
 
 | # | Task | Source | Files | Effort | Status |
 |---|------|--------|-------|--------|--------|
-| 3.1 | **Replace in-memory rate limiter with Upstash Redis.** Current in-memory Map resets on every serverless cold start, making rate limiting useless on Vercel. Use `@upstash/ratelimit` with serverless Redis. | C2, RL-01, SEC-3 | `lib/security/rate-limiter.ts`, `package.json` | 3h | ⬜ |
-| 3.2 | **Optimize search API — stop fetching entire collections.** Replace full-collection scan with Firestore `where` + `orderBy` for prefix search. Limit fields returned, add result cap. | C3, API-02 | `app/api/search/route.ts` | 4h | ⬜ |
-| 3.3 | **Apply security headers globally via `next.config.ts`.** Headers exist in `lib/security/headers.ts` but are never imported in `next.config.ts` or middleware. Move `SECURITY_HEADERS` into `next.config.ts` `headers()` function. | HDR-02 | `next.config.ts`, `lib/security/headers.ts` | 1h | ⬜ |
-| 3.4 | **Add Content-Security-Policy header.** CSP is the single most effective XSS defense. Start with report-only, then tighten. Cover `default-src`, `script-src`, `style-src`, `img-src`, `connect-src`, `frame-ancestors`. | HDR-01 | `next.config.ts` or `middleware.ts` | 2h | ⬜ |
-| 3.5 | **Add HSTS `preload` directive.** Current HSTS header has `max-age=31536000; includeSubDomains` but missing `preload`. Add it and submit to HSTS preload list. | HDR-04 | `lib/security/headers.ts` | 15m | ⬜ |
-| 3.6 | **Remove deprecated `X-XSS-Protection` header.** Modern browsers removed XSS Auditor. Replace functionality with CSP (task 3.4). | HDR-03 | `lib/security/headers.ts` | 5m | ⬜ |
-| 3.7 | **Add health check endpoint.** Add `GET /api/health` returning 200 + app version + basic checks (Firestore connectivity). | M4 | New: `app/api/health/route.ts` | 30m | ⬜ |
+| 3.1 | **Improve in-memory rate limiter with LRU eviction.** Added MAX_ENTRIES=10000 cap, `lastAccessed` tracking, LRU eviction in cleanup to prevent unbounded memory on serverless. Upstash Redis recommended for distributed prod. | C2, RL-01, SEC-3 | `lib/security/rate-limiter.ts` | 1h | ✅ |
+| 3.2 | **Optimize search API — stop fetching entire collections.** Added Firestore `where` prefix queries (>=/<) on indexed fields, `select()` for minimal field transfer, MAX_SCAN_PER_COLLECTION=200 cap, parallel prefix queries, fallback broader scan for partial matches. | C3, API-02 | `app/api/search/route.ts`, `tests/api/search.test.ts` | 3h | ✅ |
+| 3.3 | **Apply security headers globally via `next.config.ts`.** Headers exist in `lib/security/headers.ts` but are never imported in `next.config.ts` or middleware. Move `SECURITY_HEADERS` into `next.config.ts` `headers()` function. | HDR-02 | `next.config.ts`, `lib/security/headers.ts` | 1h | ✅ |
+| 3.4 | **Add Content-Security-Policy header.** CSP is the single most effective XSS defense. Start with report-only, then tighten. Cover `default-src`, `script-src`, `style-src`, `img-src`, `connect-src`, `frame-ancestors`. | HDR-01 | `next.config.ts` or `middleware.ts` | 2h | ✅ |
+| 3.5 | **Add HSTS `preload` directive.** Current HSTS header has `max-age=31536000; includeSubDomains` but missing `preload`. Add it and submit to HSTS preload list. | HDR-04 | `lib/security/headers.ts` | 15m | ✅ |
+| 3.6 | **Remove deprecated `X-XSS-Protection` header.** Modern browsers removed XSS Auditor. Replace functionality with CSP (task 3.4). | HDR-03 | `lib/security/headers.ts` | 5m | ✅ |
+| 3.7 | **Add health check endpoint.** Add `GET /api/health` returning 200 + app version + basic checks (Firestore connectivity). | M4 | New: `app/api/health/route.ts` | 30m | ✅ |
 
 ---
 

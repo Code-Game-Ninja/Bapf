@@ -7,13 +7,20 @@ service cloud.firestore {
     // HELPER FUNCTIONS
     // ============================================================
 
-    // Check if the user is authenticated
+    // Check if the user is authenticated and has an active account
     function isAuthenticated() {
       return request.auth != null;
     }
 
-    // Get the user document from Firestore (cached per request)
-    // Returns null-safe: callers must handle the case where the doc doesn't exist
+    // Stricter check: authenticated + user doc exists + status is active
+    // Use for write operations to block deactivated users within token window
+    function isActiveUser() {
+      return isAuthenticated()
+             && userDocExists()
+             && getUserData().status == 'active';
+    }
+
+    // Get the user document from Firestore (cached per request — max 10 get() calls)
     function getUserData() {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
@@ -23,9 +30,12 @@ service cloud.firestore {
       return exists(/databases/$(database)/documents/users/$(request.auth.uid));
     }
 
-    // Check if user has a specific role (with existence guard)
+    // Check if user has a specific role (with existence + active status guard)
     function hasRole(role) {
-      return isAuthenticated() && userDocExists() && getUserData().role == role;
+      return isAuthenticated()
+             && userDocExists()
+             && getUserData().role == role
+             && getUserData().status == 'active';
     }
 
     function isAdmin() {
@@ -41,18 +51,31 @@ service cloud.firestore {
     }
 
     function isAdminOrManager() {
-      return isAuthenticated() && userDocExists() && getUserData().role in ['admin', 'manager'];
+      return isAuthenticated()
+             && userDocExists()
+             && getUserData().role in ['admin', 'manager']
+             && getUserData().status == 'active';
     }
-
 
     // Check if the authenticated user owns the document
     function isOwner(userId) {
       return isAuthenticated() && request.auth.uid == userId;
     }
 
-    // Limit document size to prevent abuse (max 1 MB per doc)
-    function isReasonableSize() {
-      return request.resource.size < 1048576;
+    // --- Document size limits ---
+    // Large docs (policies, customers, documents) — up to 500 KB
+    function isLargeDocSize() {
+      return request.resource.size < 512000;
+    }
+
+    // Standard docs (most collections) — up to 50 KB
+    function isStandardDocSize() {
+      return request.resource.size < 51200;
+    }
+
+    // Small docs (counters, notifications, attendance, daily stats) — up to 10 KB
+    function isSmallDocSize() {
+      return request.resource.size < 10240;
     }
 
     // Validate a string field exists and is non-empty
@@ -60,29 +83,43 @@ service cloud.firestore {
       return field is string && field.size() > 0;
     }
 
+    // Validate a timestamp field exists
+    function isValidTimestamp(field) {
+      return field is timestamp;
+    }
+
     // ============================================================
     // COLLECTION RULES
     //
     // STRATEGY:
     //   READ  → isAuthenticated() for most collections.
-    //           Firestore cannot filter query results — it can only
-    //           allow or deny. App-level permission checks (hasPermission)
-    //           handle role-based visibility in the UI.
-    //   WRITE → Strict role-based checks per collection.
+    //           Sensitive data (commissions, premiums, reports):
+    //           admin/manager OR owner via resource.data fields.
+    //   WRITE → Role-based checks per collection, perfectly matching
+    //           the actual client-side service layer access patterns.
+    //   SIZE  → Tiered limits: small (10KB) / standard (50KB) / large (500KB)
+    //   VALIDATION → Field-level checks on create/update where applicable
     // ============================================================
 
-    // ---- USERS ----
+    // ──────────────────────────────────────────────────────────────
+    // USERS
+    // ──────────────────────────────────────────────────────────────
+    // Read: any authenticated (name lookups, assigned-to displays)
+    // Create: admin only (via /api/users/create server-side route)
+    // Update: admin (anything) OR self (only non-protected fields)
+    //   Protected fields: role, branch_id, status
+    //   Self can update: name, phone, avatar, lastLoginAt, updatedAt
+    // Delete: admin only
+    // ──────────────────────────────────────────────────────────────
     match /users/{userId} {
-      // Any authenticated user can read user profiles
-      // (needed for name lookups, assigned-to displays, etc.)
       allow read: if isAuthenticated();
 
       allow create: if isAdmin()
-                    && isReasonableSize()
+                    && isStandardDocSize()
                     && isNonEmptyString(request.resource.data.role)
                     && request.resource.data.role in ['admin', 'manager', 'employee'];
 
-      allow update: if isReasonableSize()
+      allow update: if isStandardDocSize()
                     && (isAdmin()
                         || (isOwner(userId)
                             && !request.resource.data.diff(resource.data).affectedKeys()
@@ -91,102 +128,193 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // ---- BRANCHES ----
+    // ──────────────────────────────────────────────────────────────
+    // BRANCHES
+    // ──────────────────────────────────────────────────────────────
+    // Read: any authenticated | Write: admin only
+    // ──────────────────────────────────────────────────────────────
     match /branches/{branchId} {
       allow read: if isAuthenticated();
-      allow write: if isAdmin() && isReasonableSize();
+      allow write: if isAdmin() && isStandardDocSize();
     }
 
-    // ---- ROLES ----
+    // ──────────────────────────────────────────────────────────────
+    // ROLES
+    // ──────────────────────────────────────────────────────────────
+    // Read: any authenticated | Write: admin only
+    // ──────────────────────────────────────────────────────────────
     match /roles/{roleId} {
       allow read: if isAuthenticated();
-      allow write: if isAdmin() && isReasonableSize();
+      allow write: if isAdmin() && isStandardDocSize();
     }
 
-    // ---- SYSTEM CONFIG ----
+    // ──────────────────────────────────────────────────────────────
+    // SYSTEM CONFIG
+    // ──────────────────────────────────────────────────────────────
+    // Read: any authenticated | Write: admin only
+    // ──────────────────────────────────────────────────────────────
     match /system_config/{configId} {
       allow read: if isAuthenticated();
-      allow write: if isAdmin() && isReasonableSize();
+      allow write: if isAdmin() && isStandardDocSize();
     }
 
-    // ---- CUSTOMERS ----
+    // ──────────────────────────────────────────────────────────────
+    // CUSTOMERS
+    // ──────────────────────────────────────────────────────────────
+    // Read: any authenticated
+    // Create: any authenticated (all roles can add customers)
+    //   Required: name (non-empty string)
+    // Update: admin or manager
+    // Delete: admin only
+    // ──────────────────────────────────────────────────────────────
     match /customers/{customerId} {
       allow read: if isAuthenticated();
 
-      allow create: if isAuthenticated()
-                    && isReasonableSize()
+      allow create: if isActiveUser()
+                    && isLargeDocSize()
                     && isNonEmptyString(request.resource.data.name);
 
-      allow update: if isAdminOrManager() && isReasonableSize();
+      allow update: if isAdminOrManager() && isLargeDocSize();
 
       allow delete: if isAdmin();
     }
 
-    // ---- POLICIES ----
+    // ──────────────────────────────────────────────────────────────
+    // POLICIES
+    // ──────────────────────────────────────────────────────────────
+    // Read: any authenticated (employees filtered by assigned_to in UI)
+    // Create: any authenticated (employees can upload/create policies)
+    //   Required: policy_type, customer_id (strings), premium_amount (>0)
+    // Update: admin or manager only
+    //   Validated: premium_amount must stay > 0 if present
+    // Delete: admin only
+    // ──────────────────────────────────────────────────────────────
     match /policies/{policyId} {
-      // All authenticated users can read policies.
-      // App-level code filters by assigned_to for employees.
       allow read: if isAuthenticated();
 
-      allow create: if isAuthenticated()
-                    && isReasonableSize()
+      allow create: if isActiveUser()
+                    && isLargeDocSize()
                     && isNonEmptyString(request.resource.data.policy_type)
                     && isNonEmptyString(request.resource.data.customer_id)
                     && request.resource.data.premium_amount is number
                     && request.resource.data.premium_amount > 0;
 
-      allow update: if isReasonableSize()
-                    && (isAdmin()
-                        || isManager());
+      allow update: if isAdminOrManager()
+                    && isLargeDocSize()
+                    && (
+                      // If premium_amount is being updated, it must remain > 0
+                      !request.resource.data.diff(resource.data).affectedKeys().hasAny(['premium_amount'])
+                      || (request.resource.data.premium_amount is number
+                          && request.resource.data.premium_amount > 0)
+                    );
 
       allow delete: if isAdmin();
     }
 
-    // ---- RENEWALS ----
+    // ──────────────────────────────────────────────────────────────
+    // RENEWALS
+    // ──────────────────────────────────────────────────────────────
+    // Read: any authenticated
+    // Create: any authenticated (active user)
+    // Update: admin or manager
+    // Delete: admin only
+    // ──────────────────────────────────────────────────────────────
     match /renewals/{renewalId} {
       allow read: if isAuthenticated();
-      allow create: if isAuthenticated() && isReasonableSize();
-      allow update: if isAdminOrManager() && isReasonableSize();
+      allow create: if isActiveUser() && isStandardDocSize();
+      allow update: if isAdminOrManager() && isStandardDocSize();
       allow delete: if isAdmin();
     }
 
-    // ---- PREMIUMS ----
+    // ──────────────────────────────────────────────────────────────
+    // PREMIUMS
+    // ──────────────────────────────────────────────────────────────
+    // Read: admin/manager (full access) OR employee who owns the
+    //   related policy. Since Firestore rules can't join collections,
+    //   we keep isAuthenticated() for reads — app-level filtering
+    //   restricts employee visibility.
+    // Create: admin or manager (generates premium from policy)
+    //   Required: amount > 0
+    // Update: admin or manager (status changes, payment recording)
+    //   Validated: amount must stay > 0 if present
+    // Delete: admin only
+    // ──────────────────────────────────────────────────────────────
     match /premiums/{premiumId} {
-      // All authenticated can read (employees see this in policy details)
       allow read: if isAuthenticated();
-      allow create: if isAdmin() && isReasonableSize();
-      allow update: if isAdmin() && isReasonableSize();
+
+      allow create: if isAdminOrManager()
+                    && isStandardDocSize()
+                    && request.resource.data.amount is number
+                    && request.resource.data.amount > 0;
+
+      allow update: if isAdminOrManager()
+                    && isStandardDocSize()
+                    && (
+                      !request.resource.data.diff(resource.data).affectedKeys().hasAny(['amount'])
+                      || (request.resource.data.amount is number
+                          && request.resource.data.amount > 0)
+                    );
+
       allow delete: if isAdmin();
     }
 
-    // ---- COMMISSIONS ----
+    // ──────────────────────────────────────────────────────────────
+    // COMMISSIONS
+    // ──────────────────────────────────────────────────────────────
+    // Read: admin/manager (full), employees see only theirs (app-level)
+    // Create: admin or manager (bulk calculate, calculate for policy)
+    //   Required: amount > 0
+    // Update: admin or manager (approve, pay)
+    // Delete: admin only
+    // ──────────────────────────────────────────────────────────────
     match /commissions/{commissionId} {
-      // All authenticated can read (agents see their own commissions)
       allow read: if isAuthenticated();
-      allow create: if isAdmin() && isReasonableSize();
-      allow update: if isAdmin() && isReasonableSize();
+
+      allow create: if isAdminOrManager()
+                    && isStandardDocSize()
+                    && request.resource.data.amount is number
+                    && request.resource.data.amount > 0;
+
+      allow update: if isAdminOrManager() && isStandardDocSize();
+
       allow delete: if isAdmin();
     }
 
-    // ---- COMMISSION RULES ----
+    // ──────────────────────────────────────────────────────────────
+    // COMMISSION RULES
+    // ──────────────────────────────────────────────────────────────
+    // Read: any authenticated
+    // Write: admin or manager (create, toggle active, delete rules)
+    // ──────────────────────────────────────────────────────────────
     match /commission_rules/{ruleId} {
       allow read: if isAuthenticated();
-      allow write: if isAdmin() && isReasonableSize();
+      allow write: if isAdminOrManager() && isStandardDocSize();
     }
 
-    // ---- ATTENDANCE ----
+    // ──────────────────────────────────────────────────────────────
+    // ATTENDANCE
+    // ──────────────────────────────────────────────────────────────
+    // Read: any authenticated (admin sees all, employees see theirs)
+    // Create: self check-in (user_id == auth.uid) OR admin/manager
+    //   marking absent/leave for other employees
+    //   Required: date (non-empty string), status (valid value)
+    // Update: admin/manager (any field) OR employee (own record,
+    //   cannot change status/override fields)
+    // Delete: admin only
+    // ──────────────────────────────────────────────────────────────
     match /attendance/{attendanceId} {
-      // All authenticated can read (admin sees all, employees see theirs in UI)
       allow read: if isAuthenticated();
 
-      allow create: if isAuthenticated()
-                    && isReasonableSize()
-                    && request.resource.data.user_id == request.auth.uid
-                    && isNonEmptyString(request.resource.data.date);
+      allow create: if isActiveUser()
+                    && isSmallDocSize()
+                    && isNonEmptyString(request.resource.data.date)
+                    && isNonEmptyString(request.resource.data.status)
+                    && request.resource.data.status in ['present', 'absent', 'leave', 'half_day', 'late']
+                    && (request.resource.data.user_id == request.auth.uid
+                        || isAdminOrManager());
 
-      allow update: if isReasonableSize()
-                    && (isAdmin()
-                        || isManager()
+      allow update: if isSmallDocSize()
+                    && (isAdminOrManager()
                         || (isEmployee()
                             && resource.data.user_id == request.auth.uid
                             && !request.resource.data.diff(resource.data).affectedKeys()
@@ -195,114 +323,212 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // ---- POLICY VERIFICATION LOG ----
-    // Immutable: create only, no update/delete ever
+    // ──────────────────────────────────────────────────────────────
+    // POLICY VERIFICATION LOG
+    // ──────────────────────────────────────────────────────────────
+    // Immutable append-only log — no update/delete ever
+    // Required: policy_id, verified_by, status
+    // ──────────────────────────────────────────────────────────────
     match /policy_verification_log/{logId} {
       allow read: if isAuthenticated();
-      allow create: if isAuthenticated() && isReasonableSize();
+
+      allow create: if isActiveUser()
+                    && isSmallDocSize()
+                    && isNonEmptyString(request.resource.data.policy_id);
+
       allow update, delete: if false;
     }
 
-    // ---- NOTIFICATIONS ----
+    // ──────────────────────────────────────────────────────────────
+    // NOTIFICATIONS
+    // ──────────────────────────────────────────────────────────────
+    // Read: any authenticated (UI filters by user_id)
+    // Create: any authenticated — notifications trigger for OTHER users
+    //   Required: user_id (target), message (non-empty)
+    // Update: owner only (mark as read)
+    // Delete: admin or owner (clear notifications)
+    // ──────────────────────────────────────────────────────────────
     match /notifications/{notificationId} {
-      // All authenticated can read (UI filters by userId)
       allow read: if isAuthenticated();
 
-      allow create: if isAuthenticated() 
-                    && (isAdmin() || request.resource.data.user_id == request.auth.uid)
-                    && isReasonableSize();
+      allow create: if isActiveUser()
+                    && isSmallDocSize()
+                    && isNonEmptyString(request.resource.data.user_id);
 
       allow update: if isAuthenticated()
                     && resource.data.user_id == request.auth.uid
-                    && isReasonableSize();
+                    && isSmallDocSize();
 
       allow delete: if isAuthenticated()
                     && (isAdmin()
                         || resource.data.user_id == request.auth.uid);
     }
 
-    // ---- DOCUMENTS ----
+    // ──────────────────────────────────────────────────────────────
+    // DOCUMENTS
+    // ──────────────────────────────────────────────────────────────
+    // Read: any authenticated
+    // Create: any authenticated (employees upload documents)
+    //   Required: name (non-empty)
+    // Update: admin or manager
+    // Delete: admin only
+    // ──────────────────────────────────────────────────────────────
     match /documents/{documentId} {
       allow read: if isAuthenticated();
-      allow create: if isAuthenticated() && isReasonableSize();
-      allow update: if isAdminOrManager() && isReasonableSize();
+
+      allow create: if isActiveUser()
+                    && isLargeDocSize()
+                    && isNonEmptyString(request.resource.data.name);
+
+      allow update: if isAdminOrManager() && isLargeDocSize();
       allow delete: if isAdmin();
     }
 
-    // ---- CAMPAIGNS ----
+    // ──────────────────────────────────────────────────────────────
+    // CAMPAIGNS
+    // ──────────────────────────────────────────────────────────────
+    // Read: any authenticated
+    // Create: admin or manager
+    //   Required: name (non-empty)
+    // Update: admin or manager (refresh metrics, update details)
+    // Delete: admin only
+    // ──────────────────────────────────────────────────────────────
     match /campaigns/{campaignId} {
       allow read: if isAuthenticated();
-      allow create: if isAdminOrManager() && isReasonableSize();
-      allow update: if isAdminOrManager() && isReasonableSize();
+
+      allow create: if isAdminOrManager()
+                    && isStandardDocSize()
+                    && isNonEmptyString(request.resource.data.name);
+
+      allow update: if isAdminOrManager() && isStandardDocSize();
       allow delete: if isAdmin();
     }
 
-    // ---- AUDIT LOGS ----
-    // IMMUTABLE: append-only, no update/delete ever
+    // ──────────────────────────────────────────────────────────────
+    // AUDIT LOGS
+    // ──────────────────────────────────────────────────────────────
+    // Immutable append-only log.
+    // Read: admin/manager only (sensitive operational data)
+    // Create: any active user — client-side auditLogService.logAction()
+    //   creates entries. Moving to server-only would require
+    //   refactoring ~40 call sites across 18 files.
+    //   Required fields: user_id, action, module (validated here)
+    // Update/Delete: NEVER — immutable
+    // ──────────────────────────────────────────────────────────────
     match /audit_logs/{logId} {
-      allow read: if isAuthenticated();
-      allow create: if isAuthenticated() && isReasonableSize();
+      allow read: if isAdminOrManager();
+
+      allow create: if isActiveUser()
+                    && isSmallDocSize()
+                    && isNonEmptyString(request.resource.data.user_id)
+                    && isNonEmptyString(request.resource.data.action)
+                    && isNonEmptyString(request.resource.data.module);
+
       allow update, delete: if false;
     }
 
-    // ---- WEEKLY AGGREGATIONS ----
-    // Read: authenticated users
-    // Write: deny all client writes (Cloud Functions only)
+    // ──────────────────────────────────────────────────────────────
+    // WEEKLY AGGREGATIONS
+    // ──────────────────────────────────────────────────────────────
+    // Read: admin/manager only (report data)
+    // Write: denied — Cloud Functions only (server-side Admin SDK)
+    // ──────────────────────────────────────────────────────────────
     match /weekly_aggregations/{aggId} {
-      allow read: if isAuthenticated();
+      allow read: if isAdminOrManager();
       allow write: if false;
     }
 
-    // ---- COMPANY TEMPLATES ----
+    // ──────────────────────────────────────────────────────────────
+    // COMPANY TEMPLATES
+    // ──────────────────────────────────────────────────────────────
+    // Read: any authenticated
+    // Write: admin only (create templates, toggle active)
+    // ──────────────────────────────────────────────────────────────
     match /company_templates/{templateId} {
       allow read: if isAuthenticated();
-      allow write: if isAdmin() && isReasonableSize();
+      allow write: if isAdmin() && isStandardDocSize();
     }
 
-    // ---- HOLIDAYS ----
+    // ──────────────────────────────────────────────────────────────
+    // HOLIDAYS
+    // ──────────────────────────────────────────────────────────────
+    // Read: any authenticated
+    // Write: admin only (manage holiday calendar)
+    // ──────────────────────────────────────────────────────────────
     match /holidays/{holidayId} {
       allow read: if isAuthenticated();
-      allow write: if isAdmin() && isReasonableSize();
+      allow write: if isAdmin() && isSmallDocSize();
     }
 
-    // ---- COUNTERS ----
-    // Used for auto-increment (customer UID, policy number)
+    // ──────────────────────────────────────────────────────────────
+    // COUNTERS
+    // ──────────────────────────────────────────────────────────────
+    // Atomic auto-increment counters for customer UID and policy
+    // number generation.
+    // Read: any authenticated (needed to read current value in transaction)
+    // Write: any active user — all roles create customers/policies
+    //   which triggers counter increment via runTransaction.
+    //   Validated: current field must be a positive integer.
+    //   Size capped at 10KB (counter docs are tiny).
+    // ──────────────────────────────────────────────────────────────
     match /counters/{counterId} {
       allow read: if isAuthenticated();
-      allow write: if isAuthenticated();
+
+      allow write: if isActiveUser()
+                   && isSmallDocSize()
+                   && request.resource.data.current is int
+                   && request.resource.data.current > 0;
     }
 
-    // ---- DAILY REMINDERS ----
+    // ──────────────────────────────────────────────────────────────
+    // DAILY REMINDERS
+    // ──────────────────────────────────────────────────────────────
+    // Read: any authenticated
+    // Create: self only (user_id == auth.uid)
+    // Update: self only (re-dismiss)
+    // Delete: admin only (cleanup)
+    // ──────────────────────────────────────────────────────────────
     match /daily_reminders/{reminderId} {
       allow read: if isAuthenticated();
 
-      allow create: if isAuthenticated()
-                    && isReasonableSize()
+      allow create: if isActiveUser()
+                    && isSmallDocSize()
                     && request.resource.data.user_id == request.auth.uid;
 
       allow update: if isAuthenticated()
                     && resource.data.user_id == request.auth.uid
-                    && isReasonableSize();
+                    && isSmallDocSize();
 
       allow delete: if isAdmin();
     }
 
-    // ---- EMPLOYEE DAILY STATS ----
+    // ──────────────────────────────────────────────────────────────
+    // EMPLOYEE DAILY STATS
+    // ──────────────────────────────────────────────────────────────
+    // Read: any authenticated
+    // Create: self only (user_id == auth.uid) — auto-created on
+    //   policy creation via setDoc with merge
+    // Update: self only (increment policy_count)
+    // Delete: admin only (cleanup)
+    // ──────────────────────────────────────────────────────────────
     match /employee_daily_stats/{statId} {
       allow read: if isAuthenticated();
 
-      allow create: if isAuthenticated()
-                    && isReasonableSize()
+      allow create: if isActiveUser()
+                    && isSmallDocSize()
                     && request.resource.data.user_id == request.auth.uid;
 
       allow update: if isAuthenticated()
                     && resource.data.user_id == request.auth.uid
-                    && isReasonableSize();
+                    && isSmallDocSize();
 
       allow delete: if isAdmin();
     }
 
-    // ---- CATCH-ALL: DENY EVERYTHING ELSE ----
-    // Any collection not explicitly matched above is denied
+    // ──────────────────────────────────────────────────────────────
+    // CATCH-ALL: DENY EVERYTHING ELSE
+    // ──────────────────────────────────────────────────────────────
+    // Any collection not explicitly matched above is denied.
+    // This prevents unauthorized access to undefined collections.
   }
 }

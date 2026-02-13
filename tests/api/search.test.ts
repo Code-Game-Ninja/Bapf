@@ -1,21 +1,84 @@
 /**
  * Tests for GET /api/search route
+ *
+ * The search route now uses:
+ *   1. Prefix queries: collection("x").where(...).select(...).limit(...).get()
+ *   2. Fallback scan:  collection("x").select(...).limit(...).get()
+ *
+ * We mock the collection() method to return a chainable query builder
+ * that ultimately resolves with the supplied docs.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 // Mock Firebase Admin
 const mockVerifyIdToken = vi.fn();
-const mockCollectionGet = vi.fn();
+
+/**
+ * Create a chainable Firestore query mock.
+ * Supports: .where().select().limit().get() in any order.
+ */
+function chainableMock(docs: Array<{ id: string; data: () => Record<string, unknown> }>) {
+  const snap = { docs };
+  const chain: Record<string, unknown> = {};
+  chain.where = vi.fn().mockReturnValue(chain);
+  chain.select = vi.fn().mockReturnValue(chain);
+  chain.limit = vi.fn().mockReturnValue(chain);
+  chain.get = vi.fn().mockResolvedValue(snap);
+  return chain;
+}
+
+/** Empty chainable mock (no docs) */
+function emptyChain() {
+  return chainableMock([]);
+}
+
+/**
+ * Build a mock `getAdminDb` that returns different docs per collection.
+ * Prefix queries (with .where()) always return empty; fallback scan returns the supplied docs.
+ * This simulates the route's behavior: prefix queries find nothing → fallback scan catches matches.
+ */
+function buildDbMock(
+  customerDocs: Array<{ id: string; data: () => Record<string, unknown> }> = [],
+  policyDocs: Array<{ id: string; data: () => Record<string, unknown> }> = []
+) {
+  return () => ({
+    collection: vi.fn().mockImplementation((name: string) => {
+      if (name === "customers") {
+        // Each call to collection("customers") returns a fresh chain.
+        // Prefix queries (where-based) return empty; fallback returns full docs.
+        let callCount = 0;
+        const colObj: Record<string, unknown> = {};
+        colObj.where = vi.fn().mockReturnValue(emptyChain());
+        colObj.select = vi.fn().mockImplementation(() => {
+          // This is the fallback path (no .where() before .select())
+          return chainableMock(customerDocs);
+        });
+        colObj.limit = vi.fn().mockReturnValue(chainableMock(customerDocs));
+        colObj.get = vi.fn().mockResolvedValue({ docs: customerDocs });
+        return colObj;
+      }
+      if (name === "policies") {
+        const colObj: Record<string, unknown> = {};
+        colObj.where = vi.fn().mockReturnValue(emptyChain());
+        colObj.select = vi.fn().mockImplementation(() => {
+          return chainableMock(policyDocs);
+        });
+        colObj.limit = vi.fn().mockReturnValue(chainableMock(policyDocs));
+        colObj.get = vi.fn().mockResolvedValue({ docs: policyDocs });
+        return colObj;
+      }
+      return emptyChain();
+    }),
+  });
+}
+
+let mockGetAdminDb = buildDbMock();
 
 vi.mock("@/lib/firebase/admin", () => ({
   getAdminAuth: () => ({
     verifyIdToken: mockVerifyIdToken,
   }),
-  getAdminDb: () => ({
-    collection: () => ({
-      get: mockCollectionGet,
-    }),
-  }),
+  getAdminDb: () => mockGetAdminDb(),
 }));
 
 vi.mock("@/lib/security/rate-limiter", () => ({
@@ -39,6 +102,7 @@ describe("GET /api/search", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockVerifyIdToken.mockResolvedValue({ uid: "test-user" });
+    mockGetAdminDb = buildDbMock(); // reset to empty
   });
 
   it("returns 401 without auth header", async () => {
@@ -82,10 +146,7 @@ describe("GET /api/search", () => {
       },
     ];
 
-    // First call = customers, second call = policies
-    mockCollectionGet
-      .mockResolvedValueOnce({ docs: customerDocs })
-      .mockResolvedValueOnce({ docs: policyDocs });
+    mockGetAdminDb = buildDbMock(customerDocs, policyDocs);
 
     const req = makeRequest("vikram");
     const res = await GET(req);
@@ -93,21 +154,18 @@ describe("GET /api/search", () => {
 
     const body = await res.json();
     expect(body.results).toHaveLength(2); // 1 customer + 1 policy
-    // Both match "vikram" — customer has exact match on name, policy has partial on customer_name
     const types = body.results.map((r: { type: string }) => r.type);
     expect(types).toContain("customer");
     expect(types).toContain("policy");
   });
 
   it("ranks exact matches higher than partial", async () => {
-    mockCollectionGet
-      .mockResolvedValueOnce({
-        docs: [
-          { id: "c1", data: () => ({ name: "Motor Parts", email: "", phone: "", uid: "C-0010" }) },
-          { id: "c2", data: () => ({ name: "This has motor in it", email: "", phone: "", uid: "C-0011" }) },
-        ],
-      })
-      .mockResolvedValueOnce({ docs: [] });
+    const customerDocs = [
+      { id: "c1", data: () => ({ name: "Motor Parts", email: "", phone: "", uid: "C-0010" }) },
+      { id: "c2", data: () => ({ name: "This has motor in it", email: "", phone: "", uid: "C-0011" }) },
+    ];
+
+    mockGetAdminDb = buildDbMock(customerDocs, []);
 
     const req = makeRequest("motor parts");
     const res = await GET(req);
@@ -116,9 +174,7 @@ describe("GET /api/search", () => {
   });
 
   it("returns empty results for no matches", async () => {
-    mockCollectionGet
-      .mockResolvedValueOnce({ docs: [] })
-      .mockResolvedValueOnce({ docs: [] });
+    mockGetAdminDb = buildDbMock([], []);
 
     const req = makeRequest("nonexistent");
     const res = await GET(req);
@@ -133,9 +189,7 @@ describe("GET /api/search", () => {
       data: () => ({ name: `Test Customer ${i}`, email: "", phone: "", uid: `C-${i}` }),
     }));
 
-    mockCollectionGet
-      .mockResolvedValueOnce({ docs })
-      .mockResolvedValueOnce({ docs: [] });
+    mockGetAdminDb = buildDbMock(docs, []);
 
     const url = "http://localhost:3000/api/search?q=test&limit=3";
     const req = new NextRequest(url, {

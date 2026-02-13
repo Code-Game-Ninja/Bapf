@@ -45,7 +45,10 @@ function makeRequestNoAuth(body: Record<string, unknown>) {
   return new NextRequest("http://localhost:3000/api/users/create", {
     method: "POST",
     body: JSON.stringify(body),
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      Origin: "http://localhost:3000",
+    },
   });
 }
 
