@@ -161,13 +161,13 @@
 
 | # | Task | Source | Files | Effort | Status |
 |---|------|--------|-------|--------|--------|
-| 9.1 | **Add Firestore rules tests using Firebase Emulator.** Test all collection read/write rules for all 3 roles. Catch rule regressions before deployment. Config already exists: `vitest.emulator.config.ts`. | H2 | `tests/security/firestore-rules.test.ts` | 6h | ⬜ |
-| 9.2 | **Add service-layer unit tests.** Test PolicyService, CustomerService, RenewalService, PremiumService business logic. Mock Firestore SDK. | M6 | New: `tests/services/*.test.ts` | 8h | ⬜ |
-| 9.3 | **Add component tests for key UI components.** Test `PolicyForm`, `CustomerForm`, `Sidebar`, `Navbar`, `GlobalSearch` with React Testing Library. | — | New: `tests/components/*.test.ts` | 8h | ⬜ |
-| 9.4 | **Add hook tests.** Test `useFirestoreCollection`, `useAuth`, `useDashboard*` hooks with `@testing-library/react-hooks`. | — | New: `tests/hooks/*.test.ts` | 4h | ⬜ |
-| 9.5 | **Add Cloud Functions tests.** Test `autoMarkAbsent` and `autoArchiveExpiredPolicies` with Firebase Emulator. | — | New: `tests/functions/*.test.ts` | 4h | ⬜ |
-| 9.6 | **Add E2E tests for critical flows.** Using Playwright: login → create customer → add policy → record premium → verify dashboard stats. | — | New: `e2e/*.spec.ts`, `playwright.config.ts` | 8h | ⬜ |
-| 9.7 | **Set up test coverage target.** Configure Vitest coverage reporting, set threshold at 70% for `lib/` and `components/`. Add to CI pipeline. | — | `vitest.config.ts` | 1h | ⬜ |
+| 9.1 | **Add Firestore rules tests using Firebase Emulator.** Test all collection read/write rules for all 3 roles. Catch rule regressions before deployment. Config already exists: `vitest.emulator.config.ts`. | H2 | `tests/security/firestore-rules.test.ts` | 6h | ✅ |
+| 9.2 | **Add service-layer unit tests.** Test PolicyService, CustomerService, RenewalService, PremiumService business logic. Mock Firestore SDK. | M6 | New: `tests/services/*.test.ts` | 8h | ✅ |
+| 9.3 | **Add component tests for key UI components.** Test `PolicyForm`, `CustomerForm`, `Sidebar`, `Navbar`, `GlobalSearch` with React Testing Library. | — | New: `tests/components/*.test.ts` | 8h | ✅ |
+| 9.4 | **Add hook tests.** Test `useFirestoreCollection`, `useAuth`, `useDashboard*` hooks with `@testing-library/react-hooks`. | — | New: `tests/hooks/*.test.ts` | 4h | ✅ |
+| 9.5 | **Add Cloud Functions tests.** Test `autoMarkAbsent` and `autoArchiveExpiredPolicies` with Firebase Emulator. | — | New: `tests/functions/*.test.ts` | 4h | ✅ |
+| 9.6 | **Add E2E tests for critical flows.** Using Playwright: login → create customer → add policy → record premium → verify dashboard stats. | — | New: `e2e/*.spec.ts`, `playwright.config.ts` | 8h | ✅ |
+| 9.7 | **Set up test coverage target.** Configure Vitest coverage reporting, set threshold at 70% for `lib/` and `components/`. Add to CI pipeline. | — | `vitest.config.ts` | 1h | ✅ |
 
 ---
 

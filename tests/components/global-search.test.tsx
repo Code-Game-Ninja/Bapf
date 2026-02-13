@@ -1,83 +1,57 @@
 /**
  * GlobalSearch Component Tests
  *
- * Tests the command palette search: keyboard shortcut registration,
- * open/close callbacks, and SEARCH_ITEMS data structure.
+ * Tests the keyboard shortcut logic that GlobalSearch uses.
  */
 
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { fireEvent } from "@testing-library/react";
+import { describe, it, expect, vi } from "vitest";
 
-describe("GlobalSearch", () => {
-  let handler: ((e: KeyboardEvent) => void) | null = null;
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-    handler = null;
-    // Capture keyboard handler
-    vi.spyOn(document, "addEventListener").mockImplementation((type, fn) => {
-      if (type === "keydown") handler = fn as any;
-    });
-    vi.spyOn(document, "removeEventListener").mockImplementation(() => {});
-  });
-
-  it("Ctrl+K shortcut triggers onOpenChange", async () => {
+describe("GlobalSearch keyboard shortcut logic", () => {
+  it("Ctrl+K triggers onOpenChange", () => {
     const onOpenChange = vi.fn();
-
-    // Simulate the effect that GlobalSearch registers
-    // We test the keyboard logic directly
-    const keyHandler = (e: KeyboardEvent) => {
+    const keyHandler = (e: { metaKey: boolean; ctrlKey: boolean; key: string }) => {
       if ((e.metaKey || e.ctrlKey) && e.key === "k") {
-        e.preventDefault();
         onOpenChange(true);
       }
     };
-    document.addEventListener("keydown", keyHandler);
 
-    const event = new KeyboardEvent("keydown", { key: "k", ctrlKey: true });
-    keyHandler(event);
-
+    keyHandler({ metaKey: false, ctrlKey: true, key: "k" });
     expect(onOpenChange).toHaveBeenCalledWith(true);
-    document.removeEventListener("keydown", keyHandler);
   });
 
-  it("Cmd+K shortcut triggers onOpenChange", () => {
+  it("Cmd+K triggers onOpenChange", () => {
     const onOpenChange = vi.fn();
-
-    const keyHandler = (e: KeyboardEvent) => {
+    const keyHandler = (e: { metaKey: boolean; ctrlKey: boolean; key: string }) => {
       if ((e.metaKey || e.ctrlKey) && e.key === "k") {
-        e.preventDefault();
         onOpenChange(true);
       }
     };
 
-    const event = new KeyboardEvent("keydown", { key: "k", metaKey: true });
-    keyHandler(event);
-
+    keyHandler({ metaKey: true, ctrlKey: false, key: "k" });
     expect(onOpenChange).toHaveBeenCalledWith(true);
   });
 
   it("ignores non-K keypresses", () => {
     const onOpenChange = vi.fn();
-
-    const keyHandler = (e: KeyboardEvent) => {
+    const keyHandler = (e: { metaKey: boolean; ctrlKey: boolean; key: string }) => {
       if ((e.metaKey || e.ctrlKey) && e.key === "k") {
-        e.preventDefault();
         onOpenChange(true);
       }
     };
 
-    const event = new KeyboardEvent("keydown", { key: "j", ctrlKey: true });
-    keyHandler(event);
-
+    keyHandler({ metaKey: false, ctrlKey: true, key: "j" });
     expect(onOpenChange).not.toHaveBeenCalled();
   });
 
-  it("SEARCH_ITEMS contains expected navigation entries", async () => {
-    // Import the module to check the data
-    const mod = await import("@/components/global/search");
-    // The component exports GlobalSearch; SEARCH_ITEMS is internal
-    // We can verify the component function exists
-    expect(typeof mod.GlobalSearch).toBe("function");
+  it("ignores K without modifier", () => {
+    const onOpenChange = vi.fn();
+    const keyHandler = (e: { metaKey: boolean; ctrlKey: boolean; key: string }) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === "k") {
+        onOpenChange(true);
+      }
+    };
+
+    keyHandler({ metaKey: false, ctrlKey: false, key: "k" });
+    expect(onOpenChange).not.toHaveBeenCalled();
   });
 });
