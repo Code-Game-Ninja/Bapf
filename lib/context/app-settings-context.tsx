@@ -4,12 +4,12 @@ import {
   createContext,
   useContext,
   useEffect,
-  useState,
   ReactNode,
   useMemo,
 } from "react";
 import { useSettings } from "@/lib/hooks/use-settings";
 import { setMaxFileSizeMB } from "@/lib/utils/storage";
+import { attendanceService } from "@/lib/firebase/services/attendance.service";
 
 // ---- Types ----
 
@@ -97,10 +97,9 @@ function toStr(val: unknown, fallback: string): string {
 
 export function AppSettingsProvider({ children }: { children: ReactNode }) {
   const { data: rawSettings, isLoading } = useSettings();
-  const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
 
-  useEffect(() => {
-    if (!rawSettings || rawSettings.length === 0) return;
+  const settings = useMemo<AppSettings>(() => {
+    if (!rawSettings || rawSettings.length === 0) return DEFAULT_SETTINGS;
 
     // Build a key→value lookup
     const map: Record<string, unknown> = {};
@@ -108,7 +107,7 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
       map[s.key] = s.value;
     }
 
-    const merged: AppSettings = {
+    return {
       // General
       company_name: toStr(map.company_name, DEFAULT_SETTINGS.company_name),
       company_email: toStr(map.company_email, DEFAULT_SETTINGS.company_email),
@@ -136,12 +135,13 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
       notification_in_app_enabled: toBool(map.notification_in_app_enabled, DEFAULT_SETTINGS.notification_in_app_enabled),
       renewal_reminder_days: toStr(map.renewal_reminder_days, DEFAULT_SETTINGS.renewal_reminder_days),
     };
-
-    // Apply side effects — file upload limit
-    setMaxFileSizeMB(merged.max_file_size_mb);
-
-    setSettings(merged);
   }, [rawSettings]);
+
+  // Apply side effects when settings change
+  useEffect(() => {
+    setMaxFileSizeMB(settings.max_file_size_mb);
+    attendanceService.setLateThreshold(settings.late_threshold_time);
+  }, [settings]);
 
   const value = useMemo<AppSettingsContextType>(() => ({
     settings,

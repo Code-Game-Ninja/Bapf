@@ -30,6 +30,7 @@ import { auditLogService } from "@/lib/firebase/services/audit-log.service";
 import { useAuth } from "@/lib/context/auth-context";
 import { invalidateDocuments } from "@/lib/hooks/use-documents";
 import { friendlyError } from "@/lib/utils/friendly-error";
+import { getMaxFileSize } from "@/lib/utils/storage";
 import {
   DOCUMENT_TYPES,
   documentUploadSchema,
@@ -194,7 +195,7 @@ export function UploadDialog({
             Upload Document
           </DialogTitle>
           <DialogDescription className="text-muted-foreground">
-            Upload a PDF or image (max 10 MB)
+            Upload a PDF or image (max {getMaxFileSize() / (1024 * 1024)} MB)
           </DialogDescription>
         </DialogHeader>
 

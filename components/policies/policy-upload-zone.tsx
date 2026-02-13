@@ -12,6 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
+import { getMaxFileSize } from "@/lib/utils/storage";
 import type { ExtractedPolicyData } from "@/lib/utils/pdf-extractor";
 import type { Customer } from "@/lib/types";
 
@@ -70,7 +71,7 @@ export function PolicyUploadZone({
                 Drop file here or click to browse
               </p>
               <p className="text-xs text-muted-foreground">
-                Max 10MB &bull; PDF or image &bull; Indian insurer formats
+                Max {getMaxFileSize() / (1024 * 1024)}MB &bull; PDF or image &bull; Indian insurer formats
               </p>
             </div>
             <input
