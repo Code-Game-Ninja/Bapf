@@ -139,19 +139,19 @@
 
 ---
 
-## Phase 8: Performance & Scalability 🟡
+## Phase 8: Performance & Scalability ✅
 
 > **Priority:** Fix scaling bottlenecks before they bite.
 
 | # | Task | Source | Files | Effort | Status |
 |---|------|--------|-------|--------|--------|
-| 8.1 | **Optimize client-side search in PolicyService.** Replace `searchPolicies()` full-collection fetch with Firestore `where` + `orderBy` prefix queries. | C3 | `lib/firebase/services/policy.service.ts` | 3h | ⬜ |
-| 8.2 | **Optimize client-side search in CustomerService.** Replace `searchByNameOrPhone()` full-collection fetch with Firestore native queries. | C3 | `lib/firebase/services/customer.service.ts` | 2h | ⬜ |
-| 8.3 | **Pre-compute report aggregations via Cloud Function.** Add a scheduled Cloud Function that computes policy/premium/commission stats daily and writes to `weekly_aggregations` collection. ReportsService reads from this instead of fetching entire collections. | C4, S-3 | `functions/src/index.ts`, `lib/firebase/services/reports.service.ts` | 8h | ⬜ |
-| 8.4 | **Add `loading.tsx` route segment files.** Add skeleton-based loading states to top-level dashboard routes: `/dashboard`, `/dashboard/policies`, `/dashboard/customers`, `/dashboard/renewals`, `/dashboard/reports`. | R-1, P-1 | New: 5+ `loading.tsx` files | 3h | ⬜ |
-| 8.5 | **Pause `onSnapshot` listeners when tab hidden.** Use `document.visibilityState` to pause/resume Firestore listeners when user switches tabs.  | P-5 | `lib/hooks/use-firestore.ts` | 1h | ⬜ |
-| 8.6 | **Add Cloud Function batch chunking.** `autoArchiveExpiredPolicies` may exceed Firestore's 500-write batch limit. Chunk into batches of 500. | H6 | `functions/src/index.ts` | 1h | ⬜ |
-| 8.7 | **Add idempotency to `autoMarkAbsent`.** Check if attendance record already exists for user+date before creating absent record. Prevents duplicates on function retry. | H5 | `functions/src/index.ts` | 1h | ⬜ |
+| 8.1 | **Optimize client-side search in PolicyService.** Uses Firestore prefix range queries for `policy_number`, exact match for `policy_type`, with client-side fallback for `customer_name`/`insurer_name`. | C3 | `lib/firebase/services/policy.service.ts` | 3h | ✅ |
+| 8.2 | **Optimize client-side search in CustomerService.** Uses Firestore prefix queries for `uid` and `phone`, with client-side fallback for name/email. | C3 | `lib/firebase/services/customer.service.ts` | 2h | ✅ |
+| 8.3 | **Pre-compute report aggregations via Cloud Function.** Added `computeDailyAggregations` scheduled function writing to `daily_aggregations` collection. ReportsService reads aggregation first, falls back to live computation. | C4, S-3 | `functions/src/index.ts`, `lib/firebase/services/reports.service.ts` | 8h | ✅ |
+| 8.4 | **Add `loading.tsx` route segment files.** Created skeleton-based loading states for `/dashboard`, `/dashboard/policies`, `/dashboard/customers`, `/dashboard/renewals`, `/dashboard/reports`. | R-1, P-1 | 5 new `loading.tsx` files | 3h | ✅ |
+| 8.5 | **Pause `onSnapshot` listeners when tab hidden.** Added `usePageVisibility()` hook; both `useFirestoreCollection` and `useFirestoreDoc` unsubscribe when tab hidden, keeping stale data in state. | P-5 | `lib/hooks/use-firestore.ts` | 1h | ✅ |
+| 8.6 | **Add Cloud Function batch chunking.** `autoArchiveExpiredPolicies` now chunks writes into batches of 250 policies (500 ops) to stay under Firestore's 500-write batch limit. | H6 | `functions/src/index.ts` | 1h | ✅ |
+| 8.7 | **Add idempotency to `autoMarkAbsent`.** Simplified to check all attendance records for date (renamed `usersWithRecord`); removed redundant `onLeaveIds` check. Existing absent records from retries are naturally skipped. | H5 | `functions/src/index.ts` | 1h | ✅ |
 
 ---
 

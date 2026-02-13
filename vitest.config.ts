@@ -11,8 +11,23 @@ export default defineConfig({
     include: ["tests/**/*.test.{ts,tsx}"],
     exclude: ["tests/firestore-rules.test.ts"],
     coverage: {
-      reporter: ["text", "html"],
+      provider: "v8",
+      reporter: ["text", "text-summary", "html", "lcov"],
       include: ["lib/**", "app/api/**", "components/**"],
+      exclude: [
+        "lib/types/**",
+        "components/ui/**",
+        "**/*.d.ts",
+        "**/index.ts",
+      ],
+      thresholds: {
+        "lib/": {
+          statements: 70,
+          branches: 60,
+          functions: 70,
+          lines: 70,
+        },
+      },
     },
   },
   resolve: {

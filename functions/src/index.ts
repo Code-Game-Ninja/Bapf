@@ -3,6 +3,7 @@
  *
  * 1. autoMarkAbsent — Runs daily at 23:30 IST, marks employees absent if no check-in
  * 2. autoArchiveExpiredPolicies — Runs daily at 02:00 IST, archives policies expired ≥1 year
+ * 3. computeDailyAggregations — Runs daily at 01:00 IST, pre-computes report stats
  */
 
 import { onSchedule } from "firebase-functions/v2/scheduler";
@@ -58,28 +59,25 @@ export const autoMarkAbsent = onSchedule(
       return;
     }
 
-    // Get today's attendance records
+    // Get today's attendance records (includes check-ins, leaves, AND
+    // any absent records from a previous run — ensures idempotency on retry)
     const attendanceSnap = await db
       .collection("attendance")
       .where("date", "==", dateStr)
       .get();
 
-    const checkedInUserIds = new Set(
+    const usersWithRecord = new Set(
       attendanceSnap.docs.map((d) => d.data().user_id)
     );
 
-    // Also check for approved leaves
-    const leaveRecords = attendanceSnap.docs
-      .filter((d) => d.data().status === "leave")
-      .map((d) => d.data().user_id);
-    const onLeaveIds = new Set(leaveRecords);
-
-    // Mark absent for users with no check-in and no leave
+    // Mark absent for users with no attendance record at all
     const batch = db.batch();
     let absentCount = 0;
 
     for (const user of activeUsers) {
-      if (checkedInUserIds.has(user.id) || onLeaveIds.has(user.id)) {
+      // Skip if user already has ANY record for today (check-in, leave, or
+      // absent from a previous function invocation — prevents duplicates)
+      if (usersWithRecord.has(user.id)) {
         continue;
       }
 
@@ -139,33 +137,175 @@ export const autoArchiveExpiredPolicies = onSchedule(
       return;
     }
 
-    const batch = db.batch();
+    // Firestore batches are limited to 500 operations.
+    // Each policy = 2 ops (update + audit log), so chunk at 250 policies per batch.
+    const CHUNK_SIZE = 250;
+    const docs = policiesSnap.docs;
     let archiveCount = 0;
 
-    for (const doc of policiesSnap.docs) {
-      batch.update(doc.ref, {
-        status: "archived",
-        updatedAt: FieldValue.serverTimestamp(),
-      });
+    for (let i = 0; i < docs.length; i += CHUNK_SIZE) {
+      const chunk = docs.slice(i, i + CHUNK_SIZE);
+      const batch = db.batch();
 
-      // Create audit log
-      const auditRef = db.collection("audit_logs").doc();
-      batch.set(auditRef, {
-        user_id: "system",
-        user_name: "System",
-        action: "update",
-        module: "policies",
-        details: `Auto-archived expired policy ${doc.data().policy_number} (expired > 1 year)`,
-        createdAt: FieldValue.serverTimestamp(),
-        updatedAt: FieldValue.serverTimestamp(),
-      });
+      for (const policyDoc of chunk) {
+        batch.update(policyDoc.ref, {
+          status: "archived",
+          updatedAt: FieldValue.serverTimestamp(),
+        });
 
-      archiveCount++;
+        // Create audit log
+        const auditRef = db.collection("audit_logs").doc();
+        batch.set(auditRef, {
+          user_id: "system",
+          user_name: "System",
+          action: "update",
+          module: "policies",
+          details: `Auto-archived expired policy ${policyDoc.data().policy_number} (expired > 1 year)`,
+          createdAt: FieldValue.serverTimestamp(),
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+
+        archiveCount++;
+      }
+
+      await batch.commit();
+      console.log(`[autoArchive] Committed batch ${Math.floor(i / CHUNK_SIZE) + 1} (${chunk.length} policies)`);
     }
 
-    await batch.commit();
     console.log(
       `[autoArchive] Done. Archived ${archiveCount} policies.`
+    );
+  }
+);
+
+// ============================================================
+// 3. COMPUTE DAILY AGGREGATIONS
+// Runs daily at 01:00 IST (19:30 UTC previous day).
+// Pre-computes policy/premium/commission/renewal/customer stats
+// and writes to `daily_aggregations` collection.
+// ReportsService reads from this instead of scanning entire collections.
+// ============================================================
+export const computeDailyAggregations = onSchedule(
+  {
+    schedule: "30 19 * * *", // 01:00 IST = 19:30 UTC previous day
+    timeZone: "Asia/Kolkata",
+    region: "asia-south1",
+  },
+  async () => {
+    const now = new Date();
+    const dateStr = now.toLocaleDateString("en-CA"); // YYYY-MM-DD
+    console.log(`[aggregations] Computing daily aggregations for ${dateStr}...`);
+
+    // ---- 1. Policy stats ----
+    const policiesSnap = await db.collection("policies").get();
+    const policyTypeBreakdown: Record<string, number> = {};
+    const policyStatusBreakdown: Record<string, number> = {};
+    let totalPremium = 0;
+    let totalSumInsured = 0;
+    let activePolicies = 0;
+
+    for (const doc of policiesSnap.docs) {
+      const d = doc.data();
+      policyTypeBreakdown[d.policy_type] = (policyTypeBreakdown[d.policy_type] || 0) + 1;
+      policyStatusBreakdown[d.status] = (policyStatusBreakdown[d.status] || 0) + 1;
+      totalPremium += d.premium_amount || 0;
+      totalSumInsured += d.sum_insured || 0;
+      if (d.status === "active") activePolicies++;
+    }
+
+    // ---- 2. Premium stats ----
+    const premiumsSnap = await db.collection("premiums").get();
+    let premiumCollected = 0;
+    let premiumPending = 0;
+    let premiumOverdue = 0;
+
+    for (const doc of premiumsSnap.docs) {
+      const d = doc.data();
+      if (d.status === "collected") premiumCollected += d.amount || 0;
+      else if (d.status === "overdue") premiumOverdue += d.amount || 0;
+      else premiumPending += d.amount || 0;
+    }
+
+    // ---- 3. Commission stats ----
+    const commissionsSnap = await db.collection("commissions").get();
+    let commPending = 0;
+    let commApproved = 0;
+    let commPaid = 0;
+
+    for (const doc of commissionsSnap.docs) {
+      const d = doc.data();
+      if (d.status === "pending") commPending += d.amount || 0;
+      else if (d.status === "approved") commApproved += d.amount || 0;
+      else if (d.status === "paid") commPaid += d.amount || 0;
+    }
+
+    // ---- 4. Renewal stats ----
+    const renewalsSnap = await db.collection("renewals").get();
+    const renewalStatusBreakdown: Record<string, number> = {};
+    let renewalsTotal = 0;
+    let renewalsRenewed = 0;
+
+    for (const doc of renewalsSnap.docs) {
+      const d = doc.data();
+      renewalStatusBreakdown[d.status] = (renewalStatusBreakdown[d.status] || 0) + 1;
+      renewalsTotal++;
+      if (d.status === "renewed") renewalsRenewed++;
+    }
+
+    // ---- 5. Customer count ----
+    const customersSnap = await db.collection("customers").count().get();
+    const totalCustomers = customersSnap.data().count;
+
+    // ---- Write aggregation document ----
+    const aggregation = {
+      date: dateStr,
+      computedAt: FieldValue.serverTimestamp(),
+
+      // Policy
+      totalPolicies: policiesSnap.size,
+      activePolicies,
+      policyTypeBreakdown,
+      policyStatusBreakdown,
+      totalPremiumAmount: totalPremium,
+      totalSumInsured,
+      avgPremium: policiesSnap.size > 0 ? Math.round(totalPremium / policiesSnap.size) : 0,
+
+      // Premium
+      premiumCollected,
+      premiumPending,
+      premiumOverdue,
+      premiumCollectionRate:
+        premiumCollected + premiumPending + premiumOverdue > 0
+          ? Math.round(
+              (premiumCollected / (premiumCollected + premiumPending + premiumOverdue)) * 10000
+            ) / 100
+          : 0,
+
+      // Commission
+      commissionPending: commPending,
+      commissionApproved: commApproved,
+      commissionPaid: commPaid,
+      commissionTotal: commPending + commApproved + commPaid,
+
+      // Renewal
+      renewalStatusBreakdown,
+      renewalRate:
+        renewalsTotal > 0
+          ? Math.round((renewalsRenewed / renewalsTotal) * 10000) / 100
+          : 0,
+
+      // Customer
+      totalCustomers,
+    };
+
+    // Use date as doc ID for idempotency (re-runs overwrite same doc)
+    await db.collection("daily_aggregations").doc(dateStr).set(aggregation);
+
+    console.log(
+      `[aggregations] Done. Wrote aggregation for ${dateStr}: ` +
+        `${policiesSnap.size} policies, ${premiumsSnap.size} premiums, ` +
+        `${commissionsSnap.size} commissions, ${renewalsSnap.size} renewals, ` +
+        `${totalCustomers} customers.`
     );
   }
 );

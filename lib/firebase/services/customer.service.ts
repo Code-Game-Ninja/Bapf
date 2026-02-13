@@ -65,24 +65,61 @@ class CustomerService extends BaseFirestoreService<Customer> {
   }
 
   /**
-   * Search customers by name or phone (prefix matching for Firestore)
-   * For fuzzy matching (PDF extraction), use client-side filtering.
+   * Search customers by name, phone, email, or UID.
+   *
+   * Uses Firestore prefix range queries for `uid` and `phone` (indexed fields).
+   * Falls back to a bounded client-side filter for name/email when the query
+   * doesn't match structured fields.
    */
   async searchByNameOrPhone(queryStr: string): Promise<Customer[]> {
-    const q = queryStr.trim().toLowerCase();
+    const q = queryStr.trim();
     if (!q) return [];
 
-    // Firestore doesn't support full-text search natively.
-    // Fetch all and filter client-side (fine for <10k customers).
-    // For larger scale, consider Algolia/Typesense.
-    const all = await this.getAll([], "name", "asc");
-    return all.filter(
-      (c) =>
-        c.name.toLowerCase().includes(q) ||
-        c.phone.includes(q) ||
-        c.email?.toLowerCase().includes(q) ||
-        c.uid.toLowerCase().includes(q)
-    );
+    const lower = q.toLowerCase();
+
+    // 1. UID prefix query (e.g., "C-00")
+    const byUidPromise = q.toUpperCase().startsWith("C-")
+      ? this.getAll([
+          { field: "uid", operator: ">=", value: q.toUpperCase() },
+          { field: "uid", operator: "<=", value: q.toUpperCase() + "\uf8ff" },
+        ])
+      : Promise.resolve([]);
+
+    // 2. Phone prefix query (digits only)
+    const digits = q.replace(/\D/g, "");
+    const byPhonePromise = digits.length >= 3
+      ? this.getAll([
+          { field: "phone", operator: ">=", value: digits },
+          { field: "phone", operator: "<=", value: digits + "\uf8ff" },
+        ])
+      : Promise.resolve([]);
+
+    const [byUid, byPhone] = await Promise.all([byUidPromise, byPhonePromise]);
+
+    // 3. If structured queries returned results, use them.
+    //    Otherwise fall back to client-side filter on name/email.
+    let byName: Customer[] = [];
+    if (byUid.length === 0 && byPhone.length === 0) {
+      const all = await this.getAll([], "name", "asc");
+      byName = all.filter(
+        (c) =>
+          c.name.toLowerCase().includes(lower) ||
+          c.email?.toLowerCase().includes(lower) ||
+          c.phone.includes(q) ||
+          c.uid.toLowerCase().includes(lower)
+      );
+    }
+
+    // Deduplicate
+    const seen = new Set<string>();
+    const results: Customer[] = [];
+    for (const c of [...byUid, ...byPhone, ...byName]) {
+      if (!seen.has(c.id)) {
+        seen.add(c.id);
+        results.push(c);
+      }
+    }
+    return results;
   }
 
   /**

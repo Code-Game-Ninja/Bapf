@@ -17,6 +17,20 @@ import {
 } from "firebase/firestore";
 import { db } from "@/lib/firebase/config";
 
+// ─── Page Visibility Hook (pause listeners when tab hidden) ────────
+
+function usePageVisibility(): boolean {
+  const [visible, setVisible] = useState(true);
+
+  useEffect(() => {
+    const handler = () => setVisible(document.visibilityState === "visible");
+    document.addEventListener("visibilitychange", handler);
+    return () => document.removeEventListener("visibilitychange", handler);
+  }, []);
+
+  return visible;
+}
+
 // ─── Types ─────────────────────────────────────────────────────────
 
 export interface QueryFilter {
@@ -63,6 +77,7 @@ export function useFirestoreCollection<T extends { id: string }>(
   const [data, setData] = useState<T[] | undefined>(undefined);
   const [error, setError] = useState<FirestoreError | undefined>(undefined);
   const [isLoading, setIsLoading] = useState<boolean>(key !== null);
+  const isVisible = usePageVisibility();
 
   // Serialize filters to a stable string for dependency checking
   const filtersKey = useMemo(() => JSON.stringify(filters), [filters]);
@@ -74,6 +89,9 @@ export function useFirestoreCollection<T extends { id: string }>(
       setIsLoading(false);
       return;
     }
+
+    // Pause listener when tab is hidden — keep stale data in state
+    if (!isVisible) return;
 
     setIsLoading(true);
 
@@ -110,7 +128,7 @@ export function useFirestoreCollection<T extends { id: string }>(
     );
 
     return unsub;
-  }, [key, collectionName, filtersKey, sortField, sortDir, maxResults]);
+  }, [key, collectionName, filtersKey, sortField, sortDir, maxResults, isVisible]);
 
   // No-op mutate — real-time listener auto-updates, but callers may still reference it
   const mutate = useCallback(() => {}, []);
@@ -131,6 +149,7 @@ export function useFirestoreDoc<T extends { id: string }>(
   const [data, setData] = useState<T | null | undefined>(undefined);
   const [error, setError] = useState<FirestoreError | undefined>(undefined);
   const [isLoading, setIsLoading] = useState<boolean>(key !== null);
+  const isVisible = usePageVisibility();
 
   useEffect(() => {
     if (!key || !docId) {
@@ -139,6 +158,9 @@ export function useFirestoreDoc<T extends { id: string }>(
       setIsLoading(false);
       return;
     }
+
+    // Pause listener when tab is hidden — keep stale data in state
+    if (!isVisible) return;
 
     setIsLoading(true);
 
@@ -162,7 +184,7 @@ export function useFirestoreDoc<T extends { id: string }>(
     );
 
     return unsub;
-  }, [key, collectionName, docId]);
+  }, [key, collectionName, docId, isVisible]);
 
   const mutate = useCallback(() => {}, []);
 

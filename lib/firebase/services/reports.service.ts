@@ -1,17 +1,65 @@
 import { Timestamp } from "firebase/firestore";
+import { doc, getDoc } from "firebase/firestore";
+import { db } from "@/lib/firebase/config";
 import { BaseFirestoreService, QueryFilter } from "./base.service";
 import { Policy, Premium, Commission, Renewal, Attendance, Customer } from "@/lib/types";
 import { policyService } from "./policy.service";
 
+// Shape of the pre-computed daily aggregation document
+interface DailyAggregation {
+  date: string;
+  totalPolicies: number;
+  activePolicies: number;
+  policyTypeBreakdown: Record<string, number>;
+  policyStatusBreakdown: Record<string, number>;
+  totalPremiumAmount: number;
+  totalSumInsured: number;
+  avgPremium: number;
+  premiumCollected: number;
+  premiumPending: number;
+  premiumOverdue: number;
+  premiumCollectionRate: number;
+  commissionPending: number;
+  commissionApproved: number;
+  commissionPaid: number;
+  commissionTotal: number;
+  renewalStatusBreakdown: Record<string, number>;
+  renewalRate: number;
+  totalCustomers: number;
+}
+
 /**
  * Reports & Analytics Service
- * Aggregates data across modules for dashboard charts and KPIs.
+ *
+ * Reads from pre-computed `daily_aggregations` collection when available
+ * (written by the `computeDailyAggregations` Cloud Function).
+ * Falls back to live computation if no aggregation exists yet.
  */
 class ReportsService {
+  /**
+   * Fetch the latest daily aggregation document.
+   * Returns null if none exists (Cloud Function hasn't run yet).
+   */
+  private async getLatestAggregation(): Promise<DailyAggregation | null> {
+    const today = new Date().toLocaleDateString("en-CA");
+    const snap = await getDoc(doc(db, "daily_aggregations", today));
+    if (snap.exists()) return snap.data() as DailyAggregation;
+
+    // Try yesterday's aggregation as fallback
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const ySnap = await getDoc(doc(db, "daily_aggregations", yesterday.toLocaleDateString("en-CA")));
+    if (ySnap.exists()) return ySnap.data() as DailyAggregation;
+
+    return null;
+  }
   // ---- Policy Analytics ----
 
   /** Count policies by type */
   async getPolicyTypeBreakdown(): Promise<Record<string, number>> {
+    const agg = await this.getLatestAggregation();
+    if (agg) return agg.policyTypeBreakdown;
+
     const policies = await policyService.getAll();
     const map: Record<string, number> = {};
     for (const p of policies) {
@@ -22,6 +70,9 @@ class ReportsService {
 
   /** Count policies by status */
   async getPolicyStatusBreakdown(): Promise<Record<string, number>> {
+    const agg = await this.getLatestAggregation();
+    if (agg) return agg.policyStatusBreakdown;
+
     const policies = await policyService.getAll();
     const map: Record<string, number> = {};
     for (const p of policies) {
@@ -70,6 +121,16 @@ class ReportsService {
     avgPremium: number;
     policyCount: number;
   }> {
+    const agg = await this.getLatestAggregation();
+    if (agg) {
+      return {
+        totalPremium: agg.totalPremiumAmount,
+        totalSumInsured: agg.totalSumInsured,
+        avgPremium: agg.avgPremium,
+        policyCount: agg.totalPolicies,
+      };
+    }
+
     const policies = await policyService.getAll();
     const totalPremium = policies.reduce((s, p) => s + (p.premium_amount || 0), 0);
     const totalSumInsured = policies.reduce((s, p) => s + (p.sum_insured || 0), 0);
@@ -113,6 +174,15 @@ class ReportsService {
     collectedAmount: number;
     rate: number;
   }> {
+    const agg = await this.getLatestAggregation();
+    if (agg) {
+      return {
+        totalAmount: agg.premiumCollected + agg.premiumPending + agg.premiumOverdue,
+        collectedAmount: agg.premiumCollected,
+        rate: agg.premiumCollectionRate,
+      };
+    }
+
     const { premiumService } = await import("./premium.service");
     const premiums = await premiumService.getAll();
     const totalAmount = premiums.reduce((s, p) => s + p.amount, 0);
@@ -135,6 +205,16 @@ class ReportsService {
     paid: number;
     total: number;
   }> {
+    const agg = await this.getLatestAggregation();
+    if (agg) {
+      return {
+        pending: agg.commissionPending,
+        approved: agg.commissionApproved,
+        paid: agg.commissionPaid,
+        total: agg.commissionTotal,
+      };
+    }
+
     const { commissionService } = await import("./commission.service");
     const commissions = await commissionService.getAll();
     return {
@@ -169,6 +249,9 @@ class ReportsService {
 
   /** Renewal status breakdown */
   async getRenewalBreakdown(): Promise<Record<string, number>> {
+    const agg = await this.getLatestAggregation();
+    if (agg) return agg.renewalStatusBreakdown;
+
     const { renewalService } = await import("./renewal.service");
     const renewals = await renewalService.getAll();
     const map: Record<string, number> = {};
@@ -209,6 +292,13 @@ class ReportsService {
     renewed: number;
     rate: number;
   }> {
+    const agg = await this.getLatestAggregation();
+    if (agg) {
+      const total = Object.values(agg.renewalStatusBreakdown).reduce((s, n) => s + n, 0);
+      const renewed = agg.renewalStatusBreakdown["renewed"] || 0;
+      return { total, renewed, rate: agg.renewalRate };
+    }
+
     const { renewalService } = await import("./renewal.service");
     const renewals = await renewalService.getAll();
     const total = renewals.length;
@@ -295,6 +385,21 @@ class ReportsService {
     renewalRate: number;
     premiumCollectionRate: number;
   }> {
+    // Prefer pre-computed aggregation (single doc read vs 5+ collection scans)
+    const agg = await this.getLatestAggregation();
+    if (agg) {
+      return {
+        totalPolicies: agg.totalPolicies,
+        activePolicies: agg.activePolicies,
+        totalCustomers: agg.totalCustomers,
+        totalPremiumCollected: agg.premiumCollected,
+        totalCommissionEarned: agg.commissionPaid,
+        renewalRate: agg.renewalRate,
+        premiumCollectionRate: agg.premiumCollectionRate,
+      };
+    }
+
+    // Fallback to live computation
     const [policyFinancials, premiumRate, renewalRate, commSummary, customerGrowth] =
       await Promise.all([
         this.getPolicyFinancials(),

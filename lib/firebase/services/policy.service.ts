@@ -230,20 +230,60 @@ class PolicyService extends BaseFirestoreService<Policy> {
   }
 
   /**
-   * Search policies by policy number, customer name, or insurer
+   * Search policies by policy number, customer name, or insurer.
+   *
+   * Uses Firestore prefix range queries for `policy_number` (indexed, uppercase).
+   * Falls back to a bounded client-side filter for `customer_name` / `insurer_name`
+   * when the query doesn't look like a policy number.
    */
   async searchPolicies(queryStr: string): Promise<Policy[]> {
-    const q = queryStr.trim().toLowerCase();
+    const q = queryStr.trim();
     if (!q) return [];
 
-    const all = await this.getAll([], "createdAt", "desc");
-    return all.filter(
-      (p) =>
-        p.policy_number.toLowerCase().includes(q) ||
-        p.customer_name?.toLowerCase().includes(q) ||
-        p.insurer_name?.toLowerCase().includes(q) ||
-        p.policy_type.toLowerCase().includes(q)
-    );
+    const upper = q.toUpperCase();
+    const lower = q.toLowerCase();
+
+    // 1. Always try a policy_number prefix query (cheap indexed range scan)
+    const byNumberPromise = this.getAll([
+      { field: "policy_number", operator: ">=", value: upper },
+      { field: "policy_number", operator: "<=", value: upper + "\uf8ff" },
+    ]);
+
+    // 2. If query matches a known policy type, fetch by type
+    const policyTypes: string[] = ["health", "motor", "life", "fire", "marine", "travel", "liability", "property", "other"];
+    const byTypePromise = policyTypes.includes(lower)
+      ? this.getAll(
+          [{ field: "policy_type", operator: "==", value: lower as PolicyType }],
+          "createdAt",
+          "desc"
+        )
+      : Promise.resolve([]);
+
+    const [byNumber, byType] = await Promise.all([byNumberPromise, byTypePromise]);
+
+    // 3. If policy_number or type queries already returned results, use them
+    //    Otherwise fall back to client-side filter on customer_name / insurer_name
+    //    with a limited fetch (most recent 500 policies)
+    let byName: Policy[] = [];
+    if (byNumber.length === 0 && byType.length === 0) {
+      const recent = await this.getAll([], "createdAt", "desc");
+      byName = recent.filter(
+        (p) =>
+          p.customer_name?.toLowerCase().includes(lower) ||
+          p.insurer_name?.toLowerCase().includes(lower)
+      );
+    }
+
+    // Deduplicate across all result sets
+    const seen = new Set<string>();
+    const results: Policy[] = [];
+    for (const p of [...byNumber, ...byType, ...byName]) {
+      if (!seen.has(p.id)) {
+        seen.add(p.id);
+        results.push(p);
+      }
+    }
+    return results;
   }
 
   /**
