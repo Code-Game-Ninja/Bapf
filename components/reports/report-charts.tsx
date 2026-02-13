@@ -19,6 +19,11 @@ import {
 } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Loader2 } from "lucide-react";
+import {
+  chartTheme,
+  chartStatusColors,
+  chartLegendStyle,
+} from "@/lib/utils/chart-theme";
 
 // ---- Color Palette ----
 
@@ -35,15 +40,18 @@ const COLORS = [
   "#f472b6",
 ];
 
-const TOOLTIP_STYLE = {
-  contentStyle: {
-    backgroundColor: "#1a1a1a",
-    border: "1px solid #333",
-    borderRadius: "8px",
-    color: "#F5F4F4",
-    fontSize: "12px",
-  },
-};
+/** Tooltip style uses CSS var references for theme consistency */
+function getTooltipStyle() {
+  return {
+    contentStyle: {
+      backgroundColor: chartTheme.grid,
+      border: `1px solid ${chartTheme.grid}`,
+      borderRadius: "8px",
+      color: "#F5F4F4",
+      fontSize: "12px",
+    },
+  };
+}
 
 // ---- Reusable Chart Wrapper ----
 
@@ -59,17 +67,18 @@ function ChartCard({
   children: React.ReactNode;
 }) {
   return (
-    <Card className="bg-[#1a1a1a] border-[#333]">
+    <Card className="bg-card-elevated border-border-strong">
       <CardHeader className="pb-2">
-        <CardTitle className="text-[#F5F4F4] text-base flex items-center gap-2">
+        <CardTitle className="text-foreground text-base flex items-center gap-2">
           {icon}
           {title}
         </CardTitle>
       </CardHeader>
       <CardContent>
         {loading ? (
-          <div className="flex items-center justify-center h-[250px]">
-            <Loader2 className="h-6 w-6 animate-spin text-[#EEAE9D]" />
+          <div className="flex items-center justify-center h-[250px]" role="status" aria-label="Loading chart">
+            <Loader2 className="h-6 w-6 animate-spin text-primary" />
+            <span className="sr-only">Loading chart…</span>
           </div>
         ) : (
           children
@@ -110,7 +119,7 @@ export function PolicyTypePieChart({
               <Cell key={i} fill={COLORS[i % COLORS.length]} />
             ))}
           </Pie>
-          <Tooltip {...TOOLTIP_STYLE} />
+          <Tooltip {...getTooltipStyle()} />
         </PieChart>
       </ResponsiveContainer>
     </ChartCard>
@@ -158,7 +167,7 @@ export function PolicyStatusPieChart({
               />
             ))}
           </Pie>
-          <Tooltip {...TOOLTIP_STYLE} />
+          <Tooltip {...getTooltipStyle()} />
         </PieChart>
       </ResponsiveContainer>
     </ChartCard>
@@ -183,11 +192,11 @@ export function MonthlyPoliciesChart({
     <ChartCard title="Monthly Policies Created" loading={loading}>
       <ResponsiveContainer width="100%" height={250}>
         <BarChart data={formatted}>
-          <CartesianGrid strokeDasharray="3 3" stroke="#333" />
+          <CartesianGrid strokeDasharray="3 3" stroke={chartTheme.grid} />
           <XAxis dataKey="label" tick={{ fill: "#5D5D5D", fontSize: 11 }} />
           <YAxis tick={{ fill: "#5D5D5D", fontSize: 11 }} />
-          <Tooltip {...TOOLTIP_STYLE} />
-          <Bar dataKey="count" fill="#EEAE9D" radius={[4, 4, 0, 0]} name="Policies" />
+          <Tooltip {...getTooltipStyle()} />
+          <Bar dataKey="count" fill={chartTheme.primary} radius={[4, 4, 0, 0]} name="Policies" />
         </BarChart>
       </ResponsiveContainer>
     </ChartCard>
@@ -212,20 +221,20 @@ export function PremiumCollectionChart({
     <ChartCard title="Premium Collection (Monthly)" loading={loading}>
       <ResponsiveContainer width="100%" height={250}>
         <BarChart data={formatted}>
-          <CartesianGrid strokeDasharray="3 3" stroke="#333" />
+          <CartesianGrid strokeDasharray="3 3" stroke={chartTheme.grid} />
           <XAxis dataKey="label" tick={{ fill: "#5D5D5D", fontSize: 11 }} />
           <YAxis
             tick={{ fill: "#5D5D5D", fontSize: 11 }}
-            tickFormatter={(v) => `₹${(v / 1000).toFixed(0)}k`}
+            tickFormatter={(v) => `â‚¹${(v / 1000).toFixed(0)}k`}
           />
           <Tooltip
-            {...TOOLTIP_STYLE}
-            formatter={(value) => `₹${Number(value).toLocaleString("en-IN")}`}
+            {...getTooltipStyle()}
+            formatter={(value) => `â‚¹${Number(value).toLocaleString("en-IN")}`}
           />
-          <Legend wrapperStyle={{ fontSize: 11, color: "#5D5D5D" }} />
-          <Bar dataKey="collected" stackId="a" fill="#4ade80" name="Collected" />
-          <Bar dataKey="pending" stackId="a" fill="#fbbf24" name="Pending" />
-          <Bar dataKey="overdue" stackId="a" fill="#f87171" name="Overdue" radius={[4, 4, 0, 0]} />
+          <Legend wrapperStyle={{ fontSize: 11, color: chartTheme.legend }} />
+          <Bar dataKey="collected" stackId="a" fill={chartStatusColors.success} name="Collected" />
+          <Bar dataKey="pending" stackId="a" fill={chartStatusColors.warning} name="Pending" />
+          <Bar dataKey="overdue" stackId="a" fill={chartStatusColors.danger} name="Overdue" radius={[4, 4, 0, 0]} />
         </BarChart>
       </ResponsiveContainer>
     </ChartCard>
@@ -250,21 +259,21 @@ export function MonthlyCommissionsChart({
     <ChartCard title="Monthly Commission Earned" loading={loading}>
       <ResponsiveContainer width="100%" height={250}>
         <AreaChart data={formatted}>
-          <CartesianGrid strokeDasharray="3 3" stroke="#333" />
+          <CartesianGrid strokeDasharray="3 3" stroke={chartTheme.grid} />
           <XAxis dataKey="label" tick={{ fill: "#5D5D5D", fontSize: 11 }} />
           <YAxis
             tick={{ fill: "#5D5D5D", fontSize: 11 }}
-            tickFormatter={(v) => `₹${(v / 1000).toFixed(0)}k`}
+            tickFormatter={(v) => `â‚¹${(v / 1000).toFixed(0)}k`}
           />
           <Tooltip
-            {...TOOLTIP_STYLE}
-            formatter={(value) => `₹${Number(value).toLocaleString("en-IN")}`}
+            {...getTooltipStyle()}
+            formatter={(value) => `â‚¹${Number(value).toLocaleString("en-IN")}`}
           />
           <Area
             type="monotone"
             dataKey="amount"
-            stroke="#EEAE9D"
-            fill="#EEAE9D"
+            stroke={chartTheme.primary}
+            fill={chartTheme.primary}
             fillOpacity={0.2}
             name="Commission"
           />
@@ -292,14 +301,14 @@ export function RenewalTrendChart({
     <ChartCard title="Renewal Trend" loading={loading}>
       <ResponsiveContainer width="100%" height={250}>
         <LineChart data={formatted}>
-          <CartesianGrid strokeDasharray="3 3" stroke="#333" />
+          <CartesianGrid strokeDasharray="3 3" stroke={chartTheme.grid} />
           <XAxis dataKey="label" tick={{ fill: "#5D5D5D", fontSize: 11 }} />
           <YAxis tick={{ fill: "#5D5D5D", fontSize: 11 }} />
-          <Tooltip {...TOOLTIP_STYLE} />
-          <Legend wrapperStyle={{ fontSize: 11, color: "#5D5D5D" }} />
-          <Line type="monotone" dataKey="due" stroke="#fbbf24" name="Due" strokeWidth={2} />
-          <Line type="monotone" dataKey="renewed" stroke="#4ade80" name="Renewed" strokeWidth={2} />
-          <Line type="monotone" dataKey="lost" stroke="#f87171" name="Lost" strokeWidth={2} />
+          <Tooltip {...getTooltipStyle()} />
+          <Legend wrapperStyle={{ fontSize: 11, color: chartTheme.legend }} />
+          <Line type="monotone" dataKey="due" stroke={chartStatusColors.warning} name="Due" strokeWidth={2} />
+          <Line type="monotone" dataKey="renewed" stroke={chartStatusColors.success} name="Renewed" strokeWidth={2} />
+          <Line type="monotone" dataKey="lost" stroke={chartStatusColors.danger} name="Lost" strokeWidth={2} />
         </LineChart>
       </ResponsiveContainer>
     </ChartCard>
@@ -324,24 +333,24 @@ export function CustomerGrowthChart({
     <ChartCard title="Customer Growth" loading={loading}>
       <ResponsiveContainer width="100%" height={250}>
         <AreaChart data={formatted}>
-          <CartesianGrid strokeDasharray="3 3" stroke="#333" />
+          <CartesianGrid strokeDasharray="3 3" stroke={chartTheme.grid} />
           <XAxis dataKey="label" tick={{ fill: "#5D5D5D", fontSize: 11 }} />
           <YAxis tick={{ fill: "#5D5D5D", fontSize: 11 }} />
-          <Tooltip {...TOOLTIP_STYLE} />
-          <Legend wrapperStyle={{ fontSize: 11, color: "#5D5D5D" }} />
+          <Tooltip {...getTooltipStyle()} />
+          <Legend wrapperStyle={{ fontSize: 11, color: chartTheme.legend }} />
           <Area
             type="monotone"
             dataKey="cumulative"
-            stroke="#60a5fa"
-            fill="#60a5fa"
+            stroke={chartStatusColors.info}
+            fill={chartStatusColors.info}
             fillOpacity={0.15}
             name="Total Customers"
           />
           <Area
             type="monotone"
             dataKey="count"
-            stroke="#EEAE9D"
-            fill="#EEAE9D"
+            stroke={chartTheme.primary}
+            fill={chartTheme.primary}
             fillOpacity={0.2}
             name="New/Month"
           />
@@ -364,7 +373,7 @@ export function TopInsurersChart({
     <ChartCard title="Top Insurers" loading={loading}>
       <ResponsiveContainer width="100%" height={250}>
         <BarChart data={data || []} layout="vertical">
-          <CartesianGrid strokeDasharray="3 3" stroke="#333" />
+          <CartesianGrid strokeDasharray="3 3" stroke={chartTheme.grid} />
           <XAxis type="number" tick={{ fill: "#5D5D5D", fontSize: 11 }} />
           <YAxis
             type="category"
@@ -372,8 +381,8 @@ export function TopInsurersChart({
             tick={{ fill: "#5D5D5D", fontSize: 11 }}
             width={120}
           />
-          <Tooltip {...TOOLTIP_STYLE} />
-          <Bar dataKey="count" fill="#a78bfa" radius={[0, 4, 4, 0]} name="Policies" />
+          <Tooltip {...getTooltipStyle()} />
+          <Bar dataKey="count" fill={chartStatusColors.purple} radius={[0, 4, 4, 0]} name="Policies" />
         </BarChart>
       </ResponsiveContainer>
     </ChartCard>
@@ -421,7 +430,7 @@ export function RenewalStatusPieChart({
               />
             ))}
           </Pie>
-          <Tooltip {...TOOLTIP_STYLE} />
+          <Tooltip {...getTooltipStyle()} />
         </PieChart>
       </ResponsiveContainer>
     </ChartCard>

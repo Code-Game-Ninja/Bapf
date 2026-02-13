@@ -86,8 +86,8 @@ export default function PremiumDetailPage({
   if (isLoading) {
     return (
       <div className="space-y-6">
-        <Skeleton className="h-8 w-48 bg-[#2a2a2a]" />
-        <Skeleton className="h-64 w-full bg-[#2a2a2a]" />
+        <Skeleton className="h-8 w-48 bg-secondary" />
+        <Skeleton className="h-64 w-full bg-secondary" />
       </div>
     );
   }
@@ -95,11 +95,11 @@ export default function PremiumDetailPage({
   if (!premium) {
     return (
       <div className="text-center py-20">
-        <DollarSign className="h-12 w-12 mx-auto text-[#5D5D5D] mb-4" />
-        <p className="text-[#5D5D5D]">Premium record not found</p>
+        <DollarSign className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+        <p className="text-muted-foreground">Premium record not found</p>
         <Button
           variant="outline"
-          className="mt-4 border-[#2a2a2a] text-[#F5F4F4]"
+          className="mt-4 border-secondary text-foreground"
           onClick={() => router.push("/dashboard/premiums")}
         >
           Back to Premiums
@@ -123,14 +123,14 @@ export default function PremiumDetailPage({
           variant="ghost"
           size="sm"
           onClick={() => router.push("/dashboard/premiums")}
-          className="text-[#5D5D5D] hover:text-[#F5F4F4] mb-2"
+          className="text-muted-foreground hover:text-foreground mb-2"
         >
           <ArrowLeft className="h-4 w-4 mr-1" />
           Back to Premiums
         </Button>
 
         <div className="flex items-center gap-3">
-          <h1 className="text-2xl font-bold text-[#F5F4F4]">
+          <h1 className="text-2xl font-bold text-foreground">
             {premium.period}
           </h1>
           <PremiumStatusBadge status={premium.status} />
@@ -140,33 +140,33 @@ export default function PremiumDetailPage({
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left: Premium Details */}
         <motion.div variants={staggerItem} className="lg:col-span-2 space-y-6">
-          <Card className="bg-[#1a1a1a] border-[#2a2a2a]">
+          <Card className="bg-card-elevated border-secondary">
             <CardHeader>
-              <CardTitle className="text-[#F5F4F4] text-base">
+              <CardTitle className="text-foreground text-base">
                 Premium Details
               </CardTitle>
             </CardHeader>
             <CardContent>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <p className="text-xs text-[#5D5D5D]">Period</p>
-                  <p className="text-[#F5F4F4] font-medium">
+                  <p className="text-xs text-muted-foreground">Period</p>
+                  <p className="text-foreground font-medium">
                     {premium.period}
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs text-[#5D5D5D]">Amount</p>
-                  <p className="text-[#EEAE9D] font-bold text-lg">
+                  <p className="text-xs text-muted-foreground">Amount</p>
+                  <p className="text-primary font-bold text-lg">
                     ₹{premium.amount?.toLocaleString("en-IN")}
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs text-[#5D5D5D]">Status</p>
+                  <p className="text-xs text-muted-foreground">Status</p>
                   <PremiumStatusBadge status={premium.status} />
                 </div>
                 <div>
-                  <p className="text-xs text-[#5D5D5D]">Collected Date</p>
-                  <p className="text-[#F5F4F4]">
+                  <p className="text-xs text-muted-foreground">Collected Date</p>
+                  <p className="text-foreground">
                     {premium.collected_date
                       ? premium.collected_date.toDate().toLocaleDateString("en-IN")
                       : "—"}
@@ -174,8 +174,8 @@ export default function PremiumDetailPage({
                 </div>
                 {premium.notes && (
                   <div className="col-span-2">
-                    <p className="text-xs text-[#5D5D5D]">Notes</p>
-                    <p className="text-[#F5F4F4] text-sm">{premium.notes}</p>
+                    <p className="text-xs text-muted-foreground">Notes</p>
+                    <p className="text-foreground text-sm">{premium.notes}</p>
                   </div>
                 )}
               </div>
@@ -184,46 +184,46 @@ export default function PremiumDetailPage({
 
           {/* Linked Policy */}
           {policy && (
-            <Card className="bg-[#1a1a1a] border-[#2a2a2a]">
+            <Card className="bg-card-elevated border-secondary">
               <CardHeader>
-                <CardTitle className="text-[#F5F4F4] text-base flex items-center gap-2">
-                  <FileText className="h-4 w-4 text-[#EEAE9D]" />
+                <CardTitle className="text-foreground text-base flex items-center gap-2">
+                  <FileText className="h-4 w-4 text-primary" />
                   Linked Policy
                 </CardTitle>
               </CardHeader>
               <CardContent>
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <p className="text-xs text-[#5D5D5D]">Policy Number</p>
-                    <p className="text-[#F5F4F4] font-mono text-sm">
+                    <p className="text-xs text-muted-foreground">Policy Number</p>
+                    <p className="text-foreground font-mono text-sm">
                       {policy.policy_number}
                     </p>
                   </div>
                   <div>
-                    <p className="text-xs text-[#5D5D5D]">Customer</p>
-                    <p className="text-[#F5F4F4]">{policy.customer_name}</p>
+                    <p className="text-xs text-muted-foreground">Customer</p>
+                    <p className="text-foreground">{policy.customer_name}</p>
                   </div>
                   <div>
-                    <p className="text-xs text-[#5D5D5D]">Type</p>
-                    <p className="text-[#F5F4F4] capitalize">
+                    <p className="text-xs text-muted-foreground">Type</p>
+                    <p className="text-foreground capitalize">
                       {policy.policy_type}
                     </p>
                   </div>
                   <div>
-                    <p className="text-xs text-[#5D5D5D]">Annual Premium</p>
-                    <p className="text-[#F5F4F4]">
+                    <p className="text-xs text-muted-foreground">Annual Premium</p>
+                    <p className="text-foreground">
                       ₹{policy.premium_amount?.toLocaleString("en-IN")}
                     </p>
                   </div>
                   <div>
-                    <p className="text-xs text-[#5D5D5D]">Insurer</p>
-                    <p className="text-[#F5F4F4]">
+                    <p className="text-xs text-muted-foreground">Insurer</p>
+                    <p className="text-foreground">
                       {policy.insurer_name || "—"}
                     </p>
                   </div>
                   <div>
-                    <p className="text-xs text-[#5D5D5D]">Frequency</p>
-                    <p className="text-[#F5F4F4] capitalize">
+                    <p className="text-xs text-muted-foreground">Frequency</p>
+                    <p className="text-foreground capitalize">
                       {policy.payment_frequency || "Annual"}
                     </p>
                   </div>
@@ -232,7 +232,7 @@ export default function PremiumDetailPage({
                 <Button
                   variant="outline"
                   size="sm"
-                  className="mt-4 border-[#2a2a2a] text-[#EEAE9D]"
+                  className="mt-4 border-secondary text-primary"
                   onClick={() =>
                     router.push(`/dashboard/policies/${policy.id}`)
                   }
@@ -247,23 +247,23 @@ export default function PremiumDetailPage({
         {/* Right: Status Update */}
         <motion.div variants={staggerItem}>
           {!isTerminal ? (
-            <Card className="bg-[#1a1a1a] border-[#2a2a2a]">
+            <Card className="bg-card-elevated border-secondary">
               <CardHeader>
-                <CardTitle className="text-[#F5F4F4] text-base">
+                <CardTitle className="text-foreground text-base">
                   Update Status
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="space-y-2">
-                  <Label className="text-[#F5F4F4]">Status</Label>
+                  <Label className="text-foreground">Status</Label>
                   <Select
                     value={status}
                     onValueChange={(v) => setStatus(v as PremiumStatus)}
                   >
-                    <SelectTrigger className="bg-[#161616] border-[#2a2a2a] text-[#F5F4F4]">
+                    <SelectTrigger className="bg-background border-secondary text-foreground">
                       <SelectValue />
                     </SelectTrigger>
-                    <SelectContent className="bg-[#1a1a1a] border-[#2a2a2a]">
+                    <SelectContent className="bg-card-elevated border-secondary">
                       {PREMIUM_STATUSES.map((s) => (
                         <SelectItem key={s.value} value={s.value}>
                           <span style={{ color: s.color }}>{s.label}</span>
@@ -274,12 +274,12 @@ export default function PremiumDetailPage({
                 </div>
 
                 <div className="space-y-2">
-                  <Label className="text-[#F5F4F4]">Notes</Label>
+                  <Label className="text-foreground">Notes</Label>
                   <Textarea
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                     placeholder="Add notes..."
-                    className="bg-[#161616] border-[#2a2a2a] text-[#F5F4F4] min-h-[100px]"
+                    className="bg-background border-secondary text-foreground min-h-[100px]"
                     maxLength={500}
                   />
                 </div>
@@ -287,7 +287,7 @@ export default function PremiumDetailPage({
                 <Button
                   onClick={handleSave}
                   disabled={saving}
-                  className="w-full bg-[#EEAE9D] text-[#161616] hover:bg-[#e89d8a]"
+                  className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
                 >
                   {saving && (
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -297,13 +297,13 @@ export default function PremiumDetailPage({
               </CardContent>
             </Card>
           ) : (
-            <Card className="bg-[#1a1a1a] border-[#2a2a2a]">
+            <Card className="bg-card-elevated border-secondary">
               <CardContent className="p-6 text-center">
                 <CheckCircle2 className="h-10 w-10 text-green-400 mx-auto mb-3" />
-                <p className="text-[#F5F4F4] font-medium">
+                <p className="text-foreground font-medium">
                   Premium Collected
                 </p>
-                <p className="text-xs text-[#5D5D5D] mt-1">
+                <p className="text-xs text-muted-foreground mt-1">
                   {premium.collected_date
                     ? `On ${premium.collected_date.toDate().toLocaleDateString("en-IN")}`
                     : "Date not recorded"}

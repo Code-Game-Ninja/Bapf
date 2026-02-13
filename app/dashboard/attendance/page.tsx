@@ -112,7 +112,7 @@ export default function AttendancePage() {
   };
 
   const formatTime = (ts?: Timestamp) => {
-    if (!ts) return "—";
+    if (!ts) return "â€”";
     const d = ts.toDate();
     return d.toLocaleTimeString("en-IN", {
       hour: "2-digit",
@@ -128,10 +128,10 @@ export default function AttendancePage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-[#F5F4F4] font-[family-name:var(--font-cabin)]">
+          <h1 className="text-2xl font-bold text-foreground font-[family-name:var(--font-cabin)]">
             Attendance
           </h1>
-          <p className="text-[#5D5D5D] text-sm mt-1">
+          <p className="text-muted-foreground text-sm mt-1">
             {format(new Date(), "EEEE, dd MMMM yyyy")}
           </p>
         </div>
@@ -139,7 +139,7 @@ export default function AttendancePage() {
         {/* Check-in/out */}
         <div className="flex items-center gap-3">
           {todayLoading ? (
-            <Loader2 className="h-5 w-5 animate-spin text-[#EEAE9D]" />
+            <Loader2 className="h-5 w-5 animate-spin text-primary" />
           ) : (
             <CheckInOutButton
               userId={dbUser.id}
@@ -148,7 +148,7 @@ export default function AttendancePage() {
             />
           )}
           {todayRecord?.check_in && (
-            <span className="text-xs text-[#5D5D5D]">
+            <span className="text-xs text-muted-foreground">
               In: {formatTime(todayRecord.check_in)}
               {todayRecord.check_out &&
                 ` | Out: ${formatTime(todayRecord.check_out)}`}
@@ -162,57 +162,57 @@ export default function AttendancePage() {
       {/* Stats Cards */}
       {isAdmin && todayStats && (
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-          <Card className="bg-[#1a1a1a] border-[#333]">
+          <Card className="bg-card-elevated border-border-strong">
             <CardContent className="pt-4 pb-3 px-4">
               <div className="flex items-center gap-2">
                 <UserCheck className="h-4 w-4 text-green-400" />
-                <span className="text-xs text-[#5D5D5D]">Present</span>
+                <span className="text-xs text-muted-foreground">Present</span>
               </div>
-              <p className="text-2xl font-bold text-[#F5F4F4] mt-1">
+              <p className="text-2xl font-bold text-foreground mt-1">
                 {todayStats.present}
               </p>
             </CardContent>
           </Card>
-          <Card className="bg-[#1a1a1a] border-[#333]">
+          <Card className="bg-card-elevated border-border-strong">
             <CardContent className="pt-4 pb-3 px-4">
               <div className="flex items-center gap-2">
                 <UserX className="h-4 w-4 text-red-400" />
-                <span className="text-xs text-[#5D5D5D]">Absent</span>
+                <span className="text-xs text-muted-foreground">Absent</span>
               </div>
-              <p className="text-2xl font-bold text-[#F5F4F4] mt-1">
+              <p className="text-2xl font-bold text-foreground mt-1">
                 {todayStats.absent}
               </p>
             </CardContent>
           </Card>
-          <Card className="bg-[#1a1a1a] border-[#333]">
+          <Card className="bg-card-elevated border-border-strong">
             <CardContent className="pt-4 pb-3 px-4">
               <div className="flex items-center gap-2">
                 <AlertTriangle className="h-4 w-4 text-orange-400" />
-                <span className="text-xs text-[#5D5D5D]">Late</span>
+                <span className="text-xs text-muted-foreground">Late</span>
               </div>
-              <p className="text-2xl font-bold text-[#F5F4F4] mt-1">
+              <p className="text-2xl font-bold text-foreground mt-1">
                 {todayStats.late}
               </p>
             </CardContent>
           </Card>
-          <Card className="bg-[#1a1a1a] border-[#333]">
+          <Card className="bg-card-elevated border-border-strong">
             <CardContent className="pt-4 pb-3 px-4">
               <div className="flex items-center gap-2">
                 <Clock className="h-4 w-4 text-yellow-400" />
-                <span className="text-xs text-[#5D5D5D]">Half Day</span>
+                <span className="text-xs text-muted-foreground">Half Day</span>
               </div>
-              <p className="text-2xl font-bold text-[#F5F4F4] mt-1">
+              <p className="text-2xl font-bold text-foreground mt-1">
                 {todayStats.halfDay}
               </p>
             </CardContent>
           </Card>
-          <Card className="bg-[#1a1a1a] border-[#333]">
+          <Card className="bg-card-elevated border-border-strong">
             <CardContent className="pt-4 pb-3 px-4">
               <div className="flex items-center gap-2">
                 <Palmtree className="h-4 w-4 text-blue-400" />
-                <span className="text-xs text-[#5D5D5D]">Leave</span>
+                <span className="text-xs text-muted-foreground">Leave</span>
               </div>
-              <p className="text-2xl font-bold text-[#F5F4F4] mt-1">
+              <p className="text-2xl font-bold text-foreground mt-1">
                 {todayStats.leave}
               </p>
             </CardContent>
@@ -222,10 +222,10 @@ export default function AttendancePage() {
 
       {/* Tabs */}
       <Tabs defaultValue="my-attendance" className="space-y-4">
-        <TabsList className="bg-[#1a1a1a] border border-[#333]">
+        <TabsList className="bg-card-elevated border border-border-strong">
           <TabsTrigger
             value="my-attendance"
-            className="data-[state=active]:bg-[#EEAE9D] data-[state=active]:text-[#161616]"
+            className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
           >
             <CalendarDays className="h-4 w-4 mr-1.5" />
             My Attendance
@@ -233,7 +233,7 @@ export default function AttendancePage() {
           {isAdmin && (
             <TabsTrigger
               value="team"
-              className="data-[state=active]:bg-[#EEAE9D] data-[state=active]:text-[#161616]"
+              className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
             >
               <Users className="h-4 w-4 mr-1.5" />
               Team
@@ -242,7 +242,7 @@ export default function AttendancePage() {
           {isAdmin && (
             <TabsTrigger
               value="holidays"
-              className="data-[state=active]:bg-[#EEAE9D] data-[state=active]:text-[#161616]"
+              className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
             >
               <Palmtree className="h-4 w-4 mr-1.5" />
               Holidays
@@ -258,11 +258,11 @@ export default function AttendancePage() {
               variant="ghost"
               size="icon"
               onClick={() => goMonth(-1)}
-              className="text-[#5D5D5D] hover:text-[#F5F4F4]"
+              className="text-muted-foreground hover:text-foreground"
             >
               <ChevronLeft className="h-5 w-5" />
             </Button>
-            <span className="text-[#F5F4F4] font-medium min-w-[140px] text-center">
+            <span className="text-foreground font-medium min-w-[140px] text-center">
               {new Date(calYear, calMonth - 1).toLocaleDateString("en-IN", {
                 month: "long",
                 year: "numeric",
@@ -272,7 +272,7 @@ export default function AttendancePage() {
               variant="ghost"
               size="icon"
               onClick={() => goMonth(1)}
-              className="text-[#5D5D5D] hover:text-[#F5F4F4]"
+              className="text-muted-foreground hover:text-foreground"
             >
               <ChevronRight className="h-5 w-5" />
             </Button>
@@ -290,9 +290,9 @@ export default function AttendancePage() {
             </div>
 
             {/* Stats for month */}
-            <Card className="bg-[#1a1a1a] border-[#333]">
+            <Card className="bg-card-elevated border-border-strong">
               <CardHeader className="pb-3">
-                <CardTitle className="text-[#F5F4F4] text-lg">
+                <CardTitle className="text-foreground text-lg">
                   Monthly Stats
                 </CardTitle>
               </CardHeader>
@@ -324,7 +324,7 @@ export default function AttendancePage() {
                       value={myStats.leave}
                       color="#60a5fa"
                     />
-                    <div className="border-t border-[#333] pt-3 mt-3">
+                    <div className="border-t border-border-strong pt-3 mt-3">
                       <StatRow
                         label="Total Hours"
                         value={`${myStats.totalWorkedHours}h`}
@@ -338,7 +338,7 @@ export default function AttendancePage() {
                     </div>
                   </>
                 ) : (
-                  <p className="text-[#5D5D5D] text-sm">No data yet</p>
+                  <p className="text-muted-foreground text-sm">No data yet</p>
                 )}
               </CardContent>
             </Card>
@@ -353,14 +353,14 @@ export default function AttendancePage() {
                 type="date"
                 value={selectedDate}
                 onChange={(e) => setSelectedDate(e.target.value)}
-                className="w-auto bg-[#161616] border-[#333] text-[#F5F4F4]"
+                className="w-auto bg-background border-border-strong text-foreground"
               />
             </div>
 
-            <Card className="bg-[#1a1a1a] border-[#333]">
+            <Card className="bg-card-elevated border-border-strong">
               <CardHeader className="pb-3">
-                <CardTitle className="text-[#F5F4F4] text-lg">
-                  Team Attendance —{" "}
+                <CardTitle className="text-foreground text-lg">
+                  Team Attendance â€”{" "}
                   {new Date(selectedDate + "T00:00:00").toLocaleDateString(
                     "en-IN",
                     {
@@ -373,30 +373,30 @@ export default function AttendancePage() {
               </CardHeader>
               <CardContent>
                 {!dateRecords?.length ? (
-                  <p className="text-[#5D5D5D] text-sm text-center py-6">
+                  <p className="text-muted-foreground text-sm text-center py-6">
                     No records for this date
                   </p>
                 ) : (
                   <div className="overflow-x-auto">
                     <Table>
                       <TableHeader>
-                        <TableRow className="border-[#333]">
-                          <TableHead className="text-[#5D5D5D]">
+                        <TableRow className="border-border-strong">
+                          <TableHead className="text-muted-foreground">
                             Name
                           </TableHead>
-                          <TableHead className="text-[#5D5D5D]">
+                          <TableHead className="text-muted-foreground">
                             Status
                           </TableHead>
-                          <TableHead className="text-[#5D5D5D]">
+                          <TableHead className="text-muted-foreground">
                             Check In
                           </TableHead>
-                          <TableHead className="text-[#5D5D5D]">
+                          <TableHead className="text-muted-foreground">
                             Check Out
                           </TableHead>
-                          <TableHead className="text-[#5D5D5D]">
+                          <TableHead className="text-muted-foreground">
                             Hours
                           </TableHead>
-                          <TableHead className="text-[#5D5D5D]">
+                          <TableHead className="text-muted-foreground">
                             Actions
                           </TableHead>
                         </TableRow>
@@ -405,14 +405,14 @@ export default function AttendancePage() {
                         {dateRecords.map((record) => (
                           <TableRow
                             key={record.id}
-                            className="border-[#333] cursor-pointer hover:bg-[#161616]"
+                            className="border-border-strong cursor-pointer hover:bg-background"
                             onClick={() =>
                               router.push(
                                 `/dashboard/attendance/${record.id}`
                               )
                             }
                           >
-                            <TableCell className="text-[#F5F4F4]">
+                            <TableCell className="text-foreground">
                               {record.user_name || "Unknown"}
                             </TableCell>
                             <TableCell>
@@ -420,16 +420,16 @@ export default function AttendancePage() {
                                 status={record.status}
                               />
                             </TableCell>
-                            <TableCell className="text-[#5D5D5D]">
+                            <TableCell className="text-muted-foreground">
                               {formatTime(record.check_in)}
                             </TableCell>
-                            <TableCell className="text-[#5D5D5D]">
+                            <TableCell className="text-muted-foreground">
                               {formatTime(record.check_out)}
                             </TableCell>
-                            <TableCell className="text-[#F5F4F4]">
+                            <TableCell className="text-foreground">
                               {record.worked_hours != null
                                 ? `${record.worked_hours}h`
-                                : "—"}
+                                : "â€”"}
                             </TableCell>
                             <TableCell
                               onClick={(e) => e.stopPropagation()}
@@ -444,7 +444,7 @@ export default function AttendancePage() {
                                 <Button
                                   variant="ghost"
                                   size="icon"
-                                  className="h-8 w-8 text-[#5D5D5D]"
+                                  className="h-8 w-8 text-muted-foreground"
                                   onClick={() =>
                                     router.push(
                                       `/dashboard/attendance/${record.id}`
@@ -474,16 +474,16 @@ export default function AttendancePage() {
                 value={String(calYear)}
                 onValueChange={(v) => setCalYear(Number(v))}
               >
-                <SelectTrigger className="w-[120px] bg-[#161616] border-[#333] text-[#F5F4F4]">
+                <SelectTrigger className="w-[120px] bg-background border-border-strong text-foreground">
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent className="bg-[#1a1a1a] border-[#333]">
+                <SelectContent className="bg-card-elevated border-border-strong">
                   {[now.getFullYear() - 1, now.getFullYear(), now.getFullYear() + 1].map(
                     (y) => (
                       <SelectItem
                         key={y}
                         value={String(y)}
-                        className="text-[#F5F4F4]"
+                        className="text-foreground"
                       >
                         {y}
                       </SelectItem>
@@ -518,9 +518,9 @@ function StatRow({
           className="w-2.5 h-2.5 rounded-full"
           style={{ backgroundColor: color }}
         />
-        <span className="text-sm text-[#5D5D5D]">{label}</span>
+        <span className="text-sm text-muted-foreground">{label}</span>
       </div>
-      <span className="text-sm font-medium text-[#F5F4F4]">{value}</span>
+      <span className="text-sm font-medium text-foreground">{value}</span>
     </div>
   );
 }

@@ -131,20 +131,20 @@ export function CommissionRuleFormDialog({
           <Button
             size="sm"
             variant="outline"
-            className="h-7 px-2 text-xs border-[#2a2a2a] text-[#F5F4F4]"
+            className="h-7 px-2 text-xs border-secondary text-foreground"
           >
             Edit
           </Button>
         ) : (
-          <Button className="bg-[#EEAE9D] text-[#161616] hover:bg-[#e89d8a]">
+          <Button className="bg-primary text-primary-foreground hover:bg-primary/90">
             <Plus className="h-4 w-4 mr-2" />
             Add Rule
           </Button>
         )}
       </DialogTrigger>
-      <DialogContent className="bg-[#1a1a1a] border-[#2a2a2a] max-w-md">
+      <DialogContent className="bg-card-elevated border-secondary max-w-md">
         <DialogHeader>
-          <DialogTitle className="text-[#F5F4F4]">
+          <DialogTitle className="text-foreground">
             {isEdit ? "Edit Commission Rule" : "New Commission Rule"}
           </DialogTitle>
         </DialogHeader>
@@ -152,7 +152,7 @@ export function CommissionRuleFormDialog({
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 pt-2">
           {/* Policy Type */}
           <div className="space-y-2">
-            <Label className="text-[#F5F4F4]">Policy Type</Label>
+            <Label className="text-foreground">Policy Type</Label>
             <Select
               defaultValue={rule?.policy_type}
               onValueChange={(v) =>
@@ -161,10 +161,10 @@ export function CommissionRuleFormDialog({
                 })
               }
             >
-              <SelectTrigger className="bg-[#161616] border-[#2a2a2a] text-[#F5F4F4]">
+              <SelectTrigger className="bg-background border-secondary text-foreground">
                 <SelectValue placeholder="Select type..." />
               </SelectTrigger>
-              <SelectContent className="bg-[#1a1a1a] border-[#2a2a2a]">
+              <SelectContent className="bg-card-elevated border-secondary">
                 {POLICY_TYPES.map((t) => (
                   <SelectItem key={t.value} value={t.value}>
                     {t.label}
@@ -181,7 +181,7 @@ export function CommissionRuleFormDialog({
 
           {/* Commission Type */}
           <div className="space-y-2">
-            <Label className="text-[#F5F4F4]">Commission Type</Label>
+            <Label className="text-foreground">Commission Type</Label>
             <Select
               defaultValue={rule?.commission_type || "percentage"}
               onValueChange={(v) =>
@@ -190,10 +190,10 @@ export function CommissionRuleFormDialog({
                 })
               }
             >
-              <SelectTrigger className="bg-[#161616] border-[#2a2a2a] text-[#F5F4F4]">
+              <SelectTrigger className="bg-background border-secondary text-foreground">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent className="bg-[#1a1a1a] border-[#2a2a2a]">
+              <SelectContent className="bg-card-elevated border-secondary">
                 {COMMISSION_TYPES.map((t) => (
                   <SelectItem key={t.value} value={t.value}>
                     {t.label}
@@ -205,8 +205,8 @@ export function CommissionRuleFormDialog({
 
           {/* Value */}
           <div className="space-y-2">
-            <Label className="text-[#F5F4F4]">
-              {commissionType === "percentage" ? "Percentage (%)" : "Amount (₹)"}
+            <Label className="text-foreground">
+              {commissionType === "percentage" ? "Percentage (%)" : "Amount (â‚¹)"}
             </Label>
             <Input
               type="number"
@@ -215,7 +215,7 @@ export function CommissionRuleFormDialog({
               placeholder={
                 commissionType === "percentage" ? "e.g., 10" : "e.g., 5000"
               }
-              className="bg-[#161616] border-[#2a2a2a] text-[#F5F4F4]"
+              className="bg-background border-secondary text-foreground"
             />
             {errors.value && (
               <p className="text-xs text-red-400">{errors.value.message}</p>
@@ -225,32 +225,32 @@ export function CommissionRuleFormDialog({
           {/* Premium Tier */}
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
-              <Label className="text-[#F5F4F4]">Min Premium (₹)</Label>
+              <Label className="text-foreground">Min Premium (â‚¹)</Label>
               <Input
                 type="number"
                 {...register("min_premium", { valueAsNumber: true })}
                 placeholder="Optional"
-                className="bg-[#161616] border-[#2a2a2a] text-[#F5F4F4]"
+                className="bg-background border-secondary text-foreground"
               />
             </div>
             <div className="space-y-2">
-              <Label className="text-[#F5F4F4]">Max Premium (₹)</Label>
+              <Label className="text-foreground">Max Premium (â‚¹)</Label>
               <Input
                 type="number"
                 {...register("max_premium", { valueAsNumber: true })}
                 placeholder="Optional"
-                className="bg-[#161616] border-[#2a2a2a] text-[#F5F4F4]"
+                className="bg-background border-secondary text-foreground"
               />
             </div>
           </div>
 
           {/* Insurer */}
           <div className="space-y-2">
-            <Label className="text-[#F5F4F4]">Insurer (optional)</Label>
+            <Label className="text-foreground">Insurer (optional)</Label>
             <Input
               {...register("insurer_name")}
               placeholder="e.g., Bajaj Allianz"
-              className="bg-[#161616] border-[#2a2a2a] text-[#F5F4F4]"
+              className="bg-background border-secondary text-foreground"
             />
           </div>
 
@@ -260,14 +260,14 @@ export function CommissionRuleFormDialog({
               type="button"
               variant="outline"
               onClick={() => setOpen(false)}
-              className="border-[#2a2a2a] text-[#5D5D5D]"
+              className="border-secondary text-muted-foreground"
             >
               Cancel
             </Button>
             <Button
               type="submit"
               disabled={saving}
-              className="bg-[#EEAE9D] text-[#161616] hover:bg-[#e89d8a]"
+              className="bg-primary text-primary-foreground hover:bg-primary/90"
             >
               {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {isEdit ? "Update" : "Create"}

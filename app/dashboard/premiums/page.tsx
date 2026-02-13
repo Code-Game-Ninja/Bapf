@@ -162,11 +162,11 @@ export default function PremiumsPage() {
         className="flex items-center justify-between"
       >
         <div>
-          <h1 className="text-2xl font-bold text-[#F5F4F4] flex items-center gap-2">
-            <DollarSign className="h-6 w-6 text-[#EEAE9D]" />
+          <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
+            <DollarSign className="h-6 w-6 text-primary" />
             Premium Tracking
           </h1>
-          <p className="text-sm text-[#5D5D5D] mt-1">
+          <p className="text-sm text-muted-foreground mt-1">
             Track premium collections and payment status
           </p>
         </div>
@@ -176,7 +176,7 @@ export default function PremiumsPage() {
             variant="outline"
             size="sm"
             onClick={() => setShowChart(!showChart)}
-            className="border-[#2a2a2a] text-[#F5F4F4]"
+            className="border-secondary text-foreground"
           >
             <BarChart3 className="h-4 w-4 mr-1" />
             {showChart ? "Hide" : "Show"} Chart
@@ -186,7 +186,7 @@ export default function PremiumsPage() {
             <Button
               onClick={handleGenerateAll}
               disabled={generating}
-              className="bg-[#EEAE9D] text-[#161616] hover:bg-[#e89d8a]"
+              className="bg-primary text-primary-foreground hover:bg-primary/90"
             >
               {generating ? (
                 <Loader2 className="h-4 w-4 mr-2 animate-spin" />
@@ -229,20 +229,20 @@ export default function PremiumsPage() {
         ].map((stat) => (
           <Card
             key={stat.label}
-            className="bg-[#1a1a1a] border-[#2a2a2a] col-span-1 md:col-span-1 lg:col-span-2"
+            className="bg-card-elevated border-secondary col-span-1 md:col-span-1 lg:col-span-2"
           >
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-xs text-[#5D5D5D]">{stat.label}</p>
+                  <p className="text-xs text-muted-foreground">{stat.label}</p>
                   <p
                     className="text-xl font-bold"
                     style={{ color: stat.color }}
                   >
                     {stat.value}
                   </p>
-                  <p className="text-xs text-[#5D5D5D] mt-0.5">
-                    ₹{stat.amount.toLocaleString("en-IN")}
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    â‚¹{stat.amount.toLocaleString("en-IN")}
                   </p>
                 </div>
                 <stat.icon
@@ -268,7 +268,7 @@ export default function PremiumsPage() {
         className="flex flex-col md:flex-row gap-3"
       >
         <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#5D5D5D]" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             value={search}
             onChange={(e) => {
@@ -276,7 +276,7 @@ export default function PremiumsPage() {
               setPage(1);
             }}
             placeholder="Search by period, policy ID, notes..."
-            className="pl-9 bg-[#1a1a1a] border-[#2a2a2a] text-[#F5F4F4]"
+            className="pl-9 bg-card-elevated border-secondary text-foreground"
           />
         </div>
 
@@ -287,11 +287,11 @@ export default function PremiumsPage() {
             setPage(1);
           }}
         >
-          <SelectTrigger className="w-full md:w-[180px] bg-[#1a1a1a] border-[#2a2a2a] text-[#F5F4F4]">
-            <Filter className="h-4 w-4 mr-2 text-[#5D5D5D]" />
+          <SelectTrigger className="w-full md:w-[180px] bg-card-elevated border-secondary text-foreground">
+            <Filter className="h-4 w-4 mr-2 text-muted-foreground" />
             <SelectValue placeholder="All Statuses" />
           </SelectTrigger>
-          <SelectContent className="bg-[#1a1a1a] border-[#2a2a2a]">
+          <SelectContent className="bg-card-elevated border-secondary">
             <SelectItem value="all">All Statuses</SelectItem>
             {PREMIUM_STATUSES.map((s) => (
               <SelectItem key={s.value} value={s.value}>
@@ -304,11 +304,11 @@ export default function PremiumsPage() {
 
       {/* Table */}
       <motion.div variants={staggerItem}>
-        <Card className="bg-[#1a1a1a] border-[#2a2a2a] overflow-hidden">
+        <Card className="bg-card-elevated border-secondary overflow-hidden">
           {isLoading ? (
             <div className="p-6 space-y-3">
               {Array.from({ length: 5 }).map((_, i) => (
-                <Skeleton key={i} className="h-12 w-full bg-[#2a2a2a]" />
+                <Skeleton key={i} className="h-12 w-full bg-secondary" />
               ))}
             </div>
           ) : error ? (
@@ -317,7 +317,7 @@ export default function PremiumsPage() {
               Failed to load premiums
             </div>
           ) : filtered.length === 0 ? (
-            <div className="p-12 text-center text-[#5D5D5D]">
+            <div className="p-12 text-center text-muted-foreground">
               <DollarSign className="h-8 w-8 mx-auto mb-2 opacity-40" />
               No premiums found
             </div>
@@ -327,17 +327,17 @@ export default function PremiumsPage() {
               <div className="hidden md:block overflow-x-auto">
                 <Table>
                   <TableHeader>
-                    <TableRow className="border-[#2a2a2a] hover:bg-transparent">
-                      <TableHead className="text-[#5D5D5D]">Period</TableHead>
-                      <TableHead className="text-[#5D5D5D]">
+                    <TableRow className="border-secondary hover:bg-transparent">
+                      <TableHead className="text-muted-foreground">Period</TableHead>
+                      <TableHead className="text-muted-foreground">
                         Policy ID
                       </TableHead>
-                      <TableHead className="text-[#5D5D5D] text-right">
+                      <TableHead className="text-muted-foreground text-right">
                         Amount
                       </TableHead>
-                      <TableHead className="text-[#5D5D5D]">Status</TableHead>
-                      <TableHead className="text-[#5D5D5D]">Notes</TableHead>
-                      <TableHead className="text-[#5D5D5D] text-right">
+                      <TableHead className="text-muted-foreground">Status</TableHead>
+                      <TableHead className="text-muted-foreground">Notes</TableHead>
+                      <TableHead className="text-muted-foreground text-right">
                         Actions
                       </TableHead>
                     </TableRow>
@@ -346,22 +346,22 @@ export default function PremiumsPage() {
                     {paginated.map((premium) => (
                       <TableRow
                         key={premium.id}
-                        className="border-[#2a2a2a] hover:bg-[#222]"
+                        className="border-secondary hover:bg-muted"
                       >
-                        <TableCell className="text-[#F5F4F4] font-medium">
+                        <TableCell className="text-foreground font-medium">
                           {premium.period}
                         </TableCell>
-                        <TableCell className="text-[#5D5D5D] text-xs font-mono">
+                        <TableCell className="text-muted-foreground text-xs font-mono">
                           {premium.policy_id.slice(0, 12)}...
                         </TableCell>
-                        <TableCell className="text-[#F5F4F4] text-right font-medium">
-                          ₹{premium.amount?.toLocaleString("en-IN")}
+                        <TableCell className="text-foreground text-right font-medium">
+                          â‚¹{premium.amount?.toLocaleString("en-IN")}
                         </TableCell>
                         <TableCell>
                           <PremiumStatusBadge status={premium.status} />
                         </TableCell>
-                        <TableCell className="text-[#5D5D5D] text-xs max-w-[200px] truncate">
-                          {premium.notes || "—"}
+                        <TableCell className="text-muted-foreground text-xs max-w-[200px] truncate">
+                          {premium.notes || "â€”"}
                         </TableCell>
                         <TableCell className="text-right">
                           <div className="flex items-center justify-end gap-1">
@@ -369,7 +369,7 @@ export default function PremiumsPage() {
                             <Button
                               size="sm"
                               variant="ghost"
-                              className="h-7 w-7 p-0 text-[#5D5D5D] hover:text-[#F5F4F4]"
+                              className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground"
                               onClick={() => {
                                 setSelectedPremium(premium);
                                 setDialogOpen(true);
@@ -386,26 +386,26 @@ export default function PremiumsPage() {
               </div>
 
               {/* Mobile Cards */}
-              <div className="md:hidden divide-y divide-[#2a2a2a]">
+              <div className="md:hidden divide-y divide-secondary">
                 {paginated.map((premium) => (
                   <div
                     key={premium.id}
                     className="p-4 space-y-2"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-[#F5F4F4] font-medium">
+                      <span className="text-foreground font-medium">
                         {premium.period}
                       </span>
                       <PremiumStatusBadge status={premium.status} />
                     </div>
                     <div className="flex items-center justify-between text-sm">
-                      <span className="text-[#5D5D5D]">Amount</span>
-                      <span className="text-[#F5F4F4] font-medium">
-                        ₹{premium.amount?.toLocaleString("en-IN")}
+                      <span className="text-muted-foreground">Amount</span>
+                      <span className="text-foreground font-medium">
+                        â‚¹{premium.amount?.toLocaleString("en-IN")}
                       </span>
                     </div>
                     {premium.notes && (
-                      <p className="text-xs text-[#5D5D5D] truncate">
+                      <p className="text-xs text-muted-foreground truncate">
                         {premium.notes}
                       </p>
                     )}
@@ -414,7 +414,7 @@ export default function PremiumsPage() {
                       <Button
                         size="sm"
                         variant="ghost"
-                        className="h-7 w-7 p-0 text-[#5D5D5D] hover:text-[#F5F4F4]"
+                        className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground"
                         onClick={() => {
                           setSelectedPremium(premium);
                           setDialogOpen(true);
@@ -429,9 +429,9 @@ export default function PremiumsPage() {
 
               {/* Pagination */}
               {totalPages > 1 && (
-                <div className="flex items-center justify-between p-4 border-t border-[#2a2a2a]">
-                  <span className="text-xs text-[#5D5D5D]">
-                    Page {page} of {totalPages} · {filtered.length} total
+                <div className="flex items-center justify-between p-4 border-t border-secondary">
+                  <span className="text-xs text-muted-foreground">
+                    Page {page} of {totalPages} Â· {filtered.length} total
                   </span>
                   <div className="flex gap-1">
                     <Button
@@ -439,7 +439,7 @@ export default function PremiumsPage() {
                       variant="outline"
                       onClick={() => setPage((p) => Math.max(1, p - 1))}
                       disabled={page === 1}
-                      className="h-7 border-[#2a2a2a] text-[#F5F4F4]"
+                      className="h-7 border-secondary text-foreground"
                     >
                       <ChevronLeft className="h-3.5 w-3.5" />
                     </Button>
@@ -450,7 +450,7 @@ export default function PremiumsPage() {
                         setPage((p) => Math.min(totalPages, p + 1))
                       }
                       disabled={page === totalPages}
-                      className="h-7 border-[#2a2a2a] text-[#F5F4F4]"
+                      className="h-7 border-secondary text-foreground"
                     >
                       <ChevronRight className="h-3.5 w-3.5" />
                     </Button>

@@ -219,7 +219,7 @@ export function GlobalSearch({ open, onOpenChange }: GlobalSearchProps) {
                   onSelect={() => handleSelect(item.href)}
                   className="cursor-pointer"
                 >
-                  <span className="mr-2 text-[#EEAE9D]">{item.icon}</span>
+                  <span className="mr-2 text-primary">{item.icon}</span>
                   <div className="flex flex-col">
                     <span className="text-sm text-foreground">{item.label}</span>
                     {item.subtitle && (

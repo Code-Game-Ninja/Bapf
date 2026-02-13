@@ -41,7 +41,8 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   // Loading state
   if (loading) {
     return (
-      <div className="min-h-screen bg-background flex">
+      <div className="min-h-screen bg-background flex" role="status" aria-label="Loading dashboard">
+        <span className="sr-only">Loading dashboard…</span>
         {/* Skeleton sidebar */}
         <div className="hidden lg:flex flex-col w-[250px] border-r border-border bg-card p-4 gap-4">
           <Skeleton className="h-10 w-full" />
@@ -107,7 +108,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
         />
 
         {/* Page content */}
-        <main className="flex-1 p-4 md:p-6">
+        <main id="main-content" className="flex-1 p-4 md:p-6">
           <Breadcrumbs />
           <ErrorBoundary>
             <motion.div

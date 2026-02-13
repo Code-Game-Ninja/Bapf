@@ -20,7 +20,7 @@ export function AttendanceCalendar({
   holidays = [],
 }: AttendanceCalendarProps) {
   const calendarData = useMemo(() => {
-    // Build map of date → attendance
+    // Build map of date â†’ attendance
     const attendanceMap: Record<string, Attendance> = {};
     for (const r of records) {
       attendanceMap[r.date] = r;
@@ -98,10 +98,10 @@ export function AttendanceCalendar({
   };
 
   return (
-    <Card className="bg-[#1a1a1a] border-[#333]">
+    <Card className="bg-card-elevated border-border-strong">
       <CardHeader className="pb-3">
-        <CardTitle className="text-[#F5F4F4] text-lg flex items-center gap-2">
-          <CalendarDays className="h-5 w-5 text-[#EEAE9D]" />
+        <CardTitle className="text-foreground text-lg flex items-center gap-2">
+          <CalendarDays className="h-5 w-5 text-primary" />
           {monthName}
         </CardTitle>
       </CardHeader>
@@ -111,7 +111,7 @@ export function AttendanceCalendar({
           {dayNames.map((d) => (
             <div
               key={d}
-              className="text-center text-xs text-[#5D5D5D] font-medium py-1"
+              className="text-center text-xs text-muted-foreground font-medium py-1"
             >
               {d}
             </div>
@@ -130,16 +130,16 @@ export function AttendanceCalendar({
                     key={ci}
                     className={`
                       h-10 rounded-md flex flex-col items-center justify-center text-xs relative
-                      ${cell.isToday ? "ring-1 ring-[#EEAE9D]" : ""}
-                      ${cell.isWeekend ? "bg-[#161616]/50" : "bg-[#161616]"}
+                      ${cell.isToday ? "ring-1 ring-primary" : ""}
+                      ${cell.isWeekend ? "bg-background/50" : "bg-background"}
                       ${cell.isHoliday ? "bg-[#60a5fa]/10" : ""}
-                      border border-[#333]/50
+                      border border-border-strong/50
                     `}
                   >
                     <span
                       className={`
-                        ${cell.isToday ? "text-[#EEAE9D] font-bold" : "text-[#F5F4F4]"}
-                        ${cell.isWeekend && !cell.isToday ? "text-[#5D5D5D]" : ""}
+                        ${cell.isToday ? "text-primary font-bold" : "text-foreground"}
+                        ${cell.isWeekend && !cell.isToday ? "text-muted-foreground" : ""}
                       `}
                     >
                       {cell.day}
@@ -170,14 +170,14 @@ export function AttendanceCalendar({
         </div>
 
         {/* Legend */}
-        <div className="flex flex-wrap gap-3 mt-4 pt-3 border-t border-[#333]">
+        <div className="flex flex-wrap gap-3 mt-4 pt-3 border-t border-border-strong">
           {ATTENDANCE_STATUSES.map((s) => (
             <div key={s.value} className="flex items-center gap-1.5">
               <div
                 className="w-2.5 h-2.5 rounded-full"
                 style={{ backgroundColor: s.color }}
               />
-              <span className="text-xs text-[#5D5D5D]">{s.label}</span>
+              <span className="text-xs text-muted-foreground">{s.label}</span>
             </div>
           ))}
           <div className="flex items-center gap-1.5">
@@ -185,7 +185,7 @@ export function AttendanceCalendar({
               className="w-2.5 h-2.5 rounded-full"
               style={{ backgroundColor: "#818cf8" }}
             />
-            <span className="text-xs text-[#5D5D5D]">Holiday</span>
+            <span className="text-xs text-muted-foreground">Holiday</span>
           </div>
         </div>
       </CardContent>

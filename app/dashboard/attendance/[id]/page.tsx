@@ -67,7 +67,7 @@ export default function AttendanceDetailPage({
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-20">
-        <Loader2 className="h-8 w-8 animate-spin text-[#EEAE9D]" />
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
       </div>
     );
   }
@@ -75,10 +75,10 @@ export default function AttendanceDetailPage({
   if (!record) {
     return (
       <div className="text-center py-20">
-        <p className="text-[#5D5D5D]">Record not found</p>
+        <p className="text-muted-foreground">Record not found</p>
         <Button
           variant="ghost"
-          className="mt-4 text-[#EEAE9D]"
+          className="mt-4 text-primary"
           onClick={() => router.push("/dashboard/attendance")}
         >
           Back to Attendance
@@ -95,15 +95,15 @@ export default function AttendanceDetailPage({
           variant="ghost"
           size="icon"
           onClick={() => router.push("/dashboard/attendance")}
-          className="text-[#5D5D5D] hover:text-[#F5F4F4]"
+          className="text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="h-5 w-5" />
         </Button>
         <div className="flex-1">
-          <h1 className="text-2xl font-bold text-[#F5F4F4] font-[family-name:var(--font-cabin)]">
+          <h1 className="text-2xl font-bold text-foreground font-[family-name:var(--font-cabin)]">
             Attendance Detail
           </h1>
-          <p className="text-[#5D5D5D] text-sm">{formatDate(record.date)}</p>
+          <p className="text-muted-foreground text-sm">{formatDate(record.date)}</p>
         </div>
         <AttendanceStatusBadge status={record.status} />
         {isAdmin && (
@@ -116,10 +116,10 @@ export default function AttendanceDetailPage({
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Employee Info */}
-        <Card className="bg-[#1a1a1a] border-[#333]">
+        <Card className="bg-card-elevated border-border-strong">
           <CardHeader className="pb-3">
-            <CardTitle className="text-[#F5F4F4] text-lg flex items-center gap-2">
-              <User className="h-5 w-5 text-[#EEAE9D]" />
+            <CardTitle className="text-foreground text-lg flex items-center gap-2">
+              <User className="h-5 w-5 text-primary" />
               Employee Info
             </CardTitle>
           </CardHeader>
@@ -137,10 +137,10 @@ export default function AttendanceDetailPage({
         </Card>
 
         {/* Time Info */}
-        <Card className="bg-[#1a1a1a] border-[#333]">
+        <Card className="bg-card-elevated border-border-strong">
           <CardHeader className="pb-3">
-            <CardTitle className="text-[#F5F4F4] text-lg flex items-center gap-2">
-              <Clock className="h-5 w-5 text-[#EEAE9D]" />
+            <CardTitle className="text-foreground text-lg flex items-center gap-2">
+              <Clock className="h-5 w-5 text-primary" />
               Time Info
             </CardTitle>
           </CardHeader>
@@ -161,10 +161,10 @@ export default function AttendanceDetailPage({
 
         {/* Override Info (if any) */}
         {record.override_by && (
-          <Card className="bg-[#1a1a1a] border-[#333] md:col-span-2">
+          <Card className="bg-card-elevated border-border-strong md:col-span-2">
             <CardHeader className="pb-3">
-              <CardTitle className="text-[#F5F4F4] text-lg flex items-center gap-2">
-                <Shield className="h-5 w-5 text-[#EEAE9D]" />
+              <CardTitle className="text-foreground text-lg flex items-center gap-2">
+                <Shield className="h-5 w-5 text-primary" />
                 Override Info
               </CardTitle>
             </CardHeader>
@@ -179,10 +179,10 @@ export default function AttendanceDetailPage({
         )}
 
         {/* Metadata */}
-        <Card className="bg-[#1a1a1a] border-[#333] md:col-span-2">
+        <Card className="bg-card-elevated border-border-strong md:col-span-2">
           <CardHeader className="pb-3">
-            <CardTitle className="text-[#F5F4F4] text-lg flex items-center gap-2">
-              <Calendar className="h-5 w-5 text-[#EEAE9D]" />
+            <CardTitle className="text-foreground text-lg flex items-center gap-2">
+              <Calendar className="h-5 w-5 text-primary" />
               Record Info
             </CardTitle>
           </CardHeader>
@@ -220,8 +220,8 @@ function InfoRow({
 }) {
   return (
     <div className="flex items-start justify-between">
-      <span className="text-sm text-[#5D5D5D]">{label}</span>
-      <span className="text-sm text-[#F5F4F4] text-right flex items-center gap-1.5">
+      <span className="text-sm text-muted-foreground">{label}</span>
+      <span className="text-sm text-foreground text-right flex items-center gap-1.5">
         {icon}
         {value}
       </span>

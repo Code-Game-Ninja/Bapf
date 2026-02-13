@@ -111,7 +111,7 @@ export function VerificationPopup({
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <ShieldCheck className="h-5 w-5 text-[#EEAE9D]" />
+            <ShieldCheck className="h-5 w-5 text-primary" />
             Verify Policy Details
           </DialogTitle>
           <DialogDescription>
@@ -121,44 +121,44 @@ export function VerificationPopup({
         </DialogHeader>
 
         {/* Policy Summary */}
-        <div className="rounded-lg border border-[#5D5D5D]/30 bg-[#1e1e1e] p-3 text-sm">
+        <div className="rounded-lg border border-muted-foreground/30 bg-card p-3 text-sm">
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <span className="text-[#5D5D5D]">Policy #:</span>{" "}
-              <span className="font-medium text-[#F5F4F4]">
-                {policyData.policy_number || "—"}
+              <span className="text-muted-foreground">Policy #:</span>{" "}
+              <span className="font-medium text-foreground">
+                {policyData.policy_number || "â€”"}
               </span>
             </div>
             <div>
-              <span className="text-[#5D5D5D]">Type:</span>{" "}
-              <span className="font-medium text-[#F5F4F4]">
-                {policyData.policy_type || "—"}
+              <span className="text-muted-foreground">Type:</span>{" "}
+              <span className="font-medium text-foreground">
+                {policyData.policy_type || "â€”"}
               </span>
             </div>
             <div>
-              <span className="text-[#5D5D5D]">Premium:</span>{" "}
-              <span className="font-medium text-[#F5F4F4]">
+              <span className="text-muted-foreground">Premium:</span>{" "}
+              <span className="font-medium text-foreground">
                 {policyData.premium_amount
-                  ? `₹${policyData.premium_amount.toLocaleString("en-IN")}`
-                  : "—"}
+                  ? `â‚¹${policyData.premium_amount.toLocaleString("en-IN")}`
+                  : "â€”"}
               </span>
             </div>
             <div>
-              <span className="text-[#5D5D5D]">Customer:</span>{" "}
-              <span className="font-medium text-[#F5F4F4]">
-                {policyData.customer_name || "—"}
+              <span className="text-muted-foreground">Customer:</span>{" "}
+              <span className="font-medium text-foreground">
+                {policyData.customer_name || "â€”"}
               </span>
             </div>
             <div>
-              <span className="text-[#5D5D5D]">Start:</span>{" "}
-              <span className="font-medium text-[#F5F4F4]">
-                {policyData.start_date || "—"}
+              <span className="text-muted-foreground">Start:</span>{" "}
+              <span className="font-medium text-foreground">
+                {policyData.start_date || "â€”"}
               </span>
             </div>
             <div>
-              <span className="text-[#5D5D5D]">End:</span>{" "}
-              <span className="font-medium text-[#F5F4F4]">
-                {policyData.end_date || "—"}
+              <span className="text-muted-foreground">End:</span>{" "}
+              <span className="font-medium text-foreground">
+                {policyData.end_date || "â€”"}
               </span>
             </div>
           </div>
@@ -178,7 +178,7 @@ export function VerificationPopup({
                   control={form.control}
                   name={item.key}
                   render={({ field }) => (
-                    <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border border-[#5D5D5D]/20 p-3 transition-colors hover:border-[#EEAE9D]/40">
+                    <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border border-muted-foreground/20 p-3 transition-colors hover:border-primary/40">
                       <FormControl>
                         <Checkbox
                           checked={field.value === true}
@@ -191,7 +191,7 @@ export function VerificationPopup({
                         <FormLabel className="cursor-pointer text-sm font-medium">
                           {item.label}
                         </FormLabel>
-                        <p className="text-xs text-[#5D5D5D]">
+                        <p className="text-xs text-muted-foreground">
                           {item.description}
                         </p>
                       </div>
@@ -214,7 +214,7 @@ export function VerificationPopup({
               <Button
                 type="submit"
                 disabled={!isAllChecked || isSubmitting}
-                className="bg-[#EEAE9D] text-[#161616] hover:bg-[#EEAE9D]/90"
+                className="bg-primary text-primary-foreground hover:bg-primary/90"
               >
                 {isSubmitting ? (
                   <span className="flex items-center gap-2">
@@ -223,7 +223,7 @@ export function VerificationPopup({
                       transition={{ repeat: Infinity, duration: 1, ease: "linear" }}
                       className="inline-block h-4 w-4 border-2 border-current border-t-transparent rounded-full"
                     />
-                    Saving…
+                    Savingâ€¦
                   </span>
                 ) : (
                   <span className="flex items-center gap-2">

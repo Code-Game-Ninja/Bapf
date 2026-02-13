@@ -80,7 +80,7 @@ export default function ProfilePage() {
   if (!dbUser) {
     return (
       <div className="flex items-center justify-center py-20">
-        <Loader2 className="h-6 w-6 animate-spin text-[#EEAE9D]" />
+        <Loader2 className="h-6 w-6 animate-spin text-primary" />
       </div>
     );
   }
@@ -96,21 +96,21 @@ export default function ProfilePage() {
     <div className="max-w-2xl mx-auto space-y-6">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold text-[#F5F4F4] font-[family-name:var(--font-cabin)]">
+        <h1 className="text-2xl font-bold text-foreground font-[family-name:var(--font-cabin)]">
           My Profile
         </h1>
-        <p className="text-[#5D5D5D] text-sm mt-1">
+        <p className="text-muted-foreground text-sm mt-1">
           View and manage your account details
         </p>
       </div>
 
       {/* Profile Card */}
-      <Card className="bg-[#1a1a1a] border-[#333]">
+      <Card className="bg-card-elevated border-border-strong">
         <CardHeader className="pb-4">
           <div className="flex items-start justify-between">
             <div className="flex items-center gap-4">
               {/* Avatar / Initials */}
-              <div className="h-16 w-16 rounded-full bg-[#EEAE9D]/20 flex items-center justify-center">
+              <div className="h-16 w-16 rounded-full bg-primary/20 flex items-center justify-center">
                 {dbUser.avatarUrl ? (
                   <img
                     src={dbUser.avatarUrl}
@@ -118,7 +118,7 @@ export default function ProfilePage() {
                     className="h-16 w-16 rounded-full object-cover"
                   />
                 ) : (
-                  <span className="text-2xl font-bold text-[#EEAE9D]">
+                  <span className="text-2xl font-bold text-primary">
                     {dbUser.name
                       .split(" ")
                       .map((n) => n[0])
@@ -129,10 +129,10 @@ export default function ProfilePage() {
                 )}
               </div>
               <div>
-                <CardTitle className="text-[#F5F4F4] text-xl">
+                <CardTitle className="text-foreground text-xl">
                   {dbUser.name}
                 </CardTitle>
-                <CardDescription className="text-[#5D5D5D]">
+                <CardDescription className="text-muted-foreground">
                   {dbUser.email}
                 </CardDescription>
                 <div className="flex items-center gap-2 mt-2">
@@ -151,7 +151,7 @@ export default function ProfilePage() {
                     className={
                       dbUser.status === "active"
                         ? "border-green-600/40 bg-green-600/10 text-green-400"
-                        : "border-[#333] text-[#5D5D5D]"
+                        : "border-border-strong text-muted-foreground"
                     }
                   >
                     {dbUser.status}
@@ -165,7 +165,7 @@ export default function ProfilePage() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="text-[#EEAE9D] hover:text-[#e8a08f] hover:bg-[#EEAE9D]/10"
+                  className="text-primary hover:text-primary/90 hover:bg-primary/10"
                 >
                   <Pencil className="h-4 w-4 mr-1" />
                   Edit
@@ -180,7 +180,7 @@ export default function ProfilePage() {
           </div>
         </CardHeader>
 
-        <CardContent className="space-y-4 border-t border-[#333] pt-5">
+        <CardContent className="space-y-4 border-t border-border-strong pt-5">
           {/* Details Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <DetailRow
@@ -218,16 +218,16 @@ export default function ProfilePage() {
               value={
                 dbUser.createdAt
                   ? dbUser.createdAt.toDate().toLocaleDateString("en-IN")
-                  : "—"
+                  : "â€”"
               }
             />
           </div>
 
           {/* Bio */}
           {dbUser.bio && (
-            <div className="pt-2 border-t border-[#333]">
-              <p className="text-xs text-[#5D5D5D] mb-1">Bio</p>
-              <p className="text-[#F5F4F4] text-sm whitespace-pre-wrap">
+            <div className="pt-2 border-t border-border-strong">
+              <p className="text-xs text-muted-foreground mb-1">Bio</p>
+              <p className="text-foreground text-sm whitespace-pre-wrap">
                 {dbUser.bio}
               </p>
             </div>
@@ -236,25 +236,25 @@ export default function ProfilePage() {
       </Card>
 
       {/* Activity Log */}
-      <Card className="bg-[#1a1a1a] border-[#333]">
+      <Card className="bg-card-elevated border-border-strong">
         <CardHeader className="pb-3">
           <div className="flex items-center gap-2">
-            <Activity className="h-5 w-5 text-[#EEAE9D]" />
-            <CardTitle className="text-[#F5F4F4] text-lg">
+            <Activity className="h-5 w-5 text-primary" />
+            <CardTitle className="text-foreground text-lg">
               Recent Activity
             </CardTitle>
           </div>
-          <CardDescription className="text-[#5D5D5D]">
+          <CardDescription className="text-muted-foreground">
             Your recent login timestamps and actions
           </CardDescription>
         </CardHeader>
         <CardContent>
           {logsLoading ? (
             <div className="flex items-center justify-center py-8">
-              <Loader2 className="h-5 w-5 animate-spin text-[#EEAE9D]" />
+              <Loader2 className="h-5 w-5 animate-spin text-primary" />
             </div>
           ) : activityLogs.length === 0 ? (
-            <p className="text-[#5D5D5D] text-sm text-center py-6">
+            <p className="text-muted-foreground text-sm text-center py-6">
               No activity recorded yet
             </p>
           ) : (
@@ -271,28 +271,28 @@ export default function ProfilePage() {
                         hour: "2-digit",
                         minute: "2-digit",
                       })
-                    : "—";
+                    : "â€”";
 
                 return (
                   <div
                     key={log.id}
-                    className="flex items-center gap-3 p-2.5 rounded-lg hover:bg-[#222] transition-colors"
+                    className="flex items-center gap-3 p-2.5 rounded-lg hover:bg-muted transition-colors"
                   >
-                    <div className="h-8 w-8 rounded-full bg-[#222] flex items-center justify-center flex-shrink-0">
+                    <div className="h-8 w-8 rounded-full bg-muted flex items-center justify-center flex-shrink-0">
                       {actionIcon}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm text-[#F5F4F4] truncate">
+                      <p className="text-sm text-foreground truncate">
                         {log.action.replace(/_/g, " ").toUpperCase()}
                         {log.module ? (
-                          <span className="text-[#5D5D5D]"> — {log.module}</span>
+                          <span className="text-muted-foreground"> â€” {log.module}</span>
                         ) : null}
                       </p>
-                      <p className="text-xs text-[#5D5D5D] truncate">
-                        {log.details || "—"}
+                      <p className="text-xs text-muted-foreground truncate">
+                        {log.details || "â€”"}
                       </p>
                     </div>
-                    <span className="text-xs text-[#5D5D5D] whitespace-nowrap flex-shrink-0">
+                    <span className="text-xs text-muted-foreground whitespace-nowrap flex-shrink-0">
                       {timeStr}
                     </span>
                   </div>
@@ -313,7 +313,7 @@ function getActivityIcon(action: string) {
     case "login":
       return <LogIn className="h-4 w-4 text-green-400" />;
     case "logout":
-      return <LogOut className="h-4 w-4 text-[#5D5D5D]" />;
+      return <LogOut className="h-4 w-4 text-muted-foreground" />;
     case "create":
       return <UserPlus className="h-4 w-4 text-blue-400" />;
     case "update":
@@ -321,7 +321,7 @@ function getActivityIcon(action: string) {
     case "delete":
       return <FileText className="h-4 w-4 text-red-400" />;
     default:
-      return <Activity className="h-4 w-4 text-[#EEAE9D]" />;
+      return <Activity className="h-4 w-4 text-primary" />;
   }
 }
 
@@ -338,12 +338,12 @@ function DetailRow({
 }) {
   return (
     <div className="flex items-center gap-3">
-      <div className="h-9 w-9 rounded-lg bg-[#161616] flex items-center justify-center flex-shrink-0">
-        <Icon className="h-4 w-4 text-[#5D5D5D]" />
+      <div className="h-9 w-9 rounded-lg bg-background flex items-center justify-center flex-shrink-0">
+        <Icon className="h-4 w-4 text-muted-foreground" />
       </div>
       <div>
-        <p className="text-xs text-[#5D5D5D]">{label}</p>
-        <p className="text-sm text-[#F5F4F4]">{value}</p>
+        <p className="text-xs text-muted-foreground">{label}</p>
+        <p className="text-sm text-foreground">{value}</p>
       </div>
     </div>
   );
@@ -393,16 +393,16 @@ function ProfileEditDialog({
   };
 
   return (
-    <DialogContent className="bg-[#1a1a1a] border-[#333] text-[#F5F4F4] max-w-md">
+    <DialogContent className="bg-card-elevated border-border-strong text-foreground max-w-md">
       <DialogHeader>
-        <DialogTitle className="text-[#F5F4F4]">Edit Profile</DialogTitle>
+        <DialogTitle className="text-foreground">Edit Profile</DialogTitle>
       </DialogHeader>
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         <div className="space-y-2">
-          <Label className="text-[#5D5D5D]">Full Name</Label>
+          <Label className="text-muted-foreground">Full Name</Label>
           <Input
             {...register("name")}
-            className="bg-[#161616] border-[#333] text-[#F5F4F4]"
+            className="bg-background border-border-strong text-foreground"
           />
           {errors.name && (
             <p className="text-red-400 text-xs">{errors.name.message}</p>
@@ -410,20 +410,20 @@ function ProfileEditDialog({
         </div>
 
         <div className="space-y-2">
-          <Label className="text-[#5D5D5D]">Phone</Label>
+          <Label className="text-muted-foreground">Phone</Label>
           <Input
             {...register("phone")}
-            className="bg-[#161616] border-[#333] text-[#F5F4F4]"
+            className="bg-background border-border-strong text-foreground"
             placeholder="+91 XXXXX XXXXX"
           />
         </div>
 
         <div className="space-y-2">
-          <Label className="text-[#5D5D5D]">Bio</Label>
+          <Label className="text-muted-foreground">Bio</Label>
           <Textarea
             {...register("bio")}
             rows={4}
-            className="bg-[#161616] border-[#333] text-[#F5F4F4] resize-none"
+            className="bg-background border-border-strong text-foreground resize-none"
             placeholder="A short bio about yourself..."
           />
           {errors.bio && (
@@ -436,14 +436,14 @@ function ProfileEditDialog({
             type="button"
             variant="ghost"
             onClick={onClose}
-            className="text-[#5D5D5D]"
+            className="text-muted-foreground"
           >
             Cancel
           </Button>
           <Button
             type="submit"
             disabled={isSubmitting}
-            className="bg-[#EEAE9D] text-[#161616] hover:bg-[#e8a08f]"
+            className="bg-primary text-primary-foreground hover:bg-primary/90"
           >
             {isSubmitting && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
             <Save className="h-4 w-4 mr-1" />

@@ -43,7 +43,7 @@ export default function DocumentDetailPage({
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-20">
-        <Loader2 className="h-8 w-8 animate-spin text-[#EEAE9D]" />
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
       </div>
     );
   }
@@ -51,10 +51,10 @@ export default function DocumentDetailPage({
   if (!doc) {
     return (
       <div className="text-center py-20">
-        <p className="text-[#5D5D5D]">Document not found</p>
+        <p className="text-muted-foreground">Document not found</p>
         <Button
           variant="ghost"
-          className="mt-4 text-[#EEAE9D]"
+          className="mt-4 text-primary"
           onClick={() => router.push("/dashboard/documents")}
         >
           Back to Documents
@@ -73,18 +73,18 @@ export default function DocumentDetailPage({
           variant="ghost"
           size="icon"
           onClick={() => router.push("/dashboard/documents")}
-          className="text-[#5D5D5D] hover:text-[#F5F4F4]"
+          className="text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="h-5 w-5" />
         </Button>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2">
             <FileTypeIcon fileName={doc.file_name} className="h-5 w-5" />
-            <h1 className="text-2xl font-bold text-[#F5F4F4] font-[family-name:var(--font-cabin)] truncate">
+            <h1 className="text-2xl font-bold text-foreground font-[family-name:var(--font-cabin)] truncate">
               {doc.file_name}
             </h1>
           </div>
-          <p className="text-[#5D5D5D] text-sm mt-1">Document Details</p>
+          <p className="text-muted-foreground text-sm mt-1">Document Details</p>
         </div>
         <DocumentTypeBadge type={doc.document_type} />
         <DocActions fileUrl={doc.file_url} />
@@ -99,22 +99,22 @@ export default function DocumentDetailPage({
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Preview */}
         <div className="lg:col-span-2">
-          <Card className="bg-[#1a1a1a] border-[#333]">
+          <Card className="bg-card-elevated border-border-strong">
             <CardHeader className="pb-2">
-              <CardTitle className="text-[#F5F4F4] text-lg">Preview</CardTitle>
+              <CardTitle className="text-foreground text-lg">Preview</CardTitle>
             </CardHeader>
             <CardContent>
               {isImage ? (
-                <div className="rounded-lg overflow-hidden border border-[#333]">
+                <div className="rounded-lg overflow-hidden border border-border-strong">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={doc.file_url}
                     alt={doc.file_name}
-                    className="w-full h-auto max-h-[600px] object-contain bg-[#161616]"
+                    className="w-full h-auto max-h-[600px] object-contain bg-background"
                   />
                 </div>
               ) : doc.file_name.endsWith(".pdf") ? (
-                <div className="rounded-lg overflow-hidden border border-[#333]">
+                <div className="rounded-lg overflow-hidden border border-border-strong">
                   <iframe
                     src={doc.file_url}
                     className="w-full h-[600px] bg-white"
@@ -122,12 +122,12 @@ export default function DocumentDetailPage({
                   />
                 </div>
               ) : (
-                <div className="flex flex-col items-center justify-center py-20 text-[#5D5D5D]">
+                <div className="flex flex-col items-center justify-center py-20 text-muted-foreground">
                   <FileText className="h-16 w-16 mb-4" />
                   <p>Preview not available for this file type</p>
                   <Button
                     variant="outline"
-                    className="mt-4 border-[#333] text-[#F5F4F4]"
+                    className="mt-4 border-border-strong text-foreground"
                     asChild
                   >
                     <a
@@ -146,10 +146,10 @@ export default function DocumentDetailPage({
 
         {/* Info */}
         <div className="space-y-4">
-          <Card className="bg-[#1a1a1a] border-[#333]">
+          <Card className="bg-card-elevated border-border-strong">
             <CardHeader className="pb-3">
-              <CardTitle className="text-[#F5F4F4] text-lg flex items-center gap-2">
-                <FileText className="h-5 w-5 text-[#EEAE9D]" />
+              <CardTitle className="text-foreground text-lg flex items-center gap-2">
+                <FileText className="h-5 w-5 text-primary" />
                 File Info
               </CardTitle>
             </CardHeader>
@@ -161,10 +161,10 @@ export default function DocumentDetailPage({
             </CardContent>
           </Card>
 
-          <Card className="bg-[#1a1a1a] border-[#333]">
+          <Card className="bg-card-elevated border-border-strong">
             <CardHeader className="pb-3">
-              <CardTitle className="text-[#F5F4F4] text-lg flex items-center gap-2">
-                <Link2 className="h-5 w-5 text-[#EEAE9D]" />
+              <CardTitle className="text-foreground text-lg flex items-center gap-2">
+                <Link2 className="h-5 w-5 text-primary" />
                 Links
               </CardTitle>
             </CardHeader>
@@ -190,10 +190,10 @@ export default function DocumentDetailPage({
             </CardContent>
           </Card>
 
-          <Card className="bg-[#1a1a1a] border-[#333]">
+          <Card className="bg-card-elevated border-border-strong">
             <CardHeader className="pb-3">
-              <CardTitle className="text-[#F5F4F4] text-lg flex items-center gap-2">
-                <Calendar className="h-5 w-5 text-[#EEAE9D]" />
+              <CardTitle className="text-foreground text-lg flex items-center gap-2">
+                <Calendar className="h-5 w-5 text-primary" />
                 Metadata
               </CardTitle>
             </CardHeader>
@@ -237,17 +237,17 @@ function InfoRow({
 
   return (
     <div className="flex items-start justify-between gap-3">
-      <span className="text-sm text-[#5D5D5D] shrink-0">{label}</span>
+      <span className="text-sm text-muted-foreground shrink-0">{label}</span>
       {link ? (
         <button
-          className="text-sm text-[#EEAE9D] hover:underline text-right truncate"
+          className="text-sm text-primary hover:underline text-right truncate"
           onClick={() => router.push(link)}
         >
           {value}
         </button>
       ) : (
         <span
-          className={`text-sm text-[#F5F4F4] text-right truncate ${
+          className={`text-sm text-foreground text-right truncate ${
             mono ? "font-mono text-xs" : ""
           }`}
         >

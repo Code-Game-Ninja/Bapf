@@ -174,7 +174,7 @@ export default function RenewalsPage() {
   const handleWhatsApp = useCallback(
     async (renewal: Renewal) => {
       try {
-        // Need customer phone — fetch it
+        // Need customer phone â€” fetch it
         const customer = await customerService.getById(renewal.customer_id);
         if (!customer?.phone) {
           toast.error("Customer phone number not found");
@@ -241,10 +241,10 @@ export default function RenewalsPage() {
         {/* Page Header */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="font-heading text-2xl font-bold text-[#F5F4F4]">
+            <h1 className="font-heading text-2xl font-bold text-foreground">
               Renewals
             </h1>
-            <p className="text-sm text-[#5D5D5D]">
+            <p className="text-sm text-muted-foreground">
               Track policy renewals, send reminders, and manage follow-ups
             </p>
           </div>
@@ -253,7 +253,7 @@ export default function RenewalsPage() {
               <Button
                 onClick={handleAutoGenerate}
                 disabled={isGenerating}
-                className="gap-2 bg-[#EEAE9D] text-[#161616] hover:bg-[#EEAE9D]/90"
+                className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
               >
                 {isGenerating ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -306,7 +306,7 @@ export default function RenewalsPage() {
             },
           ].map((stat) => (
             <motion.div key={stat.label} variants={staggerItem}>
-              <Card className="border-[#5D5D5D]/20 bg-[#1a1a1a]">
+              <Card className="border-muted-foreground/20 bg-card-elevated">
                 <CardContent className="flex items-center gap-3 p-3">
                   <div
                     className="rounded-lg p-2"
@@ -318,10 +318,10 @@ export default function RenewalsPage() {
                     />
                   </div>
                   <div>
-                    <p className="text-xl font-bold text-[#F5F4F4]">
+                    <p className="text-xl font-bold text-foreground">
                       {stat.value}
                     </p>
-                    <p className="text-xs text-[#5D5D5D]">{stat.label}</p>
+                    <p className="text-xs text-muted-foreground">{stat.label}</p>
                   </div>
                 </CardContent>
               </Card>
@@ -350,7 +350,7 @@ export default function RenewalsPage() {
             {/* Status filter */}
             <Select value={statusFilter} onValueChange={(v) => { setStatusFilter(v); setPage(1); }}>
               <SelectTrigger className="w-[140px]">
-                <Filter className="mr-2 h-3.5 w-3.5 text-[#5D5D5D]" />
+                <Filter className="mr-2 h-3.5 w-3.5 text-muted-foreground" />
                 <SelectValue placeholder="All status" />
               </SelectTrigger>
               <SelectContent>
@@ -366,7 +366,7 @@ export default function RenewalsPage() {
 
           {/* Search */}
           <div className="relative w-full sm:w-64">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5D5D5D]" />
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               placeholder="Search by policy # or customer..."
               value={searchQuery}
@@ -397,10 +397,10 @@ export default function RenewalsPage() {
                 ))}
               </div>
             ) : filtered.length === 0 ? (
-              <Card className="border-[#5D5D5D]/20 bg-[#1a1a1a]">
+              <Card className="border-muted-foreground/20 bg-card-elevated">
                 <CardContent className="flex flex-col items-center gap-3 py-12">
-                  <CalendarClock className="h-12 w-12 text-[#5D5D5D]/40" />
-                  <p className="text-sm text-[#5D5D5D]">
+                  <CalendarClock className="h-12 w-12 text-muted-foreground/40" />
+                  <p className="text-sm text-muted-foreground">
                     {searchQuery || statusFilter !== "all"
                       ? "No renewals match your filters"
                       : "No renewals yet. Click \"Auto-Generate\" to create from expiring policies."}
@@ -411,17 +411,17 @@ export default function RenewalsPage() {
               <>
                 {/* Desktop Table */}
                 <div className="hidden md:block">
-                  <Card className="border-[#5D5D5D]/20 bg-[#1a1a1a]">
+                  <Card className="border-muted-foreground/20 bg-card-elevated">
                     <Table>
                       <TableHeader>
-                        <TableRow className="border-[#5D5D5D]/20">
-                          <TableHead className="text-[#5D5D5D]">Policy #</TableHead>
-                          <TableHead className="text-[#5D5D5D]">Customer</TableHead>
-                          <TableHead className="text-[#5D5D5D]">Due Date</TableHead>
-                          <TableHead className="text-[#5D5D5D]">Days Left</TableHead>
-                          <TableHead className="text-[#5D5D5D]">Status</TableHead>
-                          <TableHead className="text-[#5D5D5D]">Notes</TableHead>
-                          <TableHead className="text-right text-[#5D5D5D]">
+                        <TableRow className="border-muted-foreground/20">
+                          <TableHead className="text-muted-foreground">Policy #</TableHead>
+                          <TableHead className="text-muted-foreground">Customer</TableHead>
+                          <TableHead className="text-muted-foreground">Due Date</TableHead>
+                          <TableHead className="text-muted-foreground">Days Left</TableHead>
+                          <TableHead className="text-muted-foreground">Status</TableHead>
+                          <TableHead className="text-muted-foreground">Notes</TableHead>
+                          <TableHead className="text-right text-muted-foreground">
                             Actions
                           </TableHead>
                         </TableRow>
@@ -435,24 +435,24 @@ export default function RenewalsPage() {
                           return (
                             <TableRow
                               key={renewal.id}
-                              className="cursor-pointer border-[#5D5D5D]/10 transition-colors hover:bg-[#1e1e1e]"
+                              className="cursor-pointer border-muted-foreground/10 transition-colors hover:bg-card"
                               onClick={() => {
                                 setSelectedRenewal(renewal);
                                 setShowStatusDialog(true);
                               }}
                             >
-                              <TableCell className="font-mono text-sm text-[#F5F4F4]">
-                                {renewal.policy_number || "—"}
+                              <TableCell className="font-mono text-sm text-foreground">
+                                {renewal.policy_number || "â€”"}
                               </TableCell>
-                              <TableCell className="text-sm text-[#F5F4F4]">
-                                {renewal.customer_name || "—"}
+                              <TableCell className="text-sm text-foreground">
+                                {renewal.customer_name || "â€”"}
                               </TableCell>
-                              <TableCell className="text-sm text-[#5D5D5D]">
+                              <TableCell className="text-sm text-muted-foreground">
                                 {dueDate?.toLocaleDateString("en-IN", {
                                   day: "2-digit",
                                   month: "short",
                                   year: "numeric",
-                                }) || "—"}
+                                }) || "â€”"}
                               </TableCell>
                               <TableCell>
                                 {days !== null && (
@@ -480,8 +480,8 @@ export default function RenewalsPage() {
                                   {renewal.status}
                                 </Badge>
                               </TableCell>
-                              <TableCell className="max-w-[200px] truncate text-xs text-[#5D5D5D]">
-                                {renewal.notes || "—"}
+                              <TableCell className="max-w-[200px] truncate text-xs text-muted-foreground">
+                                {renewal.notes || "â€”"}
                               </TableCell>
                               <TableCell>
                                 <div className="flex items-center justify-end gap-1">
@@ -531,19 +531,19 @@ export default function RenewalsPage() {
                     return (
                       <Card
                         key={renewal.id}
-                        className="border-[#5D5D5D]/20 bg-[#1a1a1a]"
+                        className="border-muted-foreground/20 bg-card-elevated"
                       >
                         <CardContent className="p-3">
                           <div className="flex items-start justify-between">
                             <div className="space-y-1">
-                              <p className="font-mono text-sm font-medium text-[#F5F4F4]">
-                                {renewal.policy_number || "—"}
+                              <p className="font-mono text-sm font-medium text-foreground">
+                                {renewal.policy_number || "â€”"}
                               </p>
-                              <p className="text-xs text-[#5D5D5D]">
+                              <p className="text-xs text-muted-foreground">
                                 {renewal.customer_name}
                               </p>
                               <div className="flex items-center gap-2">
-                                <span className="text-xs text-[#5D5D5D]">
+                                <span className="text-xs text-muted-foreground">
                                   Due:{" "}
                                   {dueDate?.toLocaleDateString("en-IN", {
                                     day: "2-digit",
@@ -575,7 +575,7 @@ export default function RenewalsPage() {
                               {renewal.status}
                             </Badge>
                           </div>
-                          <div className="mt-2 flex items-center justify-between border-t border-[#5D5D5D]/10 pt-2">
+                          <div className="mt-2 flex items-center justify-between border-t border-muted-foreground/10 pt-2">
                             <RenewalQuickActions renewal={renewal} />
                             <div className="flex items-center gap-1">
                               <Button
@@ -608,8 +608,8 @@ export default function RenewalsPage() {
                 {/* Pagination */}
                 {totalPages > 1 && (
                   <div className="flex items-center justify-between">
-                    <p className="text-xs text-[#5D5D5D]">
-                      Showing {(page - 1) * PAGE_SIZE + 1}–
+                    <p className="text-xs text-muted-foreground">
+                      Showing {(page - 1) * PAGE_SIZE + 1}â€“
                       {Math.min(page * PAGE_SIZE, filtered.length)} of{" "}
                       {filtered.length}
                     </p>
@@ -623,7 +623,7 @@ export default function RenewalsPage() {
                       >
                         <ChevronLeft className="h-4 w-4" />
                       </Button>
-                      <span className="px-2 text-xs text-[#5D5D5D]">
+                      <span className="px-2 text-xs text-muted-foreground">
                         {page} / {totalPages}
                       </span>
                       <Button

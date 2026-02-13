@@ -154,13 +154,13 @@ export function RenewalCalendar({
   }, [calendarData]);
 
   return (
-    <Card className="border-[#5D5D5D]/20 bg-[#1a1a1a]">
+    <Card className="border-muted-foreground/20 bg-card-elevated">
       <CardContent className="p-4">
         {/* Header */}
         <div className="mb-4 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <CalendarClock className="h-5 w-5 text-[#EEAE9D]" />
-            <h3 className="text-lg font-semibold text-[#F5F4F4]">
+            <CalendarClock className="h-5 w-5 text-primary" />
+            <h3 className="text-lg font-semibold text-foreground">
               {MONTH_NAMES[month]} {year}
             </h3>
             <Badge variant="outline" className="ml-2 text-xs">
@@ -200,7 +200,7 @@ export function RenewalCalendar({
           {DAYS_OF_WEEK.map((dow) => (
             <div
               key={dow}
-              className="py-1 text-center text-xs font-medium text-[#5D5D5D]"
+              className="py-1 text-center text-xs font-medium text-muted-foreground"
             >
               {dow}
             </div>
@@ -224,9 +224,9 @@ export function RenewalCalendar({
                 whileTap={{ scale: 0.97 }}
                 className={`relative flex min-h-[4rem] flex-col items-start rounded-md border p-1 text-left transition-colors ${
                   cell.isCurrentMonth
-                    ? "border-[#5D5D5D]/20 bg-[#1e1e1e] hover:border-[#EEAE9D]/40"
-                    : "border-transparent bg-[#161616]/50 text-[#5D5D5D]/50"
-                } ${cell.isToday ? "border-[#EEAE9D]/60 ring-1 ring-[#EEAE9D]/30" : ""}`}
+                    ? "border-muted-foreground/20 bg-card hover:border-primary/40"
+                    : "border-transparent bg-background/50 text-muted-foreground/50"
+                } ${cell.isToday ? "border-primary/60 ring-1 ring-primary/30" : ""}`}
                 onClick={() => {
                   if (cell.renewals.length > 0) {
                     onDayClick?.(cell.dateKey, cell.renewals);
@@ -237,10 +237,10 @@ export function RenewalCalendar({
                 <span
                   className={`text-xs font-medium ${
                     cell.isToday
-                      ? "rounded-full bg-[#EEAE9D] px-1.5 py-0.5 text-[#161616]"
+                      ? "rounded-full bg-primary px-1.5 py-0.5 text-primary-foreground"
                       : cell.isCurrentMonth
-                        ? "text-[#F5F4F4]"
-                        : "text-[#5D5D5D]/40"
+                        ? "text-foreground"
+                        : "text-muted-foreground/40"
                   }`}
                 >
                   {cell.day}
@@ -262,13 +262,13 @@ export function RenewalCalendar({
                           e.stopPropagation();
                           onRenewalClick?.(r);
                         }}
-                        title={`${r.policy_number} — ${r.customer_name}`}
+                        title={`${r.policy_number} â€” ${r.customer_name}`}
                       >
                         {getStatusIcon(r.status)}
                       </button>
                     ))}
                     {cell.renewals.length > 3 && (
-                      <span className="rounded px-1 py-0.5 text-[0.6rem] text-[#5D5D5D]">
+                      <span className="rounded px-1 py-0.5 text-[0.6rem] text-muted-foreground">
                         +{cell.renewals.length - 3}
                       </span>
                     )}
@@ -280,7 +280,7 @@ export function RenewalCalendar({
         )}
 
         {/* Legend */}
-        <div className="mt-3 flex flex-wrap gap-3 border-t border-[#5D5D5D]/20 pt-3">
+        <div className="mt-3 flex flex-wrap gap-3 border-t border-muted-foreground/20 pt-3">
           {RENEWAL_STATUSES.map((s) => (
             <div
               key={s.value}
@@ -290,7 +290,7 @@ export function RenewalCalendar({
                 className="h-2.5 w-2.5 rounded-full"
                 style={{ backgroundColor: s.color }}
               />
-              <span className="text-[#5D5D5D]">{s.label}</span>
+              <span className="text-muted-foreground">{s.label}</span>
             </div>
           ))}
         </div>

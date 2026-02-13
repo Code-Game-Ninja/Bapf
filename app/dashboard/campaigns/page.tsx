@@ -87,8 +87,8 @@ export default function CampaignsPage() {
   if (!isAdmin) {
     return (
       <div className="text-center py-20">
-        <Shield className="h-12 w-12 mx-auto text-[#333] mb-3" />
-        <p className="text-[#5D5D5D]">Admin or Manager access required</p>
+        <Shield className="h-12 w-12 mx-auto text-border-strong mb-3" />
+        <p className="text-muted-foreground">Admin or Manager access required</p>
       </div>
     );
   }
@@ -134,16 +134,16 @@ export default function CampaignsPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-[#F5F4F4] font-[family-name:var(--font-cabin)]">
+          <h1 className="text-2xl font-bold text-foreground font-[family-name:var(--font-cabin)]">
             Campaigns
           </h1>
-          <p className="text-[#5D5D5D] text-sm mt-1">
+          <p className="text-muted-foreground text-sm mt-1">
             Manage marketing campaigns and track performance
           </p>
         </div>
         <Dialog open={addOpen} onOpenChange={setAddOpen}>
           <DialogTrigger asChild>
-            <Button className="bg-[#EEAE9D] text-[#161616] hover:bg-[#e8a08f]">
+            <Button className="bg-primary text-primary-foreground hover:bg-primary/90">
               <Plus className="h-4 w-4 mr-2" />
               New Campaign
             </Button>
@@ -246,18 +246,18 @@ function CampaignDialog({
   };
 
   return (
-    <DialogContent className="bg-[#1a1a1a] border-[#333] text-[#F5F4F4] max-w-lg">
+    <DialogContent className="bg-card-elevated border-border-strong text-foreground max-w-lg">
       <DialogHeader>
-        <DialogTitle className="text-[#F5F4F4]">
+        <DialogTitle className="text-foreground">
           {campaign ? "Edit Campaign" : "New Campaign"}
         </DialogTitle>
       </DialogHeader>
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         <div className="space-y-2">
-          <Label className="text-[#5D5D5D]">Campaign Name</Label>
+          <Label className="text-muted-foreground">Campaign Name</Label>
           <Input
             {...register("name")}
-            className="bg-[#161616] border-[#333] text-[#F5F4F4]"
+            className="bg-background border-border-strong text-foreground"
             placeholder="e.g. Summer Health Insurance Drive"
           />
           {errors.name && (
@@ -267,17 +267,17 @@ function CampaignDialog({
 
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-2">
-            <Label className="text-[#5D5D5D]">Channel</Label>
+            <Label className="text-muted-foreground">Channel</Label>
             <Select
               value={watch("channel") || ""}
               onValueChange={(v) => setValue("channel", v)}
             >
-              <SelectTrigger className="bg-[#161616] border-[#333] text-[#F5F4F4]">
+              <SelectTrigger className="bg-background border-border-strong text-foreground">
                 <SelectValue placeholder="Select channel" />
               </SelectTrigger>
-              <SelectContent className="bg-[#1a1a1a] border-[#333]">
+              <SelectContent className="bg-card-elevated border-border-strong">
                 {CAMPAIGN_CHANNELS.map((c) => (
-                  <SelectItem key={c.value} value={c.value} className="text-[#F5F4F4]">
+                  <SelectItem key={c.value} value={c.value} className="text-foreground">
                     {c.label}
                   </SelectItem>
                 ))}
@@ -289,19 +289,19 @@ function CampaignDialog({
           </div>
 
           <div className="space-y-2">
-            <Label className="text-[#5D5D5D]">Status</Label>
+            <Label className="text-muted-foreground">Status</Label>
             <Select
               value={watch("status") || "draft"}
               onValueChange={(v) =>
                 setValue("status", v as "draft" | "active" | "completed")
               }
             >
-              <SelectTrigger className="bg-[#161616] border-[#333] text-[#F5F4F4]">
+              <SelectTrigger className="bg-background border-border-strong text-foreground">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent className="bg-[#1a1a1a] border-[#333]">
+              <SelectContent className="bg-card-elevated border-border-strong">
                 {CAMPAIGN_STATUSES.map((s) => (
-                  <SelectItem key={s.value} value={s.value} className="text-[#F5F4F4]">
+                  <SelectItem key={s.value} value={s.value} className="text-foreground">
                     {s.label}
                   </SelectItem>
                 ))}
@@ -311,11 +311,11 @@ function CampaignDialog({
         </div>
 
         <div className="space-y-2">
-          <Label className="text-[#5D5D5D]">Budget (₹)</Label>
+          <Label className="text-muted-foreground">Budget (â‚¹)</Label>
           <Input
             type="number"
             {...register("budget", { valueAsNumber: true })}
-            className="bg-[#161616] border-[#333] text-[#F5F4F4]"
+            className="bg-background border-border-strong text-foreground"
             placeholder="0"
           />
           {errors.budget && (
@@ -325,19 +325,19 @@ function CampaignDialog({
 
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-2">
-            <Label className="text-[#5D5D5D]">Start Date</Label>
+            <Label className="text-muted-foreground">Start Date</Label>
             <Input
               type="date"
               {...register("start_date")}
-              className="bg-[#161616] border-[#333] text-[#F5F4F4]"
+              className="bg-background border-border-strong text-foreground"
             />
           </div>
           <div className="space-y-2">
-            <Label className="text-[#5D5D5D]">End Date</Label>
+            <Label className="text-muted-foreground">End Date</Label>
             <Input
               type="date"
               {...register("end_date")}
-              className="bg-[#161616] border-[#333] text-[#F5F4F4]"
+              className="bg-background border-border-strong text-foreground"
             />
           </div>
         </div>
@@ -347,14 +347,14 @@ function CampaignDialog({
             type="button"
             variant="ghost"
             onClick={onClose}
-            className="text-[#5D5D5D]"
+            className="text-muted-foreground"
           >
             Cancel
           </Button>
           <Button
             type="submit"
             disabled={isSubmitting}
-            className="bg-[#EEAE9D] text-[#161616] hover:bg-[#e8a08f]"
+            className="bg-primary text-primary-foreground hover:bg-primary/90"
           >
             {isSubmitting && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
             {campaign ? "Update" : "Create"}

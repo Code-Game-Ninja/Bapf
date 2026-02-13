@@ -77,8 +77,8 @@ export default function AuditLogsPage() {
   if (!isAdmin) {
     return (
       <div className="text-center py-20">
-        <Shield className="h-12 w-12 mx-auto text-[#333] mb-3" />
-        <p className="text-[#5D5D5D]">Admin or Manager access required</p>
+        <Shield className="h-12 w-12 mx-auto text-border-strong mb-3" />
+        <p className="text-muted-foreground">Admin or Manager access required</p>
       </div>
     );
   }
@@ -112,58 +112,58 @@ export default function AuditLogsPage() {
     <div className="space-y-6">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold text-[#F5F4F4] font-[family-name:var(--font-cabin)]">
+        <h1 className="text-2xl font-bold text-foreground font-[family-name:var(--font-cabin)]">
           Audit Logs
         </h1>
-        <p className="text-[#5D5D5D] text-sm mt-1">
-          Immutable activity trail — all system actions are recorded
+        <p className="text-muted-foreground text-sm mt-1">
+          Immutable activity trail â€” all system actions are recorded
         </p>
       </div>
 
       {/* Stats */}
       {stats && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <Card className="bg-[#1a1a1a] border-[#333]">
+          <Card className="bg-card-elevated border-border-strong">
             <CardContent className="pt-4 pb-3 px-4">
-              <div className="flex items-center gap-2 text-[#5D5D5D]">
+              <div className="flex items-center gap-2 text-muted-foreground">
                 <Activity className="h-4 w-4" />
                 <span className="text-xs">Total Logs</span>
               </div>
-              <p className="text-2xl font-bold text-[#F5F4F4] mt-1">
+              <p className="text-2xl font-bold text-foreground mt-1">
                 {stats.total}
               </p>
             </CardContent>
           </Card>
-          <Card className="bg-[#1a1a1a] border-[#333]">
+          <Card className="bg-card-elevated border-border-strong">
             <CardContent className="pt-4 pb-3 px-4">
-              <div className="flex items-center gap-2 text-[#5D5D5D]">
+              <div className="flex items-center gap-2 text-muted-foreground">
                 <Clock className="h-4 w-4" />
                 <span className="text-xs">Today</span>
               </div>
-              <p className="text-2xl font-bold text-[#EEAE9D] mt-1">
+              <p className="text-2xl font-bold text-primary mt-1">
                 {stats.todayCount}
               </p>
             </CardContent>
           </Card>
-          <Card className="bg-[#1a1a1a] border-[#333]">
+          <Card className="bg-card-elevated border-border-strong">
             <CardContent className="pt-4 pb-3 px-4">
-              <div className="flex items-center gap-2 text-[#5D5D5D]">
+              <div className="flex items-center gap-2 text-muted-foreground">
                 <FileText className="h-4 w-4" />
                 <span className="text-xs">Actions</span>
               </div>
-              <p className="text-2xl font-bold text-[#F5F4F4] mt-1">
+              <p className="text-2xl font-bold text-foreground mt-1">
                 {Object.keys(stats.byAction).length}
               </p>
             </CardContent>
           </Card>
-          <Card className="bg-[#1a1a1a] border-[#333]">
+          <Card className="bg-card-elevated border-border-strong">
             <CardContent className="pt-4 pb-3 px-4">
-              <div className="flex items-center gap-2 text-[#5D5D5D]">
+              <div className="flex items-center gap-2 text-muted-foreground">
                 <Users className="h-4 w-4" />
                 <span className="text-xs">Top Module</span>
               </div>
-              <p className="text-lg font-bold text-[#F5F4F4] mt-1 truncate">
-                {topModules[0] ? getModuleLabel(topModules[0][0]) : "—"}
+              <p className="text-lg font-bold text-foreground mt-1 truncate">
+                {topModules[0] ? getModuleLabel(topModules[0][0]) : "â€”"}
               </p>
             </CardContent>
           </Card>
@@ -172,9 +172,9 @@ export default function AuditLogsPage() {
 
       {/* Action breakdown */}
       {stats && Object.keys(stats.byAction).length > 0 && (
-        <Card className="bg-[#1a1a1a] border-[#333]">
+        <Card className="bg-card-elevated border-border-strong">
           <CardHeader className="pb-3">
-            <CardTitle className="text-[#F5F4F4] text-sm">Action Breakdown</CardTitle>
+            <CardTitle className="text-foreground text-sm">Action Breakdown</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="flex flex-wrap gap-3">
@@ -185,15 +185,15 @@ export default function AuditLogsPage() {
                   return (
                     <div
                       key={action}
-                      className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-[#333] bg-[#161616]"
+                      className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border-strong bg-background"
                     >
                       <ActionIcon action={action} className="h-3.5 w-3.5" />
-                      <span className="text-[#F5F4F4] text-sm">
+                      <span className="text-foreground text-sm">
                         {cfg?.label || action}
                       </span>
                       <Badge
                         variant="secondary"
-                        className="h-5 text-xs bg-[#333] text-[#F5F4F4]"
+                        className="h-5 text-xs bg-skeleton text-foreground"
                       >
                         {count}
                       </Badge>
@@ -208,27 +208,27 @@ export default function AuditLogsPage() {
       {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#5D5D5D]" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             placeholder="Search by user, details, module..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="pl-10 bg-[#161616] border-[#333] text-[#F5F4F4]"
+            className="pl-10 bg-background border-border-strong text-foreground"
           />
         </div>
         <Select value={actionFilter} onValueChange={setActionFilter}>
-          <SelectTrigger className="w-[160px] bg-[#161616] border-[#333] text-[#F5F4F4]">
+          <SelectTrigger className="w-[160px] bg-background border-border-strong text-foreground">
             <SelectValue placeholder="All Actions" />
           </SelectTrigger>
-          <SelectContent className="bg-[#1a1a1a] border-[#333]">
-            <SelectItem value="all" className="text-[#F5F4F4]">
+          <SelectContent className="bg-card-elevated border-border-strong">
+            <SelectItem value="all" className="text-foreground">
               All Actions
             </SelectItem>
             {AUDIT_ACTIONS.map((a) => (
               <SelectItem
                 key={a.value}
                 value={a.value}
-                className="text-[#F5F4F4]"
+                className="text-foreground"
               >
                 {a.label}
               </SelectItem>
@@ -236,18 +236,18 @@ export default function AuditLogsPage() {
           </SelectContent>
         </Select>
         <Select value={moduleFilter} onValueChange={setModuleFilter}>
-          <SelectTrigger className="w-[160px] bg-[#161616] border-[#333] text-[#F5F4F4]">
+          <SelectTrigger className="w-[160px] bg-background border-border-strong text-foreground">
             <SelectValue placeholder="All Modules" />
           </SelectTrigger>
-          <SelectContent className="bg-[#1a1a1a] border-[#333]">
-            <SelectItem value="all" className="text-[#F5F4F4]">
+          <SelectContent className="bg-card-elevated border-border-strong">
+            <SelectItem value="all" className="text-foreground">
               All Modules
             </SelectItem>
             {AUDIT_MODULES.map((m) => (
               <SelectItem
                 key={m.value}
                 value={m.value}
-                className="text-[#F5F4F4]"
+                className="text-foreground"
               >
                 {m.label}
               </SelectItem>
@@ -257,39 +257,39 @@ export default function AuditLogsPage() {
       </div>
 
       {/* Results count */}
-      <p className="text-[#5D5D5D] text-sm">
+      <p className="text-muted-foreground text-sm">
         Showing {filtered.length} of {(logs || []).length} logs
       </p>
 
       {/* Logs Table */}
-      <Card className="bg-[#1a1a1a] border-[#333]">
+      <Card className="bg-card-elevated border-border-strong">
         <CardContent className="p-0">
           {isLoading ? (
             <div className="flex items-center justify-center py-16">
-              <Loader2 className="h-8 w-8 animate-spin text-[#EEAE9D]" />
+              <Loader2 className="h-8 w-8 animate-spin text-primary" />
             </div>
           ) : !filtered.length ? (
             <div className="text-center py-16">
-              <Shield className="h-12 w-12 text-[#333] mx-auto mb-3" />
-              <p className="text-[#5D5D5D]">No audit logs found</p>
+              <Shield className="h-12 w-12 text-border-strong mx-auto mb-3" />
+              <p className="text-muted-foreground">No audit logs found</p>
             </div>
           ) : (
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
-                  <TableRow className="border-[#333]">
-                    <TableHead className="text-[#5D5D5D] w-[50px]" />
-                    <TableHead className="text-[#5D5D5D]">Timestamp</TableHead>
-                    <TableHead className="text-[#5D5D5D]">User</TableHead>
-                    <TableHead className="text-[#5D5D5D]">Action</TableHead>
-                    <TableHead className="text-[#5D5D5D]">Module</TableHead>
-                    <TableHead className="text-[#5D5D5D]">Details</TableHead>
-                    <TableHead className="text-[#5D5D5D] w-[50px]" />
+                  <TableRow className="border-border-strong">
+                    <TableHead className="text-muted-foreground w-[50px]" />
+                    <TableHead className="text-muted-foreground">Timestamp</TableHead>
+                    <TableHead className="text-muted-foreground">User</TableHead>
+                    <TableHead className="text-muted-foreground">Action</TableHead>
+                    <TableHead className="text-muted-foreground">Module</TableHead>
+                    <TableHead className="text-muted-foreground">Details</TableHead>
+                    <TableHead className="text-muted-foreground w-[50px]" />
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {filtered.map((log) => (
-                    <TableRow key={log.id} className="border-[#333] hover:bg-[#161616]">
+                    <TableRow key={log.id} className="border-border-strong hover:bg-background">
                       <TableCell>
                         <ActionIcon action={log.action} />
                       </TableCell>
@@ -298,7 +298,7 @@ export default function AuditLogsPage() {
                           <LogTimestamp timestamp={log.createdAt} />
                         )}
                       </TableCell>
-                      <TableCell className="text-[#F5F4F4] text-sm font-medium">
+                      <TableCell className="text-foreground text-sm font-medium">
                         {log.user_name || log.user_id}
                       </TableCell>
                       <TableCell>
@@ -307,14 +307,14 @@ export default function AuditLogsPage() {
                       <TableCell>
                         <ModuleBadge module={log.module} />
                       </TableCell>
-                      <TableCell className="text-[#5D5D5D] text-sm max-w-[300px] truncate">
+                      <TableCell className="text-muted-foreground text-sm max-w-[300px] truncate">
                         {log.details}
                       </TableCell>
                       <TableCell>
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-8 w-8 text-[#5D5D5D] hover:text-[#F5F4F4]"
+                          className="h-8 w-8 text-muted-foreground hover:text-foreground"
                           onClick={() => setSelectedLog(log)}
                         >
                           <Eye className="h-4 w-4" />
@@ -334,10 +334,10 @@ export default function AuditLogsPage() {
         open={!!selectedLog}
         onOpenChange={(open) => !open && setSelectedLog(null)}
       >
-        <DialogContent className="bg-[#1a1a1a] border-[#333] max-w-lg">
+        <DialogContent className="bg-card-elevated border-border-strong max-w-lg">
           <DialogHeader>
-            <DialogTitle className="text-[#F5F4F4] flex items-center gap-2">
-              <Activity className="h-5 w-5 text-[#EEAE9D]" />
+            <DialogTitle className="text-foreground flex items-center gap-2">
+              <Activity className="h-5 w-5 text-primary" />
               Log Details
             </DialogTitle>
           </DialogHeader>
@@ -349,7 +349,7 @@ export default function AuditLogsPage() {
                 value={
                   selectedLog.createdAt
                     ? selectedLog.createdAt.toDate().toLocaleString("en-IN")
-                    : "—"
+                    : "â€”"
                 }
               />
               <DetailRow
@@ -358,16 +358,16 @@ export default function AuditLogsPage() {
               />
               <DetailRow label="User ID" value={selectedLog.user_id} mono />
               <div className="flex items-center justify-between gap-3">
-                <span className="text-sm text-[#5D5D5D]">Action</span>
+                <span className="text-sm text-muted-foreground">Action</span>
                 <ActionBadge action={selectedLog.action} />
               </div>
               <div className="flex items-center justify-between gap-3">
-                <span className="text-sm text-[#5D5D5D]">Module</span>
+                <span className="text-sm text-muted-foreground">Module</span>
                 <ModuleBadge module={selectedLog.module} />
               </div>
               <div>
-                <span className="text-sm text-[#5D5D5D] block mb-1">Details</span>
-                <div className="bg-[#161616] border border-[#333] rounded-lg p-3 text-sm text-[#F5F4F4] whitespace-pre-wrap break-words font-mono">
+                <span className="text-sm text-muted-foreground block mb-1">Details</span>
+                <div className="bg-background border border-border-strong rounded-lg p-3 text-sm text-foreground whitespace-pre-wrap break-words font-mono">
                   {selectedLog.details}
                 </div>
               </div>
@@ -376,7 +376,7 @@ export default function AuditLogsPage() {
               )}
               {selectedLog.pdfUploaded && (
                 <div className="flex items-center justify-between gap-3">
-                  <span className="text-sm text-[#5D5D5D]">PDF Upload</span>
+                  <span className="text-sm text-muted-foreground">PDF Upload</span>
                   <Badge className="bg-green-500/15 text-green-400 border-green-500/40">
                     Yes
                   </Badge>
@@ -403,9 +403,9 @@ function DetailRow({
 }) {
   return (
     <div className="flex items-start justify-between gap-3">
-      <span className="text-sm text-[#5D5D5D] shrink-0">{label}</span>
+      <span className="text-sm text-muted-foreground shrink-0">{label}</span>
       <span
-        className={`text-sm text-[#F5F4F4] text-right truncate ${
+        className={`text-sm text-foreground text-right truncate ${
           mono ? "font-mono text-xs" : ""
         }`}
       >

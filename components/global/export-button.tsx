@@ -164,7 +164,7 @@ export function ExportButton({
         size={size}
         disabled={disabled || exporting || data.length === 0}
         onClick={() => handleExport(formats[0])}
-        className="text-[#5D5D5D] hover:text-[#F5F4F4] border-[#333]"
+        className="text-muted-foreground hover:text-foreground border-border-strong"
       >
         {exporting ? (
           <Loader2 className="h-4 w-4 mr-1 animate-spin" />
@@ -183,7 +183,7 @@ export function ExportButton({
           variant={variant}
           size={size}
           disabled={disabled || exporting || data.length === 0}
-          className="text-[#5D5D5D] hover:text-[#F5F4F4] border-[#333]"
+          className="text-muted-foreground hover:text-foreground border-border-strong"
         >
           {exporting ? (
             <Loader2 className="h-4 w-4 mr-1 animate-spin" />
@@ -193,10 +193,10 @@ export function ExportButton({
           {label}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent className="bg-[#1a1a1a] border-[#333]">
+      <DropdownMenuContent className="bg-card-elevated border-border-strong">
         {formats.includes("csv") && (
           <DropdownMenuItem
-            className="text-[#F5F4F4] focus:bg-[#222]"
+            className="text-foreground focus:bg-muted"
             onClick={() => handleExport("csv")}
           >
             <FileText className="h-4 w-4 mr-2" />
@@ -205,7 +205,7 @@ export function ExportButton({
         )}
         {formats.includes("excel") && (
           <DropdownMenuItem
-            className="text-[#F5F4F4] focus:bg-[#222]"
+            className="text-foreground focus:bg-muted"
             onClick={() => handleExport("excel")}
           >
             <FileSpreadsheet className="h-4 w-4 mr-2" />
@@ -214,7 +214,7 @@ export function ExportButton({
         )}
         {formats.includes("json") && (
           <DropdownMenuItem
-            className="text-[#F5F4F4] focus:bg-[#222]"
+            className="text-foreground focus:bg-muted"
             onClick={() => handleExport("json")}
           >
             <FileJson className="h-4 w-4 mr-2" />

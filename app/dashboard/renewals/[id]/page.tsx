@@ -161,8 +161,8 @@ export default function RenewalDetailPage({
   if (!renewal) {
     return (
       <div className="flex flex-col items-center gap-4 py-20">
-        <CalendarClock className="h-12 w-12 text-[#5D5D5D]/40" />
-        <p className="text-[#5D5D5D]">Renewal not found</p>
+        <CalendarClock className="h-12 w-12 text-muted-foreground/40" />
+        <p className="text-muted-foreground">Renewal not found</p>
         <Button variant="ghost" onClick={() => router.push("/dashboard/renewals")}>
           Back to Renewals
         </Button>
@@ -190,8 +190,8 @@ export default function RenewalDetailPage({
         </Button>
         <div className="flex-1">
           <div className="flex items-center gap-3">
-            <CalendarClock className="h-6 w-6 text-[#EEAE9D]" />
-            <h1 className="font-heading text-xl font-bold text-[#F5F4F4]">
+            <CalendarClock className="h-6 w-6 text-primary" />
+            <h1 className="font-heading text-xl font-bold text-foreground">
               Renewal — {renewal.policy_number || "N/A"}
             </h1>
             <Badge
@@ -212,7 +212,7 @@ export default function RenewalDetailPage({
                 </Badge>
               )}
           </div>
-          <p className="text-sm text-[#5D5D5D]">
+          <p className="text-sm text-muted-foreground">
             {renewal.customer_name || "Unknown Customer"}
           </p>
         </div>
@@ -226,30 +226,30 @@ export default function RenewalDetailPage({
 
       <div className="grid gap-6 md:grid-cols-2">
         {/* Renewal Details */}
-        <Card className="border-[#5D5D5D]/20 bg-[#1a1a1a]">
+        <Card className="border-muted-foreground/20 bg-card-elevated">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
-              <CalendarClock className="h-4 w-4 text-[#EEAE9D]" />
+              <CalendarClock className="h-4 w-4 text-primary" />
               Renewal Details
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <Label className="text-xs text-[#5D5D5D]">Policy Number</Label>
-                <p className="font-mono text-sm font-medium text-[#F5F4F4]">
+                <Label className="text-xs text-muted-foreground">Policy Number</Label>
+                <p className="font-mono text-sm font-medium text-foreground">
                   {renewal.policy_number || "—"}
                 </p>
               </div>
               <div>
-                <Label className="text-xs text-[#5D5D5D]">Customer</Label>
-                <p className="text-sm text-[#F5F4F4]">
+                <Label className="text-xs text-muted-foreground">Customer</Label>
+                <p className="text-sm text-foreground">
                   {renewal.customer_name || "—"}
                 </p>
               </div>
               <div>
-                <Label className="text-xs text-[#5D5D5D]">Due Date</Label>
-                <p className="text-sm text-[#F5F4F4]">
+                <Label className="text-xs text-muted-foreground">Due Date</Label>
+                <p className="text-sm text-foreground">
                   {dueDate?.toLocaleDateString("en-IN", {
                     day: "2-digit",
                     month: "long",
@@ -258,10 +258,10 @@ export default function RenewalDetailPage({
                 </p>
               </div>
               <div>
-                <Label className="text-xs text-[#5D5D5D]">Days Remaining</Label>
+                <Label className="text-xs text-muted-foreground">Days Remaining</Label>
                 <p
                   className={`text-sm font-medium ${
-                    isOverdue ? "text-red-400" : daysLeft !== null && daysLeft <= 7 ? "text-[#EEAE9D]" : "text-[#F5F4F4]"
+                    isOverdue ? "text-red-400" : daysLeft !== null && daysLeft <= 7 ? "text-primary" : "text-foreground"
                   }`}
                 >
                   {daysLeft !== null
@@ -275,7 +275,7 @@ export default function RenewalDetailPage({
               </div>
               {renewal.renewed_date && (
                 <div>
-                  <Label className="text-xs text-[#5D5D5D]">Renewed On</Label>
+                  <Label className="text-xs text-muted-foreground">Renewed On</Label>
                   <p className="text-sm text-green-400">
                     {renewal.renewed_date.toDate().toLocaleDateString("en-IN", {
                       day: "2-digit",
@@ -289,20 +289,20 @@ export default function RenewalDetailPage({
 
             {renewal.notes && (
               <>
-                <Separator className="bg-[#5D5D5D]/20" />
+                <Separator className="bg-muted-foreground/20" />
                 <div>
-                  <Label className="text-xs text-[#5D5D5D]">Notes</Label>
-                  <p className="mt-1 text-sm text-[#F5F4F4]">{renewal.notes}</p>
+                  <Label className="text-xs text-muted-foreground">Notes</Label>
+                  <p className="mt-1 text-sm text-foreground">{renewal.notes}</p>
                 </div>
               </>
             )}
 
             {/* Timeline */}
-            <Separator className="bg-[#5D5D5D]/20" />
+            <Separator className="bg-muted-foreground/20" />
             <div className="space-y-2">
-              <Label className="text-xs text-[#5D5D5D]">Activity</Label>
+              <Label className="text-xs text-muted-foreground">Activity</Label>
               <div className="space-y-2">
-                <div className="flex items-center gap-2 text-xs text-[#5D5D5D]">
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
                   <Clock className="h-3 w-3" />
                   Created:{" "}
                   {renewal.createdAt?.toDate().toLocaleDateString("en-IN", {
@@ -313,7 +313,7 @@ export default function RenewalDetailPage({
                     minute: "2-digit",
                   })}
                 </div>
-                <div className="flex items-center gap-2 text-xs text-[#5D5D5D]">
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
                   <Clock className="h-3 w-3" />
                   Last Updated:{" "}
                   {renewal.updatedAt?.toDate().toLocaleDateString("en-IN", {
@@ -333,10 +333,10 @@ export default function RenewalDetailPage({
         <div className="space-y-6">
           {/* Status Update Form */}
           {renewal.status !== "renewed" && renewal.status !== "lost" && (
-            <Card className="border-[#5D5D5D]/20 bg-[#1a1a1a]">
+            <Card className="border-muted-foreground/20 bg-card-elevated">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-base">
-                  <MessageSquare className="h-4 w-4 text-[#EEAE9D]" />
+                  <MessageSquare className="h-4 w-4 text-primary" />
                   Update Status
                 </CardTitle>
               </CardHeader>
@@ -379,7 +379,7 @@ export default function RenewalDetailPage({
                 <Button
                   onClick={handleStatusUpdate}
                   disabled={!newStatus || isUpdating}
-                  className="w-full bg-[#EEAE9D] text-[#161616] hover:bg-[#EEAE9D]/90"
+                  className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
                 >
                   {isUpdating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                   Update Status
@@ -390,30 +390,30 @@ export default function RenewalDetailPage({
 
           {/* Linked Policy */}
           {policy && (
-            <Card className="border-[#5D5D5D]/20 bg-[#1a1a1a]">
+            <Card className="border-muted-foreground/20 bg-card-elevated">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-base">
-                  <FileText className="h-4 w-4 text-[#EEAE9D]" />
+                  <FileText className="h-4 w-4 text-primary" />
                   Linked Policy
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <Label className="text-xs text-[#5D5D5D]">Policy #</Label>
-                    <p className="font-mono text-sm text-[#F5F4F4]">
+                    <Label className="text-xs text-muted-foreground">Policy #</Label>
+                    <p className="font-mono text-sm text-foreground">
                       {policy.policy_number}
                     </p>
                   </div>
                   <div>
-                    <Label className="text-xs text-[#5D5D5D]">Type</Label>
+                    <Label className="text-xs text-muted-foreground">Type</Label>
                     <Badge variant="outline" className="text-xs capitalize">
                       {policy.policy_type}
                     </Badge>
                   </div>
                   <div>
-                    <Label className="text-xs text-[#5D5D5D]">Premium</Label>
-                    <p className="text-sm text-[#F5F4F4]">
+                    <Label className="text-xs text-muted-foreground">Premium</Label>
+                    <p className="text-sm text-foreground">
                       {new Intl.NumberFormat("en-IN", {
                         style: "currency",
                         currency: "INR",
@@ -422,14 +422,14 @@ export default function RenewalDetailPage({
                     </p>
                   </div>
                   <div>
-                    <Label className="text-xs text-[#5D5D5D]">Insurer</Label>
-                    <p className="text-sm text-[#F5F4F4]">
+                    <Label className="text-xs text-muted-foreground">Insurer</Label>
+                    <p className="text-sm text-foreground">
                       {policy.insurer_name || "—"}
                     </p>
                   </div>
                   <div>
-                    <Label className="text-xs text-[#5D5D5D]">Start</Label>
-                    <p className="text-sm text-[#5D5D5D]">
+                    <Label className="text-xs text-muted-foreground">Start</Label>
+                    <p className="text-sm text-muted-foreground">
                       {policy.start_date?.toDate().toLocaleDateString("en-IN", {
                         day: "2-digit",
                         month: "short",
@@ -438,8 +438,8 @@ export default function RenewalDetailPage({
                     </p>
                   </div>
                   <div>
-                    <Label className="text-xs text-[#5D5D5D]">End</Label>
-                    <p className="text-sm text-[#5D5D5D]">
+                    <Label className="text-xs text-muted-foreground">End</Label>
+                    <p className="text-sm text-muted-foreground">
                       {policy.end_date?.toDate().toLocaleDateString("en-IN", {
                         day: "2-digit",
                         month: "short",

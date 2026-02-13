@@ -237,7 +237,7 @@ function CustomerListView() {
                   >
                     <Badge
                       variant="secondary"
-                      className="text-[#EEAE9D] bg-[#EEAE9D]/10 font-mono text-xs"
+                      className="text-primary bg-primary/10 font-mono text-xs"
                     >
                       {customer.uid}
                     </Badge>
@@ -346,7 +346,7 @@ function CustomerListView() {
                     >
                       <Badge
                         variant="secondary"
-                        className="text-[#EEAE9D] bg-[#EEAE9D]/10 font-mono text-xs"
+                        className="text-primary bg-primary/10 font-mono text-xs"
                       >
                         {customer.uid}
                       </Badge>
@@ -363,7 +363,7 @@ function CustomerListView() {
                     {customer.email}
                   </TableCell>
                   <TableCell className="text-muted-foreground">
-                    {customer.city || "—"}
+                    {customer.city || "â€”"}
                   </TableCell>
                   <TableCell>
                     <DropdownMenu>

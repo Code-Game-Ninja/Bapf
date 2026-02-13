@@ -69,12 +69,12 @@ export function Breadcrumbs() {
 
   return (
     <nav aria-label="Breadcrumb" className="mb-4">
-      <ol className="flex items-center gap-1 text-xs font-quicksand text-[#5D5D5D]">
+      <ol className="flex items-center gap-1 text-xs font-quicksand text-muted-foreground">
         {/* Home / Dashboard */}
         <li>
           <Link
             href="/dashboard"
-            className="flex items-center gap-1 hover:text-[#EEAE9D] transition-colors"
+            className="flex items-center gap-1 hover:text-primary transition-colors"
           >
             <Home className="w-3.5 h-3.5" />
             <span className="uppercase tracking-wider hidden sm:inline">Dashboard</span>
@@ -84,17 +84,17 @@ export function Breadcrumbs() {
         {items.map((item) => (
           <Fragment key={item.href}>
             <li className="flex items-center">
-              <ChevronRight className="w-3 h-3 text-[#5D5D5D]/50 mx-1" />
+              <ChevronRight className="w-3 h-3 text-muted-foreground/50 mx-1" />
             </li>
             <li>
               {item.isLast ? (
-                <span className={cn("uppercase tracking-wider text-[#F5F4F4]")}>
+                <span className={cn("uppercase tracking-wider text-foreground")}>
                   {item.label}
                 </span>
               ) : (
                 <Link
                   href={item.href}
-                  className="uppercase tracking-wider hover:text-[#EEAE9D] transition-colors"
+                  className="uppercase tracking-wider hover:text-primary transition-colors"
                 >
                   {item.label}
                 </Link>

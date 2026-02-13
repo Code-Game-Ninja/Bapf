@@ -95,8 +95,8 @@ export default function CommissionDetailPage({
   if (isLoading) {
     return (
       <div className="space-y-6">
-        <Skeleton className="h-8 w-48 bg-[#2a2a2a]" />
-        <Skeleton className="h-64 w-full bg-[#2a2a2a]" />
+        <Skeleton className="h-8 w-48 bg-secondary" />
+        <Skeleton className="h-64 w-full bg-secondary" />
       </div>
     );
   }
@@ -104,11 +104,11 @@ export default function CommissionDetailPage({
   if (!commission) {
     return (
       <div className="text-center py-20">
-        <Wallet className="h-12 w-12 mx-auto text-[#5D5D5D] mb-4" />
-        <p className="text-[#5D5D5D]">Commission not found</p>
+        <Wallet className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+        <p className="text-muted-foreground">Commission not found</p>
         <Button
           variant="outline"
-          className="mt-4 border-[#2a2a2a] text-[#F5F4F4]"
+          className="mt-4 border-secondary text-foreground"
           onClick={() => router.push("/dashboard/commissions")}
         >
           Back to Commissions
@@ -132,14 +132,14 @@ export default function CommissionDetailPage({
           variant="ghost"
           size="sm"
           onClick={() => router.push("/dashboard/commissions")}
-          className="text-[#5D5D5D] hover:text-[#F5F4F4] mb-2"
+          className="text-muted-foreground hover:text-foreground mb-2"
         >
           <ArrowLeft className="h-4 w-4 mr-1" />
           Back to Commissions
         </Button>
 
         <div className="flex items-center gap-3">
-          <h1 className="text-2xl font-bold text-[#F5F4F4]">
+          <h1 className="text-2xl font-bold text-foreground">
             {commission.policy_number || "Commission"}
           </h1>
           <CommissionStatusBadge status={commission.status} />
@@ -149,50 +149,50 @@ export default function CommissionDetailPage({
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left: Commission Details */}
         <motion.div variants={staggerItem} className="lg:col-span-2 space-y-6">
-          <Card className="bg-[#1a1a1a] border-[#2a2a2a]">
+          <Card className="bg-card-elevated border-secondary">
             <CardHeader>
-              <CardTitle className="text-[#F5F4F4] text-base">
+              <CardTitle className="text-foreground text-base">
                 Commission Details
               </CardTitle>
             </CardHeader>
             <CardContent>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <p className="text-xs text-[#5D5D5D]">Policy Number</p>
-                  <p className="text-[#F5F4F4] font-mono text-sm">
+                  <p className="text-xs text-muted-foreground">Policy Number</p>
+                  <p className="text-foreground font-mono text-sm">
                     {commission.policy_number || "—"}
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs text-[#5D5D5D]">Amount</p>
-                  <p className="text-[#EEAE9D] font-bold text-lg">
+                  <p className="text-xs text-muted-foreground">Amount</p>
+                  <p className="text-primary font-bold text-lg">
                     ₹{commission.amount?.toLocaleString("en-IN")}
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs text-[#5D5D5D]">Status</p>
+                  <p className="text-xs text-muted-foreground">Status</p>
                   <CommissionStatusBadge status={commission.status} />
                 </div>
                 <div>
-                  <p className="text-xs text-[#5D5D5D]">Paid Date</p>
-                  <p className="text-[#F5F4F4]">
+                  <p className="text-xs text-muted-foreground">Paid Date</p>
+                  <p className="text-foreground">
                     {commission.paid_date
                       ? commission.paid_date.toDate().toLocaleDateString("en-IN")
                       : "—"}
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs text-[#5D5D5D]">Agent</p>
+                  <p className="text-xs text-muted-foreground">Agent</p>
                   <div className="flex items-center gap-1.5 mt-0.5">
-                    <User className="h-3.5 w-3.5 text-[#5D5D5D]" />
-                    <span className="text-[#F5F4F4]">
+                    <User className="h-3.5 w-3.5 text-muted-foreground" />
+                    <span className="text-foreground">
                       {commission.user_name || "—"}
                     </span>
                   </div>
                 </div>
                 <div>
-                  <p className="text-xs text-[#5D5D5D]">Created</p>
-                  <p className="text-[#F5F4F4]">
+                  <p className="text-xs text-muted-foreground">Created</p>
+                  <p className="text-foreground">
                     {commission.createdAt
                       ?.toDate()
                       .toLocaleDateString("en-IN")}
@@ -204,46 +204,46 @@ export default function CommissionDetailPage({
 
           {/* Linked Policy */}
           {policy && (
-            <Card className="bg-[#1a1a1a] border-[#2a2a2a]">
+            <Card className="bg-card-elevated border-secondary">
               <CardHeader>
-                <CardTitle className="text-[#F5F4F4] text-base flex items-center gap-2">
-                  <FileText className="h-4 w-4 text-[#EEAE9D]" />
+                <CardTitle className="text-foreground text-base flex items-center gap-2">
+                  <FileText className="h-4 w-4 text-primary" />
                   Linked Policy
                 </CardTitle>
               </CardHeader>
               <CardContent>
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <p className="text-xs text-[#5D5D5D]">Policy Number</p>
-                    <p className="text-[#F5F4F4] font-mono text-sm">
+                    <p className="text-xs text-muted-foreground">Policy Number</p>
+                    <p className="text-foreground font-mono text-sm">
                       {policy.policy_number}
                     </p>
                   </div>
                   <div>
-                    <p className="text-xs text-[#5D5D5D]">Customer</p>
-                    <p className="text-[#F5F4F4]">{policy.customer_name}</p>
+                    <p className="text-xs text-muted-foreground">Customer</p>
+                    <p className="text-foreground">{policy.customer_name}</p>
                   </div>
                   <div>
-                    <p className="text-xs text-[#5D5D5D]">Type</p>
-                    <p className="text-[#F5F4F4] capitalize">
+                    <p className="text-xs text-muted-foreground">Type</p>
+                    <p className="text-foreground capitalize">
                       {policy.policy_type}
                     </p>
                   </div>
                   <div>
-                    <p className="text-xs text-[#5D5D5D]">Premium</p>
-                    <p className="text-[#F5F4F4]">
+                    <p className="text-xs text-muted-foreground">Premium</p>
+                    <p className="text-foreground">
                       ₹{policy.premium_amount?.toLocaleString("en-IN")}
                     </p>
                   </div>
                   <div>
-                    <p className="text-xs text-[#5D5D5D]">Insurer</p>
-                    <p className="text-[#F5F4F4]">
+                    <p className="text-xs text-muted-foreground">Insurer</p>
+                    <p className="text-foreground">
                       {policy.insurer_name || "—"}
                     </p>
                   </div>
                   <div>
-                    <p className="text-xs text-[#5D5D5D]">Status</p>
-                    <p className="text-[#F5F4F4] capitalize">
+                    <p className="text-xs text-muted-foreground">Status</p>
+                    <p className="text-foreground capitalize">
                       {policy.status}
                     </p>
                   </div>
@@ -252,7 +252,7 @@ export default function CommissionDetailPage({
                 <Button
                   variant="outline"
                   size="sm"
-                  className="mt-4 border-[#2a2a2a] text-[#EEAE9D]"
+                  className="mt-4 border-secondary text-primary"
                   onClick={() =>
                     router.push(`/dashboard/policies/${policy.id}`)
                   }
@@ -267,23 +267,23 @@ export default function CommissionDetailPage({
         {/* Right: Status Update */}
         <motion.div variants={staggerItem}>
           {!isTerminal ? (
-            <Card className="bg-[#1a1a1a] border-[#2a2a2a]">
+            <Card className="bg-card-elevated border-secondary">
               <CardHeader>
-                <CardTitle className="text-[#F5F4F4] text-base">
+                <CardTitle className="text-foreground text-base">
                   Update Status
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="space-y-2">
-                  <Label className="text-[#F5F4F4]">Status</Label>
+                  <Label className="text-foreground">Status</Label>
                   <Select
                     value={status}
                     onValueChange={(v) => setStatus(v as CommissionStatus)}
                   >
-                    <SelectTrigger className="bg-[#161616] border-[#2a2a2a] text-[#F5F4F4]">
+                    <SelectTrigger className="bg-background border-secondary text-foreground">
                       <SelectValue />
                     </SelectTrigger>
-                    <SelectContent className="bg-[#1a1a1a] border-[#2a2a2a]">
+                    <SelectContent className="bg-card-elevated border-secondary">
                       {COMMISSION_STATUSES.map((s) => (
                         <SelectItem key={s.value} value={s.value}>
                           <span style={{ color: s.color }}>{s.label}</span>
@@ -296,7 +296,7 @@ export default function CommissionDetailPage({
                 <Button
                   onClick={handleSave}
                   disabled={saving}
-                  className="w-full bg-[#EEAE9D] text-[#161616] hover:bg-[#e89d8a]"
+                  className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
                 >
                   {saving && (
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -305,8 +305,8 @@ export default function CommissionDetailPage({
                 </Button>
 
                 {/* Quick actions */}
-                <div className="border-t border-[#2a2a2a] pt-4 space-y-2">
-                  <p className="text-xs text-[#5D5D5D]">Quick Actions</p>
+                <div className="border-t border-secondary pt-4 space-y-2">
+                  <p className="text-xs text-muted-foreground">Quick Actions</p>
                   {commission.status === "pending" && (
                     <Button
                       variant="outline"
@@ -352,11 +352,11 @@ export default function CommissionDetailPage({
               </CardContent>
             </Card>
           ) : (
-            <Card className="bg-[#1a1a1a] border-[#2a2a2a]">
+            <Card className="bg-card-elevated border-secondary">
               <CardContent className="p-6 text-center">
                 <CheckCircle2 className="h-10 w-10 text-green-400 mx-auto mb-3" />
-                <p className="text-[#F5F4F4] font-medium">Commission Paid</p>
-                <p className="text-xs text-[#5D5D5D] mt-1">
+                <p className="text-foreground font-medium">Commission Paid</p>
+                <p className="text-xs text-muted-foreground mt-1">
                   {commission.paid_date
                     ? `On ${commission.paid_date.toDate().toLocaleDateString("en-IN")}`
                     : "Date not recorded"}

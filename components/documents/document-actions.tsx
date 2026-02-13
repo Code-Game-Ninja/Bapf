@@ -53,7 +53,7 @@ export function DocumentTypeBadge({ type }: { type: string }) {
   return (
     <Badge
       variant="outline"
-      className="border-[#EEAE9D]/40 text-[#EEAE9D] bg-[#EEAE9D]/10"
+      className="border-primary/40 text-primary bg-primary/10"
     >
       {config?.label || type}
     </Badge>
@@ -63,7 +63,7 @@ export function DocumentTypeBadge({ type }: { type: string }) {
 // ---- File Size Formatter ----
 
 export function formatFileSize(bytes?: number): string {
-  if (!bytes) return "—";
+  if (!bytes) return "â€”";
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
@@ -82,7 +82,7 @@ export function FileTypeIcon({
   if (ext === "pdf") return <FileText className={`${className} text-red-400`} />;
   if (["jpg", "jpeg", "png", "webp", "gif", "bmp", "tiff"].includes(ext || ""))
     return <Image className={`${className} text-blue-400`} />;
-  return <File className={`${className} text-[#5D5D5D]`} />;
+  return <File className={`${className} text-muted-foreground`} />;
 }
 
 // ---- Upload Dialog ----
@@ -181,19 +181,19 @@ export function UploadDialog({
         {trigger || (
           <Button
             size="sm"
-            className="bg-[#EEAE9D] hover:bg-[#e09d8a] text-[#161616]"
+            className="bg-primary hover:bg-primary/90 text-primary-foreground"
           >
             <Upload className="h-4 w-4 mr-1.5" />
             Upload
           </Button>
         )}
       </DialogTrigger>
-      <DialogContent className="bg-[#1a1a1a] border-[#333]">
+      <DialogContent className="bg-card-elevated border-border-strong">
         <DialogHeader>
-          <DialogTitle className="text-[#F5F4F4]">
+          <DialogTitle className="text-foreground">
             Upload Document
           </DialogTitle>
-          <DialogDescription className="text-[#5D5D5D]">
+          <DialogDescription className="text-muted-foreground">
             Upload a PDF or image (max 10 MB)
           </DialogDescription>
         </DialogHeader>
@@ -201,9 +201,9 @@ export function UploadDialog({
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           {/* File Input */}
           <div>
-            <Label className="text-[#F5F4F4]">File</Label>
+            <Label className="text-foreground">File</Label>
             <div
-              className="mt-1 border-2 border-dashed border-[#333] rounded-lg p-6 text-center cursor-pointer hover:border-[#EEAE9D]/50 transition-colors"
+              className="mt-1 border-2 border-dashed border-border-strong rounded-lg p-6 text-center cursor-pointer hover:border-primary/50 transition-colors"
               onClick={() => fileInputRef.current?.click()}
             >
               <input
@@ -216,17 +216,17 @@ export function UploadDialog({
               {selectedFile ? (
                 <div className="flex items-center justify-center gap-2">
                   <FileTypeIcon fileName={selectedFile.name} />
-                  <span className="text-[#F5F4F4] text-sm">
+                  <span className="text-foreground text-sm">
                     {selectedFile.name}
                   </span>
-                  <span className="text-[#5D5D5D] text-xs">
+                  <span className="text-muted-foreground text-xs">
                     ({formatFileSize(selectedFile.size)})
                   </span>
                 </div>
               ) : (
                 <div>
-                  <Upload className="h-8 w-8 text-[#5D5D5D] mx-auto mb-2" />
-                  <p className="text-[#5D5D5D] text-sm">
+                  <Upload className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
+                  <p className="text-muted-foreground text-sm">
                     Click to select a file
                   </p>
                 </div>
@@ -236,20 +236,20 @@ export function UploadDialog({
 
           {/* Document Type */}
           <div>
-            <Label className="text-[#F5F4F4]">Document Type</Label>
+            <Label className="text-foreground">Document Type</Label>
             <Select
               value={docType}
               onValueChange={(v) => setValue("document_type", v)}
             >
-              <SelectTrigger className="bg-[#161616] border-[#333] text-[#F5F4F4]">
+              <SelectTrigger className="bg-background border-border-strong text-foreground">
                 <SelectValue placeholder="Select type" />
               </SelectTrigger>
-              <SelectContent className="bg-[#1a1a1a] border-[#333]">
+              <SelectContent className="bg-card-elevated border-border-strong">
                 {DOCUMENT_TYPES.map((dt) => (
                   <SelectItem
                     key={dt.value}
                     value={dt.value}
-                    className="text-[#F5F4F4]"
+                    className="text-foreground"
                   >
                     {dt.label}
                   </SelectItem>
@@ -266,14 +266,14 @@ export function UploadDialog({
           {/* Optional: Policy ID */}
           {!policyId && (
             <div>
-              <Label className="text-[#F5F4F4]">
+              <Label className="text-foreground">
                 Policy ID{" "}
-                <span className="text-[#5D5D5D] text-xs">(optional)</span>
+                <span className="text-muted-foreground text-xs">(optional)</span>
               </Label>
               <Input
                 onChange={(e) => setValue("policy_id", e.target.value)}
                 placeholder="Link to a policy"
-                className="bg-[#161616] border-[#333] text-[#F5F4F4]"
+                className="bg-background border-border-strong text-foreground"
               />
             </div>
           )}
@@ -281,14 +281,14 @@ export function UploadDialog({
           {/* Optional: Customer ID */}
           {!customerId && (
             <div>
-              <Label className="text-[#F5F4F4]">
+              <Label className="text-foreground">
                 Customer ID{" "}
-                <span className="text-[#5D5D5D] text-xs">(optional)</span>
+                <span className="text-muted-foreground text-xs">(optional)</span>
               </Label>
               <Input
                 onChange={(e) => setValue("customer_id", e.target.value)}
                 placeholder="Link to a customer"
-                className="bg-[#161616] border-[#333] text-[#F5F4F4]"
+                className="bg-background border-border-strong text-foreground"
               />
             </div>
           )}
@@ -297,7 +297,7 @@ export function UploadDialog({
           {uploading && (
             <div className="space-y-1">
               <Progress value={progress} className="h-2" />
-              <p className="text-xs text-[#5D5D5D] text-center">
+              <p className="text-xs text-muted-foreground text-center">
                 {progress}% uploaded
               </p>
             </div>
@@ -308,7 +308,7 @@ export function UploadDialog({
               type="button"
               variant="ghost"
               onClick={() => setOpen(false)}
-              className="text-[#5D5D5D]"
+              className="text-muted-foreground"
               disabled={uploading}
             >
               Cancel
@@ -316,7 +316,7 @@ export function UploadDialog({
             <Button
               type="submit"
               disabled={uploading || !selectedFile}
-              className="bg-[#EEAE9D] hover:bg-[#e09d8a] text-[#161616]"
+              className="bg-primary hover:bg-primary/90 text-primary-foreground"
             >
               {uploading ? (
                 <Loader2 className="h-4 w-4 mr-2 animate-spin" />
@@ -392,7 +392,7 @@ export function DocActions({ fileUrl }: { fileUrl: string }) {
       <Button
         variant="ghost"
         size="icon"
-        className="h-8 w-8 text-[#5D5D5D] hover:text-[#F5F4F4]"
+        className="h-8 w-8 text-muted-foreground hover:text-foreground"
         asChild
       >
         <a href={fileUrl} target="_blank" rel="noopener noreferrer">
@@ -402,7 +402,7 @@ export function DocActions({ fileUrl }: { fileUrl: string }) {
       <Button
         variant="ghost"
         size="icon"
-        className="h-8 w-8 text-[#5D5D5D] hover:text-[#F5F4F4]"
+        className="h-8 w-8 text-muted-foreground hover:text-foreground"
         asChild
       >
         <a href={fileUrl} download>

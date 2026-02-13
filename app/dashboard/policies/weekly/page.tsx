@@ -41,6 +41,7 @@ import {
 import { exportToCSV, exportToExcel } from "@/lib/utils/export-report";
 import { staggerContainer, staggerItem } from "@/lib/utils/animations";
 import { EmptyState } from "@/components/global/empty-state";
+import { chartTheme, chartStatusColors } from "@/lib/utils/chart-theme";
 
 import {
   BarChart,
@@ -157,10 +158,10 @@ export default function PolicyWeeklyPage() {
       {/* Header with Week Navigator */}
       <motion.div {...staggerItem} className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-cabin font-bold text-[#F5F4F4] uppercase tracking-wider">
+          <h1 className="text-2xl font-cabin font-bold text-foreground uppercase tracking-wider">
             Weekly Expiry View
           </h1>
-          <p className="text-sm text-[#5D5D5D] mt-1">
+          <p className="text-sm text-muted-foreground mt-1">
             Policy expirations by ISO week
           </p>
         </div>
@@ -171,24 +172,24 @@ export default function PolicyWeeklyPage() {
             variant="outline"
             size="sm"
             onClick={goToPrevWeek}
-            className="border-[#5D5D5D]/30 text-[#F5F4F4]/70"
+            className="border-muted-foreground/30 text-foreground/70"
           >
             <ChevronLeft className="w-4 h-4" />
           </Button>
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-[#5D5D5D]/20 bg-[#161616]">
-            <Calendar className="w-4 h-4 text-[#EEAE9D]" />
-            <span className="text-sm font-cabin text-[#F5F4F4] font-medium">
+          <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-muted-foreground/20 bg-background">
+            <Calendar className="w-4 h-4 text-primary" />
+            <span className="text-sm font-cabin text-foreground font-medium">
               W{weekNumber}, {year}
             </span>
-            <span className="text-xs text-[#5D5D5D]">
-              ({formatDate(weekRange.start)} – {formatDate(weekRange.end)})
+            <span className="text-xs text-muted-foreground">
+              ({formatDate(weekRange.start)} â€“ {formatDate(weekRange.end)})
             </span>
           </div>
           <Button
             variant="outline"
             size="sm"
             onClick={goToNextWeek}
-            className="border-[#5D5D5D]/30 text-[#F5F4F4]/70"
+            className="border-muted-foreground/30 text-foreground/70"
           >
             <ChevronRight className="w-4 h-4" />
           </Button>
@@ -196,7 +197,7 @@ export default function PolicyWeeklyPage() {
             variant="outline"
             size="sm"
             onClick={goToToday}
-            className="border-[#EEAE9D]/30 text-[#EEAE9D] hover:bg-[#EEAE9D]/10"
+            className="border-primary/30 text-primary hover:bg-primary/10"
           >
             Today
           </Button>
@@ -205,51 +206,51 @@ export default function PolicyWeeklyPage() {
 
       {/* Summary Cards */}
       <motion.div {...staggerItem} className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <Card className="border-[#5D5D5D]/20">
+        <Card className="border-muted-foreground/20">
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
               <div className="p-2 rounded-lg bg-blue-500/20">
                 <FileText className="w-5 h-5 text-blue-400" />
               </div>
               <div>
-                <p className="text-xs text-[#5D5D5D] uppercase tracking-wider font-cabin">
+                <p className="text-xs text-muted-foreground uppercase tracking-wider font-cabin">
                   Policies Expiring
                 </p>
-                <p className="text-2xl font-bold text-[#F5F4F4] font-cabin">
+                <p className="text-2xl font-bold text-foreground font-cabin">
                   {weekPolicies.length}
                 </p>
               </div>
             </div>
           </CardContent>
         </Card>
-        <Card className="border-[#5D5D5D]/20">
+        <Card className="border-muted-foreground/20">
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-[#EEAE9D]/20">
-                <IndianRupee className="w-5 h-5 text-[#EEAE9D]" />
+              <div className="p-2 rounded-lg bg-primary/20">
+                <IndianRupee className="w-5 h-5 text-primary" />
               </div>
               <div>
-                <p className="text-xs text-[#5D5D5D] uppercase tracking-wider font-cabin">
+                <p className="text-xs text-muted-foreground uppercase tracking-wider font-cabin">
                   Total Premium
                 </p>
-                <p className="text-2xl font-bold text-[#F5F4F4] font-cabin">
-                  ₹{totalPremium.toLocaleString("en-IN")}
+                <p className="text-2xl font-bold text-foreground font-cabin">
+                  â‚¹{totalPremium.toLocaleString("en-IN")}
                 </p>
               </div>
             </div>
           </CardContent>
         </Card>
-        <Card className="border-[#5D5D5D]/20">
+        <Card className="border-muted-foreground/20">
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
               <div className="p-2 rounded-lg bg-green-500/20">
                 <CalendarDays className="w-5 h-5 text-green-400" />
               </div>
               <div>
-                <p className="text-xs text-[#5D5D5D] uppercase tracking-wider font-cabin">
+                <p className="text-xs text-muted-foreground uppercase tracking-wider font-cabin">
                   Days with Expirations
                 </p>
-                <p className="text-2xl font-bold text-[#F5F4F4] font-cabin">
+                <p className="text-2xl font-bold text-foreground font-cabin">
                   {daysWithExpiry} / 7
                 </p>
               </div>
@@ -261,11 +262,11 @@ export default function PolicyWeeklyPage() {
       {/* Bar Chart */}
       {weekPolicies.length > 0 && (
         <motion.div {...staggerItem}>
-          <Card className="border-[#5D5D5D]/20">
+          <Card className="border-muted-foreground/20">
             <CardHeader className="pb-2">
               <div className="flex items-center justify-between">
-                <CardTitle className="text-sm font-cabin text-[#F5F4F4] uppercase tracking-wider flex items-center gap-2">
-                  <TrendingUp className="w-4 h-4 text-[#EEAE9D]" />
+                <CardTitle className="text-sm font-cabin text-foreground uppercase tracking-wider flex items-center gap-2">
+                  <TrendingUp className="w-4 h-4 text-primary" />
                   Daily Breakdown
                 </CardTitle>
                 <div className="flex items-center gap-2">
@@ -273,7 +274,7 @@ export default function PolicyWeeklyPage() {
                     variant="outline"
                     size="sm"
                     onClick={() => handleExport("csv")}
-                    className="border-[#5D5D5D]/30 text-[#F5F4F4]/70 hover:bg-[#EEAE9D]/10"
+                    className="border-muted-foreground/30 text-foreground/70 hover:bg-primary/10"
                   >
                     <Download className="w-3 h-3 mr-1" /> CSV
                   </Button>
@@ -281,7 +282,7 @@ export default function PolicyWeeklyPage() {
                     variant="outline"
                     size="sm"
                     onClick={() => handleExport("xlsx")}
-                    className="border-[#5D5D5D]/30 text-[#F5F4F4]/70 hover:bg-[#EEAE9D]/10"
+                    className="border-muted-foreground/30 text-foreground/70 hover:bg-primary/10"
                   >
                     <Download className="w-3 h-3 mr-1" /> Excel
                   </Button>
@@ -292,39 +293,39 @@ export default function PolicyWeeklyPage() {
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={chartData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#5D5D5D20" />
-                    <XAxis dataKey="day" stroke="#5D5D5D" fontSize={12} />
-                    <YAxis yAxisId="left" stroke="#5D5D5D" fontSize={12} />
-                    <YAxis yAxisId="right" orientation="right" stroke="#5D5D5D" fontSize={12} />
+                    <CartesianGrid strokeDasharray="3 3" stroke={`${chartTheme.axis}20`} />
+                    <XAxis dataKey="day" stroke={chartTheme.axis} fontSize={12} />
+                    <YAxis yAxisId="left" stroke={chartTheme.axis} fontSize={12} />
+                    <YAxis yAxisId="right" orientation="right" stroke={chartTheme.axis} fontSize={12} />
                     <Tooltip
                       contentStyle={{
-                        backgroundColor: "#161616",
-                        border: "1px solid #5D5D5D30",
+                        backgroundColor: "var(--background)",
+                        border: "1px solid var(--muted-foreground, #5D5D5D)30",
                         borderRadius: "8px",
-                        color: "#F5F4F4",
+                        color: "var(--foreground)",
                         fontSize: "12px",
                       }}
                       formatter={(value, name) => [
-                        name === "premium" ? `₹${Number(value || 0).toLocaleString("en-IN")}` : value,
+                        name === "premium" ? `â‚¹${Number(value || 0).toLocaleString("en-IN")}` : value,
                         name === "premium" ? "Premium" : "Policies",
                       ]}
                     />
                     <Legend
-                      wrapperStyle={{ fontSize: "12px", color: "#5D5D5D" }}
+                      wrapperStyle={{ fontSize: "12px", color: "var(--muted-foreground)" }}
                     />
                     <Bar
                       yAxisId="left"
                       dataKey="policies"
-                      fill="#EEAE9D"
+                      fill={chartTheme.primary}
                       radius={[4, 4, 0, 0]}
                       name="Policies"
                     />
                     <Bar
                       yAxisId="right"
                       dataKey="premium"
-                      fill="#3b82f6"
+                      fill={chartStatusColors.blue}
                       radius={[4, 4, 0, 0]}
-                      name="Premium (₹)"
+                      name="Premium (â‚¹)"
                     />
                   </BarChart>
                 </ResponsiveContainer>
@@ -347,18 +348,18 @@ export default function PolicyWeeklyPage() {
             {weekdayBreakdown.map((dayData) => {
               if (dayData.policies.length === 0) return null;
               return (
-                <Card key={dayData.day} className="border-[#5D5D5D]/20">
+                <Card key={dayData.day} className="border-muted-foreground/20">
                   <CardHeader className="pb-2">
                     <div className="flex items-center justify-between">
-                      <CardTitle className="text-sm font-cabin text-[#F5F4F4] uppercase tracking-wider">
-                        {dayData.day} — {formatDate(dayData.date)}
+                      <CardTitle className="text-sm font-cabin text-foreground uppercase tracking-wider">
+                        {dayData.day} â€” {formatDate(dayData.date)}
                       </CardTitle>
                       <div className="flex items-center gap-3">
-                        <Badge variant="outline" className="text-xs border-[#5D5D5D]/30 text-[#F5F4F4]/70">
+                        <Badge variant="outline" className="text-xs border-muted-foreground/30 text-foreground/70">
                           {dayData.policies.length} {dayData.policies.length === 1 ? "policy" : "policies"}
                         </Badge>
-                        <span className="text-xs text-[#EEAE9D] font-cabin">
-                          ₹{dayData.totalPremium.toLocaleString("en-IN")}
+                        <span className="text-xs text-primary font-cabin">
+                          â‚¹{dayData.totalPremium.toLocaleString("en-IN")}
                         </span>
                       </div>
                     </div>
@@ -366,39 +367,39 @@ export default function PolicyWeeklyPage() {
                   <CardContent className="pt-0">
                     <Table>
                       <TableHeader>
-                        <TableRow className="border-[#5D5D5D]/20 hover:bg-transparent">
-                          <TableHead className="text-[#5D5D5D] uppercase text-xs font-cabin">Policy #</TableHead>
-                          <TableHead className="text-[#5D5D5D] uppercase text-xs font-cabin">Customer</TableHead>
-                          <TableHead className="text-[#5D5D5D] uppercase text-xs font-cabin hidden sm:table-cell">Type</TableHead>
-                          <TableHead className="text-[#5D5D5D] uppercase text-xs font-cabin hidden md:table-cell">Insurer</TableHead>
-                          <TableHead className="text-[#5D5D5D] uppercase text-xs font-cabin">Premium</TableHead>
-                          <TableHead className="text-[#5D5D5D] uppercase text-xs font-cabin text-right">View</TableHead>
+                        <TableRow className="border-muted-foreground/20 hover:bg-transparent">
+                          <TableHead className="text-muted-foreground uppercase text-xs font-cabin">Policy #</TableHead>
+                          <TableHead className="text-muted-foreground uppercase text-xs font-cabin">Customer</TableHead>
+                          <TableHead className="text-muted-foreground uppercase text-xs font-cabin hidden sm:table-cell">Type</TableHead>
+                          <TableHead className="text-muted-foreground uppercase text-xs font-cabin hidden md:table-cell">Insurer</TableHead>
+                          <TableHead className="text-muted-foreground uppercase text-xs font-cabin">Premium</TableHead>
+                          <TableHead className="text-muted-foreground uppercase text-xs font-cabin text-right">View</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
                         {dayData.policies.map((policy) => (
                           <TableRow
                             key={policy.id}
-                            className="border-[#5D5D5D]/10 hover:bg-[#5D5D5D]/5 cursor-pointer"
+                            className="border-muted-foreground/10 hover:bg-muted-foreground/5 cursor-pointer"
                             onClick={() => router.push(`/dashboard/policies/${policy.id}`)}
                           >
-                            <TableCell className="font-cabin text-[#F5F4F4] font-medium">
+                            <TableCell className="font-cabin text-foreground font-medium">
                               {policy.policy_number}
                             </TableCell>
-                            <TableCell className="text-[#F5F4F4]/80">
+                            <TableCell className="text-foreground/80">
                               {policy.customer_name}
                             </TableCell>
                             <TableCell className="hidden sm:table-cell">
-                              <Badge variant="outline" className="text-xs border-[#5D5D5D]/30 text-[#F5F4F4]/70">
+                              <Badge variant="outline" className="text-xs border-muted-foreground/30 text-foreground/70">
                                 {policy.policy_type}
                               </Badge>
                             </TableCell>
-                            <TableCell className="text-[#F5F4F4]/70 hidden md:table-cell">
+                            <TableCell className="text-foreground/70 hidden md:table-cell">
                               {policy.insurer_name || "-"}
                             </TableCell>
                             <TableCell>
-                              <span className="text-[#EEAE9D] font-cabin text-sm">
-                                ₹{(policy.premium_amount || 0).toLocaleString("en-IN")}
+                              <span className="text-primary font-cabin text-sm">
+                                â‚¹{(policy.premium_amount || 0).toLocaleString("en-IN")}
                               </span>
                             </TableCell>
                             <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
@@ -406,7 +407,7 @@ export default function PolicyWeeklyPage() {
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => router.push(`/dashboard/policies/${policy.id}`)}
-                                className="text-[#F5F4F4]/60 hover:text-[#EEAE9D]"
+                                className="text-foreground/60 hover:text-primary"
                               >
                                 <Eye className="w-4 h-4" />
                               </Button>

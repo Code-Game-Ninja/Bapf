@@ -14,6 +14,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { usePremiumMonthlySummary } from "@/lib/hooks/use-premiums";
+import { chartTheme, chartStatusColors } from "@/lib/utils/chart-theme";
 
 interface PremiumChartProps {
   year?: number;
@@ -41,36 +42,36 @@ export function PremiumChart({ year }: PremiumChartProps) {
 
   if (isLoading) {
     return (
-      <Card className="bg-[#1a1a1a] border-[#2a2a2a]">
+      <Card className="bg-card-elevated border-secondary">
         <CardHeader>
-          <Skeleton className="h-5 w-48 bg-[#2a2a2a]" />
+          <Skeleton className="h-5 w-48 bg-secondary" />
         </CardHeader>
         <CardContent>
-          <Skeleton className="h-[300px] w-full bg-[#2a2a2a]" />
+          <Skeleton className="h-[300px] w-full bg-secondary" />
         </CardContent>
       </Card>
     );
   }
 
   return (
-    <Card className="bg-[#1a1a1a] border-[#2a2a2a]">
+    <Card className="bg-card-elevated border-secondary">
       <CardHeader>
-        <CardTitle className="text-[#F5F4F4] text-base">
-          Premium Collection — {currentYear}
+        <CardTitle className="text-foreground text-base">
+          Premium Collection â€” {currentYear}
         </CardTitle>
       </CardHeader>
       <CardContent>
         <ResponsiveContainer width="100%" height={300}>
           <BarChart data={chartData}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#2a2a2a" />
-            <XAxis dataKey="month" stroke="#5D5D5D" fontSize={12} />
-            <YAxis stroke="#5D5D5D" fontSize={12} />
+            <CartesianGrid strokeDasharray="3 3" stroke={chartTheme.grid} />
+            <XAxis dataKey="month" stroke={chartTheme.axis} fontSize={12} />
+            <YAxis stroke={chartTheme.axis} fontSize={12} />
             <Tooltip
               contentStyle={{
-                backgroundColor: "#1a1a1a",
-                border: "1px solid #2a2a2a",
+                backgroundColor: "var(--card-elevated)",
+                border: "1px solid var(--border-strong)",
                 borderRadius: "8px",
-                color: "#F5F4F4",
+                color: "var(--foreground)",
               }}
               formatter={(value) =>
                 `₹${Number(value).toLocaleString("en-IN")}`
@@ -79,7 +80,7 @@ export function PremiumChart({ year }: PremiumChartProps) {
             <Legend />
             <Bar
               dataKey="collected"
-              fill="#4ade80"
+              fill={chartStatusColors.success}
               name="Collected (₹)"
               radius={[4, 4, 0, 0]}
             />

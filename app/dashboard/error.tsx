@@ -33,14 +33,14 @@ export default function DashboardError({
         <Button
           variant="outline"
           onClick={() => router.back()}
-          className="border-[#5D5D5D]"
+          className="border-muted-foreground"
         >
           <ArrowLeft className="h-4 w-4 mr-2" />
           Go back
         </Button>
         <Button
           onClick={reset}
-          className="bg-[#EEAE9D] hover:bg-[#e89d8a] text-[#161616]"
+          className="bg-primary hover:bg-primary/90 text-primary-foreground"
         >
           <RefreshCw className="h-4 w-4 mr-2" />
           Try again

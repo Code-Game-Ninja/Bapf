@@ -108,10 +108,10 @@ export default function ArchivesPage() {
     <div className="space-y-6">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold text-[#F5F4F4] font-[family-name:var(--font-cabin)]">
+        <h1 className="text-2xl font-bold text-foreground font-[family-name:var(--font-cabin)]">
           Archives
         </h1>
-        <p className="text-[#5D5D5D] text-sm mt-1">
+        <p className="text-muted-foreground text-sm mt-1">
           View archived, cancelled and expired policies
         </p>
       </div>
@@ -119,31 +119,31 @@ export default function ArchivesPage() {
       {/* Stats */}
       {stats && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <Card className="bg-[#1a1a1a] border-[#333]">
+          <Card className="bg-card-elevated border-border-strong">
             <CardContent className="pt-4 pb-3 px-4">
-              <div className="flex items-center gap-2 text-[#5D5D5D]">
+              <div className="flex items-center gap-2 text-muted-foreground">
                 <Hash className="h-4 w-4" />
                 <span className="text-xs">Total Inactive</span>
               </div>
-              <p className="text-2xl font-bold text-[#F5F4F4] mt-1">
+              <p className="text-2xl font-bold text-foreground mt-1">
                 {stats.total}
               </p>
             </CardContent>
           </Card>
-          <Card className="bg-[#1a1a1a] border-[#333]">
+          <Card className="bg-card-elevated border-border-strong">
             <CardContent className="pt-4 pb-3 px-4">
-              <div className="flex items-center gap-2 text-[#5D5D5D]">
+              <div className="flex items-center gap-2 text-muted-foreground">
                 <Archive className="h-4 w-4" />
                 <span className="text-xs">Archived</span>
               </div>
-              <p className="text-2xl font-bold text-[#F5F4F4] mt-1">
+              <p className="text-2xl font-bold text-foreground mt-1">
                 {stats.archived}
               </p>
             </CardContent>
           </Card>
-          <Card className="bg-[#1a1a1a] border-[#333]">
+          <Card className="bg-card-elevated border-border-strong">
             <CardContent className="pt-4 pb-3 px-4">
-              <div className="flex items-center gap-2 text-[#5D5D5D]">
+              <div className="flex items-center gap-2 text-muted-foreground">
                 <XCircle className="h-4 w-4" />
                 <span className="text-xs">Cancelled</span>
               </div>
@@ -152,9 +152,9 @@ export default function ArchivesPage() {
               </p>
             </CardContent>
           </Card>
-          <Card className="bg-[#1a1a1a] border-[#333]">
+          <Card className="bg-card-elevated border-border-strong">
             <CardContent className="pt-4 pb-3 px-4">
-              <div className="flex items-center gap-2 text-[#5D5D5D]">
+              <div className="flex items-center gap-2 text-muted-foreground">
                 <AlertTriangle className="h-4 w-4" />
                 <span className="text-xs">Expired</span>
               </div>
@@ -169,40 +169,40 @@ export default function ArchivesPage() {
       {/* Tabs + Search */}
       <Tabs value={tab} onValueChange={setTab} className="space-y-4">
         <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center justify-between">
-          <TabsList className="bg-[#1a1a1a] border border-[#333]">
+          <TabsList className="bg-card-elevated border border-border-strong">
             <TabsTrigger
               value="all"
-              className="data-[state=active]:bg-[#333] data-[state=active]:text-[#F5F4F4] text-[#5D5D5D]"
+              className="data-[state=active]:bg-skeleton data-[state=active]:text-foreground text-muted-foreground"
             >
               All ({stats?.total || 0})
             </TabsTrigger>
             <TabsTrigger
               value="archived"
-              className="data-[state=active]:bg-[#333] data-[state=active]:text-[#F5F4F4] text-[#5D5D5D]"
+              className="data-[state=active]:bg-skeleton data-[state=active]:text-foreground text-muted-foreground"
             >
               Archived ({stats?.archived || 0})
             </TabsTrigger>
             <TabsTrigger
               value="cancelled"
-              className="data-[state=active]:bg-[#333] data-[state=active]:text-[#F5F4F4] text-[#5D5D5D]"
+              className="data-[state=active]:bg-skeleton data-[state=active]:text-foreground text-muted-foreground"
             >
               Cancelled ({stats?.cancelled || 0})
             </TabsTrigger>
             <TabsTrigger
               value="expired"
-              className="data-[state=active]:bg-[#333] data-[state=active]:text-[#F5F4F4] text-[#5D5D5D]"
+              className="data-[state=active]:bg-skeleton data-[state=active]:text-foreground text-muted-foreground"
             >
               Expired ({stats?.expired || 0})
             </TabsTrigger>
           </TabsList>
 
           <div className="relative w-full sm:w-[280px]">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#5D5D5D]" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
               placeholder="Search policies..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-10 bg-[#161616] border-[#333] text-[#F5F4F4]"
+              className="pl-10 bg-background border-border-strong text-foreground"
             />
           </div>
         </div>
@@ -243,9 +243,9 @@ function PolicyArchiveTable({
 }) {
   if (isLoading) {
     return (
-      <Card className="bg-[#1a1a1a] border-[#333]">
+      <Card className="bg-card-elevated border-border-strong">
         <CardContent className="flex items-center justify-center py-16">
-          <Loader2 className="h-6 w-6 animate-spin text-[#EEAE9D]" />
+          <Loader2 className="h-6 w-6 animate-spin text-primary" />
         </CardContent>
       </Card>
     );
@@ -253,29 +253,29 @@ function PolicyArchiveTable({
 
   if (policies.length === 0) {
     return (
-      <Card className="bg-[#1a1a1a] border-[#333]">
+      <Card className="bg-card-elevated border-border-strong">
         <CardContent className="text-center py-16">
-          <FileX className="h-10 w-10 mx-auto text-[#333] mb-3" />
-          <p className="text-[#5D5D5D] text-sm">No policies found</p>
+          <FileX className="h-10 w-10 mx-auto text-border-strong mb-3" />
+          <p className="text-muted-foreground text-sm">No policies found</p>
         </CardContent>
       </Card>
     );
   }
 
   return (
-    <Card className="bg-[#1a1a1a] border-[#333]">
+    <Card className="bg-card-elevated border-border-strong">
       <CardContent className="p-0">
         <Table>
           <TableHeader>
-            <TableRow className="border-[#333] hover:bg-transparent">
-              <TableHead className="text-[#5D5D5D]">Policy #</TableHead>
-              <TableHead className="text-[#5D5D5D]">Customer</TableHead>
-              <TableHead className="text-[#5D5D5D]">Type</TableHead>
-              <TableHead className="text-[#5D5D5D]">Insurer</TableHead>
-              <TableHead className="text-[#5D5D5D]">Status</TableHead>
-              <TableHead className="text-[#5D5D5D]">End Date</TableHead>
+            <TableRow className="border-border-strong hover:bg-transparent">
+              <TableHead className="text-muted-foreground">Policy #</TableHead>
+              <TableHead className="text-muted-foreground">Customer</TableHead>
+              <TableHead className="text-muted-foreground">Type</TableHead>
+              <TableHead className="text-muted-foreground">Insurer</TableHead>
+              <TableHead className="text-muted-foreground">Status</TableHead>
+              <TableHead className="text-muted-foreground">End Date</TableHead>
               {isAdmin && (
-                <TableHead className="text-[#5D5D5D] text-right">Action</TableHead>
+                <TableHead className="text-muted-foreground text-right">Action</TableHead>
               )}
             </TableRow>
           </TableHeader>
@@ -283,20 +283,20 @@ function PolicyArchiveTable({
             {policies.map((p) => {
               const stCfg = getArchiveStatusConfig(p.status);
               return (
-                <TableRow key={p.id} className="border-[#333] hover:bg-[#222]">
-                  <TableCell className="text-[#F5F4F4] font-medium font-mono text-sm">
+                <TableRow key={p.id} className="border-border-strong hover:bg-muted">
+                  <TableCell className="text-foreground font-medium font-mono text-sm">
                     {p.policy_number}
                   </TableCell>
-                  <TableCell className="text-[#F5F4F4]">
+                  <TableCell className="text-foreground">
                     {p.customer_name}
                   </TableCell>
                   <TableCell>
-                    <Badge variant="outline" className="border-[#333] text-[#F5F4F4]">
+                    <Badge variant="outline" className="border-border-strong text-foreground">
                       {p.policy_type}
                     </Badge>
                   </TableCell>
-                  <TableCell className="text-[#5D5D5D]">
-                    {p.insurer_name || "—"}
+                  <TableCell className="text-muted-foreground">
+                    {p.insurer_name || "â€”"}
                   </TableCell>
                   <TableCell>
                     {stCfg ? (
@@ -311,15 +311,15 @@ function PolicyArchiveTable({
                         {stCfg.label}
                       </Badge>
                     ) : (
-                      <Badge variant="outline" className="border-[#333] text-[#F5F4F4]">
+                      <Badge variant="outline" className="border-border-strong text-foreground">
                         {p.status}
                       </Badge>
                     )}
                   </TableCell>
-                  <TableCell className="text-[#5D5D5D] text-sm">
+                  <TableCell className="text-muted-foreground text-sm">
                     {p.end_date
                       ? p.end_date.toDate().toLocaleDateString("en-IN")
-                      : "—"}
+                      : "â€”"}
                   </TableCell>
                   {isAdmin && (
                     <TableCell className="text-right">
@@ -327,7 +327,7 @@ function PolicyArchiveTable({
                         <Button
                           variant="ghost"
                           size="sm"
-                          className="text-[#EEAE9D] hover:text-[#e8a08f] hover:bg-[#EEAE9D]/10"
+                          className="text-primary hover:text-primary/90 hover:bg-primary/10"
                           disabled={restoringId === p.id}
                           onClick={() => onRestore(p.id)}
                         >

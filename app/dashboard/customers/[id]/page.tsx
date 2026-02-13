@@ -153,8 +153,8 @@ export default function CustomerDetailPage() {
       {/* Profile card */}
       <div className="bg-card border border-border rounded-xl p-6">
         <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-          <div className="w-16 h-16 rounded-full bg-[#EEAE9D]/10 flex items-center justify-center flex-shrink-0">
-            <span className="text-2xl font-cabin font-bold text-[#EEAE9D]">
+          <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
+            <span className="text-2xl font-cabin font-bold text-primary">
               {customer.name.charAt(0).toUpperCase()}
             </span>
           </div>
@@ -166,7 +166,7 @@ export default function CustomerDetailPage() {
               <button onClick={handleCopyUID} className="flex items-center gap-1">
                 <Badge
                   variant="secondary"
-                  className="text-[#EEAE9D] bg-[#EEAE9D]/10 font-mono"
+                  className="text-primary bg-primary/10 font-mono"
                 >
                   {customer.uid}
                 </Badge>
@@ -208,7 +208,7 @@ export default function CustomerDetailPage() {
       {/* Linked policies placeholder */}
       <div className="bg-card border border-border rounded-xl p-6">
         <h3 className="font-cabin font-bold uppercase tracking-wider text-sm text-foreground mb-4 flex items-center gap-2">
-          <FileText className="w-4 h-4 text-[#EEAE9D]" />
+          <FileText className="w-4 h-4 text-primary" />
           Linked Policies
         </h3>
         <p className="text-muted-foreground text-sm text-center py-8">

@@ -112,8 +112,8 @@ export default function SettingsPage() {
   if (!dbUser || dbUser.role !== "admin") {
     return (
       <div className="text-center py-20">
-        <Shield className="h-12 w-12 mx-auto text-[#333] mb-3" />
-        <p className="text-[#5D5D5D]">Admin access required</p>
+        <Shield className="h-12 w-12 mx-auto text-border-strong mb-3" />
+        <p className="text-muted-foreground">Admin access required</p>
       </div>
     );
   }
@@ -186,10 +186,10 @@ export default function SettingsPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-[#F5F4F4] font-[family-name:var(--font-cabin)]">
+          <h1 className="text-2xl font-bold text-foreground font-[family-name:var(--font-cabin)]">
             Settings
           </h1>
-          <p className="text-[#5D5D5D] text-sm mt-1">
+          <p className="text-muted-foreground text-sm mt-1">
             System configuration and preferences
           </p>
         </div>
@@ -198,53 +198,53 @@ export default function SettingsPage() {
           <DialogTrigger asChild>
             <Button
               size="sm"
-              className="bg-[#EEAE9D] hover:bg-[#e09d8a] text-[#161616]"
+              className="bg-primary hover:bg-primary/90 text-primary-foreground"
             >
               <Plus className="h-4 w-4 mr-1.5" />
               Add Setting
             </Button>
           </DialogTrigger>
-          <DialogContent className="bg-[#1a1a1a] border-[#333]">
+          <DialogContent className="bg-card-elevated border-border-strong">
             <DialogHeader>
-              <DialogTitle className="text-[#F5F4F4]">
+              <DialogTitle className="text-foreground">
                 New Setting
               </DialogTitle>
             </DialogHeader>
             <form onSubmit={handleSubmit(onAddSetting)} className="space-y-4">
               <div>
-                <Label className="text-[#F5F4F4]">Key</Label>
+                <Label className="text-foreground">Key</Label>
                 <Input
                   {...register("key")}
                   placeholder="e.g., company_name"
-                  className="bg-[#161616] border-[#333] text-[#F5F4F4]"
+                  className="bg-background border-border-strong text-foreground"
                 />
                 {errors.key && (
                   <p className="text-red-400 text-sm mt-1">{errors.key.message}</p>
                 )}
               </div>
               <div>
-                <Label className="text-[#F5F4F4]">Value</Label>
+                <Label className="text-foreground">Value</Label>
                 <Input
                   {...register("value")}
                   placeholder="Setting value"
-                  className="bg-[#161616] border-[#333] text-[#F5F4F4]"
+                  className="bg-background border-border-strong text-foreground"
                 />
                 {errors.value && (
                   <p className="text-red-400 text-sm mt-1">{errors.value.message}</p>
                 )}
               </div>
               <div>
-                <Label className="text-[#F5F4F4]">Category</Label>
+                <Label className="text-foreground">Category</Label>
                 <Select
                   value={categoryVal}
                   onValueChange={(v) => setValue("category", v)}
                 >
-                  <SelectTrigger className="bg-[#161616] border-[#333] text-[#F5F4F4]">
+                  <SelectTrigger className="bg-background border-border-strong text-foreground">
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent className="bg-[#1a1a1a] border-[#333]">
+                  <SelectContent className="bg-card-elevated border-border-strong">
                     {SETTINGS_CATEGORIES.map((c) => (
-                      <SelectItem key={c.value} value={c.value} className="text-[#F5F4F4]">
+                      <SelectItem key={c.value} value={c.value} className="text-foreground">
                         {c.label}
                       </SelectItem>
                     ))}
@@ -252,20 +252,20 @@ export default function SettingsPage() {
                 </Select>
               </div>
               <div>
-                <Label className="text-[#F5F4F4]">
-                  Description <span className="text-[#5D5D5D] text-xs">(optional)</span>
+                <Label className="text-foreground">
+                  Description <span className="text-muted-foreground text-xs">(optional)</span>
                 </Label>
                 <Input
                   {...register("description")}
                   placeholder="What this setting controls"
-                  className="bg-[#161616] border-[#333] text-[#F5F4F4]"
+                  className="bg-background border-border-strong text-foreground"
                 />
               </div>
               <DialogFooter>
                 <Button
                   type="button"
                   variant="ghost"
-                  className="text-[#5D5D5D]"
+                  className="text-muted-foreground"
                   onClick={() => setAddOpen(false)}
                 >
                   Cancel
@@ -273,7 +273,7 @@ export default function SettingsPage() {
                 <Button
                   type="submit"
                   disabled={saving}
-                  className="bg-[#EEAE9D] hover:bg-[#e09d8a] text-[#161616]"
+                  className="bg-primary hover:bg-primary/90 text-primary-foreground"
                 >
                   {saving ? (
                     <Loader2 className="h-4 w-4 mr-2 animate-spin" />
@@ -290,19 +290,19 @@ export default function SettingsPage() {
 
       {/* Tabs */}
       <Tabs value={tab} onValueChange={setTab}>
-        <TabsList className="bg-[#161616] border border-[#333]">
+        <TabsList className="bg-background border border-border-strong">
           {SETTINGS_CATEGORIES.map((c) => {
             const Icon = CATEGORY_ICONS[c.value] || Settings;
             return (
               <TabsTrigger
                 key={c.value}
                 value={c.value}
-                className="data-[state=active]:bg-[#EEAE9D] data-[state=active]:text-[#161616] text-[#5D5D5D]"
+                className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground text-muted-foreground"
               >
                 <Icon className="h-4 w-4 mr-1.5" />
                 {c.label}
                 {((grouped[c.value] || []).length > 0) && (
-                  <Badge variant="secondary" className="ml-1.5 h-5 text-xs bg-[#333] text-[#F5F4F4]">
+                  <Badge variant="secondary" className="ml-1.5 h-5 text-xs bg-skeleton text-foreground">
                     {grouped[c.value]?.length}
                   </Badge>
                 )}
@@ -313,12 +313,12 @@ export default function SettingsPage() {
 
         {SETTINGS_CATEGORIES.map((c) => (
           <TabsContent key={c.value} value={c.value}>
-            <Card className="bg-[#1a1a1a] border-[#333]">
+            <Card className="bg-card-elevated border-border-strong">
               <CardHeader className="pb-3">
-                <CardTitle className="text-[#F5F4F4] text-lg">
+                <CardTitle className="text-foreground text-lg">
                   {c.label} Settings
                 </CardTitle>
-                <CardDescription className="text-[#5D5D5D]">
+                <CardDescription className="text-muted-foreground">
                   {c.value === "general" && "Company info, branding, and defaults"}
                   {c.value === "policy" && "Policy management rules and thresholds"}
                   {c.value === "attendance" && "Working hours, leave rules, and holidays"}
@@ -329,29 +329,29 @@ export default function SettingsPage() {
               <CardContent className="p-0">
                 {isLoading ? (
                   <div className="flex items-center justify-center py-12">
-                    <Loader2 className="h-6 w-6 animate-spin text-[#EEAE9D]" />
+                    <Loader2 className="h-6 w-6 animate-spin text-primary" />
                   </div>
                 ) : !(grouped[c.value] || []).length ? (
                   <div className="text-center py-12">
-                    <Settings className="h-10 w-10 text-[#333] mx-auto mb-3" />
-                    <p className="text-[#5D5D5D]">
+                    <Settings className="h-10 w-10 text-border-strong mx-auto mb-3" />
+                    <p className="text-muted-foreground">
                       No {c.label.toLowerCase()} settings configured
                     </p>
                   </div>
                 ) : (
                   <Table>
                     <TableHeader>
-                      <TableRow className="border-[#333]">
-                        <TableHead className="text-[#5D5D5D]">Key</TableHead>
-                        <TableHead className="text-[#5D5D5D]">Value</TableHead>
-                        <TableHead className="text-[#5D5D5D]">Description</TableHead>
-                        <TableHead className="text-[#5D5D5D]">Actions</TableHead>
+                      <TableRow className="border-border-strong">
+                        <TableHead className="text-muted-foreground">Key</TableHead>
+                        <TableHead className="text-muted-foreground">Value</TableHead>
+                        <TableHead className="text-muted-foreground">Description</TableHead>
+                        <TableHead className="text-muted-foreground">Actions</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {(grouped[c.value] || []).map((s) => (
-                        <TableRow key={s.id} className="border-[#333]">
-                          <TableCell className="text-[#EEAE9D] font-mono text-sm">
+                        <TableRow key={s.id} className="border-border-strong">
+                          <TableCell className="text-primary font-mono text-sm">
                             {s.key}
                           </TableCell>
                           <TableCell>
@@ -362,7 +362,7 @@ export default function SettingsPage() {
                                   onChange={(e) =>
                                     setEditValue(e.target.value)
                                   }
-                                  className="h-8 bg-[#161616] border-[#333] text-[#F5F4F4] text-sm"
+                                  className="h-8 bg-background border-border-strong text-foreground text-sm"
                                 />
                                 <Button
                                   size="icon"
@@ -376,20 +376,20 @@ export default function SettingsPage() {
                                 </Button>
                               </div>
                             ) : (
-                              <span className="text-[#F5F4F4] text-sm">
+                              <span className="text-foreground text-sm">
                                 {String(s.value)}
                               </span>
                             )}
                           </TableCell>
-                          <TableCell className="text-[#5D5D5D] text-sm">
-                            {s.description || "—"}
+                          <TableCell className="text-muted-foreground text-sm">
+                            {s.description || "â€”"}
                           </TableCell>
                           <TableCell>
                             <div className="flex items-center gap-1">
                               <Button
                                 variant="ghost"
                                 size="icon"
-                                className="h-8 w-8 text-[#5D5D5D] hover:text-[#F5F4F4]"
+                                className="h-8 w-8 text-muted-foreground hover:text-foreground"
                                 onClick={() => {
                                   setEditingId(s.id);
                                   setEditValue(String(s.value));

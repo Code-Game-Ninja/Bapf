@@ -81,10 +81,10 @@ export default function DocumentsPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-[#F5F4F4] font-[family-name:var(--font-cabin)]">
+          <h1 className="text-2xl font-bold text-foreground font-[family-name:var(--font-cabin)]">
             Documents
           </h1>
-          <p className="text-[#5D5D5D] text-sm mt-1">
+          <p className="text-muted-foreground text-sm mt-1">
             Manage uploaded files and attachments
           </p>
         </div>
@@ -94,46 +94,46 @@ export default function DocumentsPage() {
       {/* Stats */}
       {stats && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <Card className="bg-[#1a1a1a] border-[#333]">
+          <Card className="bg-card-elevated border-border-strong">
             <CardContent className="pt-4 pb-3 px-4">
-              <div className="flex items-center gap-2 text-[#5D5D5D]">
+              <div className="flex items-center gap-2 text-muted-foreground">
                 <FileText className="h-4 w-4" />
                 <span className="text-xs">Total Files</span>
               </div>
-              <p className="text-2xl font-bold text-[#F5F4F4] mt-1">
+              <p className="text-2xl font-bold text-foreground mt-1">
                 {stats.total}
               </p>
             </CardContent>
           </Card>
-          <Card className="bg-[#1a1a1a] border-[#333]">
+          <Card className="bg-card-elevated border-border-strong">
             <CardContent className="pt-4 pb-3 px-4">
-              <div className="flex items-center gap-2 text-[#5D5D5D]">
+              <div className="flex items-center gap-2 text-muted-foreground">
                 <HardDrive className="h-4 w-4" />
                 <span className="text-xs">Total Size</span>
               </div>
-              <p className="text-2xl font-bold text-[#EEAE9D] mt-1">
+              <p className="text-2xl font-bold text-primary mt-1">
                 {formatFileSize(stats.totalSize)}
               </p>
             </CardContent>
           </Card>
-          <Card className="bg-[#1a1a1a] border-[#333]">
+          <Card className="bg-card-elevated border-border-strong">
             <CardContent className="pt-4 pb-3 px-4">
-              <div className="flex items-center gap-2 text-[#5D5D5D]">
+              <div className="flex items-center gap-2 text-muted-foreground">
                 <FolderOpen className="h-4 w-4" />
                 <span className="text-xs">Types</span>
               </div>
-              <p className="text-2xl font-bold text-[#F5F4F4] mt-1">
+              <p className="text-2xl font-bold text-foreground mt-1">
                 {Object.keys(stats.byType).length}
               </p>
             </CardContent>
           </Card>
-          <Card className="bg-[#1a1a1a] border-[#333]">
+          <Card className="bg-card-elevated border-border-strong">
             <CardContent className="pt-4 pb-3 px-4">
-              <div className="flex items-center gap-2 text-[#5D5D5D]">
+              <div className="flex items-center gap-2 text-muted-foreground">
                 <FileText className="h-4 w-4" />
                 <span className="text-xs">Policy Docs</span>
               </div>
-              <p className="text-2xl font-bold text-[#F5F4F4] mt-1">
+              <p className="text-2xl font-bold text-foreground mt-1">
                 {stats.byType["policy_pdf"] || 0}
               </p>
             </CardContent>
@@ -144,27 +144,27 @@ export default function DocumentsPage() {
       {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#5D5D5D]" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             placeholder="Search by name, type, policy, or customer..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="pl-10 bg-[#161616] border-[#333] text-[#F5F4F4]"
+            className="pl-10 bg-background border-border-strong text-foreground"
           />
         </div>
         <Select value={typeFilter} onValueChange={setTypeFilter}>
-          <SelectTrigger className="w-[180px] bg-[#161616] border-[#333] text-[#F5F4F4]">
+          <SelectTrigger className="w-[180px] bg-background border-border-strong text-foreground">
             <SelectValue placeholder="All Types" />
           </SelectTrigger>
-          <SelectContent className="bg-[#1a1a1a] border-[#333]">
-            <SelectItem value="all" className="text-[#F5F4F4]">
+          <SelectContent className="bg-card-elevated border-border-strong">
+            <SelectItem value="all" className="text-foreground">
               All Types
             </SelectItem>
             {DOCUMENT_TYPES.map((dt) => (
               <SelectItem
                 key={dt.value}
                 value={dt.value}
-                className="text-[#F5F4F4]"
+                className="text-foreground"
               >
                 {dt.label}
               </SelectItem>
@@ -174,35 +174,35 @@ export default function DocumentsPage() {
       </div>
 
       {/* Documents Table */}
-      <Card className="bg-[#1a1a1a] border-[#333]">
+      <Card className="bg-card-elevated border-border-strong">
         <CardContent className="p-0">
           {isLoading ? (
             <div className="flex items-center justify-center py-16">
-              <Loader2 className="h-8 w-8 animate-spin text-[#EEAE9D]" />
+              <Loader2 className="h-8 w-8 animate-spin text-primary" />
             </div>
           ) : !filtered.length ? (
             <div className="text-center py-16">
-              <FolderOpen className="h-12 w-12 text-[#333] mx-auto mb-3" />
-              <p className="text-[#5D5D5D]">No documents found</p>
+              <FolderOpen className="h-12 w-12 text-border-strong mx-auto mb-3" />
+              <p className="text-muted-foreground">No documents found</p>
             </div>
           ) : (
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
-                  <TableRow className="border-[#333]">
-                    <TableHead className="text-[#5D5D5D]">File</TableHead>
-                    <TableHead className="text-[#5D5D5D]">Type</TableHead>
-                    <TableHead className="text-[#5D5D5D]">Size</TableHead>
-                    <TableHead className="text-[#5D5D5D]">Linked To</TableHead>
-                    <TableHead className="text-[#5D5D5D]">Uploaded</TableHead>
-                    <TableHead className="text-[#5D5D5D]">Actions</TableHead>
+                  <TableRow className="border-border-strong">
+                    <TableHead className="text-muted-foreground">File</TableHead>
+                    <TableHead className="text-muted-foreground">Type</TableHead>
+                    <TableHead className="text-muted-foreground">Size</TableHead>
+                    <TableHead className="text-muted-foreground">Linked To</TableHead>
+                    <TableHead className="text-muted-foreground">Uploaded</TableHead>
+                    <TableHead className="text-muted-foreground">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {filtered.map((doc) => (
                     <TableRow
                       key={doc.id}
-                      className="border-[#333] hover:bg-[#161616] cursor-pointer"
+                      className="border-border-strong hover:bg-background cursor-pointer"
                       onClick={() =>
                         router.push(`/dashboard/documents/${doc.id}`)
                       }
@@ -210,7 +210,7 @@ export default function DocumentsPage() {
                       <TableCell>
                         <div className="flex items-center gap-2">
                           <FileTypeIcon fileName={doc.file_name} />
-                          <span className="text-[#F5F4F4] text-sm truncate max-w-[200px]">
+                          <span className="text-foreground text-sm truncate max-w-[200px]">
                             {doc.file_name}
                           </span>
                         </div>
@@ -218,17 +218,17 @@ export default function DocumentsPage() {
                       <TableCell>
                         <DocumentTypeBadge type={doc.document_type} />
                       </TableCell>
-                      <TableCell className="text-[#5D5D5D] text-sm">
+                      <TableCell className="text-muted-foreground text-sm">
                         {formatFileSize(doc.file_size)}
                       </TableCell>
-                      <TableCell className="text-[#5D5D5D] text-sm">
+                      <TableCell className="text-muted-foreground text-sm">
                         {doc.policy_id
                           ? `Policy`
                           : doc.customer_id
                             ? `Customer`
-                            : "—"}
+                            : "â€”"}
                       </TableCell>
-                      <TableCell className="text-[#5D5D5D] text-sm">
+                      <TableCell className="text-muted-foreground text-sm">
                         {doc.createdAt
                           ? doc.createdAt
                               .toDate()
@@ -237,7 +237,7 @@ export default function DocumentsPage() {
                                 month: "short",
                                 year: "numeric",
                               })
-                          : "—"}
+                          : "â€”"}
                       </TableCell>
                       <TableCell
                         onClick={(e) => e.stopPropagation()}
@@ -250,7 +250,7 @@ export default function DocumentsPage() {
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="h-8 w-8 text-[#5D5D5D]"
+                            className="h-8 w-8 text-muted-foreground"
                             onClick={() =>
                               router.push(
                                 `/dashboard/documents/${doc.id}`

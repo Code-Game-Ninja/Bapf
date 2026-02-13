@@ -183,11 +183,11 @@ export default function CommissionsPage() {
         className="flex items-center justify-between"
       >
         <div>
-          <h1 className="text-2xl font-bold text-[#F5F4F4] flex items-center gap-2">
-            <Wallet className="h-6 w-6 text-[#EEAE9D]" />
+          <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
+            <Wallet className="h-6 w-6 text-primary" />
             Commission Tracking
           </h1>
-          <p className="text-sm text-[#5D5D5D] mt-1">
+          <p className="text-sm text-muted-foreground mt-1">
             Manage commissions and commission rules
           </p>
         </div>
@@ -197,7 +197,7 @@ export default function CommissionsPage() {
             <Button
               onClick={handleBulkCalculate}
               disabled={calculating}
-              className="bg-[#EEAE9D] text-[#161616] hover:bg-[#e89d8a]"
+              className="bg-primary text-primary-foreground hover:bg-primary/90"
             >
               {calculating ? (
                 <Loader2 className="h-4 w-4 mr-2 animate-spin" />
@@ -251,19 +251,19 @@ export default function CommissionsPage() {
             color: "#F5F4F4",
           },
         ].map((stat) => (
-          <Card key={stat.label} className="bg-[#1a1a1a] border-[#2a2a2a]">
+          <Card key={stat.label} className="bg-card-elevated border-secondary">
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-xs text-[#5D5D5D]">{stat.label}</p>
+                  <p className="text-xs text-muted-foreground">{stat.label}</p>
                   <p
                     className="text-xl font-bold"
                     style={{ color: stat.color }}
                   >
                     {stat.count}
                   </p>
-                  <p className="text-xs text-[#5D5D5D] mt-0.5">
-                    ₹{Number(stat.amount ?? 0).toLocaleString("en-IN")}
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    â‚¹{Number(stat.amount ?? 0).toLocaleString("en-IN")}
                   </p>
                 </div>
                 <stat.icon
@@ -282,17 +282,17 @@ export default function CommissionsPage() {
           value={tab}
           onValueChange={(v) => setTab(v as "commissions" | "rules")}
         >
-          <TabsList className="bg-[#1a1a1a] border border-[#2a2a2a]">
+          <TabsList className="bg-card-elevated border border-secondary">
             <TabsTrigger
               value="commissions"
-              className="data-[state=active]:bg-[#EEAE9D] data-[state=active]:text-[#161616]"
+              className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
             >
               <Wallet className="h-4 w-4 mr-1" />
               Commissions
             </TabsTrigger>
             <TabsTrigger
               value="rules"
-              className="data-[state=active]:bg-[#EEAE9D] data-[state=active]:text-[#161616]"
+              className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
             >
               <Settings className="h-4 w-4 mr-1" />
               Rules
@@ -304,7 +304,7 @@ export default function CommissionsPage() {
             {/* Filters */}
             <div className="flex flex-col md:flex-row gap-3">
               <div className="relative flex-1">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#5D5D5D]" />
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
                   value={search}
                   onChange={(e) => {
@@ -312,7 +312,7 @@ export default function CommissionsPage() {
                     setPage(1);
                   }}
                   placeholder="Search by policy number or agent..."
-                  className="pl-9 bg-[#1a1a1a] border-[#2a2a2a] text-[#F5F4F4]"
+                  className="pl-9 bg-card-elevated border-secondary text-foreground"
                 />
               </div>
 
@@ -323,11 +323,11 @@ export default function CommissionsPage() {
                   setPage(1);
                 }}
               >
-                <SelectTrigger className="w-full md:w-[180px] bg-[#1a1a1a] border-[#2a2a2a] text-[#F5F4F4]">
-                  <Filter className="h-4 w-4 mr-2 text-[#5D5D5D]" />
+                <SelectTrigger className="w-full md:w-[180px] bg-card-elevated border-secondary text-foreground">
+                  <Filter className="h-4 w-4 mr-2 text-muted-foreground" />
                   <SelectValue placeholder="All Statuses" />
                 </SelectTrigger>
-                <SelectContent className="bg-[#1a1a1a] border-[#2a2a2a]">
+                <SelectContent className="bg-card-elevated border-secondary">
                   <SelectItem value="all">All Statuses</SelectItem>
                   {COMMISSION_STATUSES.map((s) => (
                     <SelectItem key={s.value} value={s.value}>
@@ -339,15 +339,15 @@ export default function CommissionsPage() {
             </div>
 
             {/* Table */}
-            <Card className="bg-[#1a1a1a] border-[#2a2a2a] overflow-hidden">
+            <Card className="bg-card-elevated border-secondary overflow-hidden">
               {isLoading ? (
                 <div className="p-6 space-y-3">
                   {Array.from({ length: 5 }).map((_, i) => (
-                    <Skeleton key={i} className="h-12 w-full bg-[#2a2a2a]" />
+                    <Skeleton key={i} className="h-12 w-full bg-secondary" />
                   ))}
                 </div>
               ) : filtered.length === 0 ? (
-                <div className="p-12 text-center text-[#5D5D5D]">
+                <div className="p-12 text-center text-muted-foreground">
                   <Wallet className="h-8 w-8 mx-auto mb-2 opacity-40" />
                   No commissions found
                 </div>
@@ -357,20 +357,20 @@ export default function CommissionsPage() {
                   <div className="hidden md:block overflow-x-auto">
                     <Table>
                       <TableHeader>
-                        <TableRow className="border-[#2a2a2a] hover:bg-transparent">
-                          <TableHead className="text-[#5D5D5D]">
+                        <TableRow className="border-secondary hover:bg-transparent">
+                          <TableHead className="text-muted-foreground">
                             Policy #
                           </TableHead>
-                          <TableHead className="text-[#5D5D5D]">
+                          <TableHead className="text-muted-foreground">
                             Agent
                           </TableHead>
-                          <TableHead className="text-[#5D5D5D] text-right">
+                          <TableHead className="text-muted-foreground text-right">
                             Amount
                           </TableHead>
-                          <TableHead className="text-[#5D5D5D]">
+                          <TableHead className="text-muted-foreground">
                             Status
                           </TableHead>
-                          <TableHead className="text-[#5D5D5D] text-right">
+                          <TableHead className="text-muted-foreground text-right">
                             Actions
                           </TableHead>
                         </TableRow>
@@ -379,16 +379,16 @@ export default function CommissionsPage() {
                         {paginated.map((commission) => (
                           <TableRow
                             key={commission.id}
-                            className="border-[#2a2a2a] hover:bg-[#222]"
+                            className="border-secondary hover:bg-muted"
                           >
-                            <TableCell className="text-[#F5F4F4] font-medium font-mono text-sm">
-                              {commission.policy_number || "—"}
+                            <TableCell className="text-foreground font-medium font-mono text-sm">
+                              {commission.policy_number || "â€”"}
                             </TableCell>
-                            <TableCell className="text-[#5D5D5D]">
-                              {commission.user_name || "—"}
+                            <TableCell className="text-muted-foreground">
+                              {commission.user_name || "â€”"}
                             </TableCell>
-                            <TableCell className="text-[#F5F4F4] text-right font-medium">
-                              ₹
+                            <TableCell className="text-foreground text-right font-medium">
+                              â‚¹
                               {commission.amount?.toLocaleString("en-IN")}
                             </TableCell>
                             <TableCell>
@@ -404,7 +404,7 @@ export default function CommissionsPage() {
                                 <Button
                                   size="sm"
                                   variant="ghost"
-                                  className="h-7 w-7 p-0 text-[#5D5D5D] hover:text-[#F5F4F4]"
+                                  className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground"
                                   onClick={() => {
                                     setSelectedCommission(commission);
                                     setDialogOpen(true);
@@ -421,21 +421,21 @@ export default function CommissionsPage() {
                   </div>
 
                   {/* Mobile Cards */}
-                  <div className="md:hidden divide-y divide-[#2a2a2a]">
+                  <div className="md:hidden divide-y divide-secondary">
                     {paginated.map((commission) => (
                       <div key={commission.id} className="p-4 space-y-2">
                         <div className="flex items-center justify-between">
-                          <span className="text-[#F5F4F4] font-medium font-mono text-sm">
-                            {commission.policy_number || "—"}
+                          <span className="text-foreground font-medium font-mono text-sm">
+                            {commission.policy_number || "â€”"}
                           </span>
                           <CommissionStatusBadge status={commission.status} />
                         </div>
                         <div className="flex items-center justify-between text-sm">
-                          <span className="text-[#5D5D5D]">
-                            {commission.user_name || "—"}
+                          <span className="text-muted-foreground">
+                            {commission.user_name || "â€”"}
                           </span>
-                          <span className="text-[#F5F4F4] font-medium">
-                            ₹{commission.amount?.toLocaleString("en-IN")}
+                          <span className="text-foreground font-medium">
+                            â‚¹{commission.amount?.toLocaleString("en-IN")}
                           </span>
                         </div>
                         <div className="flex justify-end gap-1 pt-1">
@@ -447,9 +447,9 @@ export default function CommissionsPage() {
 
                   {/* Pagination */}
                   {totalPages > 1 && (
-                    <div className="flex items-center justify-between p-4 border-t border-[#2a2a2a]">
-                      <span className="text-xs text-[#5D5D5D]">
-                        Page {page} of {totalPages} · {filtered.length} total
+                    <div className="flex items-center justify-between p-4 border-t border-secondary">
+                      <span className="text-xs text-muted-foreground">
+                        Page {page} of {totalPages} Â· {filtered.length} total
                       </span>
                       <div className="flex gap-1">
                         <Button
@@ -457,7 +457,7 @@ export default function CommissionsPage() {
                           variant="outline"
                           onClick={() => setPage((p) => Math.max(1, p - 1))}
                           disabled={page === 1}
-                          className="h-7 border-[#2a2a2a] text-[#F5F4F4]"
+                          className="h-7 border-secondary text-foreground"
                         >
                           <ChevronLeft className="h-3.5 w-3.5" />
                         </Button>
@@ -468,7 +468,7 @@ export default function CommissionsPage() {
                             setPage((p) => Math.min(totalPages, p + 1))
                           }
                           disabled={page === totalPages}
-                          className="h-7 border-[#2a2a2a] text-[#F5F4F4]"
+                          className="h-7 border-secondary text-foreground"
                         >
                           <ChevronRight className="h-3.5 w-3.5" />
                         </Button>
@@ -482,15 +482,15 @@ export default function CommissionsPage() {
 
           {/* Rules Tab */}
           <TabsContent value="rules" className="mt-4">
-            <Card className="bg-[#1a1a1a] border-[#2a2a2a] overflow-hidden">
+            <Card className="bg-card-elevated border-secondary overflow-hidden">
               {rulesLoading ? (
                 <div className="p-6 space-y-3">
                   {Array.from({ length: 3 }).map((_, i) => (
-                    <Skeleton key={i} className="h-12 w-full bg-[#2a2a2a]" />
+                    <Skeleton key={i} className="h-12 w-full bg-secondary" />
                   ))}
                 </div>
               ) : !rules || rules.length === 0 ? (
-                <div className="p-12 text-center text-[#5D5D5D]">
+                <div className="p-12 text-center text-muted-foreground">
                   <Settings className="h-8 w-8 mx-auto mb-2 opacity-40" />
                   <p>No commission rules configured</p>
                   <p className="text-xs mt-1">
@@ -501,22 +501,22 @@ export default function CommissionsPage() {
                 <div className="hidden md:block overflow-x-auto">
                   <Table>
                     <TableHeader>
-                      <TableRow className="border-[#2a2a2a] hover:bg-transparent">
-                        <TableHead className="text-[#5D5D5D]">
+                      <TableRow className="border-secondary hover:bg-transparent">
+                        <TableHead className="text-muted-foreground">
                           Policy Type
                         </TableHead>
-                        <TableHead className="text-[#5D5D5D]">Type</TableHead>
-                        <TableHead className="text-[#5D5D5D] text-right">
+                        <TableHead className="text-muted-foreground">Type</TableHead>
+                        <TableHead className="text-muted-foreground text-right">
                           Value
                         </TableHead>
-                        <TableHead className="text-[#5D5D5D]">
+                        <TableHead className="text-muted-foreground">
                           Premium Range
                         </TableHead>
-                        <TableHead className="text-[#5D5D5D]">
+                        <TableHead className="text-muted-foreground">
                           Insurer
                         </TableHead>
-                        <TableHead className="text-[#5D5D5D]">Active</TableHead>
-                        <TableHead className="text-[#5D5D5D] text-right">
+                        <TableHead className="text-muted-foreground">Active</TableHead>
+                        <TableHead className="text-muted-foreground text-right">
                           Actions
                         </TableHead>
                       </TableRow>
@@ -525,39 +525,39 @@ export default function CommissionsPage() {
                       {rules.map((rule) => (
                         <TableRow
                           key={rule.id}
-                          className="border-[#2a2a2a] hover:bg-[#222]"
+                          className="border-secondary hover:bg-muted"
                         >
-                          <TableCell className="text-[#F5F4F4] capitalize font-medium">
+                          <TableCell className="text-foreground capitalize font-medium">
                             {rule.policy_type}
                           </TableCell>
                           <TableCell>
                             <Badge
                               variant="outline"
-                              className="text-xs border-[#2a2a2a] text-[#5D5D5D]"
+                              className="text-xs border-secondary text-muted-foreground"
                             >
                               {rule.commission_type === "percentage"
                                 ? "%"
-                                : "₹"}
+                                : "â‚¹"}
                             </Badge>
                           </TableCell>
-                          <TableCell className="text-[#EEAE9D] text-right font-medium">
+                          <TableCell className="text-primary text-right font-medium">
                             {rule.commission_type === "percentage"
                               ? `${Number(rule.value ?? 0)}%`
-                              : `₹${Number(rule.value ?? 0).toLocaleString("en-IN")}`}
+                              : `â‚¹${Number(rule.value ?? 0).toLocaleString("en-IN")}`}
                           </TableCell>
-                          <TableCell className="text-[#5D5D5D] text-sm">
+                          <TableCell className="text-muted-foreground text-sm">
                             {rule.min_premium || rule.max_premium
-                              ? `₹${Number(rule.min_premium ?? 0).toLocaleString("en-IN")} – ₹${Number(rule.max_premium ?? 0).toLocaleString("en-IN") || "∞"}`
+                              ? `â‚¹${Number(rule.min_premium ?? 0).toLocaleString("en-IN")} â€“ â‚¹${Number(rule.max_premium ?? 0).toLocaleString("en-IN") || "âˆž"}`
                               : "Any"}
                           </TableCell>
-                          <TableCell className="text-[#5D5D5D] text-sm">
+                          <TableCell className="text-muted-foreground text-sm">
                             {rule.insurer_name || "All"}
                           </TableCell>
                           <TableCell>
                             <Switch
                               checked={rule.isActive}
                               onCheckedChange={() => handleToggleRule(rule)}
-                              className="data-[state=checked]:bg-[#EEAE9D]"
+                              className="data-[state=checked]:bg-primary"
                             />
                           </TableCell>
                           <TableCell className="text-right">
@@ -585,33 +585,33 @@ export default function CommissionsPage() {
 
               {/* Mobile rules view */}
               {rules && rules.length > 0 && (
-                <div className="md:hidden divide-y divide-[#2a2a2a]">
+                <div className="md:hidden divide-y divide-secondary">
                   {rules.map((rule) => (
                     <div key={rule.id} className="p-4 space-y-2">
                       <div className="flex items-center justify-between">
-                        <span className="text-[#F5F4F4] capitalize font-medium">
+                        <span className="text-foreground capitalize font-medium">
                           {rule.policy_type}
                         </span>
                         <Switch
                           checked={rule.isActive}
                           onCheckedChange={() => handleToggleRule(rule)}
-                          className="data-[state=checked]:bg-[#EEAE9D]"
+                          className="data-[state=checked]:bg-primary"
                         />
                       </div>
                       <div className="flex items-center justify-between text-sm">
-                        <span className="text-[#5D5D5D]">
+                        <span className="text-muted-foreground">
                           {rule.commission_type === "percentage"
                             ? "Percentage"
                             : "Flat"}
                         </span>
-                        <span className="text-[#EEAE9D] font-medium">
+                        <span className="text-primary font-medium">
                           {rule.commission_type === "percentage"
                             ? `${Number(rule.value ?? 0)}%`
-                            : `₹${Number(rule.value ?? 0).toLocaleString("en-IN")}`}
+                            : `â‚¹${Number(rule.value ?? 0).toLocaleString("en-IN")}`}
                         </span>
                       </div>
                       {rule.insurer_name && (
-                        <p className="text-xs text-[#5D5D5D]">
+                        <p className="text-xs text-muted-foreground">
                           Insurer: {rule.insurer_name}
                         </p>
                       )}

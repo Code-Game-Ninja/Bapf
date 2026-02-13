@@ -41,6 +41,13 @@ export default function RootLayout({
       <body
         className={`${cabin.variable} ${quicksand.variable} font-quicksand antialiased`}
       >
+        {/* Skip to main content — WCAG 2.1 §2.4.1 */}
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:px-4 focus:py-2 focus:rounded-md focus:bg-primary focus:text-primary-foreground focus:text-sm focus:font-medium focus:shadow-lg"
+        >
+          Skip to content
+        </a>
         <ThemeProvider
           attribute="class"
           defaultTheme="dark"

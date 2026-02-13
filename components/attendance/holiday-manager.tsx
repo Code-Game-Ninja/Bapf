@@ -105,10 +105,10 @@ export function HolidayManager({ year }: HolidayManagerProps) {
   };
 
   return (
-    <Card className="bg-[#1a1a1a] border-[#333]">
+    <Card className="bg-card-elevated border-border-strong">
       <CardHeader className="flex flex-row items-center justify-between pb-3">
-        <CardTitle className="text-[#F5F4F4] text-lg flex items-center gap-2">
-          <CalendarHeart className="h-5 w-5 text-[#EEAE9D]" />
+        <CardTitle className="text-foreground text-lg flex items-center gap-2">
+          <CalendarHeart className="h-5 w-5 text-primary" />
           Holidays ({year})
         </CardTitle>
 
@@ -116,17 +116,17 @@ export function HolidayManager({ year }: HolidayManagerProps) {
           <DialogTrigger asChild>
             <Button
               size="sm"
-              className="bg-[#EEAE9D] hover:bg-[#e09d8a] text-[#161616]"
+              className="bg-primary hover:bg-primary/90 text-primary-foreground"
             >
               <Plus className="h-4 w-4 mr-1" /> Add
             </Button>
           </DialogTrigger>
-          <DialogContent className="bg-[#1a1a1a] border-[#333]">
+          <DialogContent className="bg-card-elevated border-border-strong">
             <DialogHeader>
-              <DialogTitle className="text-[#F5F4F4]">
+              <DialogTitle className="text-foreground">
                 Add Holiday
               </DialogTitle>
-              <DialogDescription className="text-[#5D5D5D]">
+              <DialogDescription className="text-muted-foreground">
                 Add a public holiday to the calendar.
               </DialogDescription>
             </DialogHeader>
@@ -136,11 +136,11 @@ export function HolidayManager({ year }: HolidayManagerProps) {
               className="space-y-4"
             >
               <div>
-                <Label className="text-[#F5F4F4]">Name</Label>
+                <Label className="text-foreground">Name</Label>
                 <Input
                   {...register("name")}
                   placeholder="Republic Day"
-                  className="bg-[#161616] border-[#333] text-[#F5F4F4]"
+                  className="bg-background border-border-strong text-foreground"
                 />
                 {errors.name && (
                   <p className="text-red-400 text-sm mt-1">
@@ -150,11 +150,11 @@ export function HolidayManager({ year }: HolidayManagerProps) {
               </div>
 
               <div>
-                <Label className="text-[#F5F4F4]">Date</Label>
+                <Label className="text-foreground">Date</Label>
                 <Input
                   {...register("date")}
                   type="date"
-                  className="bg-[#161616] border-[#333] text-[#F5F4F4]"
+                  className="bg-background border-border-strong text-foreground"
                 />
                 {errors.date && (
                   <p className="text-red-400 text-sm mt-1">
@@ -168,7 +168,7 @@ export function HolidayManager({ year }: HolidayManagerProps) {
                   checked={isRecurring}
                   onCheckedChange={(v) => setValue("isRecurring", v)}
                 />
-                <Label className="text-[#F5F4F4]">
+                <Label className="text-foreground">
                   Recurring every year
                 </Label>
               </div>
@@ -178,14 +178,14 @@ export function HolidayManager({ year }: HolidayManagerProps) {
                   type="button"
                   variant="ghost"
                   onClick={() => setOpen(false)}
-                  className="text-[#5D5D5D]"
+                  className="text-muted-foreground"
                 >
                   Cancel
                 </Button>
                 <Button
                   type="submit"
                   disabled={creating}
-                  className="bg-[#EEAE9D] hover:bg-[#e09d8a] text-[#161616]"
+                  className="bg-primary hover:bg-primary/90 text-primary-foreground"
                 >
                   {creating && (
                     <Loader2 className="h-4 w-4 mr-2 animate-spin" />
@@ -201,10 +201,10 @@ export function HolidayManager({ year }: HolidayManagerProps) {
       <CardContent>
         {isLoading ? (
           <div className="flex items-center justify-center py-8">
-            <Loader2 className="h-6 w-6 animate-spin text-[#EEAE9D]" />
+            <Loader2 className="h-6 w-6 animate-spin text-primary" />
           </div>
         ) : !holidays?.length ? (
-          <p className="text-[#5D5D5D] text-sm text-center py-4">
+          <p className="text-muted-foreground text-sm text-center py-4">
             No holidays added for {year}
           </p>
         ) : (
@@ -214,13 +214,13 @@ export function HolidayManager({ year }: HolidayManagerProps) {
               .map((h) => (
                 <div
                   key={h.id}
-                  className="flex items-center justify-between py-2 px-3 rounded-lg bg-[#161616] border border-[#333]"
+                  className="flex items-center justify-between py-2 px-3 rounded-lg bg-background border border-border-strong"
                 >
                   <div>
-                    <span className="text-[#F5F4F4] font-medium">
+                    <span className="text-foreground font-medium">
                       {h.name}
                     </span>
-                    <span className="text-[#5D5D5D] text-sm ml-3">
+                    <span className="text-muted-foreground text-sm ml-3">
                       {new Date(h.date + "T00:00:00").toLocaleDateString(
                         "en-IN",
                         {
@@ -230,7 +230,7 @@ export function HolidayManager({ year }: HolidayManagerProps) {
                       )}
                     </span>
                     {h.isRecurring && (
-                      <span className="text-[#EEAE9D] text-xs ml-2">
+                      <span className="text-primary text-xs ml-2">
                         (yearly)
                       </span>
                     )}

@@ -187,10 +187,10 @@ export default function PolicyExpiryPage() {
       {/* Header */}
       <motion.div {...staggerItem} className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-cabin font-bold text-[#F5F4F4] uppercase tracking-wider">
+          <h1 className="text-2xl font-cabin font-bold text-foreground uppercase tracking-wider">
             Policy Expiry View
           </h1>
-          <p className="text-sm text-[#5D5D5D] mt-1">
+          <p className="text-sm text-muted-foreground mt-1">
             Track and manage expiring policies by time bucket
           </p>
         </div>
@@ -208,8 +208,8 @@ export default function PolicyExpiryPage() {
               key={bucket.key}
               className={`cursor-pointer transition-all duration-200 ${
                 isActive
-                  ? "border-[#EEAE9D] bg-[#EEAE9D]/5"
-                  : "border-[#5D5D5D]/20 hover:border-[#5D5D5D]/40"
+                  ? "border-primary bg-primary/5"
+                  : "border-muted-foreground/20 hover:border-muted-foreground/40"
               }`}
               onClick={() => handleTabChange(bucket.key)}
             >
@@ -225,10 +225,10 @@ export default function PolicyExpiryPage() {
                     />
                   </div>
                   <div>
-                    <p className="text-xs text-[#5D5D5D] uppercase tracking-wider font-cabin">
+                    <p className="text-xs text-muted-foreground uppercase tracking-wider font-cabin">
                       {bucket.label}
                     </p>
-                    <p className="text-2xl font-bold text-[#F5F4F4] font-cabin">
+                    <p className="text-2xl font-bold text-foreground font-cabin">
                       {count}
                     </p>
                   </div>
@@ -243,12 +243,12 @@ export default function PolicyExpiryPage() {
       <motion.div {...staggerItem}>
         <Tabs value={activeTab} onValueChange={handleTabChange}>
           <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 mb-4">
-            <TabsList className="bg-[#161616] border border-[#5D5D5D]/20">
+            <TabsList className="bg-background border border-muted-foreground/20">
               {EXPIRY_BUCKETS.map((b) => (
                 <TabsTrigger
                   key={b.key}
                   value={b.key}
-                  className="text-xs uppercase font-cabin data-[state=active]:bg-[#EEAE9D]/20 data-[state=active]:text-[#EEAE9D]"
+                  className="text-xs uppercase font-cabin data-[state=active]:bg-primary/20 data-[state=active]:text-primary"
                 >
                   {b.label}
                 </TabsTrigger>
@@ -257,12 +257,12 @@ export default function PolicyExpiryPage() {
 
             <div className="flex items-center gap-2 ml-auto">
               <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#5D5D5D]" />
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                 <Input
                   placeholder="Search policies..."
                   value={search}
                   onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-                  className="pl-9 w-48 bg-[#0a0a0a] border-[#5D5D5D]/30 text-[#F5F4F4] placeholder:text-[#5D5D5D]/50"
+                  className="pl-9 w-48 bg-primary-foreground border-muted-foreground/30 text-foreground placeholder:text-muted-foreground/50"
                 />
               </div>
               {filteredPolicies.length > 0 && (
@@ -271,7 +271,7 @@ export default function PolicyExpiryPage() {
                     variant="outline"
                     size="sm"
                     onClick={() => handleExport("csv")}
-                    className="border-[#5D5D5D]/30 text-[#F5F4F4]/70 hover:bg-[#EEAE9D]/10"
+                    className="border-muted-foreground/30 text-foreground/70 hover:bg-primary/10"
                   >
                     <Download className="w-4 h-4 mr-1" /> CSV
                   </Button>
@@ -279,7 +279,7 @@ export default function PolicyExpiryPage() {
                     variant="outline"
                     size="sm"
                     onClick={() => handleExport("xlsx")}
-                    className="border-[#5D5D5D]/30 text-[#F5F4F4]/70 hover:bg-[#EEAE9D]/10"
+                    className="border-muted-foreground/30 text-foreground/70 hover:bg-primary/10"
                   >
                     <Download className="w-4 h-4 mr-1" /> Excel
                   </Button>
@@ -302,18 +302,18 @@ export default function PolicyExpiryPage() {
                 />
               ) : (
                 <>
-                  <div className="rounded-lg border border-[#5D5D5D]/20 overflow-hidden">
+                  <div className="rounded-lg border border-muted-foreground/20 overflow-hidden">
                     <Table>
                       <TableHeader>
-                        <TableRow className="border-[#5D5D5D]/20 hover:bg-transparent">
-                          <TableHead className="text-[#5D5D5D] uppercase text-xs font-cabin">Policy #</TableHead>
-                          <TableHead className="text-[#5D5D5D] uppercase text-xs font-cabin">Customer</TableHead>
-                          <TableHead className="text-[#5D5D5D] uppercase text-xs font-cabin hidden md:table-cell">Type</TableHead>
-                          <TableHead className="text-[#5D5D5D] uppercase text-xs font-cabin hidden lg:table-cell">Insurer</TableHead>
-                          <TableHead className="text-[#5D5D5D] uppercase text-xs font-cabin">End Date</TableHead>
-                          <TableHead className="text-[#5D5D5D] uppercase text-xs font-cabin">Days</TableHead>
-                          <TableHead className="text-[#5D5D5D] uppercase text-xs font-cabin hidden lg:table-cell">Premium</TableHead>
-                          <TableHead className="text-[#5D5D5D] uppercase text-xs font-cabin text-right">Actions</TableHead>
+                        <TableRow className="border-muted-foreground/20 hover:bg-transparent">
+                          <TableHead className="text-muted-foreground uppercase text-xs font-cabin">Policy #</TableHead>
+                          <TableHead className="text-muted-foreground uppercase text-xs font-cabin">Customer</TableHead>
+                          <TableHead className="text-muted-foreground uppercase text-xs font-cabin hidden md:table-cell">Type</TableHead>
+                          <TableHead className="text-muted-foreground uppercase text-xs font-cabin hidden lg:table-cell">Insurer</TableHead>
+                          <TableHead className="text-muted-foreground uppercase text-xs font-cabin">End Date</TableHead>
+                          <TableHead className="text-muted-foreground uppercase text-xs font-cabin">Days</TableHead>
+                          <TableHead className="text-muted-foreground uppercase text-xs font-cabin hidden lg:table-cell">Premium</TableHead>
+                          <TableHead className="text-muted-foreground uppercase text-xs font-cabin text-right">Actions</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
@@ -322,24 +322,24 @@ export default function PolicyExpiryPage() {
                           return (
                             <TableRow
                               key={policy.id}
-                              className="border-[#5D5D5D]/10 hover:bg-[#5D5D5D]/5 cursor-pointer"
+                              className="border-muted-foreground/10 hover:bg-muted-foreground/5 cursor-pointer"
                               onClick={() => router.push(`/dashboard/policies/${policy.id}`)}
                             >
-                              <TableCell className="font-cabin text-[#F5F4F4] font-medium">
+                              <TableCell className="font-cabin text-foreground font-medium">
                                 {policy.policy_number}
                               </TableCell>
-                              <TableCell className="text-[#F5F4F4]/80">
+                              <TableCell className="text-foreground/80">
                                 {policy.customer_name}
                               </TableCell>
                               <TableCell className="hidden md:table-cell">
-                                <Badge variant="outline" className="text-xs border-[#5D5D5D]/30 text-[#F5F4F4]/70">
+                                <Badge variant="outline" className="text-xs border-muted-foreground/30 text-foreground/70">
                                   {policy.policy_type}
                                 </Badge>
                               </TableCell>
-                              <TableCell className="text-[#F5F4F4]/70 hidden lg:table-cell">
+                              <TableCell className="text-foreground/70 hidden lg:table-cell">
                                 {policy.insurer_name || "-"}
                               </TableCell>
-                              <TableCell className="text-[#F5F4F4]/80">
+                              <TableCell className="text-foreground/80">
                                 {formatDate(policy.end_date)}
                               </TableCell>
                               <TableCell>
@@ -351,7 +351,7 @@ export default function PolicyExpiryPage() {
                                 </Badge>
                               </TableCell>
                               <TableCell className="hidden lg:table-cell">
-                                <span className="text-[#EEAE9D] font-cabin">
+                                <span className="text-primary font-cabin">
                                   <IndianRupee className="w-3 h-3 inline mr-0.5" />
                                   {(policy.premium_amount || 0).toLocaleString("en-IN")}
                                 </span>
@@ -362,7 +362,7 @@ export default function PolicyExpiryPage() {
                                     variant="ghost"
                                     size="sm"
                                     onClick={() => router.push(`/dashboard/policies/${policy.id}`)}
-                                    className="text-[#F5F4F4]/60 hover:text-[#EEAE9D]"
+                                    className="text-foreground/60 hover:text-primary"
                                   >
                                     <Eye className="w-4 h-4" />
                                   </Button>
@@ -371,7 +371,7 @@ export default function PolicyExpiryPage() {
                                     size="sm"
                                     onClick={() => handleRenew(policy)}
                                     disabled={renewingId === policy.id}
-                                    className="text-xs border-[#EEAE9D]/30 text-[#EEAE9D] hover:bg-[#EEAE9D]/10"
+                                    className="text-xs border-primary/30 text-primary hover:bg-primary/10"
                                   >
                                     {renewingId === policy.id ? (
                                       <RefreshCw className="w-3 h-3 mr-1 animate-spin" />
@@ -392,8 +392,8 @@ export default function PolicyExpiryPage() {
                   {/* Pagination */}
                   {totalPages > 1 && (
                     <div className="flex items-center justify-between mt-4">
-                      <p className="text-xs text-[#5D5D5D]">
-                        Showing {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, filteredPolicies.length)} of {filteredPolicies.length}
+                      <p className="text-xs text-muted-foreground">
+                        Showing {(page - 1) * PAGE_SIZE + 1}â€“{Math.min(page * PAGE_SIZE, filteredPolicies.length)} of {filteredPolicies.length}
                       </p>
                       <div className="flex items-center gap-2">
                         <Button
@@ -401,11 +401,11 @@ export default function PolicyExpiryPage() {
                           size="sm"
                           disabled={page === 1}
                           onClick={() => setPage(page - 1)}
-                          className="border-[#5D5D5D]/30"
+                          className="border-muted-foreground/30"
                         >
                           <ChevronLeft className="w-4 h-4" />
                         </Button>
-                        <span className="text-sm text-[#F5F4F4] font-cabin">
+                        <span className="text-sm text-foreground font-cabin">
                           {page} / {totalPages}
                         </span>
                         <Button
@@ -413,7 +413,7 @@ export default function PolicyExpiryPage() {
                           size="sm"
                           disabled={page === totalPages}
                           onClick={() => setPage(page + 1)}
-                          className="border-[#5D5D5D]/30"
+                          className="border-muted-foreground/30"
                         >
                           <ChevronRight className="w-4 h-4" />
                         </Button>

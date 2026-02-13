@@ -20,8 +20,9 @@ export default function Home() {
   }, [user, loading, router]);
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#161616]">
-      <Loader2 className="w-8 h-8 text-[#EEAE9D] animate-spin" />
+    <div className="min-h-screen flex items-center justify-center bg-background" role="status" aria-label="Redirecting">
+      <Loader2 className="w-8 h-8 text-primary animate-spin" />
+      <span className="sr-only">Redirecting…</span>
     </div>
   );
 }

@@ -136,12 +136,12 @@ export default function NotificationsPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-[#F5F4F4] font-[family-name:var(--font-cabin)]">
+          <h1 className="text-2xl font-bold text-foreground font-[family-name:var(--font-cabin)]">
             Notifications
           </h1>
-          <p className="text-[#5D5D5D] text-sm mt-1">
+          <p className="text-muted-foreground text-sm mt-1">
             {unreadCount ? `${unreadCount} unread` : "All caught up"}{" "}
-            — {(notifications || []).length} total
+            â€” {(notifications || []).length} total
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -149,7 +149,7 @@ export default function NotificationsPage() {
             <Button
               variant="outline"
               size="sm"
-              className="border-[#333] text-[#F5F4F4]"
+              className="border-border-strong text-foreground"
               onClick={markAllRead}
               disabled={processing === "all"}
             >
@@ -165,7 +165,7 @@ export default function NotificationsPage() {
             <Button
               variant="outline"
               size="sm"
-              className="border-[#333] text-red-400"
+              className="border-border-strong text-red-400"
               onClick={clearAll}
               disabled={processing === "clear"}
             >
@@ -182,35 +182,35 @@ export default function NotificationsPage() {
 
       {/* Stats */}
       <div className="grid grid-cols-3 gap-3">
-        <Card className="bg-[#1a1a1a] border-[#333]">
+        <Card className="bg-card-elevated border-border-strong">
           <CardContent className="pt-4 pb-3 px-4">
-            <div className="flex items-center gap-2 text-[#5D5D5D]">
+            <div className="flex items-center gap-2 text-muted-foreground">
               <Bell className="h-4 w-4" />
               <span className="text-xs">Total</span>
             </div>
-            <p className="text-2xl font-bold text-[#F5F4F4] mt-1">
+            <p className="text-2xl font-bold text-foreground mt-1">
               {(notifications || []).length}
             </p>
           </CardContent>
         </Card>
-        <Card className="bg-[#1a1a1a] border-[#333]">
+        <Card className="bg-card-elevated border-border-strong">
           <CardContent className="pt-4 pb-3 px-4">
-            <div className="flex items-center gap-2 text-[#5D5D5D]">
+            <div className="flex items-center gap-2 text-muted-foreground">
               <Bell className="h-4 w-4" />
               <span className="text-xs">Unread</span>
             </div>
-            <p className="text-2xl font-bold text-[#EEAE9D] mt-1">
+            <p className="text-2xl font-bold text-primary mt-1">
               {unread.length}
             </p>
           </CardContent>
         </Card>
-        <Card className="bg-[#1a1a1a] border-[#333]">
+        <Card className="bg-card-elevated border-border-strong">
           <CardContent className="pt-4 pb-3 px-4">
-            <div className="flex items-center gap-2 text-[#5D5D5D]">
+            <div className="flex items-center gap-2 text-muted-foreground">
               <BellOff className="h-4 w-4" />
               <span className="text-xs">Read</span>
             </div>
-            <p className="text-2xl font-bold text-[#5D5D5D] mt-1">
+            <p className="text-2xl font-bold text-muted-foreground mt-1">
               {read.length}
             </p>
           </CardContent>
@@ -219,27 +219,27 @@ export default function NotificationsPage() {
 
       {/* Tabs */}
       <Tabs value={tab} onValueChange={setTab}>
-        <TabsList className="bg-[#161616] border border-[#333]">
+        <TabsList className="bg-background border border-border-strong">
           <TabsTrigger
             value="all"
-            className="data-[state=active]:bg-[#EEAE9D] data-[state=active]:text-[#161616] text-[#5D5D5D]"
+            className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground text-muted-foreground"
           >
             All
           </TabsTrigger>
           <TabsTrigger
             value="unread"
-            className="data-[state=active]:bg-[#EEAE9D] data-[state=active]:text-[#161616] text-[#5D5D5D]"
+            className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground text-muted-foreground"
           >
             Unread
             {unread.length > 0 && (
-              <Badge className="ml-1.5 h-5 text-xs bg-[#EEAE9D] text-[#161616]">
+              <Badge className="ml-1.5 h-5 text-xs bg-primary text-primary-foreground">
                 {unread.length}
               </Badge>
             )}
           </TabsTrigger>
           <TabsTrigger
             value="read"
-            className="data-[state=active]:bg-[#EEAE9D] data-[state=active]:text-[#161616] text-[#5D5D5D]"
+            className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground text-muted-foreground"
           >
             Read
           </TabsTrigger>
@@ -248,13 +248,13 @@ export default function NotificationsPage() {
         <TabsContent value={tab} className="mt-4">
           {isLoading ? (
             <div className="flex items-center justify-center py-16">
-              <Loader2 className="h-8 w-8 animate-spin text-[#EEAE9D]" />
+              <Loader2 className="h-8 w-8 animate-spin text-primary" />
             </div>
           ) : !displayed.length ? (
-            <Card className="bg-[#1a1a1a] border-[#333]">
+            <Card className="bg-card-elevated border-border-strong">
               <CardContent className="text-center py-16">
-                <Inbox className="h-12 w-12 text-[#333] mx-auto mb-3" />
-                <p className="text-[#5D5D5D]">
+                <Inbox className="h-12 w-12 text-border-strong mx-auto mb-3" />
+                <p className="text-muted-foreground">
                   {tab === "unread"
                     ? "No unread notifications"
                     : "No notifications"}
@@ -303,7 +303,7 @@ function NotificationCard({
 
   return (
     <Card
-      className={`bg-[#1a1a1a] border-[#333] transition-colors ${
+      className={`bg-card-elevated border-border-strong transition-colors ${
         !n.read ? "border-l-2" : ""
       }`}
       style={!n.read ? { borderLeftColor: color } : undefined}
@@ -319,7 +319,7 @@ function NotificationCard({
 
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 mb-0.5">
-              <span className="text-[#F5F4F4] text-sm font-medium">
+              <span className="text-foreground text-sm font-medium">
                 {n.title}
               </span>
               <Badge
@@ -334,11 +334,11 @@ function NotificationCard({
                   n.type}
               </Badge>
               {!n.read && (
-                <span className="h-2 w-2 rounded-full bg-[#EEAE9D]" />
+                <span className="h-2 w-2 rounded-full bg-primary" />
               )}
             </div>
-            <p className="text-[#5D5D5D] text-sm">{n.message}</p>
-            <p className="text-[#5D5D5D]/60 text-xs mt-1">
+            <p className="text-muted-foreground text-sm">{n.message}</p>
+            <p className="text-muted-foreground/60 text-xs mt-1">
               {n.createdAt?.toDate().toLocaleString("en-IN", {
                 day: "numeric",
                 month: "short",
@@ -353,7 +353,7 @@ function NotificationCard({
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-8 w-8 text-[#5D5D5D] hover:text-[#F5F4F4]"
+                className="h-8 w-8 text-muted-foreground hover:text-foreground"
                 onClick={onNavigate}
               >
                 <ExternalLink className="h-3.5 w-3.5" />
@@ -363,7 +363,7 @@ function NotificationCard({
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-8 w-8 text-[#5D5D5D] hover:text-green-400"
+                className="h-8 w-8 text-muted-foreground hover:text-green-400"
                 onClick={onMarkRead}
                 disabled={processing}
               >
@@ -377,7 +377,7 @@ function NotificationCard({
             <Button
               variant="ghost"
               size="icon"
-              className="h-8 w-8 text-[#5D5D5D] hover:text-red-400"
+              className="h-8 w-8 text-muted-foreground hover:text-red-400"
               onClick={onDelete}
               disabled={processing}
             >

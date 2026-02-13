@@ -101,17 +101,17 @@ export default function ReportsPage() {
 
   if (!dbUser) return null;
 
-  const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
+  const inr = (n: number) => `â‚¹${n.toLocaleString("en-IN")}`;
 
   return (
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-[#F5F4F4] font-[family-name:var(--font-cabin)]">
+          <h1 className="text-2xl font-bold text-foreground font-[family-name:var(--font-cabin)]">
             Reports & Analytics
           </h1>
-          <p className="text-[#5D5D5D] text-sm mt-1">
+          <p className="text-muted-foreground text-sm mt-1">
             Business intelligence across all modules
           </p>
         </div>
@@ -120,7 +120,7 @@ export default function ReportsPage() {
       {/* Executive KPI Cards */}
       {execLoading ? (
         <div className="flex items-center justify-center py-10">
-          <Loader2 className="h-8 w-8 animate-spin text-[#EEAE9D]" />
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
         </div>
       ) : exec ? (
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
@@ -166,45 +166,45 @@ export default function ReportsPage() {
 
       {/* Tabs */}
       <Tabs defaultValue="policies" className="space-y-4">
-        <TabsList className="bg-[#1a1a1a] border border-[#333] flex-wrap h-auto gap-1 p-1">
+        <TabsList className="bg-card-elevated border border-border-strong flex-wrap h-auto gap-1 p-1">
           <TabsTrigger
             value="policies"
-            className="data-[state=active]:bg-[#EEAE9D] data-[state=active]:text-[#161616]"
+            className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
           >
             <FileText className="h-4 w-4 mr-1.5" />
             Policies
           </TabsTrigger>
           <TabsTrigger
             value="premiums"
-            className="data-[state=active]:bg-[#EEAE9D] data-[state=active]:text-[#161616]"
+            className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
           >
             <DollarSign className="h-4 w-4 mr-1.5" />
             Premiums
           </TabsTrigger>
           <TabsTrigger
             value="commissions"
-            className="data-[state=active]:bg-[#EEAE9D] data-[state=active]:text-[#161616]"
+            className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
           >
             <Wallet className="h-4 w-4 mr-1.5" />
             Commissions
           </TabsTrigger>
           <TabsTrigger
             value="renewals"
-            className="data-[state=active]:bg-[#EEAE9D] data-[state=active]:text-[#161616]"
+            className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
           >
             <CalendarClock className="h-4 w-4 mr-1.5" />
             Renewals
           </TabsTrigger>
           <TabsTrigger
             value="customers"
-            className="data-[state=active]:bg-[#EEAE9D] data-[state=active]:text-[#161616]"
+            className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
           >
             <Users className="h-4 w-4 mr-1.5" />
             Customers
           </TabsTrigger>
           <TabsTrigger
             value="attendance"
-            className="data-[state=active]:bg-[#EEAE9D] data-[state=active]:text-[#161616]"
+            className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
           >
             <Clock className="h-4 w-4 mr-1.5" />
             Attendance
@@ -245,7 +245,7 @@ export default function ReportsPage() {
             <Button
               variant="outline"
               size="sm"
-              className="border-[#333] text-[#F5F4F4] hover:bg-[#333]"
+              className="border-border-strong text-foreground hover:bg-skeleton"
               onClick={async () => {
                 if (premiumCollection) {
                   await exportToExcel(
@@ -280,7 +280,7 @@ export default function ReportsPage() {
             <Button
               variant="outline"
               size="sm"
-              className="border-[#333] text-[#F5F4F4] hover:bg-[#333]"
+              className="border-border-strong text-foreground hover:bg-skeleton"
               onClick={async () => {
                 if (monthlyComm) {
                   await exportToExcel(
@@ -314,7 +314,7 @@ export default function ReportsPage() {
             <Button
               variant="outline"
               size="sm"
-              className="border-[#333] text-[#F5F4F4] hover:bg-[#333]"
+              className="border-border-strong text-foreground hover:bg-skeleton"
               onClick={async () => {
                 if (monthlyRenewals) {
                   await exportToExcel(
@@ -343,7 +343,7 @@ export default function ReportsPage() {
             <Button
               variant="outline"
               size="sm"
-              className="border-[#333] text-[#F5F4F4] hover:bg-[#333]"
+              className="border-border-strong text-foreground hover:bg-skeleton"
               onClick={async () => {
                 if (customerGrowth) {
                   await exportToExcel(
@@ -370,13 +370,13 @@ export default function ReportsPage() {
               value={String(attYear)}
               onValueChange={(v) => setAttYear(Number(v))}
             >
-              <SelectTrigger className="w-[100px] bg-[#161616] border-[#333] text-[#F5F4F4]">
+              <SelectTrigger className="w-[100px] bg-background border-border-strong text-foreground">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent className="bg-[#1a1a1a] border-[#333]">
+              <SelectContent className="bg-card-elevated border-border-strong">
                 {[now.getFullYear() - 1, now.getFullYear(), now.getFullYear() + 1].map(
                   (y) => (
-                    <SelectItem key={y} value={String(y)} className="text-[#F5F4F4]">
+                    <SelectItem key={y} value={String(y)} className="text-foreground">
                       {y}
                     </SelectItem>
                   )
@@ -387,12 +387,12 @@ export default function ReportsPage() {
               value={String(attMonth)}
               onValueChange={(v) => setAttMonth(Number(v))}
             >
-              <SelectTrigger className="w-[130px] bg-[#161616] border-[#333] text-[#F5F4F4]">
+              <SelectTrigger className="w-[130px] bg-background border-border-strong text-foreground">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent className="bg-[#1a1a1a] border-[#333]">
+              <SelectContent className="bg-card-elevated border-border-strong">
                 {Array.from({ length: 12 }, (_, i) => (
-                  <SelectItem key={i + 1} value={String(i + 1)} className="text-[#F5F4F4]">
+                  <SelectItem key={i + 1} value={String(i + 1)} className="text-foreground">
                     {new Date(2026, i).toLocaleString("en-IN", { month: "long" })}
                   </SelectItem>
                 ))}
@@ -430,15 +430,15 @@ function KPICard({
   accent?: boolean;
 }) {
   return (
-    <Card className="bg-[#1a1a1a] border-[#333]">
+    <Card className="bg-card-elevated border-border-strong">
       <CardContent className="pt-4 pb-3 px-4">
-        <div className="flex items-center gap-2 text-[#5D5D5D]">
+        <div className="flex items-center gap-2 text-muted-foreground">
           {icon}
           <span className="text-xs truncate">{label}</span>
         </div>
         <p
           className={`text-xl font-bold mt-1 ${
-            accent ? "text-[#EEAE9D]" : "text-[#F5F4F4]"
+            accent ? "text-primary" : "text-foreground"
           }`}
         >
           {value}
@@ -460,9 +460,9 @@ function MiniStat({
   color?: string;
 }) {
   return (
-    <Card className="bg-[#161616] border-[#333]">
+    <Card className="bg-background border-border-strong">
       <CardContent className="pt-3 pb-2 px-3">
-        <p className="text-xs text-[#5D5D5D]">{label}</p>
+        <p className="text-xs text-muted-foreground">{label}</p>
         <p
           className="text-lg font-bold mt-0.5"
           style={{

@@ -38,6 +38,7 @@ import { useCustomer } from "@/lib/hooks/use-customers";
 import { policyService } from "@/lib/firebase/services/policy.service";
 import { auditLogService } from "@/lib/firebase/services/audit-log.service";
 import { friendlyError } from "@/lib/utils/friendly-error";
+import { formatCurrency, formatCurrencyLabel } from "@/lib/utils";
 import { useAuth } from "@/lib/context/auth-context";
 import { pageTransition, staggerContainer, staggerItem } from "@/lib/utils/animations";
 import type { Policy } from "@/lib/types";
@@ -46,7 +47,7 @@ const STATUS_COLORS: Record<string, string> = {
   active: "bg-green-500/20 text-green-400 border-green-500/30",
   expired: "bg-red-500/20 text-red-400 border-red-500/30",
   cancelled: "bg-yellow-500/20 text-yellow-400 border-yellow-500/30",
-  archived: "bg-[#5D5D5D]/20 text-[#5D5D5D] border-[#5D5D5D]/30",
+  archived: "bg-muted-foreground/20 text-muted-foreground border-muted-foreground/30",
 };
 
 export default function PolicyDetailPage() {
@@ -82,10 +83,6 @@ export default function PolicyDetailPage() {
     } catch {
       return "—";
     }
-  }
-
-  function formatCurrency(amount: number): string {
-    return `₹${amount.toLocaleString("en-IN")}`;
   }
 
   function getDaysUntilExpiry(policy: Policy): number | null {
@@ -163,7 +160,7 @@ export default function PolicyDetailPage() {
   if (error || !policy) {
     return (
       <div className="flex flex-col items-center justify-center gap-4 py-20">
-        <AlertCircle className="h-12 w-12 text-[#5D5D5D]" />
+        <AlertCircle className="h-12 w-12 text-muted-foreground" />
         <h2 className="text-lg font-bold">Policy not found</h2>
         <Button variant="outline" onClick={() => router.push("/dashboard/policies")}>
           <ArrowLeft className="mr-2 h-4 w-4" /> Back to Policies
@@ -188,21 +185,21 @@ export default function PolicyDetailPage() {
           </Button>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="font-cabin text-xl font-bold text-[#F5F4F4]">
+              <h1 className="font-cabin text-xl font-bold text-foreground">
                 {policy.policy_number}
               </h1>
               <button
                 onClick={() => copyToClipboard(policy.policy_number, "pn")}
-                className="rounded p-1 transition-colors hover:bg-[#5D5D5D]/20"
+                className="rounded p-1 transition-colors hover:bg-muted-foreground/20"
               >
                 {copiedField === "pn" ? (
                   <Check className="h-3.5 w-3.5 text-green-400" />
                 ) : (
-                  <Copy className="h-3.5 w-3.5 text-[#5D5D5D]" />
+                  <Copy className="h-3.5 w-3.5 text-muted-foreground" />
                 )}
               </button>
             </div>
-            <div className="flex items-center gap-2 text-sm text-[#5D5D5D]">
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <Badge variant="outline" className="text-xs capitalize">
                 {policy.policy_type}
               </Badge>
@@ -220,7 +217,7 @@ export default function PolicyDetailPage() {
                       ? "text-red-400"
                       : daysLeft <= 30
                       ? "text-yellow-400"
-                      : "text-[#5D5D5D]"
+                      : "text-muted-foreground"
                   }`}
                 >
                   {daysLeft <= 0
@@ -255,7 +252,7 @@ export default function PolicyDetailPage() {
             <Button
               size="sm"
               onClick={() => setShowEdit(true)}
-              className="flex items-center gap-1.5 bg-[#EEAE9D] text-[#161616] hover:bg-[#EEAE9D]/90"
+              className="flex items-center gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90"
             >
               <Edit className="h-4 w-4" /> Edit
             </Button>
@@ -285,7 +282,7 @@ export default function PolicyDetailPage() {
               <Card>
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2 text-base">
-                    <Shield className="h-4 w-4 text-[#EEAE9D]" />
+                    <Shield className="h-4 w-4 text-primary" />
                     Policy Details
                   </CardTitle>
                 </CardHeader>
@@ -295,8 +292,8 @@ export default function PolicyDetailPage() {
                     <InfoRow icon={Shield} label="Policy Type" value={policy.policy_type} capitalize />
                     <InfoRow icon={Calendar} label="Start Date" value={formatDate(policy.start_date)} />
                     <InfoRow icon={Calendar} label="End Date" value={formatDate(policy.end_date)} />
-                    <InfoRow icon={IndianRupee} label="Premium" value={formatCurrency(policy.premium_amount)} />
-                    <InfoRow icon={IndianRupee} label="Sum Insured" value={policy.sum_insured ? formatCurrency(policy.sum_insured) : "—"} />
+                    <InfoRow icon={IndianRupee} label="Premium" value={formatCurrency(policy.premium_amount)} ariaLabel={formatCurrencyLabel(policy.premium_amount)} />
+                    <InfoRow icon={IndianRupee} label="Sum Insured" value={policy.sum_insured ? formatCurrency(policy.sum_insured) : "—"} ariaLabel={policy.sum_insured ? formatCurrencyLabel(policy.sum_insured) : undefined} />
                     <InfoRow icon={Building2} label="Insurer" value={policy.insurer_name || "—"} />
                     <InfoRow icon={Clock} label="Payment Frequency" value={policy.payment_frequency || "—"} capitalize />
                   </div>
@@ -309,19 +306,19 @@ export default function PolicyDetailPage() {
               <Card>
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2 text-base">
-                    <User className="h-4 w-4 text-[#EEAE9D]" />
+                    <User className="h-4 w-4 text-primary" />
                     Assignment
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3">
                   <div>
-                    <p className="text-xs text-[#5D5D5D]">Assigned To</p>
+                    <p className="text-xs text-muted-foreground">Assigned To</p>
                     <p className="font-medium">
                       {policy.assigned_to_name || policy.assigned_to}
                     </p>
                   </div>
                   <div>
-                    <p className="text-xs text-[#5D5D5D]">Lock Status</p>
+                    <p className="text-xs text-muted-foreground">Lock Status</p>
                     <div className="flex items-center gap-1.5">
                       {policy.lockedForEmployee ? (
                         <Badge variant="outline" className="gap-1 text-xs">
@@ -335,7 +332,7 @@ export default function PolicyDetailPage() {
                     </div>
                   </div>
                   <div>
-                    <p className="text-xs text-[#5D5D5D]">Verified</p>
+                    <p className="text-xs text-muted-foreground">Verified</p>
                     <p className="text-sm">
                       {policy.verification_confirmed ? "Yes ✓" : "No"}
                     </p>
@@ -352,10 +349,10 @@ export default function PolicyDetailPage() {
             </CardHeader>
             <CardContent className="space-y-3">
               {policy.remark && (
-                <div className="rounded-md border border-[#5D5D5D]/20 bg-[#1e1e1e] p-3">
+                <div className="rounded-md border border-muted-foreground/20 bg-card p-3">
                   <p className="text-sm">{policy.remark}</p>
                   {policy.remark_updated_by && (
-                    <p className="mt-1 text-xs text-[#5D5D5D]">
+                    <p className="mt-1 text-xs text-muted-foreground">
                       Updated by {policy.remark_updated_by} •{" "}
                       {formatDate(policy.remark_updated_at)}
                     </p>
@@ -374,7 +371,7 @@ export default function PolicyDetailPage() {
                   size="sm"
                   onClick={handleSaveRemark}
                   disabled={!remark.trim() || isSavingRemark}
-                  className="bg-[#EEAE9D] text-[#161616] hover:bg-[#EEAE9D]/90"
+                  className="bg-primary text-primary-foreground hover:bg-primary/90"
                 >
                   {isSavingRemark ? "Saving..." : "Save"}
                 </Button>
@@ -388,7 +385,7 @@ export default function PolicyDetailPage() {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
-                <User className="h-4 w-4 text-[#EEAE9D]" />
+                <User className="h-4 w-4 text-primary" />
                 Customer Information
               </CardTitle>
             </CardHeader>
@@ -419,7 +416,7 @@ export default function PolicyDetailPage() {
                   </div>
                 </div>
               ) : (
-                <div className="py-8 text-center text-sm text-[#5D5D5D]">
+                <div className="py-8 text-center text-sm text-muted-foreground">
                   <p className="font-medium">{policy.customer_name}</p>
                   <p className="mt-1">Customer ID: {policy.customer_id}</p>
                 </div>
@@ -433,18 +430,18 @@ export default function PolicyDetailPage() {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
-                <FileText className="h-4 w-4 text-[#EEAE9D]" />
+                <FileText className="h-4 w-4 text-primary" />
                 Documents
               </CardTitle>
             </CardHeader>
             <CardContent>
               {policy.pdf_url ? (
-                <div className="flex items-center justify-between rounded-md border border-[#5D5D5D]/20 p-3">
+                <div className="flex items-center justify-between rounded-md border border-muted-foreground/20 p-3">
                   <div className="flex items-center gap-2">
-                    <FileText className="h-5 w-5 text-[#EEAE9D]" />
+                    <FileText className="h-5 w-5 text-primary" />
                     <div>
                       <p className="text-sm font-medium">Policy Document</p>
-                      <p className="text-xs text-[#5D5D5D]">PDF</p>
+                      <p className="text-xs text-muted-foreground">PDF</p>
                     </div>
                   </div>
                   <Button variant="outline" size="sm" asChild>
@@ -458,7 +455,7 @@ export default function PolicyDetailPage() {
                   </Button>
                 </div>
               ) : (
-                <p className="py-8 text-center text-sm text-[#5D5D5D]">
+                <p className="py-8 text-center text-sm text-muted-foreground">
                   No documents uploaded yet
                 </p>
               )}
@@ -471,7 +468,7 @@ export default function PolicyDetailPage() {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
-                <Clock className="h-4 w-4 text-[#EEAE9D]" />
+                <Clock className="h-4 w-4 text-primary" />
                 Activity Timeline
               </CardTitle>
             </CardHeader>
@@ -527,18 +524,20 @@ function InfoRow({
   label,
   value,
   capitalize,
+  ariaLabel,
 }: {
   icon: any;
   label: string;
   value: string;
   capitalize?: boolean;
+  ariaLabel?: string;
 }) {
   return (
     <div className="flex items-start gap-2">
-      <Icon className="mt-0.5 h-4 w-4 shrink-0 text-[#5D5D5D]" />
+      <Icon className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
       <div>
-        <p className="text-xs text-[#5D5D5D]">{label}</p>
-        <p className={`text-sm font-medium ${capitalize ? "capitalize" : ""}`}>
+        <p className="text-xs text-muted-foreground">{label}</p>
+        <p className={`text-sm font-medium ${capitalize ? "capitalize" : ""}`} aria-label={ariaLabel}>
           {value}
         </p>
       </div>
@@ -557,14 +556,14 @@ function TimelineItem({
 }) {
   return (
     <div className="relative flex gap-3 pl-4">
-      <div className="absolute left-0 top-1.5 h-2 w-2 rounded-full bg-[#EEAE9D]" />
-      <div className="absolute left-[3px] top-4 h-full w-0.5 bg-[#5D5D5D]/20" />
+      <div className="absolute left-0 top-1.5 h-2 w-2 rounded-full bg-primary" />
+      <div className="absolute left-[3px] top-4 h-full w-0.5 bg-muted-foreground/20" />
       <div className="pb-4">
         <div className="flex items-center gap-2">
           <p className="text-sm font-medium">{title}</p>
-          <span className="text-xs text-[#5D5D5D]">{date}</span>
+          <span className="text-xs text-muted-foreground">{date}</span>
         </div>
-        <p className="mt-0.5 text-xs text-[#5D5D5D]">{description}</p>
+        <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>
       </div>
     </div>
   );

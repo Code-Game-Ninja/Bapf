@@ -174,13 +174,13 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onMobileClose
       {/* Logo */}
       <div className={cn("flex items-center h-16 px-4 border-b border-sidebar-border shrink-0", collapsed && "justify-center px-2")}>
         {collapsed ? (
-          <div className="w-8 h-8 rounded-lg bg-[#EEAE9D]/20 flex items-center justify-center">
-            <span className="text-[#EEAE9D] font-cabin font-bold text-sm">BP</span>
+          <div className="w-8 h-8 rounded-lg bg-primary/20 flex items-center justify-center">
+            <span className="text-primary font-cabin font-bold text-sm">BP</span>
           </div>
         ) : (
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-[#EEAE9D]/20 flex items-center justify-center shrink-0">
-              <span className="text-[#EEAE9D] font-cabin font-bold text-sm">BP</span>
+            <div className="w-8 h-8 rounded-lg bg-primary/20 flex items-center justify-center shrink-0">
+              <span className="text-primary font-cabin font-bold text-sm">BP</span>
             </div>
             <div className="min-w-0">
               <p className="text-sm font-cabin font-bold text-sidebar-foreground uppercase tracking-wider truncate">
@@ -196,7 +196,7 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onMobileClose
 
       {/* Menu */}
       <ScrollArea className="flex-1 py-2">
-        <nav className="px-2 space-y-1">
+        <nav aria-label="Main navigation" className="px-2 space-y-1">
           {filteredItems.map((item) => {
             const Icon = item.icon;
             const active = isActive(item.href);

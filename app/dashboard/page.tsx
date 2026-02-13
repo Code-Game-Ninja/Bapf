@@ -53,7 +53,7 @@ export default function DashboardPage() {
   const statCards = [
     {
       label: "Active Policies",
-      value: stats?.activePolicies ?? "—",
+      value: stats?.activePolicies ?? "â€”",
       total: stats ? `${stats.totalPolicies} total` : "",
       icon: FileText,
       color: "text-blue-400",
@@ -62,7 +62,7 @@ export default function DashboardPage() {
     },
     {
       label: "Customers",
-      value: stats?.totalCustomers ?? "—",
+      value: stats?.totalCustomers ?? "â€”",
       total: "",
       icon: Users,
       color: "text-green-400",
@@ -71,7 +71,7 @@ export default function DashboardPage() {
     },
     {
       label: "Pending Renewals",
-      value: stats?.pendingRenewals ?? "—",
+      value: stats?.pendingRenewals ?? "â€”",
       total: stats?.overdueRenewals ? `${stats.overdueRenewals} overdue` : "",
       icon: CalendarClock,
       color: "text-yellow-400",
@@ -81,11 +81,11 @@ export default function DashboardPage() {
     },
     {
       label: "Premium Collected",
-      value: stats ? `₹${stats.amountCollected.toLocaleString()}` : "—",
-      total: stats ? `₹${stats.amountPending.toLocaleString()} pending` : "",
+      value: stats ? `â‚¹${stats.amountCollected.toLocaleString()}` : "â€”",
+      total: stats ? `â‚¹${stats.amountPending.toLocaleString()} pending` : "",
       icon: DollarSign,
-      color: "text-[#EEAE9D]",
-      bg: "bg-[#EEAE9D]/10",
+      color: "text-primary",
+      bg: "bg-primary/10",
       href: "/dashboard/premiums",
     },
   ];
@@ -94,7 +94,7 @@ export default function DashboardPage() {
   const quickActions = [
     { label: "Add Customer", icon: Users, href: "/dashboard/customers", color: "text-green-400" },
     { label: "New Policy", icon: FileText, href: "/dashboard/policies", color: "text-blue-400" },
-    { label: "Record Premium", icon: DollarSign, href: "/dashboard/premiums", color: "text-[#EEAE9D]" },
+    { label: "Record Premium", icon: DollarSign, href: "/dashboard/premiums", color: "text-primary" },
     { label: "View Reports", icon: BarChart3, href: "/dashboard/reports", color: "text-purple-400" },
   ];
 
@@ -109,19 +109,19 @@ export default function DashboardPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-[#F5F4F4] font-[family-name:var(--font-cabin)]">
+          <h1 className="text-2xl font-bold text-foreground font-[family-name:var(--font-cabin)]">
             Dashboard
           </h1>
-          <p className="text-[#5D5D5D] text-sm mt-1">
+          <p className="text-muted-foreground text-sm mt-1">
             Welcome back,{" "}
-            <span className="text-[#EEAE9D] font-semibold">
+            <span className="text-primary font-semibold">
               {dbUser?.name}
             </span>{" "}
-            — {role?.toUpperCase()}
+            â€” {role?.toUpperCase()}
           </p>
         </div>
         {stats && (
-          <div className="hidden sm:flex items-center gap-2 text-xs text-[#5D5D5D]">
+          <div className="hidden sm:flex items-center gap-2 text-xs text-muted-foreground">
             <Activity className="h-3.5 w-3.5" />
             <span>
               {stats.presentToday} present today
@@ -143,13 +143,13 @@ export default function DashboardPage() {
             <motion.div key={item.label} variants={staggerItem}>
               <Link href={item.href}>
                 <Card
-                  className={`bg-[#1a1a1a] border-[#333] hover:border-[#EEAE9D]/30 transition-colors cursor-pointer ${
+                  className={`bg-card-elevated border-border-strong hover:border-primary/30 transition-colors cursor-pointer ${
                     item.alert ? "ring-1 ring-amber-500/30" : ""
                   }`}
                 >
                   <CardContent className="pt-5 pb-4 px-5">
                     <div className="flex items-center justify-between mb-3">
-                      <p className="text-xs text-[#5D5D5D] uppercase tracking-wider font-[family-name:var(--font-cabin)]">
+                      <p className="text-xs text-muted-foreground uppercase tracking-wider font-[family-name:var(--font-cabin)]">
                         {item.label}
                       </p>
                       <div
@@ -159,14 +159,14 @@ export default function DashboardPage() {
                       </div>
                     </div>
                     {statsLoading ? (
-                      <Skeleton className="h-9 w-20 bg-[#333]" />
+                      <Skeleton className="h-9 w-20 bg-skeleton" />
                     ) : (
                       <>
-                        <p className="text-3xl font-bold text-[#F5F4F4]">
+                        <p className="text-3xl font-bold text-foreground">
                           {item.value}
                         </p>
                         {item.total && (
-                          <p className="text-xs text-[#5D5D5D] mt-1">
+                          <p className="text-xs text-muted-foreground mt-1">
                             {item.total}
                           </p>
                         )}
@@ -198,7 +198,7 @@ export default function DashboardPage() {
           <MiniStat
             icon={Briefcase}
             label="Commission Earned"
-            value={`₹${stats.totalCommissionEarned.toLocaleString()}`}
+            value={`â‚¹${stats.totalCommissionEarned.toLocaleString()}`}
             color="text-blue-400"
           />
           <MiniStat
@@ -213,14 +213,14 @@ export default function DashboardPage() {
       {/* Main Grid: Activity + Sidebar */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Recent Activity */}
-        <Card className="lg:col-span-2 bg-[#1a1a1a] border-[#333]">
+        <Card className="lg:col-span-2 bg-card-elevated border-border-strong">
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between">
-              <CardTitle className="text-[#F5F4F4] text-sm font-[family-name:var(--font-cabin)] uppercase tracking-wider">
+              <CardTitle className="text-foreground text-sm font-[family-name:var(--font-cabin)] uppercase tracking-wider">
                 Recent Activity
               </CardTitle>
               <Link href="/dashboard/audit-logs">
-                <Button variant="ghost" size="sm" className="text-[#5D5D5D] hover:text-[#F5F4F4] text-xs">
+                <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground text-xs">
                   View All <ArrowRight className="h-3 w-3 ml-1" />
                 </Button>
               </Link>
@@ -231,18 +231,18 @@ export default function DashboardPage() {
               <div className="space-y-3">
                 {[...Array(4)].map((_, i) => (
                   <div key={i} className="flex items-center gap-3">
-                    <Skeleton className="h-8 w-8 rounded-lg bg-[#333]" />
+                    <Skeleton className="h-8 w-8 rounded-lg bg-skeleton" />
                     <div className="flex-1 space-y-1.5">
-                      <Skeleton className="h-3.5 w-3/4 bg-[#333]" />
-                      <Skeleton className="h-3 w-1/2 bg-[#333]" />
+                      <Skeleton className="h-3.5 w-3/4 bg-skeleton" />
+                      <Skeleton className="h-3 w-1/2 bg-skeleton" />
                     </div>
                   </div>
                 ))}
               </div>
             ) : !activity || activity.length === 0 ? (
               <div className="text-center py-8">
-                <Activity className="h-8 w-8 mx-auto text-[#333] mb-2" />
-                <p className="text-[#5D5D5D] text-sm">
+                <Activity className="h-8 w-8 mx-auto text-skeleton mb-2" />
+                <p className="text-muted-foreground text-sm">
                   Activity feed will populate as you use the system
                 </p>
               </div>
@@ -251,20 +251,20 @@ export default function DashboardPage() {
                 {activity.map((item) => (
                   <div
                     key={item.id}
-                    className="flex items-start gap-3 py-2.5 px-2 rounded-lg hover:bg-[#222] transition-colors"
+                    className="flex items-start gap-3 py-2.5 px-2 rounded-lg hover:bg-muted transition-colors"
                   >
-                    <div className="h-8 w-8 rounded-lg bg-[#161616] flex items-center justify-center flex-shrink-0 mt-0.5">
+                    <div className="h-8 w-8 rounded-lg bg-background flex items-center justify-center flex-shrink-0 mt-0.5">
                       <ActivityIcon type={item.icon} />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm text-[#F5F4F4] truncate">
+                      <p className="text-sm text-foreground truncate">
                         {item.title}
                       </p>
-                      <p className="text-xs text-[#5D5D5D] truncate">
+                      <p className="text-xs text-muted-foreground truncate">
                         {item.description}
                       </p>
                     </div>
-                    <span className="text-xs text-[#5D5D5D] flex-shrink-0">
+                    <span className="text-xs text-muted-foreground flex-shrink-0">
                       {formatTimeAgo(item.timestamp)}
                     </span>
                   </div>
@@ -277,9 +277,9 @@ export default function DashboardPage() {
         {/* Sidebar */}
         <div className="space-y-4">
           {/* Quick Actions */}
-          <Card className="bg-[#1a1a1a] border-[#333]">
+          <Card className="bg-card-elevated border-border-strong">
             <CardHeader className="pb-2">
-              <CardTitle className="text-[#F5F4F4] text-sm font-[family-name:var(--font-cabin)] uppercase tracking-wider">
+              <CardTitle className="text-foreground text-sm font-[family-name:var(--font-cabin)] uppercase tracking-wider">
                 Quick Actions
               </CardTitle>
             </CardHeader>
@@ -288,7 +288,7 @@ export default function DashboardPage() {
                 const Icon = action.icon;
                 return (
                   <Link key={action.label} href={action.href}>
-                    <button className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-[#F5F4F4]/80 hover:bg-[#222] hover:text-[#F5F4F4] transition-colors text-left">
+                    <button className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-foreground/80 hover:bg-muted hover:text-foreground transition-colors text-left">
                       <Icon className={`w-4 h-4 ${action.color}`} />
                       {action.label}
                     </button>
@@ -299,10 +299,10 @@ export default function DashboardPage() {
           </Card>
 
           {/* Upcoming Renewals */}
-          <Card className="bg-[#1a1a1a] border-[#333]">
+          <Card className="bg-card-elevated border-border-strong">
             <CardHeader className="pb-2">
               <div className="flex items-center justify-between">
-                <CardTitle className="text-[#F5F4F4] text-sm font-[family-name:var(--font-cabin)] uppercase tracking-wider">
+                <CardTitle className="text-foreground text-sm font-[family-name:var(--font-cabin)] uppercase tracking-wider">
                   Upcoming Renewals
                 </CardTitle>
                 <Badge variant="outline" className="border-amber-500/40 text-amber-400 text-xs">
@@ -312,7 +312,7 @@ export default function DashboardPage() {
             </CardHeader>
             <CardContent>
               {!upcoming || upcoming.length === 0 ? (
-                <p className="text-[#5D5D5D] text-sm text-center py-4">
+                <p className="text-muted-foreground text-sm text-center py-4">
                   No renewals due this week
                 </p>
               ) : (
@@ -321,13 +321,13 @@ export default function DashboardPage() {
                     <Link
                       key={r.id}
                       href={`/dashboard/renewals/${r.id}`}
-                      className="flex items-center justify-between py-2 px-2 rounded-lg hover:bg-[#222] transition-colors"
+                      className="flex items-center justify-between py-2 px-2 rounded-lg hover:bg-muted transition-colors"
                     >
                       <div className="min-w-0">
-                        <p className="text-sm text-[#F5F4F4] truncate">
+                        <p className="text-sm text-foreground truncate">
                           {r.customer_name}
                         </p>
-                        <p className="text-xs text-[#5D5D5D] font-mono">
+                        <p className="text-xs text-muted-foreground font-mono">
                           {r.policy_number}
                         </p>
                       </div>
@@ -346,7 +346,7 @@ export default function DashboardPage() {
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="w-full text-[#5D5D5D] hover:text-[#F5F4F4] text-xs"
+                        className="w-full text-muted-foreground hover:text-foreground text-xs"
                       >
                         +{upcoming.length - 5} more
                         <ArrowRight className="h-3 w-3 ml-1" />
@@ -362,7 +362,7 @@ export default function DashboardPage() {
           {overdue &&
             (overdue.overdueRenewals.length > 0 ||
               overdue.overduePremiums.length > 0) && (
-              <Card className="bg-[#1a1a1a] border-red-500/30">
+              <Card className="bg-card-elevated border-red-500/30">
                 <CardHeader className="pb-2">
                   <CardTitle className="text-red-400 text-sm font-[family-name:var(--font-cabin)] uppercase tracking-wider flex items-center gap-2">
                     <AlertTriangle className="h-4 w-4" />
@@ -372,10 +372,10 @@ export default function DashboardPage() {
                 <CardContent className="space-y-2">
                   {overdue.overdueRenewals.length > 0 && (
                     <Link href="/dashboard/renewals">
-                      <div className="flex items-center justify-between py-2 px-2 rounded-lg hover:bg-[#222] transition-colors">
+                      <div className="flex items-center justify-between py-2 px-2 rounded-lg hover:bg-muted transition-colors">
                         <div className="flex items-center gap-2">
                           <RefreshCw className="h-3.5 w-3.5 text-red-400" />
-                          <span className="text-sm text-[#F5F4F4]">
+                          <span className="text-sm text-foreground">
                             Overdue Renewals
                           </span>
                         </div>
@@ -390,10 +390,10 @@ export default function DashboardPage() {
                   )}
                   {overdue.overduePremiums.length > 0 && (
                     <Link href="/dashboard/premiums">
-                      <div className="flex items-center justify-between py-2 px-2 rounded-lg hover:bg-[#222] transition-colors">
+                      <div className="flex items-center justify-between py-2 px-2 rounded-lg hover:bg-muted transition-colors">
                         <div className="flex items-center gap-2">
                           <DollarSign className="h-3.5 w-3.5 text-red-400" />
-                          <span className="text-sm text-[#F5F4F4]">
+                          <span className="text-sm text-foreground">
                             Overdue Premiums
                           </span>
                         </div>
@@ -429,13 +429,13 @@ function MiniStat({
   color: string;
 }) {
   return (
-    <Card className="bg-[#1a1a1a] border-[#333]">
+    <Card className="bg-card-elevated border-border-strong">
       <CardContent className="pt-3 pb-2.5 px-4">
-        <div className="flex items-center gap-2 text-[#5D5D5D]">
+        <div className="flex items-center gap-2 text-muted-foreground">
           <Icon className={`h-3.5 w-3.5 ${color}`} />
           <span className="text-xs">{label}</span>
         </div>
-        <p className="text-lg font-bold text-[#F5F4F4] mt-0.5">{value}</p>
+        <p className="text-lg font-bold text-foreground mt-0.5">{value}</p>
       </CardContent>
     </Card>
   );
@@ -456,7 +456,7 @@ function ActivityIcon({ type }: { type: string }) {
     case "log-out":
       return <Clock className="h-3.5 w-3.5 text-amber-400" />;
     default:
-      return <Activity className="h-3.5 w-3.5 text-[#5D5D5D]" />;
+      return <Activity className="h-3.5 w-3.5 text-muted-foreground" />;
   }
 }
 

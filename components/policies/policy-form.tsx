@@ -411,7 +411,7 @@ export function PolicyForm({
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Shield className="h-5 w-5 text-[#EEAE9D]" />
+              <Shield className="h-5 w-5 text-primary" />
               {isEdit ? "Edit Policy" : "Add New Policy"}
             </DialogTitle>
             <DialogDescription>
@@ -421,7 +421,7 @@ export function PolicyForm({
             </DialogDescription>
           </DialogHeader>
 
-          {/* Mode Tabs — Admin/Manager only */}
+          {/* Mode Tabs â€” Admin/Manager only */}
           {!isEmployee && !isEdit && (
             <Tabs value={mode} onValueChange={(v) => setMode(v as "manual" | "upload")}>
               <TabsList className="grid w-full grid-cols-2">
@@ -447,18 +447,18 @@ export function PolicyForm({
                   <div
                     onDragOver={(e) => e.preventDefault()}
                     onDrop={handleDrop}
-                    className="flex cursor-pointer flex-col items-center gap-3 rounded-lg border-2 border-dashed border-[#5D5D5D]/40 p-8 transition-colors hover:border-[#EEAE9D]/60"
+                    className="flex cursor-pointer flex-col items-center gap-3 rounded-lg border-2 border-dashed border-muted-foreground/40 p-8 transition-colors hover:border-primary/60"
                     onClick={() =>
                       document.getElementById("doc-upload-input")?.click()
                     }
                   >
-                    <Upload className="h-10 w-10 text-[#5D5D5D]" />
+                    <Upload className="h-10 w-10 text-muted-foreground" />
                     <div className="text-center">
-                      <p className="text-sm font-medium text-[#F5F4F4]">
+                      <p className="text-sm font-medium text-foreground">
                         Drop file here or click to browse
                       </p>
-                      <p className="text-xs text-[#5D5D5D]">
-                        Max 10MB • PDF or image • Indian insurer formats
+                      <p className="text-xs text-muted-foreground">
+                        Max 10MB â€¢ PDF or image â€¢ Indian insurer formats
                       </p>
                     </div>
                     <input
@@ -471,15 +471,15 @@ export function PolicyForm({
                     />
                   </div>
                 ) : (
-                  <div className="rounded-lg border border-[#5D5D5D]/30 bg-[#1e1e1e] p-3">
+                  <div className="rounded-lg border border-muted-foreground/30 bg-card p-3">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <FileText className="h-5 w-5 text-[#EEAE9D]" />
+                        <FileText className="h-5 w-5 text-primary" />
                         <div>
-                          <p className="text-sm font-medium text-[#F5F4F4]">
+                          <p className="text-sm font-medium text-foreground">
                             {uploadedFile.name}
                           </p>
-                          <p className="text-xs text-[#5D5D5D]">
+                          <p className="text-xs text-muted-foreground">
                             {(uploadedFile.size / 1024).toFixed(0)} KB
                           </p>
                         </div>
@@ -492,7 +492,7 @@ export function PolicyForm({
                           </Badge>
                         )}
                         {extractedData && (
-                          <Badge className="gap-1 bg-[#EEAE9D]/20 text-[#EEAE9D]">
+                          <Badge className="gap-1 bg-primary/20 text-primary">
                             <Sparkles className="h-3 w-3" />
                             {Math.round(extractedData.confidence * 100)}%
                           </Badge>
@@ -523,9 +523,9 @@ export function PolicyForm({
                 initial={{ opacity: 0, height: 0 }}
                 animate={{ opacity: 1, height: "auto" }}
                 exit={{ opacity: 0, height: 0 }}
-                className="rounded-lg border border-[#EEAE9D]/30 bg-[#EEAE9D]/5 p-3"
+                className="rounded-lg border border-primary/30 bg-primary/5 p-3"
               >
-                <p className="mb-2 text-xs font-medium text-[#EEAE9D]">
+                <p className="mb-2 text-xs font-medium text-primary">
                   Matching customers found:
                 </p>
                 <div className="space-y-1">
@@ -533,12 +533,12 @@ export function PolicyForm({
                     <button
                       key={c.id}
                       type="button"
-                      className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-[#EEAE9D]/10"
+                      className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-primary/10"
                       onClick={() => selectCustomer(c)}
                     >
-                      <User className="h-3.5 w-3.5 text-[#5D5D5D]" />
+                      <User className="h-3.5 w-3.5 text-muted-foreground" />
                       <span className="font-medium">{c.name}</span>
-                      <span className="text-xs text-[#5D5D5D]">
+                      <span className="text-xs text-muted-foreground">
                         {c.uid}
                       </span>
                     </button>
@@ -557,7 +557,7 @@ export function PolicyForm({
                 exit={{ opacity: 0 }}
                 className="space-y-1"
               >
-                <div className="flex justify-between text-xs text-[#5D5D5D]">
+                <div className="flex justify-between text-xs text-muted-foreground">
                   <span>Uploading PDF...</span>
                   <span>{uploadProgress}%</span>
                 </div>
@@ -576,12 +576,12 @@ export function PolicyForm({
                     <User className="h-3.5 w-3.5" /> Customer
                   </Label>
                   {selectedCustomer ? (
-                    <div className="flex items-center justify-between rounded-md border border-[#5D5D5D]/30 bg-[#1e1e1e] px-3 py-2">
+                    <div className="flex items-center justify-between rounded-md border border-muted-foreground/30 bg-card px-3 py-2">
                       <div>
                         <span className="text-sm font-medium">
                           {selectedCustomer.name}
                         </span>
-                        <span className="ml-2 text-xs text-[#5D5D5D]">
+                        <span className="ml-2 text-xs text-muted-foreground">
                           {selectedCustomer.uid}
                         </span>
                       </div>
@@ -600,7 +600,7 @@ export function PolicyForm({
                     </div>
                   ) : (
                     <div className="relative">
-                      <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-[#5D5D5D]" />
+                      <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                       <Input
                         placeholder="Search customer by name or phone..."
                         value={customerSearchQuery}
@@ -608,7 +608,7 @@ export function PolicyForm({
                         className="pl-9"
                       />
                       {isSearching && (
-                        <Loader2 className="absolute right-2.5 top-2.5 h-4 w-4 animate-spin text-[#5D5D5D]" />
+                        <Loader2 className="absolute right-2.5 top-2.5 h-4 w-4 animate-spin text-muted-foreground" />
                       )}
                       {/* Search Results Dropdown */}
                       <AnimatePresence>
@@ -617,19 +617,19 @@ export function PolicyForm({
                             initial={{ opacity: 0, y: -5 }}
                             animate={{ opacity: 1, y: 0 }}
                             exit={{ opacity: 0, y: -5 }}
-                            className="absolute z-10 mt-1 w-full rounded-md border border-[#5D5D5D]/30 bg-[#1e1e1e] py-1 shadow-lg"
+                            className="absolute z-10 mt-1 w-full rounded-md border border-muted-foreground/30 bg-card py-1 shadow-lg"
                           >
                             {customerResults.map((c) => (
                               <button
                                 key={c.id}
                                 type="button"
-                                className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors hover:bg-[#5D5D5D]/10"
+                                className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors hover:bg-muted-foreground/10"
                                 onClick={() => selectCustomer(c)}
                               >
-                                <User className="h-3.5 w-3.5 shrink-0 text-[#5D5D5D]" />
+                                <User className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                                 <span className="font-medium">{c.name}</span>
-                                <span className="ml-auto text-xs text-[#5D5D5D]">
-                                  {c.uid} • {c.phone}
+                                <span className="ml-auto text-xs text-muted-foreground">
+                                  {c.uid} â€¢ {c.phone}
                                 </span>
                               </button>
                             ))}
@@ -870,7 +870,7 @@ export function PolicyForm({
                 <Button
                   type="submit"
                   disabled={isSubmitting || isExtracting}
-                  className="bg-[#EEAE9D] text-[#161616] hover:bg-[#EEAE9D]/90"
+                  className="bg-primary text-primary-foreground hover:bg-primary/90"
                 >
                   {isSubmitting ? (
                     <span className="flex items-center gap-2">

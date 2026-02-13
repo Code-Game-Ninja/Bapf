@@ -20,12 +20,12 @@ export function NotificationBell() {
     <Button
       variant="ghost"
       size="icon"
-      className="relative text-[#5D5D5D] hover:text-[#F5F4F4]"
+      className="relative text-muted-foreground hover:text-foreground"
       onClick={() => router.push("/dashboard/notifications")}
     >
       <Bell className="h-5 w-5" />
       {!!count && count > 0 && (
-        <span className="absolute -top-0.5 -right-0.5 h-4 min-w-[16px] px-1 rounded-full bg-[#EEAE9D] text-[#161616] text-[10px] font-bold flex items-center justify-center">
+        <span className="absolute -top-0.5 -right-0.5 h-4 min-w-[16px] px-1 rounded-full bg-primary text-primary-foreground text-[10px] font-bold flex items-center justify-center">
           {count > 99 ? "99+" : count}
         </span>
       )}

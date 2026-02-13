@@ -114,21 +114,21 @@ export function StatusUpdateDialog({
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <CalendarClock className="h-5 w-5 text-[#EEAE9D]" />
+            <CalendarClock className="h-5 w-5 text-primary" />
             Update Renewal Status
           </DialogTitle>
           <DialogDescription>
-            {renewal.policy_number} — {renewal.customer_name}
+            {renewal.policy_number} â€” {renewal.customer_name}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
           {/* Current info */}
-          <div className="rounded-lg border border-[#5D5D5D]/20 bg-[#1e1e1e] p-3">
+          <div className="rounded-lg border border-muted-foreground/20 bg-card p-3">
             <div className="grid grid-cols-2 gap-2 text-sm">
               <div>
-                <span className="text-[#5D5D5D]">Due Date:</span>
-                <p className="font-medium text-[#F5F4F4]">
+                <span className="text-muted-foreground">Due Date:</span>
+                <p className="font-medium text-foreground">
                   {dueDate?.toLocaleDateString("en-IN", {
                     day: "2-digit",
                     month: "short",
@@ -137,7 +137,7 @@ export function StatusUpdateDialog({
                 </p>
               </div>
               <div>
-                <span className="text-[#5D5D5D]">Status:</span>
+                <span className="text-muted-foreground">Status:</span>
                 <div className="mt-0.5">
                   <Badge
                     style={{
@@ -199,7 +199,7 @@ export function StatusUpdateDialog({
               maxLength={500}
               className="resize-none"
             />
-            <p className="text-xs text-[#5D5D5D]">{notes.length}/500</p>
+            <p className="text-xs text-muted-foreground">{notes.length}/500</p>
           </div>
 
           {/* Actions */}
@@ -214,7 +214,7 @@ export function StatusUpdateDialog({
             <Button
               onClick={handleSave}
               disabled={isSubmitting}
-              className="bg-[#EEAE9D] text-[#161616] hover:bg-[#EEAE9D]/90"
+              className="bg-primary text-primary-foreground hover:bg-primary/90"
             >
               {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Save

@@ -46,6 +46,7 @@ import { usePolicies, usePolicyCount } from "@/lib/hooks/use-policies";
 import { useAuth } from "@/lib/context/auth-context";
 import { POLICY_TYPES } from "@/lib/validations/policy";
 import { staggerContainer, staggerItem } from "@/lib/utils/animations";
+import { formatCurrency, formatCurrencyLabel } from "@/lib/utils";
 import type { Policy, PolicyType } from "@/lib/types";
 
 const PAGE_SIZE = 20;
@@ -54,7 +55,7 @@ const STATUS_COLORS: Record<string, string> = {
   active: "bg-green-500/20 text-green-400",
   expired: "bg-red-500/20 text-red-400",
   cancelled: "bg-yellow-500/20 text-yellow-400",
-  archived: "bg-[#5D5D5D]/20 text-[#5D5D5D]",
+  archived: "bg-muted-foreground/20 text-muted-foreground",
 };
 
 export default function PoliciesPage() {
@@ -119,7 +120,7 @@ export default function PoliciesPage() {
   );
 
   function formatDate(timestamp: any): string {
-    if (!timestamp) return "—";
+    if (!timestamp) return "â€”";
     try {
       const date = timestamp.seconds
         ? new Date(timestamp.seconds * 1000)
@@ -130,12 +131,8 @@ export default function PoliciesPage() {
         year: "numeric",
       });
     } catch {
-      return "—";
+      return "â€”";
     }
-  }
-
-  function formatCurrency(amount: number): string {
-    return `₹${amount.toLocaleString("en-IN")}`;
   }
 
   // Check if policy is expiring soon (within 30 days)
@@ -165,10 +162,10 @@ export default function PoliciesPage() {
         className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
       >
         <div>
-          <h1 className="font-cabin text-2xl font-bold text-[#F5F4F4]">
+          <h1 className="font-cabin text-2xl font-bold text-foreground">
             Policies
           </h1>
-          <p className="text-sm text-[#5D5D5D]">
+          <p className="text-sm text-muted-foreground">
             {isEmployee
               ? "Your assigned policies"
               : `${totalCount ?? "..."} total policies`}
@@ -190,7 +187,7 @@ export default function PoliciesPage() {
           <Button
             size="sm"
             onClick={() => setShowAddForm(true)}
-            className="flex items-center gap-2 bg-[#EEAE9D] text-[#161616] hover:bg-[#EEAE9D]/90"
+            className="flex items-center gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
           >
             <Plus className="h-4 w-4" />
             <span className="hidden sm:inline">Add Policy</span>
@@ -204,7 +201,7 @@ export default function PoliciesPage() {
         className="flex flex-col gap-3 sm:flex-row sm:items-center"
       >
         <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5D5D5D]" />
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             placeholder="Search policies..."
             value={searchQuery}
@@ -284,7 +281,7 @@ export default function PoliciesPage() {
       {!isLoading && !error && (
         <>
           <motion.div variants={staggerItem} className="hidden md:block">
-            <div className="rounded-lg border border-[#5D5D5D]/20">
+            <div className="rounded-lg border border-muted-foreground/20">
               <Table>
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
@@ -303,7 +300,7 @@ export default function PoliciesPage() {
                     <TableRow>
                       <TableCell
                         colSpan={8}
-                        className="h-32 text-center text-[#5D5D5D]"
+                        className="h-32 text-center text-muted-foreground"
                       >
                         {searchQuery || typeFilter !== "all" || statusFilter !== "all"
                           ? "No policies match your filters"
@@ -314,7 +311,7 @@ export default function PoliciesPage() {
                     paginatedPolicies.map((policy) => (
                       <TableRow
                         key={policy.id}
-                        className="cursor-pointer transition-colors hover:bg-[#5D5D5D]/5"
+                        className="cursor-pointer transition-colors hover:bg-muted-foreground/5"
                         onClick={() =>
                           router.push(`/dashboard/policies/${policy.id}`)
                         }
@@ -330,10 +327,10 @@ export default function PoliciesPage() {
                         <TableCell className="text-sm">
                           {policy.customer_name}
                         </TableCell>
-                        <TableCell className="text-sm text-[#5D5D5D]">
-                          {policy.insurer_name || "—"}
+                        <TableCell className="text-sm text-muted-foreground">
+                          {policy.insurer_name || "â€”"}
                         </TableCell>
-                        <TableCell className="text-right font-mono text-sm">
+                        <TableCell className="text-right font-mono text-sm" aria-label={formatCurrencyLabel(policy.premium_amount)}>
                           {formatCurrency(policy.premium_amount)}
                         </TableCell>
                         <TableCell>
@@ -341,7 +338,7 @@ export default function PoliciesPage() {
                             className={`text-sm ${
                               isExpiringSoon(policy)
                                 ? "font-medium text-yellow-400"
-                                : "text-[#5D5D5D]"
+                                : "text-muted-foreground"
                             }`}
                           >
                             {formatDate(policy.end_date)}
@@ -387,7 +384,7 @@ export default function PoliciesPage() {
           >
             {paginatedPolicies.length === 0 ? (
               <Card>
-                <CardContent className="p-6 text-center text-sm text-[#5D5D5D]">
+                <CardContent className="p-6 text-center text-sm text-muted-foreground">
                   {searchQuery || typeFilter !== "all"
                     ? "No policies match your filters"
                     : "No policies yet"}
@@ -402,14 +399,14 @@ export default function PoliciesPage() {
                     router.push(`/dashboard/policies/${policy.id}`)
                   }
                 >
-                  <Card className="cursor-pointer transition-colors hover:border-[#EEAE9D]/30">
+                  <Card className="cursor-pointer transition-colors hover:border-primary/30">
                     <CardContent className="p-4">
                       <div className="flex items-start justify-between">
                         <div className="space-y-1">
                           <p className="font-mono text-sm font-bold">
                             {policy.policy_number}
                           </p>
-                          <p className="text-sm text-[#F5F4F4]">
+                          <p className="text-sm text-foreground">
                             {policy.customer_name}
                           </p>
                         </div>
@@ -422,12 +419,12 @@ export default function PoliciesPage() {
                         </Badge>
                       </div>
 
-                      <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-[#5D5D5D]">
+                      <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
                         <span className="flex items-center gap-1">
                           <Shield className="h-3 w-3" />
                           {policy.policy_type}
                         </span>
-                        <span className="flex items-center gap-1">
+                        <span className="flex items-center gap-1" aria-label={formatCurrencyLabel(policy.premium_amount)}>
                           <IndianRupee className="h-3 w-3" />
                           {formatCurrency(policy.premium_amount)}
                         </span>
@@ -455,8 +452,8 @@ export default function PoliciesPage() {
               variants={staggerItem}
               className="flex items-center justify-between"
             >
-              <p className="text-xs text-[#5D5D5D]">
-                Showing {(currentPage - 1) * PAGE_SIZE + 1}–
+              <p className="text-xs text-muted-foreground">
+                Showing {(currentPage - 1) * PAGE_SIZE + 1}â€“
                 {Math.min(currentPage * PAGE_SIZE, filteredPolicies.length)} of{" "}
                 {filteredPolicies.length}
               </p>

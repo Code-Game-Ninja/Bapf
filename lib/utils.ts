@@ -16,6 +16,18 @@ export function formatCurrency(amount: number): string {
   }).format(amount);
 }
 
+/**
+ * Return a screen-reader-friendly label for an INR amount.
+ * E.g. 123456 → "1,23,456 Indian Rupees"
+ */
+export function formatCurrencyLabel(amount: number): string {
+  const formatted = new Intl.NumberFormat("en-IN", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  }).format(amount);
+  return `${formatted} Indian Rupees`;
+}
+
 /** Format Firestore Timestamp or Date to locale string */
 export function formatDate(
   value: Timestamp | Date | string | null | undefined,

@@ -69,7 +69,7 @@ export function ModuleBadge({ module }: { module: string }) {
   return (
     <Badge
       variant="outline"
-      className="border-[#5D5D5D]/30 text-[#5D5D5D] bg-[#5D5D5D]/10"
+      className="border-muted-foreground/30 text-muted-foreground bg-muted-foreground/10"
     >
       {getModuleLabel(module)}
     </Badge>
@@ -82,7 +82,7 @@ export function LogTimestamp({ timestamp }: { timestamp: { toDate: () => Date } 
   const d = timestamp.toDate();
 
   return (
-    <div className="text-[#5D5D5D] text-xs">
+    <div className="text-muted-foreground text-xs">
       <span>
         {d.toLocaleDateString("en-IN", {
           day: "numeric",

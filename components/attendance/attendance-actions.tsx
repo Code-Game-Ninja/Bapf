@@ -121,7 +121,7 @@ export function CheckInOutButton({
       size="sm"
       className={
         !isCheckedIn
-          ? "bg-[#EEAE9D] hover:bg-[#e09d8a] text-[#161616]"
+          ? "bg-primary hover:bg-primary/90 text-primary-foreground"
           : ""
       }
     >
@@ -198,12 +198,12 @@ export function OverrideDialog({
           <Shield className="h-4 w-4" />
         </Button>
       </DialogTrigger>
-      <DialogContent className="bg-[#1a1a1a] border-[#333]">
+      <DialogContent className="bg-card-elevated border-border-strong">
         <DialogHeader>
-          <DialogTitle className="text-[#F5F4F4]">
+          <DialogTitle className="text-foreground">
             Override Attendance
           </DialogTitle>
-          <DialogDescription className="text-[#5D5D5D]">
+          <DialogDescription className="text-muted-foreground">
             Override status for {attendance.user_name} on{" "}
             {attendance.date}
           </DialogDescription>
@@ -211,22 +211,22 @@ export function OverrideDialog({
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <div>
-            <Label className="text-[#F5F4F4]">Status</Label>
+            <Label className="text-foreground">Status</Label>
             <Select
               defaultValue={attendance.status}
               onValueChange={(v) =>
                 setValue("status", v as AttendanceStatus)
               }
             >
-              <SelectTrigger className="bg-[#161616] border-[#333] text-[#F5F4F4]">
+              <SelectTrigger className="bg-background border-border-strong text-foreground">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent className="bg-[#1a1a1a] border-[#333]">
+              <SelectContent className="bg-card-elevated border-border-strong">
                 {ATTENDANCE_STATUSES.map((s) => (
                   <SelectItem
                     key={s.value}
                     value={s.value}
-                    className="text-[#F5F4F4]"
+                    className="text-foreground"
                   >
                     {s.label}
                   </SelectItem>
@@ -241,11 +241,11 @@ export function OverrideDialog({
           </div>
 
           <div>
-            <Label className="text-[#F5F4F4]">Reason</Label>
+            <Label className="text-foreground">Reason</Label>
             <Textarea
               {...register("reason")}
               placeholder="Reason for override"
-              className="bg-[#161616] border-[#333] text-[#F5F4F4]"
+              className="bg-background border-border-strong text-foreground"
             />
             {errors.reason && (
               <p className="text-red-400 text-sm mt-1">
@@ -259,14 +259,14 @@ export function OverrideDialog({
               type="button"
               variant="ghost"
               onClick={() => setOpen(false)}
-              className="text-[#5D5D5D]"
+              className="text-muted-foreground"
             >
               Cancel
             </Button>
             <Button
               type="submit"
               disabled={loading}
-              className="bg-[#EEAE9D] hover:bg-[#e09d8a] text-[#161616]"
+              className="bg-primary hover:bg-primary/90 text-primary-foreground"
             >
               {loading && (
                 <Loader2 className="h-4 w-4 mr-2 animate-spin" />

@@ -328,11 +328,11 @@ export function BulkImport({ open, onOpenChange, onSuccess }: BulkImportProps) {
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <FileSpreadsheet className="h-5 w-5 text-[#EEAE9D]" />
+            <FileSpreadsheet className="h-5 w-5 text-primary" />
             Bulk CSV Import
           </DialogTitle>
           <DialogDescription>
-            Step {step} of 4 — {
+            Step {step} of 4 â€” {
               step === 1 ? "Upload CSV" :
               step === 2 ? "Map Columns" :
               step === 3 ? "Preview & Validate" :
@@ -348,8 +348,8 @@ export function BulkImport({ open, onOpenChange, onSuccess }: BulkImportProps) {
               <div
                 className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold transition-colors ${
                   s <= step
-                    ? "bg-[#EEAE9D] text-[#161616]"
-                    : "bg-[#5D5D5D]/20 text-[#5D5D5D]"
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-muted-foreground/20 text-muted-foreground"
                 }`}
               >
                 {s < step ? <CheckCircle2 className="h-4 w-4" /> : s}
@@ -357,7 +357,7 @@ export function BulkImport({ open, onOpenChange, onSuccess }: BulkImportProps) {
               {s < 4 && (
                 <div
                   className={`h-0.5 w-8 transition-colors ${
-                    s < step ? "bg-[#EEAE9D]" : "bg-[#5D5D5D]/20"
+                    s < step ? "bg-primary" : "bg-muted-foreground/20"
                   }`}
                 />
               )}
@@ -373,15 +373,15 @@ export function BulkImport({ open, onOpenChange, onSuccess }: BulkImportProps) {
             className="space-y-4"
           >
             <div
-              className="flex cursor-pointer flex-col items-center gap-3 rounded-lg border-2 border-dashed border-[#5D5D5D]/40 p-10 transition-colors hover:border-[#EEAE9D]/60"
+              className="flex cursor-pointer flex-col items-center gap-3 rounded-lg border-2 border-dashed border-muted-foreground/40 p-10 transition-colors hover:border-primary/60"
               onClick={() => document.getElementById("csv-upload")?.click()}
             >
-              <Upload className="h-10 w-10 text-[#5D5D5D]" />
+              <Upload className="h-10 w-10 text-muted-foreground" />
               <div className="text-center">
                 <p className="text-sm font-medium">
                   Click to upload CSV file
                 </p>
-                <p className="text-xs text-[#5D5D5D]">
+                <p className="text-xs text-muted-foreground">
                   Headers should match field names
                 </p>
               </div>
@@ -414,7 +414,7 @@ export function BulkImport({ open, onOpenChange, onSuccess }: BulkImportProps) {
             animate={{ opacity: 1, x: 0 }}
             className="space-y-4"
           >
-            <p className="text-sm text-[#5D5D5D]">
+            <p className="text-sm text-muted-foreground">
               Map CSV columns to policy fields. Required fields are marked with *.
             </p>
             <ScrollArea className="max-h-[400px]">
@@ -447,7 +447,7 @@ export function BulkImport({ open, onOpenChange, onSuccess }: BulkImportProps) {
                           <SelectValue placeholder="Select CSV column" />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="__none__">— Skip —</SelectItem>
+                          <SelectItem value="__none__">â€” Skip â€”</SelectItem>
                           {csvHeaders.map((h) => (
                             <SelectItem key={h} value={h}>
                               {h}
@@ -467,7 +467,7 @@ export function BulkImport({ open, onOpenChange, onSuccess }: BulkImportProps) {
               </Button>
               <Button
                 onClick={handleMappingDone}
-                className="bg-[#EEAE9D] text-[#161616] hover:bg-[#EEAE9D]/90"
+                className="bg-primary text-primary-foreground hover:bg-primary/90"
               >
                 Next <ArrowRight className="ml-1 h-4 w-4" />
               </Button>
@@ -491,7 +491,7 @@ export function BulkImport({ open, onOpenChange, onSuccess }: BulkImportProps) {
                   {errorCount} errors
                 </Badge>
               )}
-              <span className="text-xs text-[#5D5D5D]">
+              <span className="text-xs text-muted-foreground">
                 Only valid rows will be imported
               </span>
             </div>
@@ -513,18 +513,18 @@ export function BulkImport({ open, onOpenChange, onSuccess }: BulkImportProps) {
                     <TableRow key={idx}>
                       <TableCell className="text-xs">{idx + 1}</TableCell>
                       <TableCell className="text-sm">
-                        {row.mapped.customer_name || "—"}
+                        {row.mapped.customer_name || "â€”"}
                       </TableCell>
                       <TableCell className="text-sm">
-                        {row.mapped.policy_type || "—"}
+                        {row.mapped.policy_type || "â€”"}
                       </TableCell>
                       <TableCell className="text-sm">
                         {row.mapped.premium_amount
-                          ? `₹${Number(row.mapped.premium_amount).toLocaleString("en-IN")}`
-                          : "—"}
+                          ? `â‚¹${Number(row.mapped.premium_amount).toLocaleString("en-IN")}`
+                          : "â€”"}
                       </TableCell>
-                      <TableCell className="text-xs text-[#5D5D5D]">
-                        {row.mapped.start_date} → {row.mapped.end_date}
+                      <TableCell className="text-xs text-muted-foreground">
+                        {row.mapped.start_date} â†’ {row.mapped.end_date}
                       </TableCell>
                       <TableCell>
                         {row.errors.length === 0 ? (
@@ -543,7 +543,7 @@ export function BulkImport({ open, onOpenChange, onSuccess }: BulkImportProps) {
                 </TableBody>
               </Table>
               {parsedRows.length > 50 && (
-                <p className="py-2 text-center text-xs text-[#5D5D5D]">
+                <p className="py-2 text-center text-xs text-muted-foreground">
                   Showing first 50 of {parsedRows.length} rows
                 </p>
               )}
@@ -556,7 +556,7 @@ export function BulkImport({ open, onOpenChange, onSuccess }: BulkImportProps) {
               <Button
                 onClick={handleImport}
                 disabled={validCount === 0}
-                className="bg-[#EEAE9D] text-[#161616] hover:bg-[#EEAE9D]/90"
+                className="bg-primary text-primary-foreground hover:bg-primary/90"
               >
                 Import {validCount} Policies
                 <ArrowRight className="ml-1 h-4 w-4" />
@@ -573,16 +573,16 @@ export function BulkImport({ open, onOpenChange, onSuccess }: BulkImportProps) {
             className="space-y-4"
           >
             {isImporting ? (
-              <div className="space-y-4 py-8 text-center">
-                <Loader2 className="mx-auto h-10 w-10 animate-spin text-[#EEAE9D]" />
+              <div className="space-y-4 py-8 text-center" role="status" aria-live="polite">
+                <Loader2 className="mx-auto h-10 w-10 animate-spin text-primary" />
                 <div>
                   <p className="text-sm font-medium">Importing policies...</p>
-                  <p className="text-xs text-[#5D5D5D]">
+                  <p className="text-xs text-muted-foreground">
                     Please don&apos;t close this window
                   </p>
                 </div>
                 <Progress value={importProgress} className="mx-auto max-w-xs" />
-                <p className="text-xs text-[#5D5D5D]">{importProgress}%</p>
+                <p className="text-xs text-muted-foreground">{importProgress}%</p>
               </div>
             ) : importResults ? (
               <div className="space-y-4 py-6 text-center">
@@ -602,7 +602,7 @@ export function BulkImport({ open, onOpenChange, onSuccess }: BulkImportProps) {
                 </div>
                 <Button
                   onClick={handleClose}
-                  className="bg-[#EEAE9D] text-[#161616] hover:bg-[#EEAE9D]/90"
+                  className="bg-primary text-primary-foreground hover:bg-primary/90"
                 >
                   Done
                 </Button>

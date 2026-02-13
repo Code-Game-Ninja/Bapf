@@ -115,29 +115,29 @@ export function PremiumStatusDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="bg-[#1a1a1a] border-[#2a2a2a]">
+      <DialogContent className="bg-card-elevated border-secondary">
         <DialogHeader>
-          <DialogTitle className="text-[#F5F4F4]">
+          <DialogTitle className="text-foreground">
             Update Premium Status
           </DialogTitle>
-          <DialogDescription className="text-[#5D5D5D]">
+          <DialogDescription className="text-muted-foreground">
             {premium
-              ? `Period: ${premium.period} · Amount: ₹${premium.amount?.toLocaleString("en-IN")}`
+              ? `Period: ${premium.period} Â· Amount: â‚¹${premium.amount?.toLocaleString("en-IN")}`
               : ""}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 pt-2">
           <div className="space-y-2">
-            <Label className="text-[#F5F4F4]">Status</Label>
+            <Label className="text-foreground">Status</Label>
             <Select
               value={status}
               onValueChange={(v) => setStatus(v as PremiumStatus)}
             >
-              <SelectTrigger className="bg-[#161616] border-[#2a2a2a] text-[#F5F4F4]">
+              <SelectTrigger className="bg-background border-secondary text-foreground">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent className="bg-[#1a1a1a] border-[#2a2a2a]">
+              <SelectContent className="bg-card-elevated border-secondary">
                 {PREMIUM_STATUSES.map((s) => (
                   <SelectItem key={s.value} value={s.value}>
                     <span style={{ color: s.color }}>{s.label}</span>
@@ -148,12 +148,12 @@ export function PremiumStatusDialog({
           </div>
 
           <div className="space-y-2">
-            <Label className="text-[#F5F4F4]">Notes (optional)</Label>
+            <Label className="text-foreground">Notes (optional)</Label>
             <Textarea
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Add collection notes..."
-              className="bg-[#161616] border-[#2a2a2a] text-[#F5F4F4] min-h-[80px]"
+              className="bg-background border-secondary text-foreground min-h-[80px]"
               maxLength={500}
             />
           </div>
@@ -162,14 +162,14 @@ export function PremiumStatusDialog({
             <Button
               variant="outline"
               onClick={() => onOpenChange(false)}
-              className="border-[#2a2a2a] text-[#5D5D5D]"
+              className="border-secondary text-muted-foreground"
             >
               Cancel
             </Button>
             <Button
               onClick={handleSave}
               disabled={saving}
-              className="bg-[#EEAE9D] text-[#161616] hover:bg-[#e89d8a]"
+              className="bg-primary text-primary-foreground hover:bg-primary/90"
             >
               {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Save

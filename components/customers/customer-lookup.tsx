@@ -55,8 +55,8 @@ export function CustomerLookup() {
     <div className="max-w-lg mx-auto space-y-6">
       {/* Header */}
       <div className="text-center">
-        <div className="w-16 h-16 rounded-full bg-[#EEAE9D]/10 flex items-center justify-center mx-auto mb-4">
-          <UserSearch className="w-8 h-8 text-[#EEAE9D]" />
+        <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-4">
+          <UserSearch className="w-8 h-8 text-primary" />
         </div>
         <h1 className="text-2xl font-cabin font-bold text-foreground uppercase tracking-wider">
           Customer Lookup
@@ -89,6 +89,7 @@ export function CustomerLookup() {
       </div>
 
       {/* Results */}
+      <div aria-live="polite" aria-atomic="true">
       <AnimatePresence mode="wait">
         {isLoading && searchUID && (
           <motion.div
@@ -98,7 +99,7 @@ export function CustomerLookup() {
             exit={{ opacity: 0 }}
             className="bg-card border border-border rounded-xl p-8 text-center"
           >
-            <div className="w-8 h-8 border-2 border-[#EEAE9D] border-t-transparent rounded-full animate-spin mx-auto" />
+            <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin mx-auto" />
             <p className="text-muted-foreground text-sm mt-3">
               Looking up {searchUID}...
             </p>
@@ -149,8 +150,8 @@ export function CustomerLookup() {
           >
             {/* Name + UID */}
             <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-full bg-[#EEAE9D]/10 flex items-center justify-center flex-shrink-0">
-                <span className="text-lg font-cabin font-bold text-[#EEAE9D]">
+              <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
+                <span className="text-lg font-cabin font-bold text-primary">
                   {customer.name.charAt(0).toUpperCase()}
                 </span>
               </div>
@@ -164,7 +165,7 @@ export function CustomerLookup() {
                 >
                   <Badge
                     variant="secondary"
-                    className="text-[#EEAE9D] bg-[#EEAE9D]/10 font-mono"
+                    className="text-primary bg-primary/10 font-mono"
                   >
                     {customer.uid}
                   </Badge>
@@ -215,6 +216,7 @@ export function CustomerLookup() {
           </motion.div>
         )}
       </AnimatePresence>
+      </div>
     </div>
   );
 }

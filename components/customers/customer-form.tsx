@@ -216,7 +216,7 @@ export function CustomerForm({
             </div>
             <div className="text-center">
               <p className="text-sm text-muted-foreground mb-1">Customer UID</p>
-              <p className="text-3xl font-cabin font-bold text-[#EEAE9D] tracking-widest">
+              <p className="text-3xl font-cabin font-bold text-primary tracking-widest">
                 {createdUID}
               </p>
             </div>

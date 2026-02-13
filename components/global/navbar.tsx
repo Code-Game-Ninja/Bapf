@@ -70,6 +70,7 @@ export function Navbar({ onMenuClick, onSearchOpen }: NavbarProps) {
         size="icon"
         className="lg:hidden text-foreground/70 hover:text-foreground"
         onClick={onMenuClick}
+        aria-label="Open navigation menu"
       >
         <Menu className="w-5 h-5" />
       </Button>
@@ -139,7 +140,7 @@ export function Navbar({ onMenuClick, onSearchOpen }: NavbarProps) {
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" className="flex items-center gap-2 h-9 px-2 hover:bg-muted/50">
             <Avatar className="w-7 h-7">
-              <AvatarFallback className="bg-[#EEAE9D]/20 text-[#EEAE9D] text-xs font-cabin font-bold">
+              <AvatarFallback className="bg-primary/20 text-primary text-xs font-cabin font-bold">
                 {initials}
               </AvatarFallback>
             </Avatar>
