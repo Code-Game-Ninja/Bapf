@@ -42,7 +42,10 @@ export function Navbar({ onMenuClick, onSearchOpen }: NavbarProps) {
 
   useEffect(() => setMounted(true), []);
 
-  const isMac = typeof navigator !== "undefined" && /Mac|iPod|iPhone|iPad/.test(navigator.platform);
+  const isMac = typeof navigator !== "undefined" &&
+    // @ts-expect-error — userAgentData is not yet in all TS libs
+    (navigator.userAgentData?.platform === "macOS" ||
+      /Mac|iPod|iPhone|iPad/.test(navigator.userAgent));
 
   const initials = user?.name
     ?.split(" ")

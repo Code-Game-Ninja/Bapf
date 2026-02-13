@@ -1,0 +1,114 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { motion, AnimatePresence } from "framer-motion";
+import { ChevronDown } from "lucide-react";
+import { cn } from "@/lib/utils";
+import type { MenuItem } from "./sidebar-config";
+
+interface SidebarMenuItemProps {
+  item: MenuItem;
+  collapsed: boolean;
+  isExpanded: boolean;
+  onToggleSubmenu: (label: string) => void;
+  onMobileClose: () => void;
+}
+
+export function SidebarMenuItem({
+  item,
+  collapsed,
+  isExpanded,
+  onToggleSubmenu,
+  onMobileClose,
+}: SidebarMenuItemProps) {
+  const pathname = usePathname();
+  const Icon = item.icon;
+  const hasChildren = item.children && item.children.length > 0;
+
+  const isActive = (href: string) => {
+    if (href === "/dashboard") return pathname === "/dashboard";
+    return pathname.startsWith(href);
+  };
+
+  const active = isActive(item.href);
+
+  return (
+    <div>
+      {hasChildren ? (
+        <button
+          onClick={() => onToggleSubmenu(item.label)}
+          className={cn(
+            "flex items-center w-full gap-3 px-3 py-2.5 rounded-lg text-sm font-quicksand transition-colors",
+            active
+              ? "bg-sidebar-accent text-sidebar-primary"
+              : "text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground",
+            collapsed && "justify-center px-2"
+          )}
+          title={collapsed ? item.label : undefined}
+        >
+          <Icon className="w-4 h-4 shrink-0" />
+          {!collapsed && (
+            <>
+              <span className="flex-1 text-left uppercase text-xs tracking-wider">{item.label}</span>
+              <ChevronDown
+                className={cn("w-3.5 h-3.5 transition-transform", isExpanded && "rotate-180")}
+              />
+            </>
+          )}
+        </button>
+      ) : (
+        <Link
+          href={item.href}
+          onClick={onMobileClose}
+          className={cn(
+            "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-quicksand transition-colors",
+            active
+              ? "bg-sidebar-accent text-sidebar-primary"
+              : "text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground",
+            collapsed && "justify-center px-2"
+          )}
+          title={collapsed ? item.label : undefined}
+        >
+          <Icon className="w-4 h-4 shrink-0" />
+          {!collapsed && (
+            <span className="uppercase text-xs tracking-wider">{item.label}</span>
+          )}
+        </Link>
+      )}
+
+      {/* Submenu */}
+      {hasChildren && !collapsed && (
+        <AnimatePresence>
+          {isExpanded && (
+            <motion.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: "auto", opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              className="overflow-hidden"
+            >
+              <div className="ml-7 mt-1 space-y-0.5 border-l border-sidebar-border pl-3">
+                {item.children!.map((child) => (
+                  <Link
+                    key={child.href}
+                    href={child.href}
+                    onClick={onMobileClose}
+                    className={cn(
+                      "block px-3 py-2 rounded-md text-xs uppercase tracking-wider font-quicksand transition-colors",
+                      pathname === child.href
+                        ? "text-sidebar-primary bg-sidebar-accent/50"
+                        : "text-sidebar-foreground/50 hover:text-sidebar-foreground hover:bg-sidebar-accent/30"
+                    )}
+                  >
+                    {child.label}
+                  </Link>
+                ))}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      )}
+    </div>
+  );
+}

@@ -120,22 +120,22 @@
 
 ---
 
-## Phase 7: Component Decomposition & Code Quality 🟡
+## Phase 7: Component Decomposition & Code Quality ✅
 
 > **Priority:** Break up large components, fix code smells.
 
 | # | Task | Source | Files | Effort | Status |
 |---|------|--------|-------|--------|--------|
-| 7.1 | **Decompose `policy-form.tsx` (901 lines).** Extract: `PolicyUploadTab`, `PolicyManualTab`, `CustomerSearchField`, `PolicyFormActions` as focused sub-components. | C-1 | `components/policies/policy-form.tsx` | 4h | ⬜ |
-| 7.2 | **Decompose `dashboard/page.tsx` (478 lines).** Extract: `StatCardGrid`, `RecentActivityFeed`, `QuickActionsBar`, `UpcomingRenewalsWidget`. | C-1 | `app/dashboard/page.tsx` | 3h | ⬜ |
-| 7.3 | **Extract sidebar sub-components.** Create `SidebarMenuGroup` and `SidebarMenuItem` from `sidebar.tsx` (352 lines). | — | `components/global/sidebar.tsx` | 2h | ⬜ |
-| 7.4 | **Decompose `customer-form.tsx` (433 lines).** Extract form field groups into sub-components. | — | `components/customers/customer-form.tsx` | 2h | ⬜ |
-| 7.5 | **Extract `ForgotPasswordDialog` and `DemoCredentialsPicker` from login page.** | — | `app/login/page.tsx` | 1h | ⬜ |
-| 7.6 | **Replace `navigator.platform` (deprecated).** Use `navigator.userAgentData?.platform` with fallback. | C-4 | File using `navigator.platform` | 15m | ⬜ |
-| 7.7 | **Fix stale `useEffect` dependencies.** Review DashboardLayout and other components for missing deps in effect dependency arrays (e.g., `pathname`). | C-3 | Multiple components | 1h | ⬜ |
-| 7.8 | **Memoize `useFirestoreCollection` filter arrays.** Either document that callers must `useMemo` filter arrays, or add internal JSON-key comparison to prevent re-renders. | S-2 | `lib/hooks/use-firestore.ts` | 30m | ⬜ |
-| 7.9 | **Add barrel exports for feature folders.** Each feature folder (policies, customers, etc.) should have an `index.ts` re-exporting public components. | — | `components/*/index.ts` (new files) | 1h | ⬜ |
-| 7.10 | **Sanitize user data in email templates.** HTML-escape dynamic values (`${data.name}`, `${data.customerName}`) before HTML interpolation in email templates. | XSS-02 | `lib/services/email.service.ts` | 1h | ⬜ |
+| 7.1 | **Decompose `policy-form.tsx` (901 lines).** Extract: `PolicyUploadZone`, `CustomerSearchField`, `PolicyDetailsGrid` as focused sub-components. (905 → 491 lines, 46% reduction) | C-1 | `components/policies/policy-form.tsx` | 4h | ✅ |
+| 7.2 | **Decompose `dashboard/page.tsx` (478 lines).** Extract: `StatCardGrid`, `RecentActivityFeed`, `QuickActionsBar`, `UpcomingRenewalsWidget`, `OverdueAlerts`, `MiniStat`. (478 → 77 lines, 84% reduction) | C-1 | `app/dashboard/page.tsx` | 3h | ✅ |
+| 7.3 | **Extract sidebar sub-components.** Created `SidebarMenuItem` + `sidebar-config.ts` from `sidebar.tsx`. (350+ → 141 lines, 60% reduction) | — | `components/global/sidebar.tsx` | 2h | ✅ |
+| 7.4 | **Decompose `customer-form.tsx` (433 lines).** Extract: `CustomerCreatedSuccess`, `PersonalInfoFields`, `AddressFields`. (433 → 239 lines, 45% reduction) | — | `components/customers/customer-form.tsx` | 2h | ✅ |
+| 7.5 | **Extract `ForgotPasswordDialog` and `DemoCredentialsPicker` from login page.** (333 → ~155 lines, 53% reduction) | — | `app/login/page.tsx` | 1h | ✅ |
+| 7.6 | **Replace `navigator.platform` (deprecated).** Used `navigator.userAgentData?.platform` with `navigator.userAgent` fallback. | C-4 | `components/global/navbar.tsx` | 15m | ✅ |
+| 7.7 | **Fix stale `useEffect` dependencies.** Reviewed and fixed DashboardLayout effect comment. | C-3 | `components/layouts/dashboard-layout.tsx` | 1h | ✅ |
+| 7.8 | **Memoize `useFirestoreCollection` filter arrays.** Already uses internal JSON-key comparison — no change needed. | S-2 | `lib/hooks/use-firestore.ts` | 30m | ✅ |
+| 7.9 | **Add barrel exports for feature folders.** Created `index.ts` for 12 feature/component folders. | — | `components/*/index.ts` (new files) | 1h | ✅ |
+| 7.10 | **Sanitize user data in email templates.** Added `esc()` HTML-escape utility; wrapped all user-controlled interpolations across 6 email templates. | XSS-02 | `lib/services/email.service.ts` | 1h | ✅ |
 
 ---
 

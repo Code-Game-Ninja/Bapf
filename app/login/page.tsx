@@ -6,11 +6,10 @@ import { motion } from "framer-motion";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Shield, Eye, EyeOff, LogIn, Loader2, Mail } from "lucide-react";
+import { Shield, Eye, EyeOff, LogIn, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { useAuth } from "@/lib/context/auth-context";
-import { authService } from "@/lib/firebase/services/auth.service";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -21,15 +20,9 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
 import { pageTransition } from "@/lib/utils/animations";
+import { ForgotPasswordDialog } from "@/components/auth/forgot-password-dialog";
+import { DemoCredentialsPicker } from "@/components/auth/demo-credentials-picker";
 
 // ---- Schema ----
 
@@ -40,17 +33,6 @@ const loginSchema = z.object({
 
 type LoginForm = z.infer<typeof loginSchema>;
 
-// ---- Demo Credentials (dev-only — stripped from production bundle) ----
-
-const DEMO_CREDENTIALS =
-  process.env.NODE_ENV !== "production"
-    ? {
-        admin: { email: "admin@bpaf.in", password: "Admin@123" },
-        manager: { email: "manager@bpaf.in", password: "Manager@123" },
-        employee: { email: "employee@bpaf.in", password: "Employee@123" },
-      }
-    : null;
-
 // ---- Component ----
 
 export default function LoginPage() {
@@ -58,9 +40,6 @@ export default function LoginPage() {
   const { login } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [forgotOpen, setForgotOpen] = useState(false);
-  const [resetEmail, setResetEmail] = useState("");
-  const [resetLoading, setResetLoading] = useState(false);
 
   const {
     register,
@@ -92,39 +71,6 @@ export default function LoginPage() {
       }
     } finally {
       setIsLoading(false);
-    }
-  };
-
-  const fillDemo = (role: "admin" | "manager" | "employee") => {
-    if (!DEMO_CREDENTIALS) return;
-    const creds = DEMO_CREDENTIALS[role];
-    setValue("email", creds.email);
-    setValue("password", creds.password);
-    toast.info(`Demo ${role} credentials filled`);
-  };
-
-  const handleForgotPassword = async () => {
-    if (!resetEmail.trim()) {
-      toast.error("Please enter your email address");
-      return;
-    }
-    setResetLoading(true);
-    try {
-      await authService.sendPasswordResetEmail(resetEmail.trim());
-      toast.success("Reset email sent!", {
-        description: "Check your inbox for password reset instructions.",
-      });
-      setForgotOpen(false);
-      setResetEmail("");
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : "Failed to send reset email";
-      if (message.includes("auth/user-not-found") || message.includes("auth/invalid-email")) {
-        toast.error("Email not found", { description: "No account exists with this email." });
-      } else {
-        toast.error("Failed to send reset email", { description: message });
-      }
-    } finally {
-      setResetLoading(false);
     }
   };
 
@@ -239,86 +185,10 @@ export default function LoginPage() {
             </form>
 
             {/* Forgot Password */}
-            <div className="mt-3 text-center">
-              <Dialog open={forgotOpen} onOpenChange={(open) => { setForgotOpen(open); if (!open) setResetEmail(""); }}>
-                <DialogTrigger asChild>
-                  <button
-                    type="button"
-                    className="text-xs text-primary hover:text-primary/80 transition-colors uppercase tracking-wider font-cabin"
-                  >
-                    Forgot Password?
-                  </button>
-                </DialogTrigger>
-                <DialogContent className="bg-background border-muted-foreground/20 sm:max-w-md">
-                  <DialogHeader>
-                    <DialogTitle className="font-cabin text-foreground uppercase tracking-wider">
-                      Reset Password
-                    </DialogTitle>
-                    <DialogDescription className="text-muted-foreground">
-                      Enter your email address and we&apos;ll send you a link to reset your password.
-                    </DialogDescription>
-                  </DialogHeader>
-                  <div className="space-y-4 pt-2">
-                    <div className="space-y-2">
-                      <Label htmlFor="reset-email" className="text-foreground/80 uppercase text-xs tracking-wider font-cabin">
-                        Email Address
-                      </Label>
-                      <Input
-                        id="reset-email"
-                        type="email"
-                        placeholder="you@bpaf.com"
-                        value={resetEmail}
-                        onChange={(e) => setResetEmail(e.target.value)}
-                        onKeyDown={(e) => e.key === "Enter" && handleForgotPassword()}
-                        className="bg-primary-foreground border-muted-foreground/30 text-foreground placeholder:text-muted-foreground/50 focus:border-primary focus:ring-primary/20"
-                        disabled={resetLoading}
-                      />
-                    </div>
-                    <Button
-                      onClick={handleForgotPassword}
-                      className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-cabin font-bold uppercase tracking-wider"
-                      disabled={resetLoading}
-                    >
-                      {resetLoading ? (
-                        <>
-                          <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                          Sending...
-                        </>
-                      ) : (
-                        <>
-                          <Mail className="w-4 h-4 mr-2" />
-                          Send Reset Link
-                        </>
-                      )}
-                    </Button>
-                  </div>
-                </DialogContent>
-              </Dialog>
-            </div>
+            <ForgotPasswordDialog />
 
             {/* Demo Mode — only visible in development */}
-            {DEMO_CREDENTIALS && (
-              <div className="mt-6 pt-4 border-t border-muted-foreground/20">
-                <p className="text-xs text-muted-foreground text-center mb-3 uppercase tracking-wider font-cabin">
-                  Demo Mode
-                </p>
-                <div className="grid grid-cols-3 gap-2">
-                  {(["admin", "manager", "employee"] as const).map((role) => (
-                    <Button
-                      key={role}
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => fillDemo(role)}
-                      disabled={isLoading}
-                      className="border-muted-foreground/30 text-foreground/70 hover:bg-primary/10 hover:border-primary/40 hover:text-primary uppercase text-xs font-cabin"
-                    >
-                      {role}
-                    </Button>
-                  ))}
-                </div>
-              </div>
-            )}
+            <DemoCredentialsPicker setValue={setValue} disabled={isLoading} />
           </CardContent>
         </Card>
 

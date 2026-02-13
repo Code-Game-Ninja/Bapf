@@ -35,6 +35,20 @@ export interface EmailOptions {
 
 export type EmailTemplateData = Record<string, string | number | undefined>;
 
+// ---- HTML Escaping ----
+
+/** Escape a string for safe HTML interpolation (prevents XSS in email templates). */
+function esc(value: string | number | undefined): string {
+  if (value === undefined || value === null) return "";
+  const str = String(value);
+  return str
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 // ---- Email Templates ----
 
 const TEMPLATES = {
@@ -49,15 +63,15 @@ const TEMPLATES = {
           <h1 style="color: #EEAE9D; margin: 0; font-size: 24px;">BP & AF Insurance</h1>
         </div>
         <div style="padding: 32px;">
-          <h2 style="color: #161616; margin: 0 0 16px;">Welcome, ${data.name}!</h2>
+          <h2 style="color: #161616; margin: 0 0 16px;">Welcome, ${esc(data.name)}!</h2>
           <p style="color: #5D5D5D; line-height: 1.6;">
-            Your account has been created on the BP & AF Insurance Portal as <strong>${data.role}</strong>.
+            Your account has been created on the BP & AF Insurance Portal as <strong>${esc(data.role)}</strong>.
           </p>
           <p style="color: #5D5D5D; line-height: 1.6;">
-            You can log in using your email: <strong>${data.email}</strong>
+            You can log in using your email: <strong>${esc(data.email)}</strong>
           </p>
           <div style="margin: 24px 0;">
-            <a href="${data.loginUrl}" style="background: #EEAE9D; color: #161616; padding: 12px 24px; border-radius: 6px; text-decoration: none; font-weight: 600; display: inline-block;">
+            <a href="${esc(data.loginUrl)}" style="background: #EEAE9D; color: #161616; padding: 12px 24px; border-radius: 6px; text-decoration: none; font-weight: 600; display: inline-block;">
               Log In to Portal
             </a>
           </div>
@@ -86,7 +100,7 @@ const TEMPLATES = {
     agentName: string;
     agentPhone?: string;
   }) => ({
-    subject: `Policy Expiry Reminder — ${data.policyNumber} expires in ${data.daysRemaining} days`,
+    subject: `Policy Expiry Reminder — ${esc(data.policyNumber)} expires in ${esc(data.daysRemaining)} days`,
     html: `
       <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e5e5e5; border-radius: 8px; overflow: hidden;">
         <div style="background: #161616; padding: 24px 32px;">
@@ -95,34 +109,34 @@ const TEMPLATES = {
         <div style="padding: 32px;">
           <h2 style="color: #161616; margin: 0 0 16px;">Policy Expiry Reminder</h2>
           <p style="color: #5D5D5D; line-height: 1.6;">
-            Dear <strong>${data.customerName}</strong>,
+            Dear <strong>${esc(data.customerName)}</strong>,
           </p>
           <p style="color: #5D5D5D; line-height: 1.6;">
-            Your <strong>${data.policyType}</strong> policy is expiring soon. Please find the details below:
+            Your <strong>${esc(data.policyType)}</strong> policy is expiring soon. Please find the details below:
           </p>
           <table style="width: 100%; border-collapse: collapse; margin: 16px 0;">
             <tr>
               <td style="padding: 8px 12px; background: #f9f9f9; color: #5D5D5D; border: 1px solid #e5e5e5; width: 40%;">Policy Number</td>
-              <td style="padding: 8px 12px; border: 1px solid #e5e5e5; font-weight: 600;">${data.policyNumber}</td>
+              <td style="padding: 8px 12px; border: 1px solid #e5e5e5; font-weight: 600;">${esc(data.policyNumber)}</td>
             </tr>
             <tr>
               <td style="padding: 8px 12px; background: #f9f9f9; color: #5D5D5D; border: 1px solid #e5e5e5;">Policy Type</td>
-              <td style="padding: 8px 12px; border: 1px solid #e5e5e5;">${data.policyType}</td>
+              <td style="padding: 8px 12px; border: 1px solid #e5e5e5;">${esc(data.policyType)}</td>
             </tr>
             <tr>
               <td style="padding: 8px 12px; background: #f9f9f9; color: #5D5D5D; border: 1px solid #e5e5e5;">Expiry Date</td>
-              <td style="padding: 8px 12px; border: 1px solid #e5e5e5; color: #ef4444; font-weight: 600;">${data.expiryDate}</td>
+              <td style="padding: 8px 12px; border: 1px solid #e5e5e5; color: #ef4444; font-weight: 600;">${esc(data.expiryDate)}</td>
             </tr>
             <tr>
               <td style="padding: 8px 12px; background: #f9f9f9; color: #5D5D5D; border: 1px solid #e5e5e5;">Days Remaining</td>
-              <td style="padding: 8px 12px; border: 1px solid #e5e5e5; color: ${data.daysRemaining <= 7 ? "#ef4444" : "#f59e0b"}; font-weight: 600;">${data.daysRemaining} days</td>
+              <td style="padding: 8px 12px; border: 1px solid #e5e5e5; color: ${data.daysRemaining <= 7 ? "#ef4444" : "#f59e0b"}; font-weight: 600;">${esc(data.daysRemaining)} days</td>
             </tr>
           </table>
           <p style="color: #5D5D5D; line-height: 1.6;">
             To ensure uninterrupted coverage, please contact your agent for renewal:
           </p>
           <p style="color: #161616; font-weight: 600;">
-            ${data.agentName}${data.agentPhone ? ` — ${data.agentPhone}` : ""}
+            ${esc(data.agentName)}${data.agentPhone ? ` — ${esc(data.agentPhone)}` : ""}
           </p>
         </div>
         <div style="background: #f9f9f9; padding: 16px 32px; border-top: 1px solid #e5e5e5;">
@@ -145,7 +159,7 @@ const TEMPLATES = {
     newExpiryDate: string;
     premiumAmount: number;
   }) => ({
-    subject: `Renewal Confirmed — ${data.policyNumber}`,
+    subject: `Renewal Confirmed — ${esc(data.policyNumber)}`,
     html: `
       <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e5e5e5; border-radius: 8px; overflow: hidden;">
         <div style="background: #161616; padding: 24px 32px;">
@@ -154,24 +168,24 @@ const TEMPLATES = {
         <div style="padding: 32px;">
           <h2 style="color: #22c55e; margin: 0 0 16px;">Renewal Confirmed &#10003;</h2>
           <p style="color: #5D5D5D; line-height: 1.6;">
-            Dear <strong>${data.customerName}</strong>,
+            Dear <strong>${esc(data.customerName)}</strong>,
           </p>
           <p style="color: #5D5D5D; line-height: 1.6;">
-            Your ${data.policyType} policy has been successfully renewed.
+            Your ${esc(data.policyType)} policy has been successfully renewed.
           </p>
           <table style="width: 100%; border-collapse: collapse; margin: 16px 0;">
             <tr>
               <td style="padding: 8px 12px; background: #f9f9f9; color: #5D5D5D; border: 1px solid #e5e5e5; width: 40%;">Previous Policy</td>
-              <td style="padding: 8px 12px; border: 1px solid #e5e5e5;">${data.policyNumber}</td>
+              <td style="padding: 8px 12px; border: 1px solid #e5e5e5;">${esc(data.policyNumber)}</td>
             </tr>
             ${data.newPolicyNumber ? `
             <tr>
               <td style="padding: 8px 12px; background: #f9f9f9; color: #5D5D5D; border: 1px solid #e5e5e5;">New Policy</td>
-              <td style="padding: 8px 12px; border: 1px solid #e5e5e5; font-weight: 600;">${data.newPolicyNumber}</td>
+              <td style="padding: 8px 12px; border: 1px solid #e5e5e5; font-weight: 600;">${esc(data.newPolicyNumber)}</td>
             </tr>` : ""}
             <tr>
               <td style="padding: 8px 12px; background: #f9f9f9; color: #5D5D5D; border: 1px solid #e5e5e5;">Valid Until</td>
-              <td style="padding: 8px 12px; border: 1px solid #e5e5e5; color: #22c55e; font-weight: 600;">${data.newExpiryDate}</td>
+              <td style="padding: 8px 12px; border: 1px solid #e5e5e5; color: #22c55e; font-weight: 600;">${esc(data.newExpiryDate)}</td>
             </tr>
             <tr>
               <td style="padding: 8px 12px; background: #f9f9f9; color: #5D5D5D; border: 1px solid #e5e5e5;">Premium</td>
@@ -209,10 +223,10 @@ const TEMPLATES = {
         <div style="padding: 32px;">
           <h2 style="color: #161616; margin: 0 0 16px;">Commission Payout</h2>
           <p style="color: #5D5D5D; line-height: 1.6;">
-            Dear <strong>${data.agentName}</strong>,
+            Dear <strong>${esc(data.agentName)}</strong>,
           </p>
           <p style="color: #5D5D5D; line-height: 1.6;">
-            Your commission payout for <strong>${data.period}</strong> has been processed.
+            Your commission payout for <strong>${esc(data.period)}</strong> has been processed.
           </p>
           <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 20px; text-align: center; margin: 20px 0;">
             <p style="color: #5D5D5D; margin: 0 0 8px; font-size: 14px;">Total Payout</p>
@@ -244,7 +258,7 @@ const TEMPLATES = {
         <div style="padding: 32px;">
           <h2 style="color: #161616; margin: 0 0 16px;">Password Reset</h2>
           <p style="color: #5D5D5D; line-height: 1.6;">
-            Dear <strong>${data.name}</strong>,
+            Dear <strong>${esc(data.name)}</strong>,
           </p>
           <p style="color: #5D5D5D; line-height: 1.6;">
             Your password has been successfully reset. If you did not initiate this change, please contact your administrator immediately.
@@ -271,15 +285,15 @@ const TEMPLATES = {
         </div>
         <div style="padding: 32px;">
           <p style="color: #5D5D5D; line-height: 1.6;">
-            Dear <strong>${data.recipientName}</strong>,
+            Dear <strong>${esc(data.recipientName)}</strong>,
           </p>
           <p style="color: #5D5D5D; line-height: 1.6;">
-            ${data.body}
+            ${esc(data.body)}
           </p>
           ${data.ctaText && data.ctaUrl ? `
           <div style="margin: 24px 0;">
-            <a href="${data.ctaUrl}" style="background: #EEAE9D; color: #161616; padding: 12px 24px; border-radius: 6px; text-decoration: none; font-weight: 600; display: inline-block;">
-              ${data.ctaText}
+            <a href="${esc(data.ctaUrl)}" style="background: #EEAE9D; color: #161616; padding: 12px 24px; border-radius: 6px; text-decoration: none; font-weight: 600; display: inline-block;">
+              ${esc(data.ctaText)}
             </a>
           </div>` : ""}
         </div>

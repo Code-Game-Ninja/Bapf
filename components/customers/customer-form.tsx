@@ -3,8 +3,7 @@
 import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { motion } from "framer-motion";
-import { Loader2, Copy, Check, UserPlus, Save } from "lucide-react";
+import { Loader2, UserPlus, Save } from "lucide-react";
 import { toast } from "sonner";
 
 import { customerService } from "@/lib/firebase/services/customer.service";
@@ -12,32 +11,11 @@ import { auditLogService } from "@/lib/firebase/services/audit-log.service";
 import { useAuth } from "@/lib/context/auth-context";
 import { invalidateCustomers } from "@/lib/hooks/use-customers";
 import { friendlyError } from "@/lib/utils/friendly-error";
-import {
-  customerSchema,
-  CustomerFormData,
-  INDIAN_STATES,
-} from "@/lib/validations/customer";
+import { customerSchema, CustomerFormData } from "@/lib/validations/customer";
 import { Customer } from "@/lib/types";
 
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
+import { Form } from "@/components/ui/form";
 import {
   Dialog,
   DialogContent,
@@ -45,6 +23,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+
+import { CustomerCreatedSuccess } from "./customer-created-success";
+import { PersonalInfoFields } from "./personal-info-fields";
+import { AddressFields } from "./address-fields";
 
 interface CustomerFormProps {
   open: boolean;
@@ -206,197 +188,21 @@ export function CustomerForm({
 
         {/* Success state — show UID */}
         {createdUID && !isEdit ? (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            className="flex flex-col items-center gap-4 py-6"
-          >
-            <div className="w-16 h-16 rounded-full bg-green-500/10 flex items-center justify-center">
-              <Check className="w-8 h-8 text-green-400" />
-            </div>
-            <div className="text-center">
-              <p className="text-sm text-muted-foreground mb-1">Customer UID</p>
-              <p className="text-3xl font-cabin font-bold text-primary tracking-widest">
-                {createdUID}
-              </p>
-            </div>
-            <Button
-              variant="outline"
-              onClick={handleCopyUID}
-              className="gap-2"
-            >
-              {copied ? (
-                <Check className="w-4 h-4" />
-              ) : (
-                <Copy className="w-4 h-4" />
-              )}
-              {copied ? "Copied!" : "Copy UID"}
-            </Button>
-            <Button variant="ghost" onClick={handleClose} className="text-sm">
-              Close
-            </Button>
-          </motion.div>
+          <CustomerCreatedSuccess
+            uid={createdUID}
+            copied={copied}
+            onCopy={handleCopyUID}
+            onClose={handleClose}
+          />
         ) : (
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-              {/* Name */}
-              <FormField
-                control={form.control}
-                name="name"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="font-quicksand uppercase tracking-wider text-xs">
-                      Full Name <span className="text-red-400">*</span>
-                    </FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder="e.g. Rajesh Kumar"
-                        {...field}
-                        autoFocus
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
+              <PersonalInfoFields
+                onPhoneBlur={handlePhoneBlur}
+                onEmailBlur={handleEmailBlur}
               />
 
-              {/* Phone & Email row */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <FormField
-                  control={form.control}
-                  name="phone"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="font-quicksand uppercase tracking-wider text-xs">
-                        Phone <span className="text-red-400">*</span>
-                      </FormLabel>
-                      <FormControl>
-                        <Input
-                          placeholder="9876543210"
-                          maxLength={10}
-                          {...field}
-                          onBlur={() => {
-                            field.onBlur();
-                            handlePhoneBlur();
-                          }}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="email"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="font-quicksand uppercase tracking-wider text-xs">
-                        Email <span className="text-red-400">*</span>
-                      </FormLabel>
-                      <FormControl>
-                        <Input
-                          type="email"
-                          placeholder="customer@email.com"
-                          {...field}
-                          onBlur={() => {
-                            field.onBlur();
-                            handleEmailBlur();
-                          }}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-
-              {/* Address */}
-              <FormField
-                control={form.control}
-                name="address"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="font-quicksand uppercase tracking-wider text-xs">
-                      Address
-                    </FormLabel>
-                    <FormControl>
-                      <Textarea
-                        placeholder="Street address..."
-                        rows={2}
-                        {...field}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              {/* City, State, Pincode row */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <FormField
-                  control={form.control}
-                  name="city"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="font-quicksand uppercase tracking-wider text-xs">
-                        City
-                      </FormLabel>
-                      <FormControl>
-                        <Input placeholder="Mumbai" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="state"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="font-quicksand uppercase tracking-wider text-xs">
-                        State
-                      </FormLabel>
-                      <Select
-                        onValueChange={field.onChange}
-                        value={field.value}
-                      >
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Select" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent className="max-h-[200px]">
-                          {INDIAN_STATES.map((state) => (
-                            <SelectItem key={state} value={state}>
-                              {state}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="pincode"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="font-quicksand uppercase tracking-wider text-xs">
-                        Pincode
-                      </FormLabel>
-                      <FormControl>
-                        <Input
-                          placeholder="400001"
-                          maxLength={6}
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
+              <AddressFields />
 
               {/* Actions */}
               <div className="flex justify-end gap-3 pt-2">
