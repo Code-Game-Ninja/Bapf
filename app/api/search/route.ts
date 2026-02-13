@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminAuth, getAdminDb } from "@/lib/firebase/admin";
 import { rateLimit } from "@/lib/security/rate-limiter";
+import { logRequest } from "@/lib/utils/logger";
 
 /**
  * GET /api/search?q=searchTerm&limit=10
@@ -50,9 +51,11 @@ function prefixUpperBound(prefix: string): string {
 }
 
 export async function GET(request: NextRequest) {
+  const { end: logEnd } = logRequest(request);
+
   // Rate limit: 30 searches per minute per IP
   const limited = rateLimit(request, { maxRequests: 30, windowMs: 60_000 });
-  if (limited) return limited;
+  if (limited) { logEnd(429); return limited; }
 
   try {
     // --- Bearer token auth ---
@@ -243,6 +246,7 @@ export async function GET(request: NextRequest) {
     // Limit results
     const limitedResults = results.slice(0, maxResults);
 
+    logEnd(200, { resultCount: limitedResults.length });
     return NextResponse.json({
       query: q,
       total: results.length,
@@ -250,7 +254,7 @@ export async function GET(request: NextRequest) {
       userId: decodedToken.uid,
     });
   } catch (error: unknown) {
-    console.error("Search API error:", error instanceof Error ? error.message : error);
+    logEnd(500, { error: error instanceof Error ? error.message : "unknown" });
     return NextResponse.json(
       { error: "An internal error occurred while searching" },
       { status: 500 }

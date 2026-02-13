@@ -11,14 +11,17 @@ import { NextRequest, NextResponse } from "next/server";
 import { rateLimit } from "@/lib/security/rate-limiter";
 import { csrfProtection } from "@/lib/security/csrf";
 import { getAdminAuth } from "@/lib/firebase/admin";
+import { logRequest } from "@/lib/utils/logger";
 
 const VISION_API_KEY = process.env.GOOGLE_VISION_API_KEY || "";
 
 export async function POST(req: NextRequest) {
+  const { end: logEnd } = logRequest(req);
+
   try {
     // Rate limit: 10 Vision API calls per minute per IP
     const limited = rateLimit(req, { maxRequests: 10, windowMs: 60_000 });
-    if (limited) return limited;
+    if (limited) { logEnd(429); return limited; }
 
     // CSRF protection
     const csrfBlocked = csrfProtection(req);
@@ -135,7 +138,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ text: fullText || partialText || "" });
     }
   } catch (err) {
-    console.error("[Vision API route] Error:", err);
+    logEnd(500, { error: err instanceof Error ? err.message : "unknown" });
     return NextResponse.json(
       { error: "Internal server error" },
       { status: 500 }

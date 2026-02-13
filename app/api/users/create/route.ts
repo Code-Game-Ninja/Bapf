@@ -3,6 +3,7 @@ import { getAdminAuth, getAdminDb } from "@/lib/firebase/admin";
 import { Timestamp } from "firebase-admin/firestore";
 import { rateLimit } from "@/lib/security/rate-limiter";
 import { csrfProtection } from "@/lib/security/csrf";
+import { logRequest } from "@/lib/utils/logger";
 import { z } from "zod";
 
 // ---- Request validation schema ----
@@ -26,13 +27,15 @@ const createUserSchema = z.object({
  * Admin-only endpoint — requires valid Bearer token with admin role.
  */
 export async function POST(request: NextRequest) {
+  const { requestId, end: logEnd } = logRequest(request);
+
   // Rate limit: 5 user creations per minute per IP
   const limited = rateLimit(request, { maxRequests: 5, windowMs: 60_000 });
-  if (limited) return limited;
+  if (limited) { logEnd(429); return limited; }
 
   // CSRF protection
   const csrfBlocked = csrfProtection(request);
-  if (csrfBlocked) return csrfBlocked;
+  if (csrfBlocked) { logEnd(403); return csrfBlocked; }
 
   try {
     // ---- Auth verification: must be admin ----
@@ -107,6 +110,7 @@ export async function POST(request: NextRequest) {
     // Set custom claims for role-based access
     await adminAuth.setCustomUserClaims(userRecord.uid, { role });
 
+    logEnd(201, { userId: userRecord.uid });
     return NextResponse.json(
       {
         success: true,
@@ -121,7 +125,7 @@ export async function POST(request: NextRequest) {
     );
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : "Failed to create user";
-    console.error("Error creating user:", message);
+    logEnd(500, { error: message });
     // Return generic error to client — don't leak internal details
     const safeMessage = message.includes("auth/")
       ? message

@@ -4,9 +4,12 @@
  * 1. autoMarkAbsent — Runs daily at 23:30 IST, marks employees absent if no check-in
  * 2. autoArchiveExpiredPolicies — Runs daily at 02:00 IST, archives policies expired ≥1 year
  * 3. computeDailyAggregations — Runs daily at 01:00 IST, pre-computes report stats
+ * 4. archiveOldAuditLogs — Monthly 1st at 03:00 IST, archives audit logs >12 months
+ * 5. cascadeCustomerUpdates — Trigger: propagates customer name/phone changes to policies
  */
 
 import { onSchedule } from "firebase-functions/v2/scheduler";
+import { onDocumentUpdated } from "firebase-functions/v2/firestore";
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore, Timestamp, FieldValue } from "firebase-admin/firestore";
 
@@ -306,6 +309,141 @@ export const computeDailyAggregations = onSchedule(
         `${policiesSnap.size} policies, ${premiumsSnap.size} premiums, ` +
         `${commissionsSnap.size} commissions, ${renewalsSnap.size} renewals, ` +
         `${totalCustomers} customers.`
+    );
+  }
+);
+
+// ============================================================
+// 4. ARCHIVE OLD AUDIT LOGS
+// Runs monthly on the 1st at 03:00 IST (21:30 UTC previous day).
+// Moves audit logs older than 12 months to `archived_audit_logs`
+// collection and deletes originals. Processes in batches of 250.
+// ============================================================
+export const archiveOldAuditLogs = onSchedule(
+  {
+    schedule: "30 21 1 * *", // 03:00 IST on 1st of each month
+    timeZone: "Asia/Kolkata",
+    region: "asia-south1",
+  },
+  async () => {
+    console.log(`[archiveAuditLogs] Running monthly audit log archival...`);
+
+    const twelveMonthsAgo = new Date();
+    twelveMonthsAgo.setMonth(twelveMonthsAgo.getMonth() - 12);
+    const cutoffTimestamp = Timestamp.fromDate(twelveMonthsAgo);
+
+    // Find audit logs older than 12 months
+    const logsSnap = await db
+      .collection("audit_logs")
+      .where("createdAt", "<=", cutoffTimestamp)
+      .get();
+
+    if (logsSnap.empty) {
+      console.log(`[archiveAuditLogs] No old audit logs to archive.`);
+      return;
+    }
+
+    // Process in chunks of 250 (each log = 2 ops: set archive + delete original)
+    const CHUNK_SIZE = 250;
+    const docs = logsSnap.docs;
+    let archivedCount = 0;
+
+    for (let i = 0; i < docs.length; i += CHUNK_SIZE) {
+      const chunk = docs.slice(i, i + CHUNK_SIZE);
+      const batch = db.batch();
+
+      for (const logDoc of chunk) {
+        // Copy to archived collection (preserve original doc ID)
+        const archiveRef = db.collection("archived_audit_logs").doc(logDoc.id);
+        batch.set(archiveRef, {
+          ...logDoc.data(),
+          archivedAt: FieldValue.serverTimestamp(),
+        });
+
+        // Delete from original collection
+        batch.delete(logDoc.ref);
+        archivedCount++;
+      }
+
+      await batch.commit();
+      console.log(
+        `[archiveAuditLogs] Committed batch ${Math.floor(i / CHUNK_SIZE) + 1} (${chunk.length} logs)`
+      );
+    }
+
+    console.log(
+      `[archiveAuditLogs] Done. Archived ${archivedCount} audit logs older than 12 months.`
+    );
+  }
+);
+
+// ============================================================
+// 5. CASCADE CUSTOMER UPDATES
+// Firestore trigger: when a customer document is updated,
+// propagate name/phone changes to all associated policies
+// (denormalized customer_name, customer_phone fields).
+// ============================================================
+export const cascadeCustomerUpdates = onDocumentUpdated(
+  {
+    document: "customers/{customerId}",
+    region: "asia-south1",
+  },
+  async (event) => {
+    const before = event.data?.before?.data();
+    const after = event.data?.after?.data();
+    const customerId = event.params.customerId;
+
+    if (!before || !after) {
+      console.warn("[cascadeCustomer] Missing before/after data, skipping.");
+      return;
+    }
+
+    const nameChanged = before.name !== after.name;
+    const phoneChanged = before.phone !== after.phone;
+
+    if (!nameChanged && !phoneChanged) {
+      return; // No relevant fields changed
+    }
+
+    console.log(
+      `[cascadeCustomer] Customer ${customerId} updated — name: ${nameChanged}, phone: ${phoneChanged}`
+    );
+
+    // Find all policies linked to this customer
+    const policiesSnap = await db
+      .collection("policies")
+      .where("customer_id", "==", customerId)
+      .get();
+
+    if (policiesSnap.empty) {
+      console.log(`[cascadeCustomer] No policies found for customer ${customerId}.`);
+      return;
+    }
+
+    // Build update payload
+    const updateData: Record<string, string> = {};
+    if (nameChanged) updateData.customer_name = after.name;
+    if (phoneChanged) updateData.customer_phone = after.phone;
+
+    // Update in batches of 250
+    const CHUNK_SIZE = 250;
+    const docs = policiesSnap.docs;
+    let updatedCount = 0;
+
+    for (let i = 0; i < docs.length; i += CHUNK_SIZE) {
+      const chunk = docs.slice(i, i + CHUNK_SIZE);
+      const batch = db.batch();
+
+      for (const policyDoc of chunk) {
+        batch.update(policyDoc.ref, updateData);
+        updatedCount++;
+      }
+
+      await batch.commit();
+    }
+
+    console.log(
+      `[cascadeCustomer] Updated ${updatedCount} policies for customer ${customerId}.`
     );
   }
 );

@@ -82,6 +82,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // Best-effort audit log
     }
+    
+    // Clear session cookie via API route
+    await fetch("/api/auth/logout", {
+      method: "POST",
+    });
+
     await authService.logout();
     setUser(null);
   }, [user, clearTimers]);
@@ -210,7 +216,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(async (email: string, password: string) => {
     loginInProgressRef.current = true;
-    const fbUser = await authService.loginWithEmail(email, password);
+    const userCredential = await authService.loginWithEmail(email, password);
+    const fbUser = userCredential;
+    const idToken = await fbUser.getIdToken();
+
+    // Set session cookie via API route
+    const response = await fetch("/api/auth/login", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ idToken }),
+    });
+
+    if (!response.ok) {
+      // If session creation fails, we should probably logout the firebase user
+      await authService.logout();
+      throw new Error("Failed to create session. Please try again.");
+    }
 
     const userData = await userService.getByUid(fbUser.uid);
     if (!userData) throw new Error("User profile not found. Contact admin.");

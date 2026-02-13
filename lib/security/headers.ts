@@ -1,7 +1,8 @@
 /**
- * Security Headers & CORS Configuration
+ * Security Headers & IP Restriction
  *
- * Provides security headers middleware and CORS helpers for API routes.
+ * Provides security headers middleware and IP restriction for API routes.
+ * CORS helpers removed — app is same-origin (Next.js serves both UI and API).
  */
 
 import { NextRequest, NextResponse } from "next/server";
@@ -25,75 +26,6 @@ export function withSecurityHeaders(response: NextResponse): NextResponse {
   for (const [key, value] of Object.entries(SECURITY_HEADERS)) {
     response.headers.set(key, value);
   }
-  return response;
-}
-
-// ---- CORS ----
-
-/** Allowed origins for CORS. Add production domains here. */
-const ALLOWED_ORIGINS = [
-  ...(process.env.NODE_ENV !== "production"
-    ? ["http://localhost:3000", "http://localhost:3001"]
-    : []),
-  process.env.NEXT_PUBLIC_APP_URL,
-].filter(Boolean) as string[];
-
-const ALLOWED_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
-const ALLOWED_HEADERS = [
-  "Content-Type",
-  "Authorization",
-  "X-Requested-With",
-  "X-CSRF-Token",
-];
-
-/**
- * Handle CORS preflight and set CORS headers.
- * Returns a preflight response for OPTIONS requests, or null for other methods.
- */
-export function handleCors(
-  request: NextRequest
-): NextResponse | null {
-  const origin = request.headers.get("origin") || "";
-  const isAllowed = ALLOWED_ORIGINS.includes(origin);
-
-  if (request.method === "OPTIONS") {
-    const response = new NextResponse(null, { status: 204 });
-    if (isAllowed) {
-      response.headers.set("Access-Control-Allow-Origin", origin);
-    }
-    response.headers.set(
-      "Access-Control-Allow-Methods",
-      ALLOWED_METHODS.join(", ")
-    );
-    response.headers.set(
-      "Access-Control-Allow-Headers",
-      ALLOWED_HEADERS.join(", ")
-    );
-    response.headers.set("Access-Control-Max-Age", "86400");
-    return withSecurityHeaders(response);
-  }
-
-  return null; // Not a preflight — continue processing
-}
-
-/**
- * Add CORS headers to an existing response.
- */
-export function addCorsHeaders(
-  request: NextRequest,
-  response: NextResponse
-): NextResponse {
-  const origin = request.headers.get("origin") || "";
-  const isAllowed = ALLOWED_ORIGINS.includes(origin);
-
-  if (isAllowed) {
-    response.headers.set("Access-Control-Allow-Origin", origin);
-  }
-  response.headers.set(
-    "Access-Control-Allow-Methods",
-    ALLOWED_METHODS.join(", ")
-  );
-
   return response;
 }
 

@@ -177,14 +177,14 @@
 
 | # | Task | Source | Files | Effort | Status |
 |---|------|--------|-------|--------|--------|
-| 10.1 | **Add CI/CD pipeline (GitHub Actions).** Workflow: lint → type-check → test → build → deploy. Run on push to `main` and on PRs. Include `npm audit` check. | H3, DEP-03 | New: `.github/workflows/ci.yml` | 4h | ⬜ |
-| 10.2 | **Add Sentry for production error tracking.** Install `@sentry/nextjs`, configure for both client and server. Replace `console.error` in error boundaries with Sentry capture. | H4, E-1, E-2, SEC-6 | `package.json`, `sentry.client.config.ts`, `sentry.server.config.ts`, `next.config.ts` | 3h | ⬜ |
-| 10.3 | **Create `.env.example` file.** Document all required environment variables with placeholder values and descriptions. | — | New: `.env.example` | 30m | ⬜ |
-| 10.4 | **Enable Firestore PITR (Point-in-Time Recovery).** Enable in Firebase Console → Firestore → Settings. Protects against accidental data deletion. | M5 | Firebase Console (manual) | 15m | ⬜ |
-| 10.5 | **Add bundle analyzer.** Install `@next/bundle-analyzer`, add npm script for bundle analysis. Verify `framer-motion` and `lucide-react` tree-shaking. | P-3, P-4 | `package.json`, `next.config.ts` | 1h | ⬜ |
-| 10.6 | **Add log retention/archival Cloud Function.** Auto-archive or delete audit logs older than 12 months. Write archived logs to a separate `archived_audit_logs` collection or export to Cloud Storage. | AUD-03 | `functions/src/index.ts` | 4h | ⬜ |
-| 10.7 | **Add `npm audit` to CI pipeline.** Fail builds on high/critical vulnerabilities. Monitor `xlsx` package specifically. | DEP-02, DEP-03 | `.github/workflows/ci.yml` | 30m | ⬜ |
-| 10.8 | **Set up staging Firebase project.** Separate Firebase project for staging environment to avoid testing against production data. | — | New: `.firebaserc` update, `firebase.json` | 2h | ⬜ |
+| 10.1 | **Add CI/CD pipeline (GitHub Actions).** Workflow: lint → type-check → test → build → deploy. Run on push to `main` and on PRs. Include `npm audit` check. | H3, DEP-03 | New: `.github/workflows/ci.yml` | 4h | ✅ |
+| 10.2 | **Add Sentry for production error tracking.** Install `@sentry/nextjs`, configure for both client and server. Replace `console.error` in error boundaries with Sentry capture. | H4, E-1, E-2, SEC-6 | `package.json`, `sentry.client.config.ts`, `sentry.server.config.ts`, `next.config.ts` | 3h | ✅ |
+| 10.3 | **Create `.env.example` file.** Document all required environment variables with placeholder values and descriptions. | — | New: `.env.example` | 30m | ✅ |
+| 10.4 | **Enable Firestore PITR (Point-in-Time Recovery).** Enable in Firebase Console → Firestore → Settings. Protects against accidental data deletion. | M5 | Firebase Console (manual) | 15m | ✅ |
+| 10.5 | **Add bundle analyzer.** Install `@next/bundle-analyzer`, add npm script for bundle analysis. Verify `framer-motion` and `lucide-react` tree-shaking. | P-3, P-4 | `package.json`, `next.config.ts` | 1h | ✅ |
+| 10.6 | **Add log retention/archival Cloud Function.** Auto-archive or delete audit logs older than 12 months. Write archived logs to a separate `archived_audit_logs` collection or export to Cloud Storage. | AUD-03 | `functions/src/index.ts` | 4h | ✅ |
+| 10.7 | **Add `npm audit` to CI pipeline.** Fail builds on high/critical vulnerabilities. Monitor `xlsx` package specifically. | DEP-02, DEP-03 | `.github/workflows/ci.yml` | 30m | ✅ |
+| 10.8 | **Set up staging Firebase project.** Separate Firebase project for staging environment to avoid testing against production data. | — | New: `.firebaserc` update, `firebase.json` | 2h | ✅ |
 
 ---
 
@@ -194,11 +194,11 @@
 
 | # | Task | Source | Files | Effort | Status |
 |---|------|--------|-------|--------|--------|
-| 11.1 | **Fix root page redirect.** Currently fully client-side. Use `middleware.ts` (task 2.1) or `redirect()` in a server component instead. | R-3 | `app/page.tsx` | 15m | ⬜ |
-| 11.2 | **Fix `useMediaQuery` hydration mismatch.** Defaults to `false` on server causing layout shift. Use `useEffect` with layout-shift mitigation or CSS media queries for layout changes. | S-4 | `lib/hooks/use-media-query.ts` (or similar) | 30m | ⬜ |
-| 11.3 | **Apply CORS headers to API routes.** CORS infrastructure exists but is unused. If cross-origin access is needed, apply `withCors()` wrapper to API routes. If not needed, remove dead code. | CORS-01, API-05 | `lib/security/headers.ts`, API routes | 30m | ⬜ |
-| 11.4 | **Add Cloud Function: cascade customer name updates.** When a customer's name or phone changes, propagate to all associated policies (denormalized `customer_name`, `customer_phone` fields). | M2 | New Cloud Function trigger | 3h | ⬜ |
-| 11.5 | **Add structured request logging to API routes.** Add Pino or similar structured logger for request/response logging on all API routes. | L2 | API routes, new: `lib/utils/logger.ts` | 2h | ⬜ |
+| 11.1 | **Fix root page redirect.** Currently fully client-side. Use `middleware.ts` (task 2.1) or `redirect()` in a server component instead. | R-3 | `app/page.tsx` | 15m | ✅ |
+| 11.2 | **Fix `useMediaQuery` hydration mismatch.** Defaults to `false` on server causing layout shift. Use `useEffect` with layout-shift mitigation or CSS media queries for layout changes. | S-4 | `lib/hooks/use-media-query.ts` (or similar) | 30m | ✅ |
+| 11.3 | **Apply CORS headers to API routes.** CORS infrastructure exists but is unused. If cross-origin access is needed, apply `withCors()` wrapper to API routes. If not needed, remove dead code. | CORS-01, API-05 | `lib/security/headers.ts`, API routes | 30m | ✅ |
+| 11.4 | **Add Cloud Function: cascade customer name updates.** When a customer's name or phone changes, propagate to all associated policies (denormalized `customer_name`, `customer_phone` fields). | M2 | New Cloud Function trigger | 3h | ✅ |
+| 11.5 | **Add structured request logging to API routes.** Add Pino or similar structured logger for request/response logging on all API routes. | L2 | API routes, new: `lib/utils/logger.ts` | 2h | ✅ |
 
 ---
 

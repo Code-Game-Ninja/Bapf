@@ -1,0 +1,6 @@
+{
+  "projects": {
+    "default": "bapf-be338",
+    "staging": "bapf-staging"
+  }
+}

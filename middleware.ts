@@ -108,6 +108,15 @@ function applySecurityHeaders(response: NextResponse): NextResponse {
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
+  // ---- Root redirect (server-side, no client JS needed) ----
+  if (pathname === "/") {
+    const token = getToken(request);
+    const dest = token && parseJwtPayload(token) ? "/dashboard" : "/login";
+    return applySecurityHeaders(
+      NextResponse.redirect(new URL(dest, request.url))
+    );
+  }
+
   // Skip public paths
   if (PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(p + "/"))) {
     return applySecurityHeaders(NextResponse.next());
@@ -141,8 +150,10 @@ export function middleware(request: NextRequest) {
   // ---- Dashboard pages: redirect unauthenticated users ----
   if (pathname.startsWith("/dashboard")) {
     const token = getToken(request);
+    console.log("Middleware [Dashboard]: Token found?", !!token);
 
     if (!token) {
+      console.log("Middleware [Dashboard]: No token, redirecting to login");
       const loginUrl = new URL("/login", request.url);
       loginUrl.searchParams.set("redirect", pathname);
       return applySecurityHeaders(NextResponse.redirect(loginUrl));
@@ -151,13 +162,17 @@ export function middleware(request: NextRequest) {
     // Lightweight JWT structure check (not full verification —
     // client-side AuthProvider does full Firebase checks)
     const payload = parseJwtPayload(token);
+    console.log("Middleware [Dashboard]: Payload valid?", !!payload);
+    
     if (!payload) {
+      console.log("Middleware [Dashboard]: Invalid payload, redirecting to login");
       const loginUrl = new URL("/login", request.url);
       loginUrl.searchParams.set("redirect", pathname);
       loginUrl.searchParams.set("reason", "session_expired");
       return applySecurityHeaders(NextResponse.redirect(loginUrl));
     }
 
+    console.log("Middleware [Dashboard]: Access granted");
     return applySecurityHeaders(NextResponse.next());
   }
 
