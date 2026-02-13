@@ -313,7 +313,7 @@ service cloud.firestore {
                     && isSmallDocSize()
                     && isNonEmptyString(request.resource.data.date)
                     && isNonEmptyString(request.resource.data.status)
-                    && request.resource.data.status in ['present', 'absent', 'leave', 'half_day', 'late']
+                    && request.resource.data.status in ['present', 'absent', 'leave', 'half-day', 'late']
                     && (request.resource.data.user_id == request.auth.uid
                         || isAdminOrManager());
 
@@ -322,7 +322,30 @@ service cloud.firestore {
                         || (isEmployee()
                             && resource.data.user_id == request.auth.uid
                             && !request.resource.data.diff(resource.data).affectedKeys()
-                                .hasAny(['status', 'override_by', 'override_reason'])));
+                                .hasAny(['override_by', 'override_reason'])));
+
+      allow delete: if isAdmin();
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    // EARLY CHECKOUT REQUESTS
+    // ──────────────────────────────────────────────────────────────
+    // Read: any authenticated
+    // Create: active user, own request (user_id == auth.uid)
+    // Update: admin/manager only (approve / reject)
+    // Delete: admin only
+    // ──────────────────────────────────────────────────────────────
+    match /early_checkout_requests/{requestId} {
+      allow read: if isAuthenticated();
+
+      allow create: if isActiveUser()
+                    && isSmallDocSize()
+                    && request.resource.data.user_id == request.auth.uid
+                    && isNonEmptyString(request.resource.data.reason)
+                    && request.resource.data.status == 'pending';
+
+      allow update: if isSmallDocSize()
+                    && isAdminOrManager();
 
       allow delete: if isAdmin();
     }

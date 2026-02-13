@@ -56,7 +56,7 @@ export function useCommissionsByUser(userId: string | null) {
   return useFirestoreCollection<Commission>(
     userId ? `commissions-user-${userId}` : null,
     "commissions",
-    userId ? [{ field: "userId", operator: "==", value: userId }] : undefined,
+    userId ? [{ field: "user_id", operator: "==", value: userId }] : undefined,
     "createdAt",
     "desc"
   );

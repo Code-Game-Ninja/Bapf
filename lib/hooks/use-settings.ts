@@ -15,7 +15,7 @@ export function useNotifications(userId?: string) {
   return useFirestoreCollection<Notification>(
     userId ? `notifications-${userId}` : null,
     "notifications",
-    userId ? [{ field: "userId", operator: "==" as const, value: userId }] : undefined,
+    userId ? [{ field: "user_id", operator: "==" as const, value: userId }] : undefined,
     "createdAt",
     "desc"
   );
@@ -30,7 +30,7 @@ export function useUnreadNotifications(userId?: string) {
     "notifications",
     userId
       ? [
-          { field: "userId", operator: "==" as const, value: userId },
+          { field: "user_id", operator: "==" as const, value: userId },
           { field: "read", operator: "==" as const, value: false },
         ]
       : undefined,

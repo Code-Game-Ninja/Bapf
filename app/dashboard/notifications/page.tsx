@@ -13,9 +13,29 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   useNotifications,
   useUnreadCount,
+  useUsers,
   invalidateNotifications,
 } from "@/lib/hooks/use-settings";
 import { notificationService } from "@/lib/firebase/services/notification.service";
@@ -35,8 +55,10 @@ import {
   Clock,
   DollarSign,
   Settings,
+  Megaphone,
+  Send,
 } from "lucide-react";
-import { Notification } from "@/lib/types";
+import { Notification, NotificationType } from "@/lib/types";
 
 const TYPE_ICONS: Record<string, React.ElementType> = {
   policy_expiry: AlertTriangle,
@@ -55,6 +77,7 @@ export default function NotificationsPage() {
   const { user: dbUser } = useAuth();
   const router = useRouter();
   const userId = dbUser?.id;
+  const isAdmin = dbUser?.role === "admin" || dbUser?.role === "manager";
 
   const { data: notifications, isLoading } = useNotifications(userId);
   const { data: unreadCount } = useUnreadCount(userId);
@@ -176,6 +199,12 @@ export default function NotificationsPage() {
               )}
               Clear All
             </Button>
+          )}
+          {isAdmin && (
+            <BroadcastNotificationDialog
+              senderId={dbUser.id}
+              senderName={dbUser.name || dbUser.email}
+            />
           )}
         </div>
       </div>
@@ -387,5 +416,185 @@ function NotificationCard({
         </div>
       </CardContent>
     </Card>
+  );
+}
+
+// ---- Broadcast Notification Dialog (Admin) ----
+
+function BroadcastNotificationDialog({
+  senderId,
+  senderName,
+}: {
+  senderId: string;
+  senderName: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [title, setTitle] = useState("");
+  const [message, setMessage] = useState("");
+  const [type, setType] = useState<NotificationType>("system");
+  const [link, setLink] = useState("");
+  const [sending, setSending] = useState(false);
+
+  const { data: allUsers } = useUsers();
+
+  const handleSend = async () => {
+    if (!title.trim() || !message.trim()) {
+      toast.error("Title and message are required");
+      return;
+    }
+
+    setSending(true);
+    try {
+      // Get all user IDs except the sender
+      const recipientIds = (allUsers || [])
+        .filter((u) => u.id !== senderId && u.status === "active")
+        .map((u) => u.id);
+
+      if (recipientIds.length === 0) {
+        toast.error("No active users to notify");
+        setSending(false);
+        return;
+      }
+
+      await notificationService.broadcast(recipientIds, {
+        title: title.trim(),
+        message: message.trim(),
+        type,
+        ...(link.trim() ? { link: link.trim() } : {}),
+      });
+
+      toast.success(`Notification sent to ${recipientIds.length} users`);
+
+      auditLogService
+        .logAction(
+          senderId,
+          senderName,
+          "create",
+          "notifications",
+          `Broadcast notification "${title}" to ${recipientIds.length} users`
+        )
+        .catch(() => {});
+
+      // Reset form
+      setTitle("");
+      setMessage("");
+      setType("system");
+      setLink("");
+      setOpen(false);
+    } catch (err) {
+      console.error("Broadcast failed:", err);
+      toast.error("Failed to send broadcast notification");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button
+          size="sm"
+          className="bg-primary text-primary-foreground hover:bg-primary/90"
+        >
+          <Megaphone className="h-4 w-4 mr-1.5" />
+          Broadcast
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="bg-card-elevated border-border-strong sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="text-foreground">
+            Broadcast Notification
+          </DialogTitle>
+          <DialogDescription className="text-muted-foreground">
+            Send a notification to all active users.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-4">
+          <div className="space-y-2">
+            <Label className="text-foreground">
+              Title <span className="text-red-400">*</span>
+            </Label>
+            <Input
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="e.g., Office Closed Tomorrow"
+              className="bg-background border-border-strong text-foreground"
+              maxLength={100}
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label className="text-foreground">
+              Message <span className="text-red-400">*</span>
+            </Label>
+            <Textarea
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              placeholder="Write your notification message..."
+              className="bg-background border-border-strong text-foreground min-h-[100px]"
+              maxLength={500}
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label className="text-foreground">Type</Label>
+            <Select
+              value={type}
+              onValueChange={(v) => setType(v as NotificationType)}
+            >
+              <SelectTrigger className="bg-background border-border-strong text-foreground">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className="bg-card-elevated border-border-strong">
+                {NOTIFICATION_TYPES.map((t) => (
+                  <SelectItem key={t.value} value={t.value}>
+                    <span style={{ color: t.color }}>{t.label}</span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-2">
+            <Label className="text-foreground">
+              Link (optional)
+            </Label>
+            <Input
+              value={link}
+              onChange={(e) => setLink(e.target.value)}
+              placeholder="/dashboard/policies"
+              className="bg-background border-border-strong text-foreground"
+              maxLength={200}
+            />
+            <p className="text-xs text-muted-foreground">
+              Optional dashboard path users will navigate to when clicking.
+            </p>
+          </div>
+        </div>
+
+        <DialogFooter>
+          <Button
+            variant="ghost"
+            onClick={() => setOpen(false)}
+            className="text-muted-foreground"
+          >
+            Cancel
+          </Button>
+          <Button
+            onClick={handleSend}
+            disabled={sending || !title.trim() || !message.trim()}
+            className="bg-primary text-primary-foreground hover:bg-primary/90"
+          >
+            {sending ? (
+              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+            ) : (
+              <Send className="h-4 w-4 mr-2" />
+            )}
+            Send to All
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

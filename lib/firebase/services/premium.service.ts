@@ -188,13 +188,14 @@ class PremiumService extends BaseFirestoreService<Premium> {
     collectedDate?: Date,
     notes?: string
   ): Promise<void> {
-    await this.update(premiumId, {
+    const data: Record<string, unknown> = {
       status: "collected" as PremiumStatus,
       collected_date: collectedDate
         ? Timestamp.fromDate(collectedDate)
         : Timestamp.now(),
-      notes,
-    } as Partial<Premium>);
+    };
+    if (notes !== undefined) data.notes = notes;
+    await this.update(premiumId, data as Partial<Premium>);
   }
 
   /**

@@ -169,6 +169,8 @@ export interface CommissionRule extends BaseDocument {
 
 // ---- 9. ATTENDANCE ----
 
+export type EarlyCheckoutStatus = "pending" | "approved" | "rejected";
+
 export interface Attendance extends BaseDocument {
   user_id: string; // FK → User.id
   user_name?: string;
@@ -180,6 +182,18 @@ export interface Attendance extends BaseDocument {
   branch_id?: string;
   override_by?: string; // FK → User.id (admin/manager who overrode)
   override_reason?: string;
+}
+
+export interface EarlyCheckoutRequest extends BaseDocument {
+  user_id: string; // FK → User.id (requester)
+  user_name: string;
+  attendance_id: string; // FK → Attendance.id
+  date: string; // ISO date
+  reason: string;
+  status: EarlyCheckoutStatus;
+  reviewed_by?: string; // Admin/Manager name
+  reviewed_at?: Timestamp;
+  review_note?: string;
 }
 
 // ---- 10. NOTIFICATION ----

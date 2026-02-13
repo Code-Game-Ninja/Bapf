@@ -32,7 +32,7 @@ export function useAuditLogsByUser(userId?: string) {
   return useFirestoreCollection<AuditLog>(
     user && userId ? `audit-logs-user-${userId}` : null,
     "audit_logs",
-    userId ? [{ field: "userId", operator: "==", value: userId }] : undefined,
+    userId ? [{ field: "user_id", operator: "==", value: userId }] : undefined,
     "createdAt",
     "desc",
     200

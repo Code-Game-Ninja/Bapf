@@ -3,7 +3,8 @@ import {
   attendanceService,
   holidayService,
 } from "@/lib/firebase/services/attendance.service";
-import { Attendance, Holiday } from "@/lib/types";
+import { earlyCheckoutService } from "@/lib/firebase/services/early-checkout.service";
+import { Attendance, Holiday, EarlyCheckoutRequest } from "@/lib/types";
 import { useAuth } from "@/lib/context/auth-context";
 import { useFirestoreCollection } from "./use-firestore";
 
@@ -40,7 +41,7 @@ export function useTodayAttendance(userId: string | null) {
     "attendance",
     userId
       ? [
-          { field: "userId", operator: "==", value: userId },
+          { field: "user_id", operator: "==", value: userId },
           { field: "date", operator: "==", value: today },
         ]
       : undefined
@@ -182,6 +183,62 @@ export function invalidateAttendance() {
   mutate(
     (key: string) =>
       typeof key === "string" && key.startsWith("attendance"),
+    undefined,
+    { revalidate: true }
+  );
+}
+
+// ─── Early Checkout Requests ───────────────────────────────────────
+
+/**
+ * Real-time: pending early checkout requests (admin view)
+ */
+export function usePendingEarlyCheckouts() {
+  const { user } = useAuth();
+  return useFirestoreCollection<EarlyCheckoutRequest>(
+    user ? "early-checkout-pending" : null,
+    "early_checkout_requests",
+    [{ field: "status", operator: "==", value: "pending" }],
+    "createdAt",
+    "desc"
+  );
+}
+
+/**
+ * Real-time: today's early checkout request for current user
+ */
+export function useMyTodayEarlyCheckout(userId: string | null) {
+  const [today] = useState(() => new Date().toISOString().split("T")[0]);
+
+  return useFirestoreCollection<EarlyCheckoutRequest>(
+    userId ? `early-checkout-mine-${userId}-${today}` : null,
+    "early_checkout_requests",
+    userId
+      ? [
+          { field: "user_id", operator: "==", value: userId },
+          { field: "date", operator: "==", value: today },
+        ]
+      : undefined,
+    "createdAt",
+    "desc"
+  );
+}
+
+/**
+ * SWR: all early checkout requests for a date (admin)
+ */
+export function useEarlyCheckoutsByDate(dateStr: string | null) {
+  return useSWR<EarlyCheckoutRequest[]>(
+    dateStr ? `early-checkout-date-${dateStr}` : null,
+    () => (dateStr ? earlyCheckoutService.getByDate(dateStr) : []),
+    { revalidateOnFocus: false, refreshInterval: 30000 }
+  );
+}
+
+export function invalidateEarlyCheckouts() {
+  mutate(
+    (key: string) =>
+      typeof key === "string" && key.startsWith("early-checkout"),
     undefined,
     { revalidate: true }
   );

@@ -38,6 +38,10 @@ import {
 import { AttendanceCalendar } from "@/components/attendance/attendance-calendar";
 import { HolidayManager } from "@/components/attendance/holiday-manager";
 import {
+  EarlyCheckoutDialog,
+  EarlyCheckoutRequestsPanel,
+} from "@/components/attendance/early-checkout";
+import {
   useTodayAttendance,
   useTodayAllAttendance,
   useTodayStats,
@@ -45,6 +49,8 @@ import {
   useUserMonthlyStats,
   useHolidays,
   useAttendanceByDate,
+  usePendingEarlyCheckouts,
+  useMyTodayEarlyCheckout,
 } from "@/lib/hooks/use-attendance";
 import {
   Clock,
@@ -94,6 +100,9 @@ export default function AttendancePage() {
   const { data: dateRecords } = useAttendanceByDate(
     isAdmin ? selectedDate : null
   );
+  const { data: pendingEarlyCheckouts } = usePendingEarlyCheckouts();
+  const { data: myEarlyCheckouts } = useMyTodayEarlyCheckout(dbUser?.id || null);
+  const hasPendingRequest = (myEarlyCheckouts || []).some((r) => r.status === "pending");
 
   // Navigation
   const goMonth = (dir: number) => {
@@ -145,6 +154,16 @@ export default function AttendancePage() {
               userId={dbUser.id}
               userName={dbUser.name || dbUser.email}
               todayRecord={todayRecord}
+            />
+          )}
+          {/* Early checkout request button — show when checked in but not out */}
+          {todayRecord?.check_in && !todayRecord?.check_out && (
+            <EarlyCheckoutDialog
+              userId={dbUser.id}
+              userName={dbUser.name || dbUser.email}
+              attendanceId={todayRecord.id}
+              date={todayRecord.date}
+              hasPendingRequest={hasPendingRequest}
             />
           )}
           {todayRecord?.check_in && (
@@ -218,6 +237,14 @@ export default function AttendancePage() {
             </CardContent>
           </Card>
         </div>
+      )}
+
+      {/* Admin: Pending Early Checkout Requests */}
+      {isAdmin && pendingEarlyCheckouts && pendingEarlyCheckouts.length > 0 && (
+        <EarlyCheckoutRequestsPanel
+          requests={pendingEarlyCheckouts}
+          adminName={dbUser?.name || dbUser?.email || ""}
+        />
       )}
 
       {/* Tabs */}
