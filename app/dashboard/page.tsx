@@ -23,7 +23,7 @@ export default function DashboardPage() {
   const { data: upcoming } = useUpcomingRenewals();
   const { data: overdue } = useOverdueItems();
 
-  const isAdmin = role === "admin" || role === "manager";
+  const isAdminOrManager = role === "admin" || role === "manager";
 
   return (
     <div className="max-w-7xl mx-auto space-y-6">
@@ -53,7 +53,7 @@ export default function DashboardPage() {
       <StatCardGrid stats={stats} loading={statsLoading} />
 
       {/* Secondary Stats Row (Admin only) */}
-      {isAdmin && stats && (
+      {isAdminOrManager && stats && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <MiniStat icon={UserCheck} label="Present Today" value={stats.presentToday} color="text-green-400" />
           <MiniStat icon={UserX} label="On Leave" value={stats.onLeaveToday} color="text-amber-400" />
@@ -67,7 +67,7 @@ export default function DashboardPage() {
         <RecentActivityFeed activity={activity} loading={activityLoading} />
 
         <div className="space-y-4">
-          <QuickActionsBar isAdmin={isAdmin} />
+          <QuickActionsBar isAdmin={isAdminOrManager} />
           <UpcomingRenewalsWidget upcoming={upcoming} />
           <OverdueAlerts overdue={overdue} />
         </div>

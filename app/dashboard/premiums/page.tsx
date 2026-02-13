@@ -18,6 +18,7 @@ import {
   Loader2,
   RefreshCw,
   TrendingUp,
+  Shield,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -66,6 +67,15 @@ export default function PremiumsPage() {
   const { user: dbUser } = useAuth();
   const isAdminOrManager =
     dbUser?.role === "admin" || dbUser?.role === "manager";
+
+  if (!isAdminOrManager) {
+    return (
+      <div className="text-center py-20">
+        <Shield className="h-12 w-12 mx-auto text-border-strong mb-3" />
+        <p className="text-muted-foreground">Admin or Manager access required</p>
+      </div>
+    );
+  }
 
   // ---- State ----
   const [statusFilter, setStatusFilter] = useState<string>("all");

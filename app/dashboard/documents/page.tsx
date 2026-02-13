@@ -51,7 +51,7 @@ import {
 export default function DocumentsPage() {
   const { user: dbUser } = useAuth();
   const router = useRouter();
-  const isAdmin = dbUser?.role === "admin" || dbUser?.role === "manager";
+  const isAdminOrManager = dbUser?.role === "admin" || dbUser?.role === "manager";
 
   const { data: documents, isLoading } = useDocuments();
   const { data: stats } = useDocumentStats();
@@ -244,7 +244,7 @@ export default function DocumentsPage() {
                       >
                         <div className="flex items-center gap-0.5">
                           <DocActions fileUrl={doc.file_url} />
-                          {isAdmin && (
+                          {isAdminOrManager && (
                             <DeleteDocButton docId={doc.id} />
                           )}
                           <Button

@@ -38,7 +38,7 @@ export default function AttendanceDetailPage({
   const { id } = use(params);
   const { user: dbUser } = useAuth();
   const router = useRouter();
-  const isAdmin = dbUser?.role === "admin" || dbUser?.role === "manager";
+  const isAdminOrManager = dbUser?.role === "admin" || dbUser?.role === "manager";
 
   const { data: record, isLoading } = useSWR<Attendance | null>(
     `attendance-detail-${id}`,
@@ -106,7 +106,7 @@ export default function AttendanceDetailPage({
           <p className="text-muted-foreground text-sm">{formatDate(record.date)}</p>
         </div>
         <AttendanceStatusBadge status={record.status} />
-        {isAdmin && (
+        {isAdminOrManager && (
           <OverrideDialog
             attendance={record}
             adminName={dbUser?.name || dbUser?.email || ""}

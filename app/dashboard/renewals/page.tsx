@@ -97,7 +97,7 @@ function daysUntil(date: Date): number {
 export default function RenewalsPage() {
   const router = useRouter();
   const { user } = useAuth();
-  const isAdmin = user?.role === "admin" || user?.role === "manager";
+  const isAdminOrManager = user?.role === "admin" || user?.role === "manager";
 
   // View mode
   const [viewMode, setViewMode] = useState<"list" | "calendar">("list");
@@ -249,7 +249,7 @@ export default function RenewalsPage() {
             </p>
           </div>
           <div className="flex items-center gap-2">
-            {isAdmin && (
+            {isAdminOrManager && (
               <Button
                 onClick={handleAutoGenerate}
                 disabled={isGenerating}

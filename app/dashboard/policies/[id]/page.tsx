@@ -65,7 +65,7 @@ export default function PolicyDetailPage() {
   const [isSavingRemark, setIsSavingRemark] = useState(false);
   const [isLocking, setIsLocking] = useState(false);
 
-  const isAdmin = user?.role === "admin" || user?.role === "manager";
+  const isAdminOrManager = user?.role === "admin" || user?.role === "manager";
   const isEmployee = user?.role === "employee";
   const isAssigned = policy?.assigned_to === user?.uid;
 
@@ -231,7 +231,7 @@ export default function PolicyDetailPage() {
 
         <div className="flex items-center gap-2">
           {/* Lock/Unlock — Admin only */}
-          {isAdmin && (
+          {isAdminOrManager && (
             <Button
               variant="outline"
               size="sm"
@@ -248,7 +248,7 @@ export default function PolicyDetailPage() {
           )}
 
           {/* Edit — Admin always, Employee if assigned and not locked */}
-          {(isAdmin || (isAssigned && !policy.lockedForEmployee)) && (
+          {(isAdminOrManager || (isAssigned && !policy.lockedForEmployee)) && (
             <Button
               size="sm"
               onClick={() => setShowEdit(true)}

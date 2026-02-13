@@ -398,7 +398,7 @@ service cloud.firestore {
     // Create: any authenticated (employees upload documents)
     //   Required: name (non-empty)
     // Update: admin or manager
-    // Delete: admin only
+    // Delete: admin or manager
     // ──────────────────────────────────────────────────────────────
     match /documents/{documentId} {
       allow read: if isAuthenticated();
@@ -408,7 +408,7 @@ service cloud.firestore {
                     && isNonEmptyString(request.resource.data.name);
 
       allow update: if isAdminOrManager() && isLargeDocSize();
-      allow delete: if isAdmin();
+      allow delete: if isAdminOrManager();
     }
 
     // ──────────────────────────────────────────────────────────────
@@ -480,11 +480,11 @@ service cloud.firestore {
     // HOLIDAYS
     // ──────────────────────────────────────────────────────────────
     // Read: any authenticated
-    // Write: admin only (manage holiday calendar)
+    // Write: admin or manager (manage holiday calendar)
     // ──────────────────────────────────────────────────────────────
     match /holidays/{holidayId} {
       allow read: if isAuthenticated();
-      allow write: if isAdmin() && isSmallDocSize();
+      allow write: if isAdminOrManager() && isSmallDocSize();
     }
 
     // ──────────────────────────────────────────────────────────────

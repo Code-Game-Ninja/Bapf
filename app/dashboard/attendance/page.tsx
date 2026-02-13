@@ -69,7 +69,7 @@ import {
 export default function AttendancePage() {
   const { user: dbUser } = useAuth();
   const router = useRouter();
-  const isAdmin = dbUser?.role === "admin" || dbUser?.role === "manager";
+  const isAdminOrManager = dbUser?.role === "admin" || dbUser?.role === "manager";
 
   // Date state
   const now = new Date();
@@ -98,7 +98,7 @@ export default function AttendancePage() {
   );
   const { data: holidays } = useHolidays(calYear);
   const { data: dateRecords } = useAttendanceByDate(
-    isAdmin ? selectedDate : null
+    isAdminOrManager ? selectedDate : null
   );
   const { data: pendingEarlyCheckouts } = usePendingEarlyCheckouts();
   const { data: myEarlyCheckouts } = useMyTodayEarlyCheckout(dbUser?.id || null);
@@ -179,7 +179,7 @@ export default function AttendancePage() {
       </div>
 
       {/* Stats Cards */}
-      {isAdmin && todayStats && (
+      {isAdminOrManager && todayStats && (
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
           <Card className="bg-card-elevated border-border-strong">
             <CardContent className="pt-4 pb-3 px-4">
@@ -240,7 +240,7 @@ export default function AttendancePage() {
       )}
 
       {/* Admin: Pending Early Checkout Requests */}
-      {isAdmin && pendingEarlyCheckouts && pendingEarlyCheckouts.length > 0 && (
+      {isAdminOrManager && pendingEarlyCheckouts && pendingEarlyCheckouts.length > 0 && (
         <EarlyCheckoutRequestsPanel
           requests={pendingEarlyCheckouts}
           adminName={dbUser?.name || dbUser?.email || ""}
@@ -257,7 +257,7 @@ export default function AttendancePage() {
             <CalendarDays className="h-4 w-4 mr-1.5" />
             My Attendance
           </TabsTrigger>
-          {isAdmin && (
+          {isAdminOrManager && (
             <TabsTrigger
               value="team"
               className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
@@ -266,7 +266,7 @@ export default function AttendancePage() {
               Team
             </TabsTrigger>
           )}
-          {isAdmin && (
+          {isAdminOrManager && (
             <TabsTrigger
               value="holidays"
               className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
@@ -373,7 +373,7 @@ export default function AttendancePage() {
         </TabsContent>
 
         {/* ---- Team Tab (Admin) ---- */}
-        {isAdmin && (
+        {isAdminOrManager && (
           <TabsContent value="team" className="space-y-4">
             <div className="flex items-center gap-3">
               <Input
@@ -494,7 +494,7 @@ export default function AttendancePage() {
         )}
 
         {/* ---- Holidays Tab (Admin) ---- */}
-        {isAdmin && (
+        {isAdminOrManager && (
           <TabsContent value="holidays">
             <div className="flex items-center gap-3 mb-4">
               <Select

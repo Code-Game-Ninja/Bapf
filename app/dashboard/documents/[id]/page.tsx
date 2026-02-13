@@ -36,7 +36,7 @@ export default function DocumentDetailPage({
   const { id } = use(params);
   const { user: dbUser } = useAuth();
   const router = useRouter();
-  const isAdmin = dbUser?.role === "admin" || dbUser?.role === "manager";
+  const isAdminOrManager = dbUser?.role === "admin" || dbUser?.role === "manager";
 
   const { data: doc, isLoading } = useDocument(id);
 
@@ -88,7 +88,7 @@ export default function DocumentDetailPage({
         </div>
         <DocumentTypeBadge type={doc.document_type} />
         <DocActions fileUrl={doc.file_url} />
-        {isAdmin && (
+        {isAdminOrManager && (
           <DeleteDocButton
             docId={doc.id}
             onDeleted={() => router.push("/dashboard/documents")}

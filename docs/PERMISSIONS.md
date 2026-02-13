@@ -1,6 +1,6 @@
 # Roles & Permissions — Complete Audit
 
-> **Last audited:** June 2025  
+> **Last audited:** February 2025  
 > **Sources:** `firestore.rules` (562 lines) · all `app/dashboard/` pages · `lib/permissions.ts` · `components/global/sidebar-config.ts`
 
 ---
@@ -30,12 +30,12 @@ The table below combines **Firestore rules** (actual security) with **UI enforce
 | **Renewals** | View, Create, Edit, Delete, Export, Auto-Generate | View, Create, Edit, Export | View only |
 | **Premiums** | View, Create, Edit, Delete, Export, Auto-Generate | View, Create, Edit, Export | — No access (sidebar hidden) |
 | **Commissions** | View, Create, Edit, Delete, Export, Calculate | View, Create, Edit, Export, Calculate | — No access (sidebar hidden) |
-| **Attendance** | View all, Create, Edit, Delete, Override, Holidays | View all, Create, Edit, Override | View own, Check-in/out, Early checkout request |
+| **Attendance** | View all, Create, Edit, Delete, Override, Holidays | View all, Create, Edit, Override, Holidays | View own, Check-in/out, Early checkout request |
 | **Early Checkout** | Approve/Reject requests | Approve/Reject requests | Submit request (own) |
-| **Documents** | View, Create, Edit, Delete, Export | View, Create, Edit, Export | View, Create |
+| **Documents** | View, Create, Edit, Delete, Export | View, Create, Edit, Delete, Export | View, Create |
 | **Notifications** | View, Create, Edit, Delete, Broadcast | View, Edit | View, Edit (own) |
 | **Campaigns** | View, Create, Edit, Delete, Export | View, Create, Edit, Export | — No access (page guard) |
-| **Reports** | View, Export | View, Export | — No access (sidebar hidden) |
+| **Reports** | View, Export | View, Export | — No access (page guard) |
 | **Audit Logs** | View, Export | View, Export | — No access (page guard) |
 | **Archives** | View, Export, Restore | View, Export, Restore | View only |
 | **User Management** | View, Create, Edit, Delete | — No access (page guard) | — No access (page guard) |
@@ -164,7 +164,7 @@ Every Firestore read/write is validated server-side. The rules below are the **a
 | **Read** | `isAuthenticated()` | All |
 | **Create** | `isActiveUser()` + name required | All active users |
 | **Update** | `isAdminOrManager()` | Admin, Manager |
-| **Delete** | `isAdmin()` | Admin only |
+| **Delete** | `isAdminOrManager()` | Admin, Manager |
 
 ### 2.15 Campaigns (`/campaigns/{campaignId}`)
 
@@ -203,7 +203,7 @@ Every Firestore read/write is validated server-side. The rules below are the **a
 | Operation | Rule | Who |
 |-----------|------|-----|
 | **Read** | `isAuthenticated()` | All |
-| **Write** | `isAdmin()` | Admin only |
+| **Write** | `isAdminOrManager()` | Admin, Manager |
 
 ### 2.20 Counters (`/counters/{counterId}`)
 
@@ -324,8 +324,6 @@ This section documents what each role **sees** in the UI.
 | "Holidays" tab | ✅ | ✅ | ❌ |
 | Manage holidays (add/remove) | ✅ | ✅ | ❌ |
 
-> **Note:** Holiday Firestore rules only allow `isAdmin()` to write, so manager would be blocked by Firestore when trying to add/remove holidays. See §5 Mismatches.
-
 ### 3.8 Documents
 
 | UI Element | Admin | Manager | Employee |
@@ -333,8 +331,6 @@ This section documents what each role **sees** in the UI.
 | View documents | ✅ | ✅ | ✅ |
 | Upload document | ✅ | ✅ | ✅ |
 | Delete document button | ✅ | ✅ | ❌ |
-
-> **Note:** UI shows delete button for manager but Firestore rules only allow `isAdmin()`. See §5 Mismatches.
 
 ### 3.9 Notifications
 
@@ -357,9 +353,7 @@ This section documents what each role **sees** in the UI.
 | UI Element | Admin | Manager | Employee |
 |------------|:-----:|:-------:|:--------:|
 | Sidebar link visible | ✅ | ✅ | ❌ |
-| Page guard | ❌ | ❌ | ❌ |
-
-> **⚠ No in-page guard:** Employee can access `/dashboard/reports` directly via URL.
+| **Page guard** (blocks page) | ✅ | ✅ | ❌ (blocked) |
 
 ### 3.12 Audit Logs
 
@@ -425,55 +419,33 @@ This section documents what each role **sees** in the UI.
 
 ---
 
-## 5. Mismatches & Issues Found
+## 5. Issues Found & Resolved
 
 ### 5.1 `lib/permissions.ts` Is **Unused**
 
-The centralized `hasPermission()` function and `PERMISSIONS` matrix in `lib/permissions.ts` are **defined but never called** by any page or component. All UI role checks use inline `role === "admin"` comparisons. The sidebar uses its own `ALL_MENU_ITEMS` roles array.
+The centralized `hasPermission()` function and `PERMISSIONS` matrix in `lib/permissions.ts` are **defined but never called** by any page or component. All UI role checks use inline `role === "..."` comparisons. The sidebar uses its own `ALL_MENU_ITEMS` roles array.
 
-**Impact:** Low (permissions.ts matches reality for most modules, but see below).
+**Impact:** Low — the matrix is kept in sync for reference, but components don't consume it.
 
-### 5.2 `permissions.ts` Says Manager Can't Create/Edit Premiums & Commissions — But They Can
+### ~~5.2 `permissions.ts` Manager Premiums/Commissions — FIXED~~
 
-| Module | permissions.ts says | Firestore rules allow | UI allows |
-|--------|--------------------|-----------------------|-----------|
-| Premiums | Manager: `view, export` | Manager: create, update ✅ | Manager: auto-generate ✅ |
-| Commissions | Manager: `view, export` | Manager: create, update ✅ | Manager: calculate, add rules ✅ |
+`permissions.ts` previously listed manager as `view, export` only for Premiums & Commissions. Updated to `view, create, edit, export` to match Firestore rules and UI.
 
-**Impact:** `permissions.ts` is stale/wrong for these modules. Since it's unused, no functional impact.
+### ~~5.3 Documents Delete Mismatch — FIXED~~
 
-### 5.3 Documents Delete — UI Shows Button for Manager, Rules Block It
+Firestore rules previously only allowed `isAdmin()` for document delete, but the UI showed the delete button for manager too. **Fixed:** Firestore rule updated to `isAdminOrManager()`.
 
-- **UI:** Delete button renders for `isAdmin` (which is `admin || manager` in the page code).
-- **Firestore rules:** `allow delete: if isAdmin()` — admin only.
-- **Result:** Manager sees delete button → clicks it → Firestore rejects with "Missing or insufficient permissions".
+### ~~5.4 Holidays Manager Mismatch — FIXED~~
 
-**Fix needed:** Either update Firestore rule to `isAdminOrManager()` or hide the delete button from manager.
+Firestore rules previously only allowed `isAdmin()` for holiday writes, but the UI showed the Holidays tab for manager. **Fixed:** Firestore rule updated to `isAdminOrManager()`.
 
-### 5.4 Holidays — UI Shows Manager Can Manage, Rules Block It
+### ~~5.5 Missing Page Guards — FIXED~~
 
-- **UI:** "Holidays" tab is visible for `isAdmin` (which is `admin || manager`).
-- **Firestore rules:** `allow write: if isAdmin()` — admin only.
-- **Result:** Manager sees the holiday manager → tries to add/delete a holiday → Firestore rejects.
+Premiums, Commissions, and Reports pages had no in-page role guards — employees could access them via direct URL. **Fixed:** Added "Admin or Manager access required" page guards (same pattern as Campaigns and Audit Logs).
 
-**Fix needed:** Either update Firestore rule to `isAdminOrManager()` or hide the Holidays tab from manager.
+### ~~5.6 Variable Naming `isAdmin` — FIXED~~
 
-### 5.5 No In-Page Guards on Premiums, Commissions, Reports
-
-These pages are hidden from employees **only via sidebar**. There is no in-page access guard. An employee who navigates directly to `/dashboard/premiums`, `/dashboard/commissions`, or `/dashboard/reports` via URL **will see the page** (minus write-action buttons).
-
-- **Premiums & Commissions:** Firestore reads use `isAuthenticated()`, so data loads for employees.
-- **Reports:** Uses `weekly_aggregations` which has `isAdminOrManager()` read rule — employee would get empty data anyway.
-
-**Fix recommended:** Add in-page role guards like other sensitive pages (Campaigns, Audit Logs).
-
-### 5.6 Variable Naming: `isAdmin` Means "Admin or Manager"
-
-Throughout dashboard pages, the variable `isAdmin` is set as:
-```js
-const isAdmin = dbUser?.role === "admin" || dbUser?.role === "manager";
-```
-This is misleading — the variable should be named `isAdminOrManager`. Current naming increases risk of future bugs.
+All dashboard pages previously used `const isAdmin = role === "admin" || role === "manager"` which was misleading. **Fixed:** Renamed to `isAdminOrManager` across all 12 affected page files.
 
 ---
 
@@ -484,8 +456,8 @@ This is misleading — the variable should be named `isAdminOrManager`. Current 
 - **Full control** over every module — create, read, update, delete, and export
 - **Only role** that can manage users (invite, edit roles, deactivate)
 - **Only role** that can access Settings (company info, branches, templates)
-- **Only role** that can manage holidays
 - **Only role** that can manage company templates
+- Can manage holidays (add/remove)
 - Can broadcast notifications to all users
 - Can view Audit Logs to monitor all user activity
 - Can delete customers, policies, documents, premiums, commissions, campaigns
@@ -501,13 +473,15 @@ This is misleading — the variable should be named `isAdminOrManager`. Current 
 - Can **view and edit** most modules
 - Can create and manage premiums, commissions, commission rules
 - Can create and edit campaigns, attendance, documents, renewals
+- Can manage holidays (add/remove)
+- Can delete documents
 - Can override attendance and approve early checkout requests
 - Can broadcast notifications
 - Can view reports and audit logs (read-only)
 - Can restore archived policies
-- **Cannot** delete any records (enforced by Firestore rules)
+- **Cannot** delete any records except documents (enforced by Firestore rules)
 - **Cannot** manage users or access settings
-- **Cannot** manage holidays or company templates (Firestore blocks)
+- **Cannot** manage company templates
 - Subject to daily reminder popup
 
 ### Employee
@@ -530,7 +504,7 @@ This is misleading — the variable should be named `isAdminOrManager`. Current 
 ### Layer 1 — Client-side UI
 
 - **Sidebar filtering:** Menu items rendered based on `item.roles.includes(role)` in `components/global/sidebar.tsx`
-- **In-page guards:** Some pages render an "Access required" message (Campaigns, Audit Logs, Users, Settings)
+- **In-page guards:** Pages render an "Access required" message for unauthorized roles (Premiums, Commissions, Reports, Campaigns, Audit Logs, Users, Settings)
 - **Conditional rendering:** Action buttons (Edit, Delete, Export) are hidden when the role lacks permission
 
 ### Layer 2 — Firestore Security Rules

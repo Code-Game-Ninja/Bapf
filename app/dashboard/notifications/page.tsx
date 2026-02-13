@@ -77,7 +77,7 @@ export default function NotificationsPage() {
   const { user: dbUser } = useAuth();
   const router = useRouter();
   const userId = dbUser?.id;
-  const isAdmin = dbUser?.role === "admin" || dbUser?.role === "manager";
+  const isAdminOrManager = dbUser?.role === "admin" || dbUser?.role === "manager";
 
   const { data: notifications, isLoading } = useNotifications(userId);
   const { data: unreadCount } = useUnreadCount(userId);
@@ -200,7 +200,7 @@ export default function NotificationsPage() {
               Clear All
             </Button>
           )}
-          {isAdmin && (
+          {isAdminOrManager && (
             <BroadcastNotificationDialog
               senderId={dbUser.id}
               senderName={dbUser.name || dbUser.email}

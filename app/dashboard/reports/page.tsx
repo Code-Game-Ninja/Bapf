@@ -62,10 +62,23 @@ import {
   Loader2,
   Target,
   Percent,
+  Shield,
 } from "lucide-react";
 
 export default function ReportsPage() {
   const { user: dbUser } = useAuth();
+  const isAdminOrManager =
+    dbUser?.role === "admin" || dbUser?.role === "manager";
+
+  if (!isAdminOrManager) {
+    return (
+      <div className="text-center py-20">
+        <Shield className="h-12 w-12 mx-auto text-border-strong mb-3" />
+        <p className="text-muted-foreground">Admin or Manager access required</p>
+      </div>
+    );
+  }
+
   const now = new Date();
   const [attYear, setAttYear] = useState(now.getFullYear());
   const [attMonth, setAttMonth] = useState(now.getMonth() + 1);

@@ -72,7 +72,7 @@ import { Timestamp } from "firebase/firestore";
 
 export default function CampaignsPage() {
   const { user: dbUser } = useAuth();
-  const isAdmin = dbUser?.role === "admin" || dbUser?.role === "manager";
+  const isAdminOrManager = dbUser?.role === "admin" || dbUser?.role === "manager";
 
   const { data: campaigns, isLoading } = useCampaigns();
   const { data: stats } = useCampaignStats();
@@ -84,7 +84,7 @@ export default function CampaignsPage() {
   const [editCampaign, setEditCampaign] = useState<Campaign | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
 
-  if (!isAdmin) {
+  if (!isAdminOrManager) {
     return (
       <div className="text-center py-20">
         <Shield className="h-12 w-12 mx-auto text-border-strong mb-3" />

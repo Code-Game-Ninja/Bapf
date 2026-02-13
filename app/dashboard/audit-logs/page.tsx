@@ -64,7 +64,7 @@ import { AuditLog } from "@/lib/types";
 
 export default function AuditLogsPage() {
   const { user: dbUser } = useAuth();
-  const isAdmin = dbUser?.role === "admin" || dbUser?.role === "manager";
+  const isAdminOrManager = dbUser?.role === "admin" || dbUser?.role === "manager";
 
   const { data: logs, isLoading } = useAuditLogs();
   const { data: stats } = useAuditStats();
@@ -74,7 +74,7 @@ export default function AuditLogsPage() {
   const [moduleFilter, setModuleFilter] = useState("all");
   const [selectedLog, setSelectedLog] = useState<AuditLog | null>(null);
 
-  if (!isAdmin) {
+  if (!isAdminOrManager) {
     return (
       <div className="text-center py-20">
         <Shield className="h-12 w-12 mx-auto text-border-strong mb-3" />

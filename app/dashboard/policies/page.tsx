@@ -62,7 +62,7 @@ export default function PoliciesPage() {
   const { user } = useAuth();
   const router = useRouter();
   const isEmployee = user?.role === "employee";
-  const isAdmin = user?.role === "admin" || user?.role === "manager";
+  const isAdminOrManager = user?.role === "admin" || user?.role === "manager";
 
   // State
   const [showAddForm, setShowAddForm] = useState(false);
@@ -173,7 +173,7 @@ export default function PoliciesPage() {
         </div>
 
         <div className="flex items-center gap-2">
-          {isAdmin && (
+          {isAdminOrManager && (
             <Button
               variant="outline"
               size="sm"
@@ -491,7 +491,7 @@ export default function PoliciesPage() {
         onOpenChange={setShowAddForm}
         onSuccess={() => mutate()}
       />
-      {isAdmin && (
+      {isAdminOrManager && (
         <BulkImport
           open={showBulkImport}
           onOpenChange={setShowBulkImport}
