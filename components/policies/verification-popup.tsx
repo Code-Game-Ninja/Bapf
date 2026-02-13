@@ -126,39 +126,39 @@ export function VerificationPopup({
             <div>
               <span className="text-muted-foreground">Policy #:</span>{" "}
               <span className="font-medium text-foreground">
-                {policyData.policy_number || "â€”"}
+                {policyData.policy_number || "—"}
               </span>
             </div>
             <div>
               <span className="text-muted-foreground">Type:</span>{" "}
               <span className="font-medium text-foreground">
-                {policyData.policy_type || "â€”"}
+                {policyData.policy_type || "—"}
               </span>
             </div>
             <div>
               <span className="text-muted-foreground">Premium:</span>{" "}
               <span className="font-medium text-foreground">
                 {policyData.premium_amount
-                  ? `â‚¹${policyData.premium_amount.toLocaleString("en-IN")}`
-                  : "â€”"}
+                  ? `₹${policyData.premium_amount.toLocaleString("en-IN")}`
+                  : "—"}
               </span>
             </div>
             <div>
               <span className="text-muted-foreground">Customer:</span>{" "}
               <span className="font-medium text-foreground">
-                {policyData.customer_name || "â€”"}
+                {policyData.customer_name || "—"}
               </span>
             </div>
             <div>
               <span className="text-muted-foreground">Start:</span>{" "}
               <span className="font-medium text-foreground">
-                {policyData.start_date || "â€”"}
+                {policyData.start_date || "—"}
               </span>
             </div>
             <div>
               <span className="text-muted-foreground">End:</span>{" "}
               <span className="font-medium text-foreground">
-                {policyData.end_date || "â€”"}
+                {policyData.end_date || "—"}
               </span>
             </div>
           </div>
@@ -223,7 +223,7 @@ export function VerificationPopup({
                       transition={{ repeat: Infinity, duration: 1, ease: "linear" }}
                       className="inline-block h-4 w-4 border-2 border-current border-t-transparent rounded-full"
                     />
-                    Savingâ€¦
+                    Saving…
                   </span>
                 ) : (
                   <span className="flex items-center gap-2">

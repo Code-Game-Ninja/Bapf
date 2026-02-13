@@ -382,7 +382,7 @@ export default function SettingsPage() {
                             )}
                           </TableCell>
                           <TableCell className="text-muted-foreground text-sm">
-                            {s.description || "â€”"}
+                            {s.description || "—"}
                           </TableCell>
                           <TableCell>
                             <div className="flex items-center gap-1">

@@ -182,7 +182,7 @@ export default function PolicyWeeklyPage() {
               W{weekNumber}, {year}
             </span>
             <span className="text-xs text-muted-foreground">
-              ({formatDate(weekRange.start)} â€“ {formatDate(weekRange.end)})
+              ({formatDate(weekRange.start)} — {formatDate(weekRange.end)})
             </span>
           </div>
           <Button
@@ -234,7 +234,7 @@ export default function PolicyWeeklyPage() {
                   Total Premium
                 </p>
                 <p className="text-2xl font-bold text-foreground font-cabin">
-                  â‚¹{totalPremium.toLocaleString("en-IN")}
+                  ₹{totalPremium.toLocaleString("en-IN")}
                 </p>
               </div>
             </div>
@@ -306,7 +306,7 @@ export default function PolicyWeeklyPage() {
                         fontSize: "12px",
                       }}
                       formatter={(value, name) => [
-                        name === "premium" ? `â‚¹${Number(value || 0).toLocaleString("en-IN")}` : value,
+                        name === "premium" ? `₹${Number(value || 0).toLocaleString("en-IN")}` : value,
                         name === "premium" ? "Premium" : "Policies",
                       ]}
                     />
@@ -325,7 +325,7 @@ export default function PolicyWeeklyPage() {
                       dataKey="premium"
                       fill={chartStatusColors.blue}
                       radius={[4, 4, 0, 0]}
-                      name="Premium (â‚¹)"
+                      name="Premium (₹)"
                     />
                   </BarChart>
                 </ResponsiveContainer>
@@ -352,14 +352,14 @@ export default function PolicyWeeklyPage() {
                   <CardHeader className="pb-2">
                     <div className="flex items-center justify-between">
                       <CardTitle className="text-sm font-cabin text-foreground uppercase tracking-wider">
-                        {dayData.day} â€” {formatDate(dayData.date)}
+                        {dayData.day} — {formatDate(dayData.date)}
                       </CardTitle>
                       <div className="flex items-center gap-3">
                         <Badge variant="outline" className="text-xs border-muted-foreground/30 text-foreground/70">
                           {dayData.policies.length} {dayData.policies.length === 1 ? "policy" : "policies"}
                         </Badge>
                         <span className="text-xs text-primary font-cabin">
-                          â‚¹{dayData.totalPremium.toLocaleString("en-IN")}
+                          ₹{dayData.totalPremium.toLocaleString("en-IN")}
                         </span>
                       </div>
                     </div>
@@ -399,7 +399,7 @@ export default function PolicyWeeklyPage() {
                             </TableCell>
                             <TableCell>
                               <span className="text-primary font-cabin text-sm">
-                                â‚¹{(policy.premium_amount || 0).toLocaleString("en-IN")}
+                                ₹{(policy.premium_amount || 0).toLocaleString("en-IN")}
                               </span>
                             </TableCell>
                             <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>

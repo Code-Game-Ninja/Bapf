@@ -101,7 +101,7 @@ export default function ReportsPage() {
 
   if (!dbUser) return null;
 
-  const inr = (n: number) => `â‚¹${n.toLocaleString("en-IN")}`;
+  const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 
   return (
     <div className="space-y-6">

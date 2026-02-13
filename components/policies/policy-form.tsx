@@ -384,7 +384,7 @@ export function PolicyForm({
             </DialogDescription>
           </DialogHeader>
 
-          {/* Mode Tabs â€” Admin/Manager only */}
+          {/* Mode Tabs — Admin/Manager only */}
           {!isEmployee && !isEdit && (
             <Tabs value={mode} onValueChange={(v) => setMode(v as "manual" | "upload")}>
               <TabsList className="grid w-full grid-cols-2">

@@ -269,7 +269,7 @@ export function RenewalCalendar({
                           e.stopPropagation();
                           onRenewalClick?.(r);
                         }}
-                        title={`${r.policy_number} â€” ${r.customer_name}`}
+                        title={`${r.policy_number} — ${r.customer_name}`}
                       >
                         {getStatusIcon(r.status)}
                       </button>

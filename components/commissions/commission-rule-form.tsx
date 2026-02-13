@@ -206,7 +206,7 @@ export function CommissionRuleFormDialog({
           {/* Value */}
           <div className="space-y-2">
             <Label className="text-foreground">
-              {commissionType === "percentage" ? "Percentage (%)" : "Amount (â‚¹)"}
+              {commissionType === "percentage" ? "Percentage (%)" : "Amount (₹)"}
             </Label>
             <Input
               type="number"
@@ -225,7 +225,7 @@ export function CommissionRuleFormDialog({
           {/* Premium Tier */}
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
-              <Label className="text-foreground">Min Premium (â‚¹)</Label>
+              <Label className="text-foreground">Min Premium (₹)</Label>
               <Input
                 type="number"
                 {...register("min_premium", { valueAsNumber: true })}
@@ -234,7 +234,7 @@ export function CommissionRuleFormDialog({
               />
             </div>
             <div className="space-y-2">
-              <Label className="text-foreground">Max Premium (â‚¹)</Label>
+              <Label className="text-foreground">Max Premium (₹)</Label>
               <Input
                 type="number"
                 {...register("max_premium", { valueAsNumber: true })}

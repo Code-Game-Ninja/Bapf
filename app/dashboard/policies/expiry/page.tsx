@@ -393,7 +393,7 @@ export default function PolicyExpiryPage() {
                   {totalPages > 1 && (
                     <div className="flex items-center justify-between mt-4">
                       <p className="text-xs text-muted-foreground">
-                        Showing {(page - 1) * PAGE_SIZE + 1}â€“{Math.min(page * PAGE_SIZE, filteredPolicies.length)} of {filteredPolicies.length}
+                        Showing {(page - 1) * PAGE_SIZE + 1}—{Math.min(page * PAGE_SIZE, filteredPolicies.length)} of {filteredPolicies.length}
                       </p>
                       <div className="flex items-center gap-2">
                         <Button

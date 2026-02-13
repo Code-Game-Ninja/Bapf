@@ -332,7 +332,7 @@ export function BulkImport({ open, onOpenChange, onSuccess }: BulkImportProps) {
             Bulk CSV Import
           </DialogTitle>
           <DialogDescription>
-            Step {step} of 4 â€” {
+            Step {step} of 4 — {
               step === 1 ? "Upload CSV" :
               step === 2 ? "Map Columns" :
               step === 3 ? "Preview & Validate" :
@@ -447,7 +447,7 @@ export function BulkImport({ open, onOpenChange, onSuccess }: BulkImportProps) {
                           <SelectValue placeholder="Select CSV column" />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="__none__">â€” Skip â€”</SelectItem>
+                          <SelectItem value="__none__">— Skip —</SelectItem>
                           {csvHeaders.map((h) => (
                             <SelectItem key={h} value={h}>
                               {h}
@@ -513,15 +513,15 @@ export function BulkImport({ open, onOpenChange, onSuccess }: BulkImportProps) {
                     <TableRow key={idx}>
                       <TableCell className="text-xs">{idx + 1}</TableCell>
                       <TableCell className="text-sm">
-                        {row.mapped.customer_name || "â€”"}
+                        {row.mapped.customer_name || "—"}
                       </TableCell>
                       <TableCell className="text-sm">
-                        {row.mapped.policy_type || "â€”"}
+                        {row.mapped.policy_type || "—"}
                       </TableCell>
                       <TableCell className="text-sm">
                         {row.mapped.premium_amount
-                          ? `â‚¹${Number(row.mapped.premium_amount).toLocaleString("en-IN")}`
-                          : "â€”"}
+                          ? `₹${Number(row.mapped.premium_amount).toLocaleString("en-IN")}`
+                          : "—"}
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground">
                         {row.mapped.start_date} â†’ {row.mapped.end_date}

@@ -296,7 +296,7 @@ function PolicyArchiveTable({
                     </Badge>
                   </TableCell>
                   <TableCell className="text-muted-foreground">
-                    {p.insurer_name || "â€”"}
+                    {p.insurer_name || "—"}
                   </TableCell>
                   <TableCell>
                     {stCfg ? (
@@ -319,7 +319,7 @@ function PolicyArchiveTable({
                   <TableCell className="text-muted-foreground text-sm">
                     {p.end_date
                       ? p.end_date.toDate().toLocaleDateString("en-IN")
-                      : "â€”"}
+                      : "—"}
                   </TableCell>
                   {isAdmin && (
                     <TableCell className="text-right">

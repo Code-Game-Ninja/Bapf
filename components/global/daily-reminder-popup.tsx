@@ -119,16 +119,16 @@ export function DailyReminderPopup() {
     const todayStr = new Date().toISOString().split("T")[0];
 
     try {
-      // Record dismissal in Firestore
+      // Record dismissal in Firestore (merge to avoid create vs update rule conflicts)
       await setDoc(doc(db, "daily_reminders", `${user.id}_${todayStr}`), {
         user_id: user.id,
         date: todayStr,
         dismissed_at: Timestamp.now(),
         created_at: Timestamp.now(),
         updated_at: Timestamp.now(),
-      });
-    } catch (error) {
-      console.error("Failed to record reminder dismissal:", error);
+      }, { merge: true });
+    } catch {
+      // Best-effort — dismissal state is tracked locally by the Dialog closing
     }
   };
 

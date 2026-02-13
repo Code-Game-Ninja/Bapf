@@ -134,7 +134,7 @@ export function CommissionStatusDialog({
           </DialogTitle>
           <DialogDescription className="text-muted-foreground">
             {commission
-              ? `Policy: ${commission.policy_number} Â· Amount: â‚¹${commission.amount?.toLocaleString("en-IN")}`
+              ? `Policy: ${commission.policy_number} · Amount: ₹${commission.amount?.toLocaleString("en-IN")}`
               : ""}
           </DialogDescription>
         </DialogHeader>

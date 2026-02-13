@@ -311,7 +311,7 @@ function CampaignDialog({
         </div>
 
         <div className="space-y-2">
-          <Label className="text-muted-foreground">Budget (â‚¹)</Label>
+          <Label className="text-muted-foreground">Budget (₹)</Label>
           <Input
             type="number"
             {...register("budget", { valueAsNumber: true })}

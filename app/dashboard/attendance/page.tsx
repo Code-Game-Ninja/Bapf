@@ -112,7 +112,7 @@ export default function AttendancePage() {
   };
 
   const formatTime = (ts?: Timestamp) => {
-    if (!ts) return "â€”";
+    if (!ts) return "—";
     const d = ts.toDate();
     return d.toLocaleTimeString("en-IN", {
       hour: "2-digit",
@@ -360,7 +360,7 @@ export default function AttendancePage() {
             <Card className="bg-card-elevated border-border-strong">
               <CardHeader className="pb-3">
                 <CardTitle className="text-foreground text-lg">
-                  Team Attendance â€”{" "}
+                  Team Attendance —{" "}
                   {new Date(selectedDate + "T00:00:00").toLocaleDateString(
                     "en-IN",
                     {
@@ -429,7 +429,7 @@ export default function AttendancePage() {
                             <TableCell className="text-foreground">
                               {record.worked_hours != null
                                 ? `${record.worked_hours}h`
-                                : "â€”"}
+                                : "—"}
                             </TableCell>
                             <TableCell
                               onClick={(e) => e.stopPropagation()}

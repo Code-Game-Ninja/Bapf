@@ -218,7 +218,7 @@ export default function ProfilePage() {
               value={
                 dbUser.createdAt
                   ? dbUser.createdAt.toDate().toLocaleDateString("en-IN")
-                  : "â€”"
+                  : "—"
               }
             />
           </div>
@@ -271,7 +271,7 @@ export default function ProfilePage() {
                         hour: "2-digit",
                         minute: "2-digit",
                       })
-                    : "â€”";
+                    : "—";
 
                 return (
                   <div
@@ -285,11 +285,11 @@ export default function ProfilePage() {
                       <p className="text-sm text-foreground truncate">
                         {log.action.replace(/_/g, " ").toUpperCase()}
                         {log.module ? (
-                          <span className="text-muted-foreground"> â€” {log.module}</span>
+                          <span className="text-muted-foreground"> — {log.module}</span>
                         ) : null}
                       </p>
                       <p className="text-xs text-muted-foreground truncate">
-                        {log.details || "â€”"}
+                        {log.details || "—"}
                       </p>
                     </div>
                     <span className="text-xs text-muted-foreground whitespace-nowrap flex-shrink-0">

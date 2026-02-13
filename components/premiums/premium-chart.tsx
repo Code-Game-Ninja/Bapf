@@ -57,7 +57,7 @@ export function PremiumChart({ year }: PremiumChartProps) {
     <Card className="bg-card-elevated border-secondary">
       <CardHeader>
         <CardTitle className="text-foreground text-base">
-          Premium Collection â€” {currentYear}
+          Premium Collection — {currentYear}
         </CardTitle>
       </CardHeader>
       <CardContent>

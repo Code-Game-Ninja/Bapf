@@ -141,7 +141,7 @@ export default function NotificationsPage() {
           </h1>
           <p className="text-muted-foreground text-sm mt-1">
             {unreadCount ? `${unreadCount} unread` : "All caught up"}{" "}
-            â€” {(notifications || []).length} total
+            — {(notifications || []).length} total
           </p>
         </div>
         <div className="flex items-center gap-2">

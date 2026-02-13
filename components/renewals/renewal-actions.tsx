@@ -118,7 +118,7 @@ export function StatusUpdateDialog({
             Update Renewal Status
           </DialogTitle>
           <DialogDescription>
-            {renewal.policy_number} â€” {renewal.customer_name}
+            {renewal.policy_number} — {renewal.customer_name}
           </DialogDescription>
         </DialogHeader>
 

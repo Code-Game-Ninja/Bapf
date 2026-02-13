@@ -226,7 +226,7 @@ export default function DocumentsPage() {
                           ? `Policy`
                           : doc.customer_id
                             ? `Customer`
-                            : "â€”"}
+                            : "—"}
                       </TableCell>
                       <TableCell className="text-muted-foreground text-sm">
                         {doc.createdAt
@@ -237,7 +237,7 @@ export default function DocumentsPage() {
                                 month: "short",
                                 year: "numeric",
                               })
-                          : "â€”"}
+                          : "—"}
                       </TableCell>
                       <TableCell
                         onClick={(e) => e.stopPropagation()}

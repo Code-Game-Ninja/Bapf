@@ -225,11 +225,11 @@ export function PremiumCollectionChart({
           <XAxis dataKey="label" tick={{ fill: "#5D5D5D", fontSize: 11 }} />
           <YAxis
             tick={{ fill: "#5D5D5D", fontSize: 11 }}
-            tickFormatter={(v) => `â‚¹${(v / 1000).toFixed(0)}k`}
+            tickFormatter={(v) => `₹${(v / 1000).toFixed(0)}k`}
           />
           <Tooltip
             {...getTooltipStyle()}
-            formatter={(value) => `â‚¹${Number(value).toLocaleString("en-IN")}`}
+            formatter={(value) => `₹${Number(value).toLocaleString("en-IN")}`}
           />
           <Legend wrapperStyle={{ fontSize: 11, color: chartTheme.legend }} />
           <Bar dataKey="collected" stackId="a" fill={chartStatusColors.success} name="Collected" />
@@ -263,11 +263,11 @@ export function MonthlyCommissionsChart({
           <XAxis dataKey="label" tick={{ fill: "#5D5D5D", fontSize: 11 }} />
           <YAxis
             tick={{ fill: "#5D5D5D", fontSize: 11 }}
-            tickFormatter={(v) => `â‚¹${(v / 1000).toFixed(0)}k`}
+            tickFormatter={(v) => `₹${(v / 1000).toFixed(0)}k`}
           />
           <Tooltip
             {...getTooltipStyle()}
-            formatter={(value) => `â‚¹${Number(value).toLocaleString("en-IN")}`}
+            formatter={(value) => `₹${Number(value).toLocaleString("en-IN")}`}
           />
           <Area
             type="monotone"

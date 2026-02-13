@@ -124,7 +124,7 @@ export function PremiumStatusDialog({
           </DialogTitle>
           <DialogDescription className="text-muted-foreground">
             {premium
-              ? `Period: ${premium.period} Â· Amount: â‚¹${premium.amount?.toLocaleString("en-IN")}`
+              ? `Period: ${premium.period} · Amount: ₹${premium.amount?.toLocaleString("en-IN")}`
               : ""}
           </DialogDescription>
         </DialogHeader>

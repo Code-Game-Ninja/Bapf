@@ -363,7 +363,7 @@ function CustomerListView() {
                     {customer.email}
                   </TableCell>
                   <TableCell className="text-muted-foreground">
-                    {customer.city || "â€”"}
+                    {customer.city || "—"}
                   </TableCell>
                   <TableCell>
                     <DropdownMenu>

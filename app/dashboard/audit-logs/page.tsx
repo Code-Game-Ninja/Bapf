@@ -116,7 +116,7 @@ export default function AuditLogsPage() {
           Audit Logs
         </h1>
         <p className="text-muted-foreground text-sm mt-1">
-          Immutable activity trail â€” all system actions are recorded
+          Immutable activity trail — all system actions are recorded
         </p>
       </div>
 
@@ -163,7 +163,7 @@ export default function AuditLogsPage() {
                 <span className="text-xs">Top Module</span>
               </div>
               <p className="text-lg font-bold text-foreground mt-1 truncate">
-                {topModules[0] ? getModuleLabel(topModules[0][0]) : "â€”"}
+                {topModules[0] ? getModuleLabel(topModules[0][0]) : "—"}
               </p>
             </CardContent>
           </Card>
@@ -349,7 +349,7 @@ export default function AuditLogsPage() {
                 value={
                   selectedLog.createdAt
                     ? selectedLog.createdAt.toDate().toLocaleString("en-IN")
-                    : "â€”"
+                    : "—"
                 }
               />
               <DetailRow

@@ -242,7 +242,7 @@ export default function PremiumsPage() {
                     {stat.value}
                   </p>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    â‚¹{stat.amount.toLocaleString("en-IN")}
+                    ₹{stat.amount.toLocaleString("en-IN")}
                   </p>
                 </div>
                 <stat.icon
@@ -355,13 +355,13 @@ export default function PremiumsPage() {
                           {premium.policy_id.slice(0, 12)}...
                         </TableCell>
                         <TableCell className="text-foreground text-right font-medium">
-                          â‚¹{premium.amount?.toLocaleString("en-IN")}
+                          ₹{premium.amount?.toLocaleString("en-IN")}
                         </TableCell>
                         <TableCell>
                           <PremiumStatusBadge status={premium.status} />
                         </TableCell>
                         <TableCell className="text-muted-foreground text-xs max-w-[200px] truncate">
-                          {premium.notes || "â€”"}
+                          {premium.notes || "—"}
                         </TableCell>
                         <TableCell className="text-right">
                           <div className="flex items-center justify-end gap-1">
@@ -401,7 +401,7 @@ export default function PremiumsPage() {
                     <div className="flex items-center justify-between text-sm">
                       <span className="text-muted-foreground">Amount</span>
                       <span className="text-foreground font-medium">
-                        â‚¹{premium.amount?.toLocaleString("en-IN")}
+                        ₹{premium.amount?.toLocaleString("en-IN")}
                       </span>
                     </div>
                     {premium.notes && (
@@ -431,7 +431,7 @@ export default function PremiumsPage() {
               {totalPages > 1 && (
                 <div className="flex items-center justify-between p-4 border-t border-secondary">
                   <span className="text-xs text-muted-foreground">
-                    Page {page} of {totalPages} Â· {filtered.length} total
+                    Page {page} of {totalPages} · {filtered.length} total
                   </span>
                   <div className="flex gap-1">
                     <Button

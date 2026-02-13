@@ -120,7 +120,7 @@ export default function PoliciesPage() {
   );
 
   function formatDate(timestamp: any): string {
-    if (!timestamp) return "â€”";
+    if (!timestamp) return "—";
     try {
       const date = timestamp.seconds
         ? new Date(timestamp.seconds * 1000)
@@ -131,7 +131,7 @@ export default function PoliciesPage() {
         year: "numeric",
       });
     } catch {
-      return "â€”";
+      return "—";
     }
   }
 
@@ -328,7 +328,7 @@ export default function PoliciesPage() {
                           {policy.customer_name}
                         </TableCell>
                         <TableCell className="text-sm text-muted-foreground">
-                          {policy.insurer_name || "â€”"}
+                          {policy.insurer_name || "—"}
                         </TableCell>
                         <TableCell className="text-right font-mono text-sm" aria-label={formatCurrencyLabel(policy.premium_amount)}>
                           {formatCurrency(policy.premium_amount)}
@@ -453,7 +453,7 @@ export default function PoliciesPage() {
               className="flex items-center justify-between"
             >
               <p className="text-xs text-muted-foreground">
-                Showing {(currentPage - 1) * PAGE_SIZE + 1}â€“
+                Showing {(currentPage - 1) * PAGE_SIZE + 1}—
                 {Math.min(currentPage * PAGE_SIZE, filteredPolicies.length)} of{" "}
                 {filteredPolicies.length}
               </p>

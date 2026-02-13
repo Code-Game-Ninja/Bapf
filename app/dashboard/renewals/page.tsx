@@ -174,7 +174,7 @@ export default function RenewalsPage() {
   const handleWhatsApp = useCallback(
     async (renewal: Renewal) => {
       try {
-        // Need customer phone â€” fetch it
+        // Need customer phone — fetch it
         const customer = await customerService.getById(renewal.customer_id);
         if (!customer?.phone) {
           toast.error("Customer phone number not found");
@@ -442,17 +442,17 @@ export default function RenewalsPage() {
                               }}
                             >
                               <TableCell className="font-mono text-sm text-foreground">
-                                {renewal.policy_number || "â€”"}
+                                {renewal.policy_number || "—"}
                               </TableCell>
                               <TableCell className="text-sm text-foreground">
-                                {renewal.customer_name || "â€”"}
+                                {renewal.customer_name || "—"}
                               </TableCell>
                               <TableCell className="text-sm text-muted-foreground">
                                 {dueDate?.toLocaleDateString("en-IN", {
                                   day: "2-digit",
                                   month: "short",
                                   year: "numeric",
-                                }) || "â€”"}
+                                }) || "—"}
                               </TableCell>
                               <TableCell>
                                 {days !== null && (
@@ -481,7 +481,7 @@ export default function RenewalsPage() {
                                 </Badge>
                               </TableCell>
                               <TableCell className="max-w-[200px] truncate text-xs text-muted-foreground">
-                                {renewal.notes || "â€”"}
+                                {renewal.notes || "—"}
                               </TableCell>
                               <TableCell>
                                 <div className="flex items-center justify-end gap-1">
@@ -537,7 +537,7 @@ export default function RenewalsPage() {
                           <div className="flex items-start justify-between">
                             <div className="space-y-1">
                               <p className="font-mono text-sm font-medium text-foreground">
-                                {renewal.policy_number || "â€”"}
+                                {renewal.policy_number || "—"}
                               </p>
                               <p className="text-xs text-muted-foreground">
                                 {renewal.customer_name}
@@ -609,7 +609,7 @@ export default function RenewalsPage() {
                 {totalPages > 1 && (
                   <div className="flex items-center justify-between">
                     <p className="text-xs text-muted-foreground">
-                      Showing {(page - 1) * PAGE_SIZE + 1}â€“
+                      Showing {(page - 1) * PAGE_SIZE + 1}—
                       {Math.min(page * PAGE_SIZE, filtered.length)} of{" "}
                       {filtered.length}
                     </p>

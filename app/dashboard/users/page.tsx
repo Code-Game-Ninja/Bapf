@@ -267,7 +267,7 @@ export default function UserManagementPage() {
                         value={key}
                         className="text-foreground"
                       >
-                        {cfg.label} â€” {cfg.description}
+                        {cfg.label} — {cfg.description}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -462,7 +462,7 @@ export default function UserManagementPage() {
                           </Badge>
                         </TableCell>
                         <TableCell className="text-muted-foreground text-sm">
-                          {u.phone || "â€”"}
+                          {u.phone || "—"}
                         </TableCell>
                         <TableCell className="text-muted-foreground text-sm">
                           {u.lastLoginAt

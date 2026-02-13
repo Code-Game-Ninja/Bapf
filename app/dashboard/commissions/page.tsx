@@ -263,7 +263,7 @@ export default function CommissionsPage() {
                     {stat.count}
                   </p>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    â‚¹{Number(stat.amount ?? 0).toLocaleString("en-IN")}
+                    ₹{Number(stat.amount ?? 0).toLocaleString("en-IN")}
                   </p>
                 </div>
                 <stat.icon
@@ -382,13 +382,13 @@ export default function CommissionsPage() {
                             className="border-secondary hover:bg-muted"
                           >
                             <TableCell className="text-foreground font-medium font-mono text-sm">
-                              {commission.policy_number || "â€”"}
+                              {commission.policy_number || "—"}
                             </TableCell>
                             <TableCell className="text-muted-foreground">
-                              {commission.user_name || "â€”"}
+                              {commission.user_name || "—"}
                             </TableCell>
                             <TableCell className="text-foreground text-right font-medium">
-                              â‚¹
+                              ₹
                               {commission.amount?.toLocaleString("en-IN")}
                             </TableCell>
                             <TableCell>
@@ -426,16 +426,16 @@ export default function CommissionsPage() {
                       <div key={commission.id} className="p-4 space-y-2">
                         <div className="flex items-center justify-between">
                           <span className="text-foreground font-medium font-mono text-sm">
-                            {commission.policy_number || "â€”"}
+                            {commission.policy_number || "—"}
                           </span>
                           <CommissionStatusBadge status={commission.status} />
                         </div>
                         <div className="flex items-center justify-between text-sm">
                           <span className="text-muted-foreground">
-                            {commission.user_name || "â€”"}
+                            {commission.user_name || "—"}
                           </span>
                           <span className="text-foreground font-medium">
-                            â‚¹{commission.amount?.toLocaleString("en-IN")}
+                            ₹{commission.amount?.toLocaleString("en-IN")}
                           </span>
                         </div>
                         <div className="flex justify-end gap-1 pt-1">
@@ -449,7 +449,7 @@ export default function CommissionsPage() {
                   {totalPages > 1 && (
                     <div className="flex items-center justify-between p-4 border-t border-secondary">
                       <span className="text-xs text-muted-foreground">
-                        Page {page} of {totalPages} Â· {filtered.length} total
+                        Page {page} of {totalPages} · {filtered.length} total
                       </span>
                       <div className="flex gap-1">
                         <Button
@@ -537,17 +537,17 @@ export default function CommissionsPage() {
                             >
                               {rule.commission_type === "percentage"
                                 ? "%"
-                                : "â‚¹"}
+                                : "₹"}
                             </Badge>
                           </TableCell>
                           <TableCell className="text-primary text-right font-medium">
                             {rule.commission_type === "percentage"
                               ? `${Number(rule.value ?? 0)}%`
-                              : `â‚¹${Number(rule.value ?? 0).toLocaleString("en-IN")}`}
+                              : `₹${Number(rule.value ?? 0).toLocaleString("en-IN")}`}
                           </TableCell>
                           <TableCell className="text-muted-foreground text-sm">
                             {rule.min_premium || rule.max_premium
-                              ? `â‚¹${Number(rule.min_premium ?? 0).toLocaleString("en-IN")} â€“ â‚¹${Number(rule.max_premium ?? 0).toLocaleString("en-IN") || "âˆž"}`
+                              ? `₹${Number(rule.min_premium ?? 0).toLocaleString("en-IN")} — ₹${Number(rule.max_premium ?? 0).toLocaleString("en-IN") || "∞"}`
                               : "Any"}
                           </TableCell>
                           <TableCell className="text-muted-foreground text-sm">
@@ -607,7 +607,7 @@ export default function CommissionsPage() {
                         <span className="text-primary font-medium">
                           {rule.commission_type === "percentage"
                             ? `${Number(rule.value ?? 0)}%`
-                            : `â‚¹${Number(rule.value ?? 0).toLocaleString("en-IN")}`}
+                            : `₹${Number(rule.value ?? 0).toLocaleString("en-IN")}`}
                         </span>
                       </div>
                       {rule.insurer_name && (
