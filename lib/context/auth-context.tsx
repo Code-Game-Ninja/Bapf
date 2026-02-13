@@ -185,11 +185,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             break;
           } catch (err) {
             const msg = (err as Error)?.message || "";
-            const isOffline =
+            const isRetryable =
               msg.includes("client is offline") ||
               msg.includes("Failed to get document") ||
-              msg.includes("Failed to fetch");
-            if (isOffline && attempt < MAX_RETRIES) {
+              msg.includes("Failed to fetch") ||
+              msg.includes("permission");
+            if (isRetryable && attempt < MAX_RETRIES) {
               await new Promise((r) => setTimeout(r, 1000 * 2 ** attempt));
               continue;
             }
@@ -235,11 +236,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       throw new Error("Failed to create session. Please try again.");
     }
 
-    const userData = await userService.getByUid(fbUser.uid);
+    // Force-refresh the ID token so the Firestore SDK's internal
+    // auth listener picks up the credential before our first read.
+    await fbUser.getIdToken(true);
+
+    // The Firestore SDK may need a moment to recognise the new auth token
+    // after sign-in (especially with persistentLocalCache / multi-tab).
+    // Retry with back-off on transient permission errors.
+    let userData: User | null = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        userData = await userService.getByUid(fbUser.uid);
+        break;
+      } catch (err) {
+        const msg = (err as Error)?.message || "";
+        if (msg.includes("permission") && attempt < 2) {
+          await new Promise((r) => setTimeout(r, 500 * (attempt + 1)));
+          continue;
+        }
+        throw err;
+      }
+    }
+
     if (!userData) throw new Error("User profile not found. Contact admin.");
     if (userData.status !== "active") throw new Error("Account is deactivated. Contact admin.");
 
     setUser(userData);
+    startSessionTimer();
 
     // Update last login (non-blocking — don't fail login if this errors)
     userService.updateLastLogin(userData.id).catch(() => {});
@@ -252,7 +275,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       "auth",
       `User logged in: ${email}`
     ).catch(() => {});
-  }, []);
+  }, [startSessionTimer]);
 
   // ---- Refresh user data ----
 
