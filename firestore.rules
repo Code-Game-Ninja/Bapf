@@ -242,11 +242,15 @@ service cloud.firestore {
     match /premiums/{premiumId} {
       allow read: if isAuthenticated();
 
+      // Admin has full write access to premiums
+      allow create: if isAdmin() && isStandardDocSize();
       allow create: if isAdminOrManager()
                     && isStandardDocSize()
                     && request.resource.data.amount is number
                     && request.resource.data.amount > 0;
 
+      // Admin can update any field without restriction
+      allow update: if isAdmin() && isStandardDocSize();
       allow update: if isAdminOrManager()
                     && isStandardDocSize()
                     && (

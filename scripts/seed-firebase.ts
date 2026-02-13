@@ -168,7 +168,7 @@ const SYSTEM_CONFIG = [
   { key: "company_phone", value: "+91 22 1234 5678", category: "general" },
   { key: "branch_mode", value: "single", category: "general" },
   { key: "session_timeout_minutes", value: "30", category: "security" },
-  { key: "max_file_size_mb", value: "10", category: "security" },
+  { key: "max_file_size_mb", value: "50", category: "security" },
   { key: "late_threshold_time", value: "10:15", category: "attendance" },
   { key: "working_hours_start", value: "09:00", category: "attendance" },
   { key: "working_hours_end", value: "18:00", category: "attendance" },

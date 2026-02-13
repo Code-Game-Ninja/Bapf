@@ -32,6 +32,7 @@ import { premiumService } from "@/lib/firebase/services/premium.service";
 import { auditLogService } from "@/lib/firebase/services/audit-log.service";
 import { invalidatePremiums } from "@/lib/hooks/use-premiums";
 import { useAuth } from "@/lib/context/auth-context";
+import { friendlyError } from "@/lib/utils/friendly-error";
 import { PREMIUM_STATUSES } from "@/lib/validations/premium";
 import type { Premium, PremiumStatus } from "@/lib/types";
 
@@ -107,7 +108,8 @@ export function PremiumStatusDialog({
       onOpenChange(false);
       setNotes("");
     } catch (err) {
-      toast.error("Failed to update premium");
+      console.error("Premium status update failed:", err);
+      toast.error(friendlyError(err, "Failed to update premium"));
     } finally {
       setSaving(false);
     }
@@ -209,8 +211,9 @@ export function PremiumQuickActions({
       );
       invalidatePremiums();
       onStatusChange?.();
-    } catch {
-      toast.error("Failed to update premium");
+    } catch (err) {
+      console.error("Premium quick action failed:", err);
+      toast.error(friendlyError(err, "Failed to update premium"));
     } finally {
       setLoading(null);
     }

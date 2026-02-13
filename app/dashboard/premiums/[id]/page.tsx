@@ -35,6 +35,7 @@ import { premiumService } from "@/lib/firebase/services/premium.service";
 import { policyService } from "@/lib/firebase/services/policy.service";
 import { auditLogService } from "@/lib/firebase/services/audit-log.service";
 import { useAuth } from "@/lib/context/auth-context";
+import { friendlyError } from "@/lib/utils/friendly-error";
 import { PREMIUM_STATUSES } from "@/lib/validations/premium";
 import { staggerContainer, staggerItem } from "@/lib/utils/animations";
 import type { Policy, PremiumStatus } from "@/lib/types";
@@ -76,8 +77,9 @@ export default function PremiumDetailPage({
           `Updated premium ${premium.id} status to ${status}`
         ).catch(() => {});
       }
-    } catch {
-      toast.error("Failed to update premium");
+    } catch (err) {
+      console.error("Premium update failed:", err);
+      toast.error(friendlyError(err, "Failed to update premium"));
     } finally {
       setSaving(false);
     }

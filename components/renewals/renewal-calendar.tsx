@@ -217,18 +217,25 @@ export function RenewalCalendar({
         ) : (
           <div className="grid grid-cols-7 gap-1">
             {calendarDays.map((cell, idx) => (
-              <motion.button
+              <motion.div
                 key={`${cell.dateKey}-${idx}`}
-                type="button"
+                role="button"
+                tabIndex={0}
                 whileHover={{ scale: 1.03 }}
                 whileTap={{ scale: 0.97 }}
-                className={`relative flex min-h-[4rem] flex-col items-start rounded-md border p-1 text-left transition-colors ${
+                className={`relative flex min-h-[4rem] cursor-pointer flex-col items-start rounded-md border p-1 text-left transition-colors ${
                   cell.isCurrentMonth
                     ? "border-muted-foreground/20 bg-card hover:border-primary/40"
                     : "border-transparent bg-background/50 text-muted-foreground/50"
                 } ${cell.isToday ? "border-primary/60 ring-1 ring-primary/30" : ""}`}
                 onClick={() => {
                   if (cell.renewals.length > 0) {
+                    onDayClick?.(cell.dateKey, cell.renewals);
+                  }
+                }}
+                onKeyDown={(e) => {
+                  if ((e.key === 'Enter' || e.key === ' ') && cell.renewals.length > 0) {
+                    e.preventDefault();
                     onDayClick?.(cell.dateKey, cell.renewals);
                   }
                 }}
@@ -274,7 +281,7 @@ export function RenewalCalendar({
                     )}
                   </div>
                 )}
-              </motion.button>
+              </motion.div>
             ))}
           </div>
         )}

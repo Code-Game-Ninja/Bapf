@@ -334,13 +334,28 @@ class AttendanceService extends BaseFirestoreService<Attendance> {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   }
 
+  /**
+   * Set the late threshold time (HH:mm format).
+   * Called from AppSettingsProvider when admin changes the setting.
+   */
+  setLateThreshold(time: string) {
+    this._lateThresholdTime = time;
+  }
+
+  private _lateThresholdTime: string = "10:15";
+
   private determineCheckInStatus(): AttendanceStatus {
     const now = new Date();
     const hour = now.getHours();
     const minutes = now.getMinutes();
 
-    // Late if after 10:15 AM
-    if (hour > 10 || (hour === 10 && minutes > 15)) {
+    // Parse configured late threshold
+    const [threshHour, threshMin] = this._lateThresholdTime.split(":").map(Number);
+    const thH = isNaN(threshHour) ? 10 : threshHour;
+    const thM = isNaN(threshMin) ? 15 : threshMin;
+
+    // Late if after threshold time
+    if (hour > thH || (hour === thH && minutes > thM)) {
       return "late";
     }
     return "present";

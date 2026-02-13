@@ -241,17 +241,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     setUser(userData);
 
-    // Update last login
-    await userService.updateLastLogin(userData.id);
+    // Update last login (non-blocking — don't fail login if this errors)
+    userService.updateLastLogin(userData.id).catch(() => {});
 
-    // Audit log
-    await auditLogService.logAction(
+    // Audit log (non-blocking — don't fail login if this errors)
+    auditLogService.logAction(
       userData.id,
       userData.name,
       "login",
       "auth",
       `User logged in: ${email}`
-    );
+    ).catch(() => {});
   }, []);
 
   // ---- Refresh user data ----

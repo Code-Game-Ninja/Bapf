@@ -16,6 +16,9 @@ const eslintConfig = defineConfig([
       }],
       "@typescript-eslint/no-require-imports": "warn",
       "prefer-const": "warn",
+      // React 19 compiler rules — downgrade until codebase is fully migrated
+      "react-hooks/purity": "warn",
+      "react-hooks/set-state-in-effect": "warn",
     },
   },
   // Override default ignores of eslint-config-next.

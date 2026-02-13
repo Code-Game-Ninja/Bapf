@@ -37,7 +37,7 @@ import { policyService } from "@/lib/firebase/services/policy.service";
 import { customerService } from "@/lib/firebase/services/customer.service";
 import { auditLogService } from "@/lib/firebase/services/audit-log.service";
 import { extractPolicyDataFromFile, isSupportedFileType, type ExtractedPolicyData } from "@/lib/utils/pdf-extractor";
-import { uploadPolicyDocument } from "@/lib/utils/storage";
+import { uploadPolicyDocument, getMaxFileSize } from "@/lib/utils/storage";
 import { useAuth } from "@/lib/context/auth-context";
 import { invalidatePolicies } from "@/lib/hooks/use-policies";
 import { friendlyError } from "@/lib/utils/friendly-error";
@@ -148,8 +148,9 @@ export function PolicyForm({
         toast.error("Unsupported file type. Use PDF, JPG, PNG, WEBP, BMP, or TIFF.");
         return;
       }
-      if (file.size > 10 * 1024 * 1024) {
-        toast.error("File too large. Maximum 10MB");
+      if (file.size > getMaxFileSize()) {
+        const maxMB = getMaxFileSize() / (1024 * 1024);
+        toast.error(`File too large. Maximum ${maxMB}MB`);
         return;
       }
 

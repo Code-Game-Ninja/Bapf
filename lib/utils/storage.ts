@@ -39,7 +39,24 @@ const ALLOWED_MIME_TYPES: Record<string, string[]> = {
   ],
 };
 
-const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
+const DEFAULT_MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB default
+
+// Allow dynamic override from admin settings
+let _maxFileSizeOverride: number | null = null;
+
+/**
+ * Set the max file size limit (in MB). Called from admin settings.
+ */
+export function setMaxFileSizeMB(mb: number) {
+  _maxFileSizeOverride = mb * 1024 * 1024;
+}
+
+/**
+ * Get the current max file size limit in bytes.
+ */
+export function getMaxFileSize(): number {
+  return _maxFileSizeOverride ?? DEFAULT_MAX_FILE_SIZE;
+}
 
 /**
  * Upload a policy document (PDF or image) to Firebase Storage
@@ -105,10 +122,11 @@ async function uploadFileRaw(
   }
 
   // Validate size
-  if (file.size > MAX_FILE_SIZE) {
+  const maxSize = getMaxFileSize();
+  if (file.size > maxSize) {
     const sizeMB = (file.size / (1024 * 1024)).toFixed(1);
     throw new Error(
-      `File too large (${sizeMB}MB). Maximum allowed: ${MAX_FILE_SIZE / (1024 * 1024)}MB`
+      `File too large (${sizeMB}MB). Maximum allowed: ${maxSize / (1024 * 1024)}MB`
     );
   }
 

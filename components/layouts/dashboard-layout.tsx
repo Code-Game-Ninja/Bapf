@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { useAuth } from "@/lib/context/auth-context";
+import { AppSettingsProvider } from "@/lib/context/app-settings-context";
 import { Sidebar } from "@/components/global/sidebar";
 import { Navbar } from "@/components/global/navbar";
 import { GlobalSearch } from "@/components/global/search";
@@ -84,6 +85,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   const sidebarWidth = sidebarCollapsed ? 60 : 250;
 
   return (
+    <AppSettingsProvider>
     <div className="min-h-screen bg-background">
       {/* Sidebar */}
       <Sidebar
@@ -128,5 +130,6 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
       {/* Daily reminder popup (employees/managers only) */}
       <DailyReminderPopup />
     </div>
+    </AppSettingsProvider>
   );
 }
