@@ -1,4 +1,3 @@
-import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { logRequest } from "@/lib/utils/logger";
 
@@ -6,11 +5,18 @@ export async function POST(request: NextRequest) {
   const { end: logEnd } = logRequest(request);
 
   try {
-    const cookieStore = await cookies();
-    cookieStore.delete("__session");
+    // Build response and delete __session cookie directly on it
+    const response = NextResponse.json({ status: "success" }, { status: 200 });
+    response.cookies.set("__session", "", {
+      maxAge: 0,
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      sameSite: "lax",
+    });
 
     logEnd(200);
-    return NextResponse.json({ status: "success" }, { status: 200 });
+    return response;
   } catch (error) {
     logEnd(500, { error: error instanceof Error ? error.message : "unknown" });
     return NextResponse.json(

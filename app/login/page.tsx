@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useState, useEffect } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -37,9 +37,18 @@ type LoginForm = z.infer<typeof loginSchema>;
 
 export default function LoginPage() {
   const router = useRouter();
-  const { login } = useAuth();
+  const searchParams = useSearchParams();
+  const { login, user, loading: authLoading } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+
+  // If already authenticated (e.g. page reload while logged in), redirect
+  useEffect(() => {
+    if (!authLoading && user) {
+      const redirectTo = searchParams.get("redirect") || "/dashboard";
+      window.location.href = redirectTo;
+    }
+  }, [authLoading, user, searchParams]);
 
   const {
     register,
@@ -55,7 +64,9 @@ export default function LoginPage() {
     try {
       await login(data.email, data.password);
       toast.success("Welcome back!", { description: "Redirecting to dashboard..." });
-      router.push("/dashboard");
+      // Hard navigation to ensure __session cookie is sent with the request
+      const redirectTo = searchParams.get("redirect") || "/dashboard";
+      window.location.href = redirectTo;
     } catch (error: unknown) {
       const message =
         error instanceof Error ? error.message : "Login failed. Check your credentials.";
