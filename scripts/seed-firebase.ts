@@ -102,14 +102,25 @@ function randomBetween(min: number, max: number): number {
 // TEST DATA
 // ════════════════════════════════════════════════════════════════
 
+// Passwords are read from environment variables — never hardcode.
+// Set SEED_ADMIN_PASSWORD, SEED_MANAGER_PASSWORD, SEED_EMPLOYEE_PASSWORD before running.
+const ADMIN_PW = process.env.SEED_ADMIN_PASSWORD;
+const MANAGER_PW = process.env.SEED_MANAGER_PASSWORD;
+const EMPLOYEE_PW = process.env.SEED_EMPLOYEE_PASSWORD;
+
+if (!ADMIN_PW || !MANAGER_PW || !EMPLOYEE_PW) {
+  console.error("❌ Set SEED_ADMIN_PASSWORD, SEED_MANAGER_PASSWORD, SEED_EMPLOYEE_PASSWORD env vars before running.");
+  process.exit(1);
+}
+
 const TEST_USERS = [
-  { email: "admin@bpaf.in", password: "Admin@123", name: "Rajesh Kumar", role: "admin", branch_id: "main", phone: "9876543210" },
-  { email: "admin2@bpaf.in", password: "Admin@123", name: "Sanjay Mishra", role: "admin", branch_id: "main", phone: "9876543217" },
-  { email: "manager@bpaf.in", password: "Manager@123", name: "Priya Sharma", role: "manager", branch_id: "main", phone: "9876543211" },
-  { email: "manager2@bpaf.in", password: "Manager@123", name: "Neha Kapoor", role: "manager", branch_id: "branch-south", phone: "9876543216" },
-  { email: "employee@bpaf.in", password: "Employee@123", name: "Amit Patel", role: "employee", branch_id: "main", phone: "9876543212" },
-  { email: "employee2@bpaf.in", password: "Employee@123", name: "Ravi Shankar", role: "employee", branch_id: "main", phone: "9876543213" },
-  { email: "employee3@bpaf.in", password: "Employee@123", name: "Divya Nair", role: "employee", branch_id: "branch-south", phone: "9876543214" },
+  { email: "admin@bpaf.in", password: ADMIN_PW, name: "Rajesh Kumar", role: "admin", branch_id: "main", phone: "9876543210" },
+  { email: "admin2@bpaf.in", password: ADMIN_PW, name: "Sanjay Mishra", role: "admin", branch_id: "main", phone: "9876543217" },
+  { email: "manager@bpaf.in", password: MANAGER_PW, name: "Priya Sharma", role: "manager", branch_id: "main", phone: "9876543211" },
+  { email: "manager2@bpaf.in", password: MANAGER_PW, name: "Neha Kapoor", role: "manager", branch_id: "branch-south", phone: "9876543216" },
+  { email: "employee@bpaf.in", password: EMPLOYEE_PW, name: "Amit Patel", role: "employee", branch_id: "main", phone: "9876543212" },
+  { email: "employee2@bpaf.in", password: EMPLOYEE_PW, name: "Ravi Shankar", role: "employee", branch_id: "main", phone: "9876543213" },
+  { email: "employee3@bpaf.in", password: EMPLOYEE_PW, name: "Divya Nair", role: "employee", branch_id: "branch-south", phone: "9876543214" },
 ];
 
 const BRANCHES = [

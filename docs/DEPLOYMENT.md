@@ -213,11 +213,11 @@ This creates:
 
 | Role | Email | Password |
 |------|-------|----------|
-| Admin | admin@bpaf.in | Admin@123 |
-| Manager | manager@bpaf.in | Manager@123 |
-| Employee | employee@bpaf.in | Employee@123 |
+| Admin | admin@bpaf.in | *(set via SEED_ADMIN_PASSWORD env var)* |
+| Manager | manager@bpaf.in | *(set via SEED_MANAGER_PASSWORD env var)* |
+| Employee | employee@bpaf.in | *(set via SEED_EMPLOYEE_PASSWORD env var)* |
 
-> ⚠️ Change these passwords immediately after first login in production!
+> ⚠️ Set passwords via environment variables. Change them immediately after first login in production!
 
 ---
 

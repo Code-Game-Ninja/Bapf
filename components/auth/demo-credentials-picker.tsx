@@ -4,13 +4,15 @@ import { toast } from "sonner";
 import { UseFormSetValue } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 
-// Demo credentials — dev only (stripped in production bundle)
+// Demo credentials — dev only (stripped in production bundle).
+// Passwords are read from env vars set in .env.local.
 const DEMO_CREDENTIALS =
-  process.env.NODE_ENV !== "production"
+  process.env.NODE_ENV !== "production" &&
+  process.env.NEXT_PUBLIC_DEMO_ADMIN_PASSWORD
     ? {
-        admin: { email: "admin@bpaf.in", password: "Admin@123" },
-        manager: { email: "manager@bpaf.in", password: "Manager@123" },
-        employee: { email: "employee@bpaf.in", password: "Employee@123" },
+        admin: { email: "admin@bpaf.in", password: process.env.NEXT_PUBLIC_DEMO_ADMIN_PASSWORD },
+        manager: { email: "manager@bpaf.in", password: process.env.NEXT_PUBLIC_DEMO_MANAGER_PASSWORD || "" },
+        employee: { email: "employee@bpaf.in", password: process.env.NEXT_PUBLIC_DEMO_EMPLOYEE_PASSWORD || "" },
       }
     : null;
 
