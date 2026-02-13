@@ -10,9 +10,9 @@ import {
   ReactNode,
 } from "react";
 import { User as FirebaseUser } from "firebase/auth";
+import { Timestamp } from "firebase/firestore";
 import { authService } from "@/lib/firebase/services/auth.service";
 import { userService } from "@/lib/firebase/services/user.service";
-import { auditLogService } from "@/lib/firebase/services/audit-log.service";
 import { User, UserRole } from "@/lib/types";
 
 // ---- Session Config ----
@@ -30,13 +30,31 @@ interface AuthContextType {
   user: User | null;
   role: UserRole | null;
   loading: boolean;
-  sessionCountdown: number | null; // Seconds remaining (null = not in countdown zone)
+  sessionCountdown: number | null;
   login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+// ---- Helpers ----
+
+/** Convert ISO string timestamps from the API response into Firestore Timestamps */
+function hydrateUser(raw: Record<string, unknown>): User {
+  return {
+    ...raw,
+    createdAt: raw.createdAt
+      ? Timestamp.fromDate(new Date(raw.createdAt as string))
+      : Timestamp.now(),
+    updatedAt: raw.updatedAt
+      ? Timestamp.fromDate(new Date(raw.updatedAt as string))
+      : Timestamp.now(),
+    lastLoginAt: raw.lastLoginAt
+      ? Timestamp.fromDate(new Date(raw.lastLoginAt as string))
+      : undefined,
+  } as User;
+}
 
 // ---- Provider ----
 
@@ -69,28 +87,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     clearTimers();
-    try {
-      if (user) {
-        await auditLogService.logAction(
-          user.id,
-          user.name,
-          "logout",
-          "auth",
-          "User logged out"
-        );
-      }
-    } catch {
-      // Best-effort audit log
-    }
-    
+
     // Clear session cookie via API route
-    await fetch("/api/auth/logout", {
-      method: "POST",
-    });
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
 
     await authService.logout();
     setUser(null);
-  }, [user, clearTimers]);
+  }, [clearTimers]);
 
   // ---- Start session timer ----
 
@@ -100,20 +103,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const expiryTime = Date.now() + SESSION_TIMEOUT_MS;
     sessionExpiryRef.current = expiryTime;
 
-    // Start countdown interval when in last COUNTDOWN_START_SEC seconds
     countdownIntervalRef.current = setInterval(() => {
       const remaining = Math.max(0, Math.floor((sessionExpiryRef.current - Date.now()) / 1000));
 
       if (remaining <= COUNTDOWN_START_SEC && remaining > 0) {
         setSessionCountdown(remaining);
-      } else if (remaining <= 0) {
-        setSessionCountdown(null);
       } else {
         setSessionCountdown(null);
       }
     }, 1000);
 
-    // Auto-logout after timeout + safety buffer
     logoutTimerRef.current = setTimeout(() => {
       logout();
     }, SESSION_TIMEOUT_MS + SAFETY_BUFFER_MS);
@@ -125,7 +124,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (firebaseUser) {
       sessionExpiryRef.current = Date.now() + SESSION_TIMEOUT_MS;
 
-      // Reset the logout timer
       if (logoutTimerRef.current) {
         clearTimeout(logoutTimerRef.current);
       }
@@ -153,23 +151,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [firebaseUser, resetSessionTimer]);
 
-  // ---- Auth state listener ----
+  // ---- Auth state listener (page reload / token refresh) ----
 
   useEffect(() => {
     const unsubscribe = authService.onAuthStateChanged(async (fbUser) => {
       setFirebaseUser(fbUser);
 
       if (fbUser) {
-        // Skip duplicate Firestore read when login() already set the user
+        // Login flow already set the user — skip duplicate read
         if (loginInProgressRef.current) {
           loginInProgressRef.current = false;
           setLoading(false);
           return;
         }
 
-        // Retry with exponential backoff for "client is offline" errors
-        const MAX_RETRIES = 3;
-        let succeeded = false;
+        // On page reload, fetch user profile from Firestore.
+        // By this point the Firestore SDK has had time to pick up
+        // the persisted auth token, so permission issues are rare.
+        // Retry a few times to handle edge-cases (offline, cold cache).
+        const MAX_RETRIES = 4;
         for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
           try {
             const userData = await userService.getByUid(fbUser.uid);
@@ -177,12 +177,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               setUser(userData);
               startSessionTimer();
             } else {
+              // User doc missing or inactive — force sign-out
               await authService.logout();
               setUser(null);
               clearTimers();
             }
-            succeeded = true;
-            break;
+            break; // success
           } catch (err) {
             const msg = (err as Error)?.message || "";
             const isRetryable =
@@ -190,10 +190,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               msg.includes("Failed to get document") ||
               msg.includes("Failed to fetch") ||
               msg.includes("permission");
+
             if (isRetryable && attempt < MAX_RETRIES) {
-              await new Promise((r) => setTimeout(r, 1000 * 2 ** attempt));
+              // Wait progressively longer: 300, 600, 1200, 2400 ms
+              await new Promise((r) => setTimeout(r, 300 * 2 ** attempt));
               continue;
             }
+
+            // Non-retryable or exhausted retries — sign out cleanly
+            console.warn("[Auth] Could not load user profile, signing out:", msg);
+            await authService.logout().catch(() => {});
             setUser(null);
             clearTimers();
             break;
@@ -214,67 +220,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- Login ----
+  // The user profile is fetched SERVER-SIDE by /api/auth/login using the
+  // Admin SDK, which bypasses Firestore security rules entirely.
+  // This eliminates the race between Firebase Auth token propagation
+  // and the client Firestore SDK's internal auth state.
 
   const login = useCallback(async (email: string, password: string) => {
     loginInProgressRef.current = true;
-    const userCredential = await authService.loginWithEmail(email, password);
-    const fbUser = userCredential;
+
+    // 1) Firebase Auth — get credentials
+    const fbUser = await authService.loginWithEmail(email, password);
     const idToken = await fbUser.getIdToken();
 
-    // Set session cookie via API route
+    // 2) Server-side: verify token + fetch user + set cookie
     const response = await fetch("/api/auth/login", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ idToken }),
     });
 
+    const body = await response.json();
+
     if (!response.ok) {
-      // If session creation fails, we should probably logout the firebase user
       await authService.logout();
-      throw new Error("Failed to create session. Please try again.");
+      loginInProgressRef.current = false;
+      throw new Error(body.error || "Failed to create session. Please try again.");
     }
 
-    // Force-refresh the ID token so the Firestore SDK's internal
-    // auth listener picks up the credential before our first read.
-    await fbUser.getIdToken(true);
-
-    // The Firestore SDK may need a moment to recognise the new auth token
-    // after sign-in (especially with persistentLocalCache / multi-tab).
-    // Retry with back-off on transient permission errors.
-    let userData: User | null = null;
-    for (let attempt = 0; attempt < 3; attempt++) {
-      try {
-        userData = await userService.getByUid(fbUser.uid);
-        break;
-      } catch (err) {
-        const msg = (err as Error)?.message || "";
-        if (msg.includes("permission") && attempt < 2) {
-          await new Promise((r) => setTimeout(r, 500 * (attempt + 1)));
-          continue;
-        }
-        throw err;
-      }
-    }
-
-    if (!userData) throw new Error("User profile not found. Contact admin.");
-    if (userData.status !== "active") throw new Error("Account is deactivated. Contact admin.");
-
+    // 3) Use user data from server response — no client Firestore read needed
+    const userData = hydrateUser(body.user);
     setUser(userData);
     startSessionTimer();
-
-    // Update last login (non-blocking — don't fail login if this errors)
-    userService.updateLastLogin(userData.id).catch(() => {});
-
-    // Audit log (non-blocking — don't fail login if this errors)
-    auditLogService.logAction(
-      userData.id,
-      userData.name,
-      "login",
-      "auth",
-      `User logged in: ${email}`
-    ).catch(() => {});
   }, [startSessionTimer]);
 
   // ---- Refresh user data ----
