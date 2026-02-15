@@ -57,7 +57,7 @@ function LoginContent() {
   // If already authenticated (e.g. page reload while logged in), redirect
   useEffect(() => {
     if (!authLoading && user) {
-      const redirectTo = searchParams.get("redirect") || "/dashboard";
+      const redirectTo = searchParams?.get("redirect") || "/dashboard";
       window.location.href = redirectTo;
     }
   }, [authLoading, user, searchParams]);
@@ -77,7 +77,7 @@ function LoginContent() {
       await login(data.email, data.password);
       toast.success("Welcome back!", { description: "Redirecting to dashboard..." });
       // Hard navigation to ensure __session cookie is sent with the request
-      const redirectTo = searchParams.get("redirect") || "/dashboard";
+      const redirectTo = searchParams?.get("redirect") || "/dashboard";
       window.location.href = redirectTo;
     } catch (error: unknown) {
       const message =

@@ -70,15 +70,7 @@ export default function ReportsPage() {
   const isAdminOrManager =
     dbUser?.role === "admin" || dbUser?.role === "manager";
 
-  if (!isAdminOrManager) {
-    return (
-      <div className="text-center py-20">
-        <Shield className="h-12 w-12 mx-auto text-border-strong mb-3" />
-        <p className="text-muted-foreground">Admin or Manager access required</p>
-      </div>
-    );
-  }
-
+  // ---- State (must be before any early return to satisfy Rules of Hooks) ----
   const now = new Date();
   const [attYear, setAttYear] = useState(now.getFullYear());
   const [attMonth, setAttMonth] = useState(now.getMonth() + 1);
@@ -111,6 +103,16 @@ export default function ReportsPage() {
 
   // Attendance
   const { data: attOverview } = useAttendanceOverview(attYear, attMonth);
+
+  // ---- Role guard (after all hooks) ----
+  if (!isAdminOrManager) {
+    return (
+      <div className="text-center py-20">
+        <Shield className="h-12 w-12 mx-auto text-border-strong mb-3" />
+        <p className="text-muted-foreground">Admin or Manager access required</p>
+      </div>
+    );
+  }
 
   if (!dbUser) return null;
 
