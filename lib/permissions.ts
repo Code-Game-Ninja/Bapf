@@ -55,7 +55,7 @@ const PERMISSIONS: Record<UserRole, Partial<Record<AppModule, Action[]>>> = {
     commissions: ["view", "create", "edit", "export"],
     attendance: ["view", "create", "edit", "export"],
     documents: ["view", "create", "edit", "delete", "export"],
-    notifications: ["view", "edit"],
+    notifications: ["view", "edit", "delete", "broadcast"],
     campaigns: ["view", "create", "edit", "export"],
     reports: ["view", "export"],
     "audit-logs": ["view", "export"],

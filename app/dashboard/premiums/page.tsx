@@ -190,7 +190,7 @@ export default function PremiumsPage() {
             data={filtered.map((p) => ({
               period: p.period,
               policy_id: p.policy_id,
-              amount: p.amount,
+              amount: p.amount ?? 0,
               status: p.status,
               notes: p.notes || "",
             }))}
@@ -423,7 +423,9 @@ export default function PremiumsPage() {
                                     auditLogService.logAction(
                                       dbUser.uid || dbUser.id, dbUser.name || "", "delete", "premiums",
                                       `Deleted premium ${premium.id} (${premium.period})`
-                                    ).catch(() => {});
+                                    ).catch((err) => {
+                                      console.error(`[AuditLog] Failed to log delete for premium ${premium.id} by user ${dbUser.uid || dbUser.id}:`, err);
+                                    });
                                   } catch {
                                     toast.error("Failed to delete premium");
                                   }

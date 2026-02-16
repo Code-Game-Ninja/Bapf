@@ -18,6 +18,7 @@ import {
   Building2,
   AlertCircle,
   Trash2,
+  Loader2,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -74,6 +75,7 @@ export default function PoliciesPage() {
   const [typeFilter, setTypeFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [currentPage, setCurrentPage] = useState(1);
+  const [deletingPolicyId, setDeletingPolicyId] = useState<string | null>(null);
 
   // Fetch
   const { data: allPolicies, isLoading, error, mutate } = usePolicies();
@@ -378,9 +380,12 @@ export default function PoliciesPage() {
                                 size="icon"
                                 className="h-8 w-8 text-red-400 hover:text-red-300 hover:bg-red-500/10"
                                 title="Delete Policy"
+                                disabled={deletingPolicyId === policy.id}
                                 onClick={async (e) => {
                                   e.stopPropagation();
+                                  if (deletingPolicyId) return;
                                   if (!window.confirm("Are you sure you want to delete this policy?")) return;
+                                  setDeletingPolicyId(policy.id);
                                   try {
                                     await policyService.delete(policy.id);
                                     toast.success("Policy deleted");
@@ -392,10 +397,16 @@ export default function PoliciesPage() {
                                     ).catch(() => {});
                                   } catch {
                                     toast.error("Failed to delete policy");
+                                  } finally {
+                                    setDeletingPolicyId(null);
                                   }
                                 }}
                               >
-                                <Trash2 className="h-4 w-4" />
+                                {deletingPolicyId === policy.id ? (
+                                  <Loader2 className="h-4 w-4 animate-spin" />
+                                ) : (
+                                  <Trash2 className="h-4 w-4" />
+                                )}
                               </Button>
                             )}
                           </div>

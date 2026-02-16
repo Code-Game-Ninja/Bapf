@@ -645,6 +645,31 @@ export default function RenewalsPage() {
                               >
                                 <Eye className="h-3.5 w-3.5" />
                               </Button>
+                              {user?.role === "admin" && (
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-7 w-7 text-red-400 hover:text-red-300 hover:bg-red-500/10"
+                                  title="Delete Renewal"
+                                  onClick={async (e) => {
+                                    e.stopPropagation();
+                                    if (!window.confirm("Are you sure you want to delete this renewal?")) return;
+                                    try {
+                                      await renewalService.delete(renewal.id);
+                                      toast.success("Renewal deleted");
+                                      invalidateRenewals();
+                                      auditLogService.logAction(
+                                        user.uid, user.name || "", "delete", "renewals",
+                                        `Deleted renewal ${renewal.id} (${renewal.policy_number})`
+                                      ).catch(() => {});
+                                    } catch {
+                                      toast.error("Failed to delete renewal");
+                                    }
+                                  }}
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </Button>
+                              )}
                             </div>
                           </div>
                         </CardContent>

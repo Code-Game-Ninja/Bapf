@@ -301,12 +301,17 @@ export default function CampaignsPage() {
                         </Badge>
                       </TableCell>
                       <TableCell>
-                        <Badge
-                          className="text-xs capitalize"
-                          style={{ backgroundColor: statusConfig?.color, color: "#fff" }}
-                        >
-                          {statusConfig?.label || c.status}
-                        </Badge>
+                        {(() => {
+                          const bg = statusConfig?.color ?? "#6b7280";
+                          return (
+                            <Badge
+                              className="text-xs capitalize"
+                              style={{ backgroundColor: bg, color: "#fff" }}
+                            >
+                              {statusConfig?.label ?? c.status}
+                            </Badge>
+                          );
+                        })()}
                       </TableCell>
                       <TableCell className="text-right">
                         ₹{(c.budget || 0).toLocaleString("en-IN")}
