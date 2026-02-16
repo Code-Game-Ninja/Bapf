@@ -149,7 +149,7 @@ export default function RenewalsPage() {
 
   // Auto-generate renewals from expiring policies
   const handleAutoGenerate = useCallback(async () => {
-    if (!user) return;
+    if (!user || !isAdminOrManager) return;
     setIsGenerating(true);
     try {
       const now = new Date();

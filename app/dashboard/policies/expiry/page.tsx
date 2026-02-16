@@ -119,10 +119,10 @@ export default function PolicyExpiryPage() {
     setPage(1);
   };
 
-  // Create renewal record
+  // Create renewal record (only admin/manager can create)
   const handleRenew = useCallback(
     async (policy: Policy) => {
-      if (!dbUser) return;
+      if (!dbUser || (dbUser.role !== "admin" && dbUser.role !== "manager")) return;
       setRenewingId(policy.id);
       try {
         await renewalService.createFromPolicy(policy, dbUser.id);
@@ -376,20 +376,22 @@ export default function PolicyExpiryPage() {
                                   >
                                     <Eye className="w-4 h-4" />
                                   </Button>
-                                  <Button
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => handleRenew(policy)}
-                                    disabled={renewingId === policy.id}
-                                    className="text-xs border-primary/30 text-primary hover:bg-primary/10"
-                                  >
-                                    {renewingId === policy.id ? (
-                                      <RefreshCw className="w-3 h-3 mr-1 animate-spin" />
-                                    ) : (
-                                      <RefreshCw className="w-3 h-3 mr-1" />
-                                    )}
-                                    Renew
-                                  </Button>
+                                  {!isEmployee && (
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      onClick={() => handleRenew(policy)}
+                                      disabled={renewingId === policy.id}
+                                      className="text-xs border-primary/30 text-primary hover:bg-primary/10"
+                                    >
+                                      {renewingId === policy.id ? (
+                                        <RefreshCw className="w-3 h-3 mr-1 animate-spin" />
+                                      ) : (
+                                        <RefreshCw className="w-3 h-3 mr-1" />
+                                      )}
+                                      Renew
+                                    </Button>
+                                  )}
                                 </div>
                               </TableCell>
                             </TableRow>

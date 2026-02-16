@@ -76,13 +76,15 @@ export default function RenewalDetailPage({
   const { data: renewal, isLoading: renewalLoading } = useRenewal(id);
   const { data: policy } = usePolicy(renewal?.policy_id || null);
 
+  const canUpdate = user?.role === "admin" || user?.role === "manager";
+
   const [isUpdating, setIsUpdating] = useState(false);
-  const [newStatus, setNewStatus] = useState<RenewalStatus | "">("");
+  const [newStatus, setNewStatus] = useState<RenewalStatus | "">("")
   const [notes, setNotes] = useState("");
 
   // Handle status update
   const handleStatusUpdate = useCallback(async () => {
-    if (!renewal || !user || !newStatus) return;
+    if (!renewal || !user || !newStatus || !canUpdate) return;
     setIsUpdating(true);
     try {
       await renewalService.updateStatus(
@@ -104,7 +106,7 @@ export default function RenewalDetailPage({
     } finally {
       setIsUpdating(false);
     }
-  }, [renewal, user, newStatus, notes]);
+  }, [renewal, user, newStatus, notes, canUpdate]);
 
   // WhatsApp
   const handleWhatsApp = useCallback(async () => {
@@ -128,8 +130,8 @@ export default function RenewalDetailPage({
         insurerName: policy?.insurer_name,
       });
 
-      // Auto-mark contacted
-      if (renewal.status === "due" && user) {
+      // Auto-mark contacted (only admin/manager can write)
+      if (renewal.status === "due" && user && canUpdate) {
         await renewalService.markContacted(
           renewal.id,
           user.uid,
@@ -144,7 +146,7 @@ export default function RenewalDetailPage({
     } catch {
       toast.error("Failed to send reminder");
     }
-  }, [renewal, policy, user]);
+  }, [renewal, policy, user, canUpdate]);
 
   if (renewalLoading) {
     return (
@@ -216,12 +218,14 @@ export default function RenewalDetailPage({
             {renewal.customer_name || "Unknown Customer"}
           </p>
         </div>
-        <Button
-          onClick={handleWhatsApp}
-          className="gap-2 bg-green-600 text-white hover:bg-green-700"
-        >
-          <Send className="h-4 w-4" /> WhatsApp Reminder
-        </Button>
+        {canUpdate && (
+          <Button
+            onClick={handleWhatsApp}
+            className="gap-2 bg-green-600 text-white hover:bg-green-700"
+          >
+            <Send className="h-4 w-4" /> WhatsApp Reminder
+          </Button>
+        )}
       </div>
 
       <div className="grid gap-6 md:grid-cols-2">
@@ -332,7 +336,7 @@ export default function RenewalDetailPage({
         {/* Update Status + Linked Policy */}
         <div className="space-y-6">
           {/* Status Update Form */}
-          {renewal.status !== "renewed" && renewal.status !== "lost" && (
+          {canUpdate && renewal.status !== "renewed" && renewal.status !== "lost" && (
             <Card className="border-muted-foreground/20 bg-card-elevated">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-base">
