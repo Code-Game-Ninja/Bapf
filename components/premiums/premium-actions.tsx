@@ -91,8 +91,10 @@ export function PremiumStatusDialog({
     }
   }, [premium, open]);
 
+  const canUpdate = user?.role === "admin" || user?.role === "manager";
+
   const handleSave = async () => {
-    if (!premium) return;
+    if (!premium || !canUpdate) return;
 
     setSaving(true);
     try {
@@ -170,7 +172,7 @@ export function PremiumStatusDialog({
             </Button>
             <Button
               onClick={handleSave}
-              disabled={saving}
+              disabled={saving || !canUpdate}
               className="bg-primary text-primary-foreground hover:bg-primary/90"
             >
               {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -194,9 +196,11 @@ export function PremiumQuickActions({
   premium,
   onStatusChange,
 }: QuickActionsProps) {
+  const { user } = useAuth();
   const [loading, setLoading] = useState<string | null>(null);
+  const canUpdate = user?.role === "admin" || user?.role === "manager";
 
-  if (premium.status === "collected") return null;
+  if (premium.status === "collected" || !canUpdate) return null;
 
   const handleAction = async (action: "collected" | "overdue") => {
     setLoading(action);

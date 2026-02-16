@@ -19,6 +19,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { ExportButton } from "@/components/global";
 import { archiveService } from "@/lib/firebase/services/archive.service";
 import {
   useArchives,
@@ -107,13 +108,34 @@ export default function ArchivesPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold text-foreground font-[family-name:var(--font-cabin)]">
-          Archives
-        </h1>
-        <p className="text-muted-foreground text-sm mt-1">
-          View archived, cancelled and expired policies
-        </p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-foreground font-[family-name:var(--font-cabin)]">
+            Archives
+          </h1>
+          <p className="text-muted-foreground text-sm mt-1">
+            View archived, cancelled and expired policies
+          </p>
+        </div>
+        <ExportButton
+          data={filteredData.map((p) => ({
+            policy_number: p.policy_number,
+            customer_name: p.customer_name,
+            policy_type: p.policy_type,
+            insurer_name: p.insurer_name || "",
+            status: p.status,
+            end_date: p.end_date?.toDate().toLocaleDateString("en-IN") || "",
+          }))}
+          filename="archives"
+          columns={{
+            policy_number: "Policy #",
+            customer_name: "Customer",
+            policy_type: "Type",
+            insurer_name: "Insurer",
+            status: "Status",
+            end_date: "End Date",
+          }}
+        />
       </div>
 
       {/* Stats */}
@@ -215,7 +237,7 @@ export default function ArchivesPage() {
               isLoading={currentLoading}
               onRestore={handleRestore}
               restoringId={restoringId}
-              isAdmin={
+              isAdminOrManager={
                 dbUser?.role === "admin" || dbUser?.role === "manager"
               }
             />
@@ -233,13 +255,13 @@ function PolicyArchiveTable({
   isLoading,
   onRestore,
   restoringId,
-  isAdmin,
+  isAdminOrManager,
 }: {
   policies: Policy[];
   isLoading: boolean;
   onRestore: (id: string) => void;
   restoringId: string | null;
-  isAdmin: boolean;
+  isAdminOrManager: boolean;
 }) {
   if (isLoading) {
     return (
@@ -274,7 +296,7 @@ function PolicyArchiveTable({
               <TableHead className="text-muted-foreground">Insurer</TableHead>
               <TableHead className="text-muted-foreground">Status</TableHead>
               <TableHead className="text-muted-foreground">End Date</TableHead>
-              {isAdmin && (
+              {isAdminOrManager && (
                 <TableHead className="text-muted-foreground text-right">Action</TableHead>
               )}
             </TableRow>
@@ -321,7 +343,7 @@ function PolicyArchiveTable({
                       ? p.end_date.toDate().toLocaleDateString("en-IN")
                       : "—"}
                   </TableCell>
-                  {isAdmin && (
+                  {isAdminOrManager && (
                     <TableCell className="text-right">
                       {(p.status === "archived" || p.status === "cancelled") && (
                         <Button

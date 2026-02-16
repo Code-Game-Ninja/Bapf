@@ -568,9 +568,34 @@ service cloud.firestore {
     }
 
     // ──────────────────────────────────────────────────────────────
+    // DAILY AGGREGATIONS (written by Cloud Function)
+    // ──────────────────────────────────────────────────────────────
+    // Read: admin/manager only
+    // Write: denied (Cloud Functions use Admin SDK, bypassing rules)
+    // ──────────────────────────────────────────────────────────────
+    match /daily_aggregations/{docId} {
+      allow read: if isAdminOrManager();
+      allow write: if false;
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    // ARCHIVED AUDIT LOGS (written by Cloud Function)
+    // ──────────────────────────────────────────────────────────────
+    // Read: admin/manager only
+    // Write: denied (Cloud Functions use Admin SDK, bypassing rules)
+    // ──────────────────────────────────────────────────────────────
+    match /archived_audit_logs/{docId} {
+      allow read: if isAdminOrManager();
+      allow write: if false;
+    }
+
+    // ──────────────────────────────────────────────────────────────
     // CATCH-ALL: DENY EVERYTHING ELSE
     // ──────────────────────────────────────────────────────────────
     // Any collection not explicitly matched above is denied.
     // This prevents unauthorized access to undefined collections.
+    match /{document=**} {
+      allow read, write: if false;
+    }
   }
 }

@@ -38,6 +38,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { ExportButton } from "@/components/global";
 import { campaignService } from "@/lib/firebase/services/campaign.service";
 import { auditLogService } from "@/lib/firebase/services/audit-log.service";
 import {
@@ -107,6 +108,7 @@ export default function CampaignsPage() {
   });
 
   const handleDelete = async (id: string) => {
+    if (dbUser?.role !== "admin") return;
     if (!confirm("Delete this campaign?")) return;
     setDeleting(id);
     try {
@@ -141,22 +143,215 @@ export default function CampaignsPage() {
             Manage marketing campaigns and track performance
           </p>
         </div>
-        <Dialog open={addOpen} onOpenChange={setAddOpen}>
-          <DialogTrigger asChild>
-            <Button className="bg-primary text-primary-foreground hover:bg-primary/90">
-              <Plus className="h-4 w-4 mr-2" />
-              New Campaign
-            </Button>
-          </DialogTrigger>
-          <CampaignDialog
-            onClose={() => setAddOpen(false)}
-            userId={dbUser?.id || ""}
-            userName={dbUser?.name || ""}
+        <div className="flex items-center gap-2">
+          <ExportButton
+            data={filtered.map((c) => ({
+              name: c.name,
+              channel: c.channel,
+              status: c.status || "draft",
+              budget: c.budget || 0,
+              linked_policies_count: c.linked_policies_count || 0,
+              roi: c.roi !== undefined ? `${c.roi}%` : "",
+            }))}
+            filename="campaigns"
+            columns={{
+              name: "Name",
+              channel: "Channel",
+              status: "Status",
+              budget: "Budget (₹)",
+              linked_policies_count: "Linked Policies",
+              roi: "ROI",
+            }}
           />
-        </Dialog>
+          <Dialog open={addOpen} onOpenChange={setAddOpen}>
+            <DialogTrigger asChild>
+              <Button className="bg-primary text-primary-foreground hover:bg-primary/90">
+                <Plus className="h-4 w-4 mr-2" />
+                New Campaign
+              </Button>
+            </DialogTrigger>
+            <CampaignDialog
+              onClose={() => setAddOpen(false)}
+              userId={dbUser?.id || ""}
+              userName={dbUser?.name || ""}
+            />
+          </Dialog>
+        </div>
       </div>
 
-      {/* ... (omitted) ... */}
+      {/* Stats Cards */}
+      {stats && (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                <Hash className="h-4 w-4" /> Total Campaigns
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-2xl font-bold">{stats.total}</p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                <DollarSign className="h-4 w-4" /> Total Budget
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-2xl font-bold">₹{stats.totalBudget.toLocaleString("en-IN")}</p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                <TrendingUp className="h-4 w-4" /> Premium Generated
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-2xl font-bold">₹{stats.totalPremiumGenerated.toLocaleString("en-IN")}</p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                <Percent className="h-4 w-4" /> Overall ROI
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-2xl font-bold">{stats.overallROI}%</p>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {/* Filters */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            placeholder="Search campaigns..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-9 bg-background border-border-strong text-foreground"
+          />
+        </div>
+        <Select value={statusFilter} onValueChange={setStatusFilter}>
+          <SelectTrigger className="w-[150px] bg-background border-border-strong text-foreground">
+            <SelectValue placeholder="Status" />
+          </SelectTrigger>
+          <SelectContent className="bg-card-elevated border-border-strong">
+            <SelectItem value="all" className="text-foreground">All Status</SelectItem>
+            {CAMPAIGN_STATUSES.map((s) => (
+              <SelectItem key={s.value} value={s.value} className="text-foreground">
+                {s.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select value={channelFilter} onValueChange={setChannelFilter}>
+          <SelectTrigger className="w-[150px] bg-background border-border-strong text-foreground">
+            <SelectValue placeholder="Channel" />
+          </SelectTrigger>
+          <SelectContent className="bg-card-elevated border-border-strong">
+            <SelectItem value="all" className="text-foreground">All Channels</SelectItem>
+            {CAMPAIGN_CHANNELS.map((c) => (
+              <SelectItem key={c.value} value={c.value} className="text-foreground">
+                {c.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      {/* Data Table */}
+      {isLoading ? (
+        <div className="flex items-center justify-center py-12">
+          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="text-center py-12">
+          <Megaphone className="h-12 w-12 mx-auto text-muted-foreground mb-3" />
+          <p className="text-muted-foreground">No campaigns found</p>
+        </div>
+      ) : (
+        <Card>
+          <CardContent className="p-0">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Name</TableHead>
+                  <TableHead>Channel</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Budget</TableHead>
+                  <TableHead className="text-right">Linked Policies</TableHead>
+                  <TableHead className="text-right">ROI</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filtered.map((c) => {
+                  const statusConfig = getCampaignStatusConfig(c.status || "draft");
+                  return (
+                    <TableRow key={c.id}>
+                      <TableCell className="font-medium">{c.name}</TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className="text-xs capitalize">
+                          {channelLabel(c.channel)}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        <Badge
+                          className="text-xs capitalize"
+                          style={{ backgroundColor: statusConfig?.color, color: "#fff" }}
+                        >
+                          {statusConfig?.label || c.status}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        ₹{(c.budget || 0).toLocaleString("en-IN")}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {c.linked_policies_count || 0}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {c.roi !== undefined ? `${c.roi}%` : "—"}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex items-center justify-end gap-1">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => setEditCampaign(c)}
+                            className="h-8 w-8"
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          {dbUser?.role === "admin" && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleDelete(c.id)}
+                              disabled={deleting === c.id}
+                              className="h-8 w-8 text-red-400 hover:text-red-300"
+                            >
+                              {deleting === c.id ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              ) : (
+                                <Trash2 className="h-4 w-4" />
+                              )}
+                            </Button>
+                          )}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Edit Dialog */}
       {editCampaign && (

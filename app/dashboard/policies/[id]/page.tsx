@@ -247,8 +247,8 @@ export default function PolicyDetailPage() {
             </Button>
           )}
 
-          {/* Edit — Admin always, Employee if assigned and not locked */}
-          {(isAdminOrManager || (isAssigned && !policy.lockedForEmployee)) && (
+          {/* Edit — Admin/Manager only (Firestore rule: isAdminOrManager) */}
+          {isAdminOrManager && (
             <Button
               size="sm"
               onClick={() => setShowEdit(true)}

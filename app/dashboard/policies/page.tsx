@@ -17,6 +17,7 @@ import {
   IndianRupee,
   Building2,
   AlertCircle,
+  Trash2,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -42,7 +43,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 import { PolicyForm } from "@/components/policies/policy-form";
 import { BulkImport } from "@/components/policies/bulk-import";
-import { usePolicies, usePolicyCount } from "@/lib/hooks/use-policies";
+import { usePolicies, usePolicyCount, invalidatePolicies } from "@/lib/hooks/use-policies";
+import { policyService } from "@/lib/firebase/services/policy.service";
+import { auditLogService } from "@/lib/firebase/services/audit-log.service";
 import { useAuth } from "@/lib/context/auth-context";
 import { POLICY_TYPES } from "@/lib/validations/policy";
 import { staggerContainer, staggerItem } from "@/lib/utils/animations";
@@ -357,17 +360,45 @@ export default function PoliciesPage() {
                           </Badge>
                         </TableCell>
                         <TableCell>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              router.push(`/dashboard/policies/${policy.id}`);
-                            }}
-                          >
-                            <Eye className="h-4 w-4" />
-                          </Button>
+                          <div className="flex items-center justify-end gap-1">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                router.push(`/dashboard/policies/${policy.id}`);
+                              }}
+                            >
+                              <Eye className="h-4 w-4" />
+                            </Button>
+                            {user?.role === "admin" && (
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8 text-red-400 hover:text-red-300 hover:bg-red-500/10"
+                                title="Delete Policy"
+                                onClick={async (e) => {
+                                  e.stopPropagation();
+                                  if (!window.confirm("Are you sure you want to delete this policy?")) return;
+                                  try {
+                                    await policyService.delete(policy.id);
+                                    toast.success("Policy deleted");
+                                    invalidatePolicies();
+                                    mutate();
+                                    auditLogService.logAction(
+                                      user.uid, user.name || "", "delete", "policies",
+                                      `Deleted policy ${policy.id} (${policy.policy_number})`
+                                    ).catch(() => {});
+                                  } catch {
+                                    toast.error("Failed to delete policy");
+                                  }
+                                }}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            )}
+                          </div>
                         </TableCell>
                       </TableRow>
                     ))

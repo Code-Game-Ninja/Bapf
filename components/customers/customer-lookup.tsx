@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Search,
@@ -11,6 +12,7 @@ import {
   Check,
   FileText,
   UserSearch,
+  Plus,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -23,6 +25,7 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 
 export function CustomerLookup() {
+  const router = useRouter();
   const [uidInput, setUidInput] = useState("");
   const [searchUID, setSearchUID] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -64,6 +67,15 @@ export function CustomerLookup() {
         <p className="text-muted-foreground text-sm mt-1">
           Enter a 4-digit customer UID to view their details
         </p>
+        <Button
+          variant="outline"
+          size="sm"
+          className="mt-3 gap-1.5"
+          onClick={() => router.push("/dashboard/customers/new")}
+        >
+          <Plus className="h-4 w-4" />
+          Create Customer
+        </Button>
       </div>
 
       {/* Search input */}

@@ -1,7 +1,7 @@
 # Roles & Permissions — Complete Audit
 
-> **Last audited:** February 16, 2026  
-> **Sources:** `firestore.rules` (550 lines) · all `app/dashboard/` pages · `lib/permissions.ts` · `components/global/sidebar.tsx` · `functions/src/index.ts`
+> **Last audited:** February 17, 2026  
+> **Sources:** `firestore.rules` (600+ lines) · `storage.rules` · all `app/dashboard/` pages · `lib/permissions.ts` · `components/global/sidebar.tsx` · `functions/src/index.ts` · `app/api/` routes
 
 ---
 
@@ -26,7 +26,7 @@ The table below combines **Firestore rules** (actual security) with **UI enforce
 |--------|-------|---------|----------|
 | **Dashboard** | View (+ team stats) | View (+ team stats) | View (own stats only) |
 | **Customers** | View, Create, Edit, Delete, Export | View, Create, Edit, Export | UID Lookup only, Create |
-| **Policies** | View all, Create, Edit, Delete, Export, CSV Import, Lock/Unlock | View all, Create, Edit, Export, CSV Import, Lock/Unlock | View assigned only, Create (upload+verify), Edit if unlocked |
+| **Policies** | View all, Create, Edit, Delete, Export, CSV Import, Lock/Unlock | View all, Create, Edit, Export, CSV Import, Lock/Unlock | View assigned only, Create (upload+verify) |
 | **Policies → Expiry** | View all | View all | View assigned only (filtered by `assigned_to`) |
 | **Policies → Weekly** | View all | View all | View assigned only (filtered by `assigned_to`) |
 | **Renewals** | View, Create, Edit, Delete, Export, Auto-Generate | View, Create, Edit, Export, Auto-Generate | View only |
@@ -35,7 +35,7 @@ The table below combines **Firestore rules** (actual security) with **UI enforce
 | **Attendance** | View all, Create, Edit, Delete, Override, Manage Holidays | View all, Create, Edit, Override, Manage Holidays | View own, Check-in/out, Edit own (limited), Early checkout request |
 | **Early Checkout** | Approve/Reject requests | Approve/Reject requests | Submit request (own only) |
 | **Documents** | View, Upload, Edit, Delete | View, Upload, Edit, Delete | View, Upload |
-| **Notifications** | View, Create, Edit, Delete, Broadcast | View, Edit, Broadcast | View, Edit (own), Delete own |
+| **Notifications** | View, Create, Edit, Delete, Broadcast | View, Edit, Delete own, Broadcast | View, Edit (own), Delete own |
 | **Campaigns** | View, Create, Edit, Delete, Export | View, Create, Edit, Export | ❌ No access (sidebar hidden + page guard) |
 | **Reports** | View, Export | View, Export | ❌ No access (sidebar hidden + page guard) |
 | **Audit Logs** | View, Export | View, Export | ❌ No access (sidebar hidden + page guard) |
@@ -117,8 +117,7 @@ The admin has **unrestricted access** to every feature in the system.
 | Create new customers | Edit or delete customers |
 | Create policies (upload + verify) | CSV import policies |
 | View assigned policies only | See all policies |
-| Edit assigned policies if not locked | Edit locked/unassigned policies |
-| View renewals | Create/edit/delete renewals |
+| View renewals | Edit policies, Create/edit/delete renewals |
 | Check in/out for attendance | Override attendance |
 | Request early checkout | Approve/reject early checkouts |
 | Edit own attendance (limited fields) | Change override fields |
@@ -181,7 +180,7 @@ Every Firestore read/write is validated server-side. The rules below are the **a
 
 | Operation | Rule | Who |
 |-----------|------|-----|
-| **Read** | `isAuthenticated()` | All (employee filtered in UI to `assigned_to`) |
+| **Read** | `isAdminOrManager() \|\| (isActiveUser() && assigned_to == uid)` | Admin/Manager (all), Employee (assigned only) |
 | **Create** | `isActiveUser()` + policy_type, customer_id, premium_amount > 0 | All active users |
 | **Update** | `isAdminOrManager()` + premium_amount > 0 if changed | Admin, Manager |
 | **Delete** | `isAdmin()` | Admin only |
@@ -199,7 +198,7 @@ Every Firestore read/write is validated server-side. The rules below are the **a
 
 | Operation | Rule | Who |
 |-----------|------|-----|
-| **Read** | `isAuthenticated()` | All (employee filtered in UI) |
+| **Read** | `isAdminOrManager()` | Admin, Manager only |
 | **Create** | `isAdminOrManager()` + amount > 0 | Admin, Manager |
 | **Update** | `isAdminOrManager()` + amount > 0 if changed | Admin, Manager |
 | **Delete** | `isAdmin()` | Admin only |
@@ -208,7 +207,7 @@ Every Firestore read/write is validated server-side. The rules below are the **a
 
 | Operation | Rule | Who |
 |-----------|------|-----|
-| **Read** | `isAuthenticated()` | All (employee filtered in UI) |
+| **Read** | `isAdminOrManager()` | Admin, Manager only |
 | **Create** | `isAdminOrManager()` + amount > 0 | Admin, Manager |
 | **Update** | `isAdminOrManager()` | Admin, Manager |
 | **Delete** | `isAdmin()` | Admin only |
@@ -329,9 +328,23 @@ Every Firestore read/write is validated server-side. The rules below are the **a
 | **Update** | `false` | Nobody — immutable |
 | **Delete** | `false` | Nobody — immutable |
 
-### 3.24 Catch-All
+### 3.24 Daily Aggregations (`/daily_aggregations/{aggId}`)
 
-All undefined collections are **denied** by default. No collection outside the ones listed above is accessible.
+| Operation | Rule | Who |
+|-----------|------|-----|
+| **Read** | `isAdminOrManager()` | Admin, Manager |
+| **Write** | `false` | Nobody — Cloud Functions only (Admin SDK bypasses rules) |
+
+### 3.25 Archived Audit Logs (`/archived_audit_logs/{logId}`)
+
+| Operation | Rule | Who |
+|-----------|------|-----|
+| **Read** | `isAdminOrManager()` | Admin, Manager |
+| **Write** | `false` | Nobody — Cloud Functions only (Admin SDK bypasses rules) |
+
+### 3.26 Catch-All
+
+All undefined collections are **explicitly denied** by a catch-all rule: `match /{document=**} { allow read, write: if false; }`. No collection outside the ones listed above is accessible.
 
 ---
 
@@ -378,7 +391,7 @@ This section documents what each role **sees** in the UI per page.
 | CSV Import button | ✅ | ✅ | ❌ |
 | Bulk Import dialog | ✅ | ✅ | ❌ |
 | Edit any policy | ✅ | ✅ | ❌ |
-| Edit assigned & unlocked policy | ❌ | ❌ | ✅ |
+| Edit assigned & unlocked policy | ❌ | ❌ | ❌ |
 | Lock/Unlock policy for employee | ✅ | ✅ | ❌ |
 | Delete policy | ✅ | ❌ | ❌ |
 
@@ -387,7 +400,7 @@ This section documents what each role **sees** in the UI per page.
 | UI Element | Admin | Manager | Employee |
 |------------|:-----:|:-------:|:--------:|
 | View expiring policies | ✅ (all) | ✅ (all) | ✅ (assigned only) |
-| Renew button | ✅ | ✅ | ✅ |
+| Renew button | ✅ | ✅ | ❌ |
 
 ### 4.5 Policies → Weekly (`/dashboard/policies/weekly`)
 
@@ -593,12 +606,12 @@ The matrix is kept in sync for reference purposes. Here's the current state:
 | premiums | view, create, edit, delete, export | view, create, edit, export | — |
 | commissions | view, create, edit, delete, export | view, create, edit, export | — |
 | attendance | view, create, edit, delete, export | view, create, edit, export | view, create, edit |
-| documents | view, create, edit, delete, export | view, create, edit, export | view, create |
-| notifications | view, create, edit, delete | view, edit | view, edit |
+| documents | view, create, edit, delete, export | view, create, edit, delete, export | view, create |
+| notifications | view, create, edit, delete, broadcast | view, edit, delete, broadcast | view, edit, delete |
 | campaigns | view, create, edit, delete, export | view, create, edit, export | — |
 | reports | view, export | view, export | — |
 | audit-logs | view, export | view, export | — |
-| archives | view, export | view, export | view |
+| archives | view, export, restore | view, export, restore | view |
 | users | view, create, edit, delete | — | — |
 | settings | view, edit | — | — |
 | profile | view, edit | view, edit | view, edit |
@@ -668,3 +681,15 @@ To add a new module to the RBAC system:
 | Custom claims not synced on role change | ✅ Fixed Feb 2026 | Added `syncCustomClaims` Cloud Function trigger |
 | User create not setting `status` in custom claims | ✅ Fixed Feb 2026 | `/api/users/create` now sets `{ role, status: "active" }` |
 | Duplicate Firestore indexes | ✅ Fixed Feb 2026 | Removed 4 duplicate indexes (commissions, notifications x2, audit_logs) |
+| Login endpoint missing rate limiting | ✅ Fixed Feb 2026 | Added 10 req/min per IP rate limit to `/api/auth/login` |
+| Campaigns page missing data table | ✅ Fixed Feb 2026 | Restored stats cards, filters, and full data table |
+| Employee policy Edit button visible despite Firestore deny | ✅ Fixed Feb 2026 | Edit button now admin/manager only |
+| Missing Firestore catch-all deny rule | ✅ Fixed Feb 2026 | Added explicit `match /{document=**} { allow read, write: if false; }` |
+| WhatsApp button visible to employees on renewals | ✅ Fixed Feb 2026 | Wrapped in `isAdminOrManager` guard |
+| Premium/Commission status dialogs missing role guard | ✅ Fixed Feb 2026 | Added `canUpdate` guards to PremiumStatusDialog, PremiumQuickActions, CommissionStatusDialog, CommissionQuickActions |
+| `user.id` vs `user.uid` mismatch in use-policies.ts | ✅ Fixed Feb 2026 | Changed to `user.uid` in 4 places (employee filter + SWR keys) |
+| Vision API missing role guard and payload limit | ✅ Fixed Feb 2026 | Added admin/manager role check, 20MB payload limit, mimeType whitelist |
+| Storage rules policy update too permissive | ✅ Fixed Feb 2026 | Changed from `isAuthenticated()` to `isAdminOrManager()` |
+| Missing Firestore rules for daily_aggregations, archived_audit_logs | ✅ Fixed Feb 2026 | Added read: `isAdminOrManager()`, write: denied (Cloud Functions use Admin SDK) |
+| permissions.ts matrix mismatches (8+ entries) | ✅ Fixed Feb 2026 | Added restore, broadcast actions; fixed manager docs delete, employee notifications delete |
+| PERMISSIONS.md 6 internal contradictions | ✅ Fixed Feb 2026 | Fixed policy read/premium read/commission read rules, employee edit claims, renew button, manager notifications |

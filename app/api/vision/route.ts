@@ -10,10 +10,24 @@
 import { NextRequest, NextResponse } from "next/server";
 import { rateLimit } from "@/lib/security/rate-limiter";
 import { csrfProtection } from "@/lib/security/csrf";
-import { getAdminAuth } from "@/lib/firebase/admin";
+import { getAdminAuth, getAdminDb } from "@/lib/firebase/admin";
 import { logRequest } from "@/lib/utils/logger";
 
 const VISION_API_KEY = process.env.GOOGLE_VISION_API_KEY || "";
+
+/** Max base64 payload size: 20 MB (Vision API accepts up to 20 MB) */
+const MAX_PAYLOAD_BYTES = 20 * 1024 * 1024;
+
+/** Allowed mimeTypes for Vision API */
+const ALLOWED_MIME_TYPES = [
+  "application/pdf",
+  "image/jpeg",
+  "image/png",
+  "image/gif",
+  "image/bmp",
+  "image/webp",
+  "image/tiff",
+];
 
 export async function POST(req: NextRequest) {
   const { end: logEnd } = logRequest(req);
@@ -34,12 +48,23 @@ export async function POST(req: NextRequest) {
     }
 
     const idToken = authHeader.split("Bearer ")[1];
+    let decodedToken;
     try {
-      await getAdminAuth().verifyIdToken(idToken);
+      decodedToken = await getAdminAuth().verifyIdToken(idToken);
     } catch {
       return NextResponse.json(
         { error: "Unauthorized — invalid or expired token" },
         { status: 401 }
+      );
+    }
+
+    // Role-based access: admin and manager only (paid API — restrict to privileged roles)
+    const userSnap = await getAdminDb().collection("users").doc(decodedToken.uid).get();
+    const userRole = userSnap.exists ? userSnap.data()?.role : null;
+    if (userRole !== "admin" && userRole !== "manager") {
+      return NextResponse.json(
+        { error: "Forbidden — admin or manager access required" },
+        { status: 403 }
       );
     }
 
@@ -57,6 +82,23 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { error: "Missing content or mimeType" },
         { status: 400 }
+      );
+    }
+
+    // Validate mimeType
+    if (!ALLOWED_MIME_TYPES.includes(mimeType)) {
+      return NextResponse.json(
+        { error: `Unsupported mimeType: ${mimeType}. Allowed: ${ALLOWED_MIME_TYPES.join(", ")}` },
+        { status: 400 }
+      );
+    }
+
+    // Validate payload size (base64 string length ≈ 4/3 × raw bytes)
+    const estimatedBytes = Math.ceil((content.length * 3) / 4);
+    if (estimatedBytes > MAX_PAYLOAD_BYTES) {
+      return NextResponse.json(
+        { error: `Payload too large. Maximum size is ${MAX_PAYLOAD_BYTES / (1024 * 1024)} MB.` },
+        { status: 413 }
       );
     }
 

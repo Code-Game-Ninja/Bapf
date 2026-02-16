@@ -54,12 +54,13 @@ service firebase.storage {
 
     // ---- POLICY DOCUMENTS ----
     // Read: any authenticated
-    // Create/Update: any authenticated (employees upload policy docs)
+    // Create: any authenticated (employees upload policy docs)
+    // Update: admin/manager only (prevent overwriting by unassigned users)
     // Delete: admin/manager only (prevent accidental data loss)
     match /policies/{policyId}/{allPaths=**} {
       allow read: if isAuthenticated();
       allow create: if isAuthenticated() && isValidDocSize() && isAllowedDocType();
-      allow update: if isAuthenticated() && isValidDocSize() && isAllowedDocType();
+      allow update: if isAdminOrManager() && isValidDocSize() && isAllowedDocType();
       allow delete: if isAdminOrManager();
     }
 

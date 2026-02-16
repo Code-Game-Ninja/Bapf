@@ -41,6 +41,8 @@ import {
   EarlyCheckoutDialog,
   EarlyCheckoutRequestsPanel,
 } from "@/components/attendance/early-checkout";
+import { attendanceService } from "@/lib/firebase/services/attendance.service";
+import { auditLogService } from "@/lib/firebase/services/audit-log.service";
 import {
   useTodayAttendance,
   useTodayAllAttendance,
@@ -51,6 +53,7 @@ import {
   useAttendanceByDate,
   usePendingEarlyCheckouts,
   useMyTodayEarlyCheckout,
+  invalidateAttendance,
 } from "@/lib/hooks/use-attendance";
 import {
   Clock,
@@ -64,6 +67,7 @@ import {
   AlertTriangle,
   Palmtree,
   Eye,
+  Trash2,
 } from "lucide-react";
 
 export default function AttendancePage() {
@@ -480,6 +484,30 @@ export default function AttendancePage() {
                                 >
                                   <Eye className="h-4 w-4" />
                                 </Button>
+                                {dbUser?.role === "admin" && (
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-8 w-8 text-red-400 hover:text-red-300 hover:bg-red-500/10"
+                                    title="Delete Record"
+                                    onClick={async () => {
+                                      if (!window.confirm("Are you sure you want to delete this attendance record?")) return;
+                                      try {
+                                        await attendanceService.delete(record.id);
+                                        toast.success("Attendance record deleted");
+                                        invalidateAttendance();
+                                        auditLogService.logAction(
+                                          dbUser.uid || dbUser.id, dbUser.name || dbUser.email || "", "delete", "attendance",
+                                          `Deleted attendance record ${record.id} (${record.user_name})`
+                                        ).catch(() => {});
+                                      } catch {
+                                        toast.error("Failed to delete attendance record");
+                                      }
+                                    }}
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                  </Button>
+                                )}
                               </div>
                             </TableCell>
                           </TableRow>

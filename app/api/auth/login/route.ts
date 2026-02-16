@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminAuth, getAdminDb, resetAdminApp } from "@/lib/firebase/admin";
+import { rateLimit } from "@/lib/security/rate-limiter";
 import { logRequest } from "@/lib/utils/logger";
 
 /**
@@ -27,6 +28,10 @@ export async function POST(request: NextRequest) {
   const { end: logEnd } = logRequest(request);
 
   try {
+    // Rate limit: 10 login attempts per minute per IP
+    const limited = rateLimit(request, { maxRequests: 10, windowMs: 60_000 });
+    if (limited) { logEnd(429); return limited; }
+
     const { idToken } = await request.json();
 
     if (!idToken) {

@@ -23,7 +23,7 @@ export function usePolicies(filters?: QueryFilter[]) {
   const effectiveFilters = useMemo(() => {
     const base: RTFilter[] = (filters as RTFilter[]) || [];
     if (role === "employee" && user) {
-      return [...base, { field: "assigned_to", operator: "==" as RTFilter["operator"], value: user.id }];
+      return [...base, { field: "assigned_to", operator: "==" as RTFilter["operator"], value: user.uid }];
     }
     return base.length > 0 ? base : undefined;
   }, [filters, role, user]);
@@ -31,7 +31,7 @@ export function usePolicies(filters?: QueryFilter[]) {
   const key = useMemo(() => {
     if (!user) return null;
     const parts = ["policies"];
-    if (role === "employee") parts.push(`emp-${user.id}`);
+    if (role === "employee") parts.push(`emp-${user.uid}`);
     if (filters) parts.push(JSON.stringify(filters));
     else parts.push("all");
     return parts.join("-");
@@ -134,7 +134,7 @@ export function usePolicyCount(filters?: QueryFilter[]) {
   const effectiveFilters = useMemo(() => {
     const base: QueryFilter[] = filters || [];
     if (role === "employee" && user) {
-      return [...base, { field: "assigned_to", operator: "==" as QueryFilter["operator"], value: user.id }];
+      return [...base, { field: "assigned_to", operator: "==" as QueryFilter["operator"], value: user.uid }];
     }
     return base.length > 0 ? base : undefined;
   }, [filters, role, user]);
@@ -142,7 +142,7 @@ export function usePolicyCount(filters?: QueryFilter[]) {
   const key = useMemo(() => {
     if (!user) return null;
     const parts = ["policy-count"];
-    if (role === "employee") parts.push(`emp-${user.id}`);
+    if (role === "employee") parts.push(`emp-${user.uid}`);
     if (filters) parts.push(JSON.stringify(filters));
     return parts.join("-");
   }, [user, role, filters]);

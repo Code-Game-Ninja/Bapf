@@ -20,7 +20,7 @@ export type AppModule =
   | "settings"
   | "profile";
 
-export type Action = "view" | "create" | "edit" | "delete" | "export";
+export type Action = "view" | "create" | "edit" | "delete" | "export" | "restore" | "broadcast";
 
 // ---- Permission Matrix ----
 
@@ -37,7 +37,7 @@ const PERMISSIONS: Record<UserRole, Partial<Record<AppModule, Action[]>>> = {
     commissions: ["view", "create", "edit", "delete", "export"],
     attendance: ["view", "create", "edit", "delete", "export"],
     documents: ["view", "create", "edit", "delete", "export"],
-    notifications: ["view", "create", "edit", "delete"],
+    notifications: ["view", "create", "edit", "delete", "broadcast"],
     campaigns: ["view", "create", "edit", "delete", "export"],
     reports: ["view", "export"],
     "audit-logs": ["view", "export"],
@@ -54,12 +54,12 @@ const PERMISSIONS: Record<UserRole, Partial<Record<AppModule, Action[]>>> = {
     premiums: ["view", "create", "edit", "export"],
     commissions: ["view", "create", "edit", "export"],
     attendance: ["view", "create", "edit", "export"],
-    documents: ["view", "create", "edit", "export"],
+    documents: ["view", "create", "edit", "delete", "export"],
     notifications: ["view", "edit"],
     campaigns: ["view", "create", "edit", "export"],
     reports: ["view", "export"],
     "audit-logs": ["view", "export"],
-    archives: ["view", "export"],
+    archives: ["view", "export", "restore"],
     profile: ["view", "edit"],
   },
   employee: {
@@ -69,7 +69,7 @@ const PERMISSIONS: Record<UserRole, Partial<Record<AppModule, Action[]>>> = {
     renewals: ["view"],
     attendance: ["view", "create", "edit"],
     documents: ["view", "create"],
-    notifications: ["view", "edit"],
+    notifications: ["view", "edit", "delete"],
     archives: ["view"],
     profile: ["view", "edit"],
   },

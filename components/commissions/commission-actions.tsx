@@ -91,8 +91,10 @@ export function CommissionStatusDialog({
     }
   }, [commission, open]);
 
+  const canUpdate = user?.role === "admin" || user?.role === "manager";
+
   const handleSave = async () => {
-    if (!commission) return;
+    if (!commission || !canUpdate) return;
     if (status === commission.status) {
       onOpenChange(false);
       return;
@@ -169,7 +171,7 @@ export function CommissionStatusDialog({
             </Button>
             <Button
               onClick={handleSave}
-              disabled={saving}
+              disabled={saving || !canUpdate}
               className="bg-primary text-primary-foreground hover:bg-primary/90"
             >
               {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -195,8 +197,9 @@ export function CommissionQuickActions({
 }: QuickActionsProps) {
   const { user } = useAuth();
   const [loading, setLoading] = useState<string | null>(null);
+  const canUpdate = user?.role === "admin" || user?.role === "manager";
 
-  if (commission.status === "paid") return null;
+  if (commission.status === "paid" || !canUpdate) return null;
 
   const handleAction = async (action: "approved" | "paid") => {
     setLoading(action);

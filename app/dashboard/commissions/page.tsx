@@ -19,6 +19,7 @@ import {
   Settings,
   DollarSign,
   Shield,
+  Trash2,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -45,6 +46,7 @@ import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 
+import { ExportButton } from "@/components/global";
 import {
   CommissionStatusBadge,
   CommissionStatusDialog,
@@ -204,6 +206,23 @@ export default function CommissionsPage() {
         </div>
 
         <div className="flex items-center gap-2">
+          {tab === "commissions" && (
+            <ExportButton
+              data={filtered.map((c) => ({
+                policy_number: c.policy_number || "",
+                user_name: c.user_name || "",
+                amount: c.amount,
+                status: c.status,
+              }))}
+              filename="commissions"
+              columns={{
+                policy_number: "Policy #",
+                user_name: "Agent",
+                amount: "Amount (₹)",
+                status: "Status",
+              }}
+            />
+          )}
           {isAdminOrManager && tab === "commissions" && (
             <Button
               onClick={handleBulkCalculate}
@@ -423,6 +442,30 @@ export default function CommissionsPage() {
                                 >
                                   <Eye className="h-3.5 w-3.5" />
                                 </Button>
+                                {dbUser?.role === "admin" && (
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    className="h-7 w-7 p-0 text-red-400 hover:text-red-300 hover:bg-red-500/10"
+                                    title="Delete Commission"
+                                    onClick={async () => {
+                                      if (!window.confirm("Are you sure you want to delete this commission?")) return;
+                                      try {
+                                        await commissionService.delete(commission.id);
+                                        toast.success("Commission deleted");
+                                        invalidateCommissions();
+                                        auditLogService.logAction(
+                                          dbUser.uid || dbUser.id, dbUser.name || "", "delete", "commissions",
+                                          `Deleted commission ${commission.id} (${commission.policy_number})`
+                                        ).catch(() => {});
+                                      } catch {
+                                        toast.error("Failed to delete commission");
+                                      }
+                                    }}
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </Button>
+                                )}
                               </div>
                             </TableCell>
                           </TableRow>

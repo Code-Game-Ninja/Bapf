@@ -22,6 +22,7 @@ import {
   Loader2,
   Calendar,
   List,
+  Trash2,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -46,6 +47,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
+import { ExportButton } from "@/components/global";
 import { RenewalCalendar } from "@/components/renewals/renewal-calendar";
 import {
   StatusUpdateDialog,
@@ -249,6 +251,23 @@ export default function RenewalsPage() {
             </p>
           </div>
           <div className="flex items-center gap-2">
+            <ExportButton
+              data={filtered.map((r) => ({
+                policy_number: r.policy_number || "",
+                customer_name: r.customer_name || "",
+                due_date: r.due_date?.toDate().toLocaleDateString("en-IN") || "",
+                status: r.status,
+                notes: r.notes || "",
+              }))}
+              filename="renewals"
+              columns={{
+                policy_number: "Policy #",
+                customer_name: "Customer",
+                due_date: "Due Date",
+                status: "Status",
+                notes: "Notes",
+              }}
+            />
             {isAdminOrManager && (
               <Button
                 onClick={handleAutoGenerate}
@@ -485,18 +504,20 @@ export default function RenewalsPage() {
                               </TableCell>
                               <TableCell>
                                 <div className="flex items-center justify-end gap-1">
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-7 w-7 text-green-500 hover:text-green-400"
-                                    title="Send WhatsApp Reminder"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleWhatsApp(renewal);
-                                    }}
-                                  >
-                                    <Send className="h-3.5 w-3.5" />
-                                  </Button>
+                                  {isAdminOrManager && (
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-7 w-7 text-green-500 hover:text-green-400"
+                                      title="Send WhatsApp Reminder"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleWhatsApp(renewal);
+                                      }}
+                                    >
+                                      <Send className="h-3.5 w-3.5" />
+                                    </Button>
+                                  )}
                                   <RenewalQuickActions renewal={renewal} />
                                   <Button
                                     variant="ghost"
@@ -511,6 +532,31 @@ export default function RenewalsPage() {
                                   >
                                     <Eye className="h-3.5 w-3.5" />
                                   </Button>
+                                  {user?.role === "admin" && (
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-7 w-7 text-red-400 hover:text-red-300 hover:bg-red-500/10"
+                                      title="Delete Renewal"
+                                      onClick={async (e) => {
+                                        e.stopPropagation();
+                                        if (!window.confirm("Are you sure you want to delete this renewal?")) return;
+                                        try {
+                                          await renewalService.delete(renewal.id);
+                                          toast.success("Renewal deleted");
+                                          invalidateRenewals();
+                                          auditLogService.logAction(
+                                            user.uid, user.name || "", "delete", "renewals",
+                                            `Deleted renewal ${renewal.id} (${renewal.policy_number})`
+                                          ).catch(() => {});
+                                        } catch {
+                                          toast.error("Failed to delete renewal");
+                                        }
+                                      }}
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </Button>
+                                  )}
                                 </div>
                               </TableCell>
                             </TableRow>
@@ -578,14 +624,16 @@ export default function RenewalsPage() {
                           <div className="mt-2 flex items-center justify-between border-t border-muted-foreground/10 pt-2">
                             <RenewalQuickActions renewal={renewal} />
                             <div className="flex items-center gap-1">
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-7 w-7 text-green-500"
-                                onClick={() => handleWhatsApp(renewal)}
-                              >
-                                <Send className="h-3.5 w-3.5" />
-                              </Button>
+                              {isAdminOrManager && (
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-7 w-7 text-green-500"
+                                  onClick={() => handleWhatsApp(renewal)}
+                                >
+                                  <Send className="h-3.5 w-3.5" />
+                                </Button>
+                              )}
                               <Button
                                 variant="ghost"
                                 size="icon"

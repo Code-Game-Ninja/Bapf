@@ -19,6 +19,7 @@ import {
   RefreshCw,
   TrendingUp,
   Shield,
+  Trash2,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -42,6 +43,7 @@ import {
 } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 
+import { ExportButton } from "@/components/global";
 import {
   PremiumStatusBadge,
   PremiumStatusDialog,
@@ -55,6 +57,7 @@ import {
 } from "@/lib/hooks/use-premiums";
 import { premiumService } from "@/lib/firebase/services/premium.service";
 import { policyService } from "@/lib/firebase/services/policy.service";
+import { auditLogService } from "@/lib/firebase/services/audit-log.service";
 import { useAuth } from "@/lib/context/auth-context";
 import { PREMIUM_STATUSES } from "@/lib/validations/premium";
 import { staggerContainer, staggerItem } from "@/lib/utils/animations";
@@ -183,6 +186,23 @@ export default function PremiumsPage() {
         </div>
 
         <div className="flex items-center gap-2">
+          <ExportButton
+            data={filtered.map((p) => ({
+              period: p.period,
+              policy_id: p.policy_id,
+              amount: p.amount,
+              status: p.status,
+              notes: p.notes || "",
+            }))}
+            filename="premiums"
+            columns={{
+              period: "Period",
+              policy_id: "Policy ID",
+              amount: "Amount (₹)",
+              status: "Status",
+              notes: "Notes",
+            }}
+          />
           <Button
             variant="outline"
             size="sm"
@@ -388,6 +408,30 @@ export default function PremiumsPage() {
                             >
                               <Eye className="h-3.5 w-3.5" />
                             </Button>
+                            {dbUser?.role === "admin" && (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-7 w-7 p-0 text-red-400 hover:text-red-300 hover:bg-red-500/10"
+                                title="Delete Premium"
+                                onClick={async () => {
+                                  if (!window.confirm("Are you sure you want to delete this premium?")) return;
+                                  try {
+                                    await premiumService.delete(premium.id);
+                                    toast.success("Premium deleted");
+                                    invalidatePremiums();
+                                    auditLogService.logAction(
+                                      dbUser.uid || dbUser.id, dbUser.name || "", "delete", "premiums",
+                                      `Deleted premium ${premium.id} (${premium.period})`
+                                    ).catch(() => {});
+                                  } catch {
+                                    toast.error("Failed to delete premium");
+                                  }
+                                }}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            )}
                           </div>
                         </TableCell>
                       </TableRow>
