@@ -1,6 +1,27 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAdminAuth, getAdminDb } from "@/lib/firebase/admin";
+import { getAdminAuth, getAdminDb, resetAdminApp } from "@/lib/firebase/admin";
 import { logRequest } from "@/lib/utils/logger";
+
+/**
+ * Firestore read via Admin SDK, with a single retry on UNAUTHENTICATED.
+ * HMR in dev can leave a stale admin app whose OAuth2 token is invalid;
+ * resetting the app forces a fresh credential exchange.
+ */
+async function firestoreGetWithRetry(
+  collection: string,
+  docId: string,
+): Promise<FirebaseFirestore.DocumentSnapshot> {
+  try {
+    return await getAdminDb().collection(collection).doc(docId).get();
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : "";
+    if (msg.includes("UNAUTHENTICATED") || msg.includes("authentication credentials")) {
+      resetAdminApp();
+      return await getAdminDb().collection(collection).doc(docId).get();
+    }
+    throw err;
+  }
+}
 
 export async function POST(request: NextRequest) {
   const { end: logEnd } = logRequest(request);
@@ -30,8 +51,7 @@ export async function POST(request: NextRequest) {
     }
 
     // ---- Fetch user profile from Firestore (Admin SDK — bypasses rules) ----
-    const adminDb = getAdminDb();
-    const userSnap = await adminDb.collection("users").doc(decodedToken.uid).get();
+    const userSnap = await firestoreGetWithRetry("users", decodedToken.uid);
 
     if (!userSnap.exists) {
       logEnd(404);
@@ -52,14 +72,14 @@ export async function POST(request: NextRequest) {
     }
 
     // ---- Update lastLoginAt (best-effort) ----
-    adminDb
+    getAdminDb()
       .collection("users")
       .doc(decodedToken.uid)
       .update({ lastLoginAt: new Date(), updatedAt: new Date() })
       .catch(() => {});
 
     // ---- Write audit log (best-effort) ----
-    adminDb
+    getAdminDb()
       .collection("audit_logs")
       .add({
         user_id: decodedToken.uid,

@@ -195,8 +195,8 @@ export default function RenewalsPage() {
             : "N/A",
         });
 
-        // Mark as contacted if currently "due"
-        if (renewal.status === "due" && user) {
+        // Mark as contacted if currently "due" (only admin/manager can update)
+        if (renewal.status === "due" && user && isAdminOrManager) {
           await renewalService.markContacted(
             renewal.id,
             user.uid,

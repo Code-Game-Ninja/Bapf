@@ -77,8 +77,10 @@ export function StatusUpdateDialog({
     }
   }, [renewal, open]);
 
+  const canUpdate = user?.role === "admin" || user?.role === "manager";
+
   async function handleSave() {
-    if (!renewal || !user) return;
+    if (!renewal || !user || !canUpdate) return;
     setIsSubmitting(true);
 
     try {
@@ -204,6 +206,11 @@ export function StatusUpdateDialog({
 
           {/* Actions */}
           <div className="flex justify-end gap-2">
+            {!canUpdate && (
+              <p className="text-sm text-muted-foreground self-center mr-auto">
+                Only admin/manager can update renewals
+              </p>
+            )}
             <Button
               variant="outline"
               onClick={() => onOpenChange(false)}
@@ -213,7 +220,7 @@ export function StatusUpdateDialog({
             </Button>
             <Button
               onClick={handleSave}
-              disabled={isSubmitting}
+              disabled={isSubmitting || !canUpdate}
               className="bg-primary text-primary-foreground hover:bg-primary/90"
             >
               {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -239,6 +246,7 @@ export function RenewalQuickActions({
 }: QuickActionsProps) {
   const { user } = useAuth();
   const [loading, setLoading] = useState<string | null>(null);
+  const canUpdate = user?.role === "admin" || user?.role === "manager";
 
   async function quickUpdate(newStatus: RenewalStatus) {
     if (!user) return;
@@ -262,6 +270,9 @@ export function RenewalQuickActions({
   if (renewal.status === "renewed" || renewal.status === "lost") {
     return null; // No actions for terminal states
   }
+
+  // Only admin/manager can update renewals (matches Firestore rules)
+  if (!canUpdate) return null;
 
   return (
     <div className="flex items-center gap-1">
