@@ -162,6 +162,11 @@ service cloud.firestore {
     // CUSTOMERS
     // ──────────────────────────────────────────────────────────────
     // Read: any authenticated
+    //   ⚠ KNOWN EXCEPTION: Assessment recommends restricting to
+    //   created_by == uid for employees. However, all employees
+    //   need cross-employee customer access for policy creation
+    //   (customer lookup). Restricting reads would break the
+    //   policy creation workflow. Kept as isAuthenticated().
     // Create: any authenticated (all roles can add customers)
     //   Required: name (non-empty string)
     // Update: admin or manager
@@ -182,7 +187,9 @@ service cloud.firestore {
     // ──────────────────────────────────────────────────────────────
     // POLICIES
     // ──────────────────────────────────────────────────────────────
-    // Read: any authenticated (employees filtered by assigned_to in UI)
+    // Read: admin/manager (all) OR employee (only their assigned)
+    //   ⚠ Employees MUST query with where("assigned_to","==",uid)
+    //   otherwise Firestore will reject the list query.
     // Create: any authenticated (employees can upload/create policies)
     //   Required: policy_type, customer_id (strings), premium_amount (>0)
     // Update: admin or manager only
@@ -190,7 +197,9 @@ service cloud.firestore {
     // Delete: admin only
     // ──────────────────────────────────────────────────────────────
     match /policies/{policyId} {
-      allow read: if isAuthenticated();
+      allow read: if isAdminOrManager()
+                    || (isActiveUser()
+                        && resource.data.assigned_to == request.auth.uid);
 
       allow create: if isActiveUser()
                     && isLargeDocSize()
@@ -215,6 +224,12 @@ service cloud.firestore {
     // RENEWALS
     // ──────────────────────────────────────────────────────────────
     // Read: any authenticated
+    //   ⚠ KNOWN LIMITATION: Assessment recommends restricting to
+    //   assigned_to == uid for employees. However, the Renewal
+    //   schema has no assigned_to field (renewals link to policies
+    //   via policy_id, and Firestore rules can't join). Adding
+    //   assigned_to to renewals requires a data migration.
+    //   Kept as isAuthenticated() until migration is done.
     // Create: any authenticated (active user)
     // Update: admin or manager
     // Delete: admin only
@@ -229,10 +244,9 @@ service cloud.firestore {
     // ──────────────────────────────────────────────────────────────
     // PREMIUMS
     // ──────────────────────────────────────────────────────────────
-    // Read: admin/manager (full access) OR employee who owns the
-    //   related policy. Since Firestore rules can't join collections,
-    //   we keep isAuthenticated() for reads — app-level filtering
-    //   restricts employee visibility.
+    // Read: admin/manager ONLY — employees must not access premium data.
+    //   (Firestore can't join to check policy ownership; UI sidebar
+    //   already hides Premiums for employees.)
     // Create: admin or manager (generates premium from policy)
     //   Required: amount > 0
     // Update: admin or manager (status changes, payment recording)
@@ -240,7 +254,7 @@ service cloud.firestore {
     // Delete: admin only
     // ──────────────────────────────────────────────────────────────
     match /premiums/{premiumId} {
-      allow read: if isAuthenticated();
+      allow read: if isAdminOrManager();
 
       allow create: if isAdminOrManager()
                     && isStandardDocSize()
@@ -261,14 +275,15 @@ service cloud.firestore {
     // ──────────────────────────────────────────────────────────────
     // COMMISSIONS
     // ──────────────────────────────────────────────────────────────
-    // Read: admin/manager (full), employees see only theirs (app-level)
+    // Read: admin/manager ONLY — employees must not access commission data.
+    //   (UI sidebar already hides Commissions for employees.)
     // Create: admin or manager (bulk calculate, calculate for policy)
     //   Required: amount > 0
     // Update: admin or manager (approve, pay)
     // Delete: admin only
     // ──────────────────────────────────────────────────────────────
     match /commissions/{commissionId} {
-      allow read: if isAuthenticated();
+      allow read: if isAdminOrManager();
 
       allow create: if isAdminOrManager()
                     && isStandardDocSize()
@@ -366,14 +381,17 @@ service cloud.firestore {
     // ──────────────────────────────────────────────────────────────
     // NOTIFICATIONS
     // ──────────────────────────────────────────────────────────────
-    // Read: any authenticated (UI filters by user_id)
+    // Read: admin (all) OR owner only (own notifications)
+    //   ⚠ Non-admin queries MUST include where("user_id","==",uid)
     // Create: any authenticated — notifications trigger for OTHER users
     //   Required: user_id (target), message (non-empty)
     // Update: owner only (mark as read)
     // Delete: admin or owner (clear notifications)
     // ──────────────────────────────────────────────────────────────
     match /notifications/{notificationId} {
-      allow read: if isAuthenticated();
+      allow read: if isAdmin()
+                    || (isAuthenticated()
+                        && resource.data.user_id == request.auth.uid);
 
       allow create: if isActiveUser()
                     && isSmallDocSize()

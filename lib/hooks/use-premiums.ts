@@ -4,17 +4,27 @@ import { Premium, PremiumStatus } from "@/lib/types";
 import { useAuth } from "@/lib/context/auth-context";
 import { useFirestoreCollection, useFirestoreDoc } from "./use-firestore";
 
+// ─── Helpers ───────────────────────────────────────────────────────
+
+/** Premiums are restricted to admin/manager in Firestore rules */
+function useIsAllowed() {
+  const { user, role } = useAuth();
+  const allowed = !!user && (role === "admin" || role === "manager");
+  return { user, role, allowed };
+}
+
 // ─── Real-time hooks (onSnapshot) ──────────────────────────────────
 
 /**
  * Real-time: all premiums (optionally by status)
+ * 🔒 Employees: disabled (Firestore rule: admin/manager only)
  */
 export function usePremiums(status?: PremiumStatus) {
-  const { user } = useAuth();
+  const { allowed } = useIsAllowed();
   const key = status ? `premiums-status-${status}` : "premiums-all";
 
   return useFirestoreCollection<Premium>(
-    user ? key : null,
+    allowed ? key : null,
     "premiums",
     status ? [{ field: "status", operator: "==", value: status }] : undefined,
     "createdAt",
@@ -24,14 +34,15 @@ export function usePremiums(status?: PremiumStatus) {
 
 /**
  * Real-time: single premium by ID
+ * 🔒 Employees: disabled
  */
 /**
  * Real-time: single premium by ID
  */
 export function usePremium(id: string | null) {
-  const { user } = useAuth();
+  const { allowed } = useIsAllowed();
   return useFirestoreDoc<Premium>(
-    user && id ? `premium-${id}` : null,
+    allowed && id ? `premium-${id}` : null,
     "premiums",
     id
   );
@@ -41,9 +52,9 @@ export function usePremium(id: string | null) {
  * Real-time: premiums for a specific policy
  */
 export function usePremiumsByPolicy(policyId: string | null) {
-  const { user } = useAuth();
+  const { allowed } = useIsAllowed();
   return useFirestoreCollection<Premium>(
-    user && policyId ? `premiums-policy-${policyId}` : null,
+    allowed && policyId ? `premiums-policy-${policyId}` : null,
     "premiums",
     policyId ? [{ field: "policyId", operator: "==", value: policyId }] : undefined,
     "createdAt",
@@ -55,11 +66,12 @@ export function usePremiumsByPolicy(policyId: string | null) {
 
 /**
  * SWR hook: Get overdue premiums
+ * 🔒 Employees: disabled
  */
 export function useOverduePremiums() {
-  const { user } = useAuth();
+  const { allowed } = useIsAllowed();
   return useSWR<Premium[]>(
-    user ? "premiums-overdue" : null,
+    allowed ? "premiums-overdue" : null,
     () => premiumService.getOverdue(),
     {
       revalidateOnFocus: false,
@@ -70,11 +82,12 @@ export function useOverduePremiums() {
 
 /**
  * SWR hook: Premium stats
+ * 🔒 Employees: disabled
  */
 export function usePremiumStats() {
-  const { user } = useAuth();
+  const { allowed } = useIsAllowed();
   return useSWR(
-    user ? "premium-stats" : null,
+    allowed ? "premium-stats" : null,
     () => premiumService.getStats(),
     {
       revalidateOnFocus: false,
@@ -85,11 +98,12 @@ export function usePremiumStats() {
 
 /**
  * SWR hook: Monthly summary
+ * 🔒 Employees: disabled
  */
 export function usePremiumMonthlySummary(year: number) {
-  const { user } = useAuth();
+  const { allowed } = useIsAllowed();
   return useSWR(
-    user ? `premium-monthly-${year}` : null,
+    allowed ? `premium-monthly-${year}` : null,
     () => premiumService.getMonthlySummary(year),
     {
       revalidateOnFocus: false,
@@ -100,11 +114,12 @@ export function usePremiumMonthlySummary(year: number) {
 
 /**
  * SWR hook: Premium count
+ * 🔒 Employees: disabled
  */
 export function usePremiumCount() {
-  const { user } = useAuth();
+  const { allowed } = useIsAllowed();
   return useSWR<number>(
-    user ? "premium-count" : null,
+    allowed ? "premium-count" : null,
     () => premiumService.count(),
     { refreshInterval: 60000 }
   );

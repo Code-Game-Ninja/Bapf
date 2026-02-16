@@ -1,4 +1,5 @@
 import useSWR, { mutate } from "swr";
+import { useMemo } from "react";
 import { policyService } from "@/lib/firebase/services/policy.service";
 import { Policy } from "@/lib/types";
 import { QueryFilter } from "@/lib/firebase/services/base.service";
@@ -13,17 +14,33 @@ import {
 
 /**
  * Real-time: all policies (with optional filters)
+ * 🔒 Employees: auto-scoped to assigned_to == uid (Firestore rule enforced)
  */
 export function usePolicies(filters?: QueryFilter[]) {
-  const { user } = useAuth();
-  const key = filters
-    ? `policies-${JSON.stringify(filters)}`
-    : "policies-all";
+  const { user, role } = useAuth();
+
+  // Employees MUST query with assigned_to filter to match Firestore rules
+  const effectiveFilters = useMemo(() => {
+    const base: RTFilter[] = (filters as RTFilter[]) || [];
+    if (role === "employee" && user) {
+      return [...base, { field: "assigned_to", operator: "==" as RTFilter["operator"], value: user.id }];
+    }
+    return base.length > 0 ? base : undefined;
+  }, [filters, role, user]);
+
+  const key = useMemo(() => {
+    if (!user) return null;
+    const parts = ["policies"];
+    if (role === "employee") parts.push(`emp-${user.id}`);
+    if (filters) parts.push(JSON.stringify(filters));
+    else parts.push("all");
+    return parts.join("-");
+  }, [user, role, filters]);
 
   return useFirestoreCollection<Policy>(
-    user ? key : null,
+    key,
     "policies",
-    filters as RTFilter[] | undefined,
+    effectiveFilters,
     "createdAt",
     "desc"
   );
@@ -76,12 +93,14 @@ export function usePoliciesByAssignee(userId: string | null) {
 
 /**
  * SWR hook: Get policy expiry buckets
+ * 🔒 Employees: auto-scoped to their assigned policies
  */
 export function useExpiryBuckets() {
-  const { user } = useAuth();
+  const { user, role } = useAuth();
+  const assignedTo = role === "employee" ? user?.id : undefined;
   return useSWR(
-    user ? "policy-expiry-buckets" : null,
-    () => policyService.getExpiryBuckets(),
+    user ? `policy-expiry-buckets${assignedTo ? `-${assignedTo}` : ""}` : null,
+    () => policyService.getExpiryBuckets(assignedTo),
     {
       revalidateOnFocus: false,
       refreshInterval: 60000,
@@ -91,12 +110,14 @@ export function useExpiryBuckets() {
 
 /**
  * SWR hook: Get weekly expiring policies
+ * 🔒 Employees: auto-scoped to their assigned policies
  */
 export function useWeeklyExpiring(weeksAhead: number = 4) {
-  const { user } = useAuth();
+  const { user, role } = useAuth();
+  const assignedTo = role === "employee" ? user?.id : undefined;
   return useSWR<Policy[]>(
-    user ? `policies-weekly-${weeksAhead}` : null,
-    () => policyService.getWeeklyExpiring(weeksAhead),
+    user ? `policies-weekly-${weeksAhead}${assignedTo ? `-${assignedTo}` : ""}` : null,
+    () => policyService.getWeeklyExpiring(weeksAhead, assignedTo),
     {
       revalidateOnFocus: false,
       refreshInterval: 60000,
@@ -106,14 +127,27 @@ export function useWeeklyExpiring(weeksAhead: number = 4) {
 
 /**
  * SWR hook: Policy count
+ * 🔒 Employees: auto-scoped to their assigned policies
  */
 export function usePolicyCount(filters?: QueryFilter[]) {
-  const { user } = useAuth();
-  const key = filters
-    ? `policy-count-${JSON.stringify(filters)}`
-    : "policy-count";
+  const { user, role } = useAuth();
+  const effectiveFilters = useMemo(() => {
+    const base: QueryFilter[] = filters || [];
+    if (role === "employee" && user) {
+      return [...base, { field: "assigned_to", operator: "==" as QueryFilter["operator"], value: user.id }];
+    }
+    return base.length > 0 ? base : undefined;
+  }, [filters, role, user]);
 
-  return useSWR<number>(user ? key : null, () => policyService.count(filters), {
+  const key = useMemo(() => {
+    if (!user) return null;
+    const parts = ["policy-count"];
+    if (role === "employee") parts.push(`emp-${user.id}`);
+    if (filters) parts.push(JSON.stringify(filters));
+    return parts.join("-");
+  }, [user, role, filters]);
+
+  return useSWR<number>(key, () => policyService.count(effectiveFilters), {
     refreshInterval: 60000,
   });
 }

@@ -18,8 +18,8 @@ import { logRequest } from "@/lib/utils/logger";
 const MAX_SCAN_PER_COLLECTION = 200;
 
 /** Fields needed from each collection (minimizes data transfer) */
-const CUSTOMER_FIELDS = ["name", "email", "phone", "uid"] as const;
-const POLICY_FIELDS = ["policy_number", "policy_type", "insurer_name", "customer_name"] as const;
+const CUSTOMER_FIELDS = ["name", "email", "phone", "uid", "created_by"] as const;
+const POLICY_FIELDS = ["policy_number", "policy_type", "insurer_name", "customer_name", "assigned_to"] as const;
 
 interface SearchResult {
   id: string;
@@ -92,6 +92,13 @@ export async function GET(request: NextRequest) {
       );
     }
 
+    // --- Role-based scoping ---
+    // Employees: only see policies assigned to them and customers they created
+    // Admin/Manager: see everything
+    const userRole = decodedToken.role as string | undefined;
+    const isEmployee = userRole === "employee";
+    const uid = decodedToken.uid;
+
     const adminDb = getAdminDb();
     const results: SearchResult[] = [];
     const upperBound = prefixUpperBound(q);
@@ -153,6 +160,8 @@ export async function GET(request: NextRequest) {
 
         const d = doc.data();
         if (type === "customer") {
+          // Employees only see customers they created
+          if (isEmployee && d.created_by !== uid) continue;
           const maxScore = Math.max(
             score(d.name, q), score(d.email, q),
             score(d.phone, q), score(d.uid, q)
@@ -167,6 +176,8 @@ export async function GET(request: NextRequest) {
             });
           }
         } else {
+          // Employees only see policies assigned to them
+          if (isEmployee && d.assigned_to !== uid) continue;
           const maxScore = Math.max(
             score(d.policy_number, q), score(d.policy_type, q),
             score(d.insurer_name, q), score(d.customer_name, q)
@@ -201,6 +212,8 @@ export async function GET(request: NextRequest) {
       for (const doc of customersSnap.docs) {
         if (seenIds.has(doc.id)) continue;
         const c = doc.data();
+        // Employees only see customers they created
+        if (isEmployee && c.created_by !== uid) continue;
         const maxScore = Math.max(
           score(c.name, q), score(c.email, q),
           score(c.phone, q), score(c.uid, q)
@@ -220,6 +233,8 @@ export async function GET(request: NextRequest) {
       for (const doc of policiesSnap.docs) {
         if (seenIds.has(doc.id)) continue;
         const p = doc.data();
+        // Employees only see policies assigned to them
+        if (isEmployee && p.assigned_to !== uid) continue;
         const maxScore = Math.max(
           score(p.policy_number, q), score(p.policy_type, q),
           score(p.insurer_name, q), score(p.customer_name, q)

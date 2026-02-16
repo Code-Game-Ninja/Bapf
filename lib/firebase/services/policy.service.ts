@@ -130,8 +130,9 @@ class PolicyService extends BaseFirestoreService<Policy> {
 
   /**
    * Get expiry buckets for the dashboard
+   * @param assignedTo  Optional user ID — when set, only returns policies assigned to this user
    */
-  async getExpiryBuckets(): Promise<{
+  async getExpiryBuckets(assignedTo?: string): Promise<{
     expired: Policy[];
     next7: Policy[];
     next30: Policy[];
@@ -148,9 +149,15 @@ class PolicyService extends BaseFirestoreService<Policy> {
     const d365 = new Date(now);
     d365.setDate(d365.getDate() + 365);
 
-    // Fetch all active policies with end_date within range
+    // Build filters — employee scoping adds assigned_to
+    const filters: QueryFilter[] = [{ field: "status", operator: "==", value: "active" }];
+    if (assignedTo) {
+      filters.push({ field: "assigned_to", operator: "==", value: assignedTo });
+    }
+
+    // Fetch active policies (scoped if employee)
     const allActive = await this.getAll(
-      [{ field: "status", operator: "==", value: "active" }],
+      filters,
       "end_date",
       "asc"
     );
@@ -298,18 +305,25 @@ class PolicyService extends BaseFirestoreService<Policy> {
 
   /**
    * Get policies for weekly view (grouped by week)
+   * @param weeksAhead  Number of weeks to look ahead
+   * @param assignedTo  Optional user ID — when set, only returns policies assigned to this user
    */
-  async getWeeklyExpiring(weeksAhead: number = 4): Promise<Policy[]> {
+  async getWeeklyExpiring(weeksAhead: number = 4, assignedTo?: string): Promise<Policy[]> {
     const now = new Date();
     const end = new Date(now);
     end.setDate(end.getDate() + weeksAhead * 7);
 
+    const filters: QueryFilter[] = [
+      { field: "end_date", operator: ">=", value: Timestamp.fromDate(now) },
+      { field: "end_date", operator: "<=", value: Timestamp.fromDate(end) },
+      { field: "status", operator: "==", value: "active" },
+    ];
+    if (assignedTo) {
+      filters.push({ field: "assigned_to", operator: "==", value: assignedTo });
+    }
+
     return this.getAll(
-      [
-        { field: "end_date", operator: ">=", value: Timestamp.fromDate(now) },
-        { field: "end_date", operator: "<=", value: Timestamp.fromDate(end) },
-        { field: "status", operator: "==", value: "active" },
-      ],
+      filters,
       "end_date",
       "asc"
     );

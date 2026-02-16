@@ -7,17 +7,27 @@ import { Commission, CommissionRule, CommissionStatus } from "@/lib/types";
 import { useAuth } from "@/lib/context/auth-context";
 import { useFirestoreCollection, useFirestoreDoc } from "./use-firestore";
 
+// ─── Helpers ───────────────────────────────────────────────────────
+
+/** Commissions are restricted to admin/manager in Firestore rules */
+function useIsAllowed() {
+  const { user, role } = useAuth();
+  const allowed = !!user && (role === "admin" || role === "manager");
+  return { user, role, allowed };
+}
+
 // ─── Real-time hooks (onSnapshot) ──────────────────────────────────
 
 /**
  * Real-time: all commissions (optionally by status)
+ * 🔒 Employees: disabled (Firestore rule: admin/manager only)
  */
 export function useCommissions(status?: CommissionStatus) {
-  const { user } = useAuth();
+  const { allowed } = useIsAllowed();
   const key = status ? `commissions-status-${status}` : "commissions-all";
 
   return useFirestoreCollection<Commission>(
-    user ? key : null,
+    allowed ? key : null,
     "commissions",
     status ? [{ field: "status", operator: "==", value: status }] : undefined,
     "createdAt",
@@ -27,10 +37,12 @@ export function useCommissions(status?: CommissionStatus) {
 
 /**
  * Real-time: single commission by ID
+ * 🔒 Employees: disabled
  */
 export function useCommission(id: string | null) {
+  const { allowed } = useIsAllowed();
   return useFirestoreDoc<Commission>(
-    id ? `commission-${id}` : null,
+    allowed && id ? `commission-${id}` : null,
     "commissions",
     id
   );
@@ -38,10 +50,12 @@ export function useCommission(id: string | null) {
 
 /**
  * Real-time: commissions for a specific policy
+ * 🔒 Employees: disabled
  */
 export function useCommissionsByPolicy(policyId: string | null) {
+  const { allowed } = useIsAllowed();
   return useFirestoreCollection<Commission>(
-    policyId ? `commissions-policy-${policyId}` : null,
+    allowed && policyId ? `commissions-policy-${policyId}` : null,
     "commissions",
     policyId ? [{ field: "policyId", operator: "==", value: policyId }] : undefined,
     "createdAt",
@@ -51,10 +65,12 @@ export function useCommissionsByPolicy(policyId: string | null) {
 
 /**
  * Real-time: commissions by user
+ * 🔒 Employees: disabled
  */
 export function useCommissionsByUser(userId: string | null) {
+  const { allowed } = useIsAllowed();
   return useFirestoreCollection<Commission>(
-    userId ? `commissions-user-${userId}` : null,
+    allowed && userId ? `commissions-user-${userId}` : null,
     "commissions",
     userId ? [{ field: "user_id", operator: "==", value: userId }] : undefined,
     "createdAt",
@@ -80,11 +96,12 @@ export function useCommissionRules() {
 
 /**
  * SWR hook: Commission stats
+ * 🔒 Employees: disabled
  */
 export function useCommissionStats() {
-  const { user } = useAuth();
+  const { allowed } = useIsAllowed();
   return useSWR(
-    user ? "commission-stats" : null,
+    allowed ? "commission-stats" : null,
     () => commissionService.getStats(),
     {
       revalidateOnFocus: false,
@@ -93,12 +110,11 @@ export function useCommissionStats() {
   );
 }
 
-/**
- * SWR hook: User commission summary
- */
+/**\n * SWR hook: User commission summary\n * 🔒 Employees: disabled\n */
 export function useUserCommissionSummary(userId: string | null) {
+  const { allowed } = useIsAllowed();
   return useSWR(
-    userId ? `commission-user-summary-${userId}` : null,
+    allowed && userId ? `commission-user-summary-${userId}` : null,
     () => (userId ? commissionService.getUserSummary(userId) : null),
     { revalidateOnFocus: false, refreshInterval: 60000 }
   );
@@ -106,11 +122,12 @@ export function useUserCommissionSummary(userId: string | null) {
 
 /**
  * SWR hook: Commission count
+ * 🔒 Employees: disabled
  */
 export function useCommissionCount() {
-  const { user } = useAuth();
+  const { allowed } = useIsAllowed();
   return useSWR<number>(
-    user ? "commission-count" : null,
+    allowed ? "commission-count" : null,
     () => commissionService.count(),
     { refreshInterval: 60000 }
   );
@@ -118,6 +135,7 @@ export function useCommissionCount() {
 
 /**
  * SWR hook: Active rules grouped by policy type
+ * 🔒 Commission rules readable by all (separate collection with isAuthenticated() read)
  */
 export function useCommissionRulesGrouped() {
   const { user } = useAuth();
