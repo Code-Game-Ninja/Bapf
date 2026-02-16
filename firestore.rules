@@ -242,15 +242,11 @@ service cloud.firestore {
     match /premiums/{premiumId} {
       allow read: if isAuthenticated();
 
-      // Admin has full write access to premiums
-      allow create: if isAdmin() && isStandardDocSize();
       allow create: if isAdminOrManager()
                     && isStandardDocSize()
                     && request.resource.data.amount is number
                     && request.resource.data.amount > 0;
 
-      // Admin can update any field without restriction
-      allow update: if isAdmin() && isStandardDocSize();
       allow update: if isAdminOrManager()
                     && isStandardDocSize()
                     && (
@@ -303,7 +299,8 @@ service cloud.firestore {
     //   marking absent/leave for other employees
     //   Required: date (non-empty string), status (valid value)
     // Update: admin/manager (any field) OR employee (own record,
-    //   cannot change status/override fields)
+    //   can ONLY change check_out, worked_hours, status, updatedAt
+    //   — prevents forging check_in times, changing dates, etc.)
     // Delete: admin only
     // ──────────────────────────────────────────────────────────────
     match /attendance/{attendanceId} {
@@ -321,8 +318,8 @@ service cloud.firestore {
                     && (isAdminOrManager()
                         || (isEmployee()
                             && resource.data.user_id == request.auth.uid
-                            && !request.resource.data.diff(resource.data).affectedKeys()
-                                .hasAny(['override_by', 'override_reason'])));
+                            && request.resource.data.diff(resource.data).affectedKeys()
+                                .hasOnly(['check_out', 'worked_hours', 'status', 'updatedAt'])));
 
       allow delete: if isAdmin();
     }
@@ -386,7 +383,7 @@ service cloud.firestore {
                     && resource.data.user_id == request.auth.uid
                     && isSmallDocSize();
 
-      allow delete: if isAuthenticated()
+      allow delete: if isActiveUser()
                     && (isAdmin()
                         || resource.data.user_id == request.auth.uid);
     }

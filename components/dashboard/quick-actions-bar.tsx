@@ -23,17 +23,15 @@ export function QuickActionsBar({ isAdmin }: QuickActionsBarProps) {
   const quickActions = [
     { label: "Add Customer", icon: Users, href: "/dashboard/customers", color: "text-green-400" },
     { label: "New Policy", icon: FileText, href: "/dashboard/policies", color: "text-blue-400" },
-    { label: "Record Premium", icon: DollarSign, href: "/dashboard/premiums", color: "text-primary" },
-    { label: "View Reports", icon: BarChart3, href: "/dashboard/reports", color: "text-purple-400" },
   ];
 
+  // Only admin/manager can access premiums and reports
   if (isAdmin) {
-    quickActions.push({
-      label: "Audit Logs",
-      icon: Shield,
-      href: "/dashboard/audit-logs",
-      color: "text-amber-400",
-    });
+    quickActions.push(
+      { label: "Record Premium", icon: DollarSign, href: "/dashboard/premiums", color: "text-primary" },
+      { label: "View Reports", icon: BarChart3, href: "/dashboard/reports", color: "text-purple-400" },
+      { label: "Audit Logs", icon: Shield, href: "/dashboard/audit-logs", color: "text-amber-400" },
+    );
   }
 
   return (

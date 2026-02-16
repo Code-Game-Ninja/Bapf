@@ -30,6 +30,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 
 import { usePolicies } from "@/lib/hooks/use-policies";
+import { useAuth } from "@/lib/context/auth-context";
 import {
   getISOWeekNumber,
   getISOWeekRange,
@@ -56,7 +57,18 @@ import {
 
 export default function PolicyWeeklyPage() {
   const router = useRouter();
-  const { data: allPolicies, isLoading } = usePolicies();
+  const { user: dbUser } = useAuth();
+  const { data: rawPolicies, isLoading } = usePolicies();
+
+  // Employee sees only their assigned policies
+  const isEmployee = dbUser?.role === "employee";
+  const allPolicies = useMemo(() => {
+    if (!rawPolicies) return null;
+    if (isEmployee && dbUser) {
+      return rawPolicies.filter((p) => p.assigned_to === dbUser.uid);
+    }
+    return rawPolicies;
+  }, [rawPolicies, isEmployee, dbUser]);
 
   // Current ISO week state
   const now = new Date();

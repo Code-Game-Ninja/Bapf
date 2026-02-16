@@ -71,11 +71,21 @@ export default function PolicyExpiryPage() {
   const [page, setPage] = useState(1);
   const [renewingId, setRenewingId] = useState<string | null>(null);
 
+  // Employee sees only their assigned policies
+  const isEmployee = dbUser?.role === "employee";
+  const visiblePolicies = useMemo(() => {
+    if (!policies) return null;
+    if (isEmployee && dbUser) {
+      return policies.filter((p) => p.assigned_to === dbUser.uid);
+    }
+    return policies;
+  }, [policies, isEmployee, dbUser]);
+
   // Group policies by expiry bucket
   const bucketGroups = useMemo(() => {
-    if (!policies) return null;
-    return groupPoliciesByExpiryBucket(policies);
-  }, [policies]);
+    if (!visiblePolicies) return null;
+    return groupPoliciesByExpiryBucket(visiblePolicies);
+  }, [visiblePolicies]);
 
   // Filtered policies for active tab
   const filteredPolicies = useMemo(() => {

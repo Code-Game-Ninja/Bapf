@@ -107,8 +107,8 @@ export async function POST(request: NextRequest) {
       updatedAt: now,
     });
 
-    // Set custom claims for role-based access
-    await adminAuth.setCustomUserClaims(userRecord.uid, { role });
+    // Set custom claims for role-based access (Storage rules rely on these)
+    await adminAuth.setCustomUserClaims(userRecord.uid, { role, status: "active" });
 
     logEnd(201, { userId: userRecord.uid });
     return NextResponse.json(

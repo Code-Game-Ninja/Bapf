@@ -6,11 +6,13 @@
  * 3. computeDailyAggregations — Runs daily at 01:00 IST, pre-computes report stats
  * 4. archiveOldAuditLogs — Monthly 1st at 03:00 IST, archives audit logs >12 months
  * 5. cascadeCustomerUpdates — Trigger: propagates customer name/phone changes to policies
+ * 6. syncCustomClaims — Trigger: syncs Firebase Auth custom claims when user role/status changes
  */
 
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { onDocumentUpdated } from "firebase-functions/v2/firestore";
 import { initializeApp } from "firebase-admin/app";
+import { getAuth } from "firebase-admin/auth";
 import { getFirestore, Timestamp, FieldValue } from "firebase-admin/firestore";
 
 initializeApp();
@@ -445,5 +447,47 @@ export const cascadeCustomerUpdates = onDocumentUpdated(
     console.log(
       `[cascadeCustomer] Updated ${updatedCount} policies for customer ${customerId}.`
     );
+  }
+);
+
+// ============================================================
+// 6. SYNC CUSTOM CLAIMS
+// Trigger: fires when a user document is updated in Firestore.
+// If the role or status field changed, syncs the new values to
+// Firebase Auth custom claims so that Storage rules (which rely
+// on request.auth.token.role) always reflect the latest role.
+// ============================================================
+export const syncCustomClaims = onDocumentUpdated(
+  {
+    document: "users/{userId}",
+    region: "asia-south1",
+  },
+  async (event) => {
+    const before = event.data?.before.data();
+    const after = event.data?.after.data();
+    const userId = event.params.userId;
+
+    if (!before || !after) return;
+
+    const roleChanged = before.role !== after.role;
+    const statusChanged = before.status !== after.status;
+
+    if (!roleChanged && !statusChanged) return;
+
+    console.log(
+      `[syncCustomClaims] User ${userId} — role: ${before.role} → ${after.role}, status: ${before.status} → ${after.status}`
+    );
+
+    const auth = getAuth();
+
+    try {
+      await auth.setCustomUserClaims(userId, {
+        role: after.role,
+        status: after.status,
+      });
+      console.log(`[syncCustomClaims] Custom claims updated for user ${userId}`);
+    } catch (err) {
+      console.error(`[syncCustomClaims] Failed to update claims for ${userId}:`, err);
+    }
   }
 );

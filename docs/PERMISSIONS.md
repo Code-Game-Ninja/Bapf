@@ -1,7 +1,7 @@
 # Roles & Permissions — Complete Audit
 
-> **Last audited:** February 2025  
-> **Sources:** `firestore.rules` (562 lines) · all `app/dashboard/` pages · `lib/permissions.ts` · `components/global/sidebar-config.ts`
+> **Last audited:** February 16, 2026  
+> **Sources:** `firestore.rules` (550 lines) · all `app/dashboard/` pages · `lib/permissions.ts` · `components/global/sidebar.tsx` · `functions/src/index.ts`
 
 ---
 
@@ -13,7 +13,7 @@ Every user is assigned exactly one role in User Management → Edit User.
 | Role | Intended For | Access Level |
 |------|-------------|--------------|
 | **Admin** | Business owners, IT admin | Full access to everything |
-| **Manager** | Branch managers, team leads | Most features except delete, user mgmt & settings |
+| **Manager** | Branch managers, team leads | Most features except delete (except documents), user mgmt & settings |
 | **Employee** | Agents, field staff | Basic data entry and viewing — own records only |
 
 ---
@@ -25,30 +25,120 @@ The table below combines **Firestore rules** (actual security) with **UI enforce
 | Module | Admin | Manager | Employee |
 |--------|-------|---------|----------|
 | **Dashboard** | View (+ team stats) | View (+ team stats) | View (own stats only) |
-| **Customers** | View, Create, Edit, Delete, Export | View, Create, Edit, Export | View (lookup only), Create |
-| **Policies** | View, Create, Edit, Delete, Export, Lock, CSV Import | View, Create, Edit, Export | View (assigned only), Create (upload + verify) |
-| **Renewals** | View, Create, Edit, Delete, Export, Auto-Generate | View, Create, Edit, Export | View only |
-| **Premiums** | View, Create, Edit, Delete, Export, Auto-Generate | View, Create, Edit, Export | — No access (sidebar hidden) |
-| **Commissions** | View, Create, Edit, Delete, Export, Calculate | View, Create, Edit, Export, Calculate | — No access (sidebar hidden) |
-| **Attendance** | View all, Create, Edit, Delete, Override, Holidays | View all, Create, Edit, Override, Holidays | View own, Check-in/out, Early checkout request |
-| **Early Checkout** | Approve/Reject requests | Approve/Reject requests | Submit request (own) |
-| **Documents** | View, Create, Edit, Delete, Export | View, Create, Edit, Delete, Export | View, Create |
-| **Notifications** | View, Create, Edit, Delete, Broadcast | View, Edit | View, Edit (own) |
-| **Campaigns** | View, Create, Edit, Delete, Export | View, Create, Edit, Export | — No access (page guard) |
-| **Reports** | View, Export | View, Export | — No access (page guard) |
-| **Audit Logs** | View, Export | View, Export | — No access (page guard) |
+| **Customers** | View, Create, Edit, Delete, Export | View, Create, Edit, Export | UID Lookup only, Create |
+| **Policies** | View all, Create, Edit, Delete, Export, CSV Import, Lock/Unlock | View all, Create, Edit, Export, CSV Import, Lock/Unlock | View assigned only, Create (upload+verify), Edit if unlocked |
+| **Policies → Expiry** | View all | View all | View assigned only (filtered by `assigned_to`) |
+| **Policies → Weekly** | View all | View all | View assigned only (filtered by `assigned_to`) |
+| **Renewals** | View, Create, Edit, Delete, Export, Auto-Generate | View, Create, Edit, Export, Auto-Generate | View only |
+| **Premiums** | View, Create, Edit, Delete, Export, Auto-Generate | View, Create, Edit, Export, Auto-Generate | ❌ No access (sidebar hidden + page guard) |
+| **Commissions** | View, Create, Edit, Delete, Export, Bulk Calculate, Manage Rules | View, Create, Edit, Export, Bulk Calculate, Manage Rules | ❌ No access (sidebar hidden + page guard) |
+| **Attendance** | View all, Create, Edit, Delete, Override, Manage Holidays | View all, Create, Edit, Override, Manage Holidays | View own, Check-in/out, Edit own (limited), Early checkout request |
+| **Early Checkout** | Approve/Reject requests | Approve/Reject requests | Submit request (own only) |
+| **Documents** | View, Upload, Edit, Delete | View, Upload, Edit, Delete | View, Upload |
+| **Notifications** | View, Create, Edit, Delete, Broadcast | View, Edit, Broadcast | View, Edit (own), Delete own |
+| **Campaigns** | View, Create, Edit, Delete, Export | View, Create, Edit, Export | ❌ No access (sidebar hidden + page guard) |
+| **Reports** | View, Export | View, Export | ❌ No access (sidebar hidden + page guard) |
+| **Audit Logs** | View, Export | View, Export | ❌ No access (sidebar hidden + page guard) |
 | **Archives** | View, Export, Restore | View, Export, Restore | View only |
-| **User Management** | View, Create, Edit, Delete | — No access (page guard) | — No access (page guard) |
-| **Settings** | View, Edit | — No access (page guard) | — No access (page guard) |
+| **User Management** | View, Create, Edit roles, Deactivate, Delete | ❌ No access (page guard) | ❌ No access (page guard) |
+| **Settings** | View, Edit | ❌ No access (page guard) | ❌ No access (page guard) |
 | **Profile** | View, Edit (own) | View, Edit (own) | View, Edit (own) |
 
 ---
 
-## 2. Firestore Security Rules — Per Collection
+## 2. What Each Role Can Do — Detailed
 
-Every Firestore read/write is validated server-side. The rules below are the **actual enforced permissions**.
+### 2.1 Admin
 
-### 2.1 Users (`/users/{userId}`)
+The admin has **unrestricted access** to every feature in the system.
+
+**Exclusive capabilities (admin only):**
+- Create/edit/deactivate/delete users (User Management)
+- Change any user's role (admin/manager/employee)
+- Access and modify Settings (company info, branches)
+- Manage company templates
+- Delete customers, policies, renewals, premiums, commissions, campaigns
+- Delete attendance records and daily reminders
+- Clean up employee daily stats and daily reminders
+
+**Shared with Manager:**
+- View team stats on dashboard
+- Create/edit premiums and commissions
+- Bulk calculate commissions
+- Manage commission rules (create, toggle, delete)
+- Auto-generate premiums and renewals
+- Override attendance records
+- Approve/reject early checkout requests
+- Manage holidays (add/remove)
+- Broadcast notifications
+- Create/edit campaigns
+- View reports and audit logs with export
+- Restore archived policies
+- Export any data to Excel/CSV
+- CSV import for policies
+- Lock/unlock policies for employees
+
+**Daily reminder popup:** Excluded (admin does not see it)
+
+### 2.2 Manager
+
+**Can do everything admin can EXCEPT:**
+- ❌ Cannot access User Management
+- ❌ Cannot access Settings
+- ❌ Cannot manage company templates
+- ❌ Cannot delete: customers, policies, renewals, premiums, commissions, campaigns, attendance
+- ❌ Cannot delete daily reminders or employee daily stats
+
+**Key capabilities:**
+- View full dashboard with team stats
+- Full CRUD on customers (except delete)
+- Full CRUD on policies (except delete), including CSV import
+- Create/edit premiums, commissions, and commission rules
+- Bulk calculate commissions
+- Auto-generate premiums and renewals
+- Override attendance and approve early checkouts
+- Manage holidays
+- Broadcast notifications
+- Create/edit campaigns (cannot delete)
+- View reports and audit logs with export
+- Restore archived policies
+- Upload and delete documents
+
+**Daily reminder popup:** Shows if no policies uploaded today
+
+### 2.3 Employee
+
+**Limited to data entry and own-record viewing:**
+
+| What they CAN do | What they CANNOT do |
+|-------------------|---------------------|
+| View dashboard (own stats only) | See team stats row |
+| Look up customers by UID | See full customer list |
+| Create new customers | Edit or delete customers |
+| Create policies (upload + verify) | CSV import policies |
+| View assigned policies only | See all policies |
+| Edit assigned policies if not locked | Edit locked/unassigned policies |
+| View renewals | Create/edit/delete renewals |
+| Check in/out for attendance | Override attendance |
+| Request early checkout | Approve/reject early checkouts |
+| Edit own attendance (limited fields) | Change override fields |
+| Upload documents | Delete documents |
+| View/mark-read own notifications | Broadcast notifications |
+| View archives | Restore archived policies |
+| Edit own profile | — |
+
+**Cannot access at all:**
+- ❌ Premiums, Commissions, Campaigns, Reports, Audit Logs, User Management, Settings
+
+**Daily reminder popup:** Shows if no policies uploaded today
+
+---
+
+## 3. Firestore Security Rules — Per Collection
+
+Every Firestore read/write is validated server-side. The rules below are the **actual enforced permissions** (source of truth).
+
+### 3.1 Users (`/users/{userId}`)
 
 | Operation | Rule | Who |
 |-----------|------|-----|
@@ -57,28 +147,28 @@ Every Firestore read/write is validated server-side. The rules below are the **a
 | **Update** | `isAdmin()` OR owner (self — can't change `role`, `branch_id`, `status`) | Admin (any field), Self (non-protected only) |
 | **Delete** | `isAdmin()` | Admin only |
 
-### 2.2 Branches (`/branches/{branchId}`)
+### 3.2 Branches (`/branches/{branchId}`)
 
 | Operation | Rule | Who |
 |-----------|------|-----|
 | **Read** | `isAuthenticated()` | All |
 | **Write** | `isAdmin()` | Admin only |
 
-### 2.3 Roles (`/roles/{roleId}`)
+### 3.3 Roles (`/roles/{roleId}`)
 
 | Operation | Rule | Who |
 |-----------|------|-----|
 | **Read** | `isAuthenticated()` | All |
 | **Write** | `isAdmin()` | Admin only |
 
-### 2.4 System Config (`/system_config/{configId}`)
+### 3.4 System Config (`/system_config/{configId}`)
 
 | Operation | Rule | Who |
 |-----------|------|-----|
 | **Read** | `isAuthenticated()` | All |
 | **Write** | `isAdmin()` | Admin only |
 
-### 2.5 Customers (`/customers/{customerId}`)
+### 3.5 Customers (`/customers/{customerId}`)
 
 | Operation | Rule | Who |
 |-----------|------|-----|
@@ -87,7 +177,7 @@ Every Firestore read/write is validated server-side. The rules below are the **a
 | **Update** | `isAdminOrManager()` | Admin, Manager |
 | **Delete** | `isAdmin()` | Admin only |
 
-### 2.6 Policies (`/policies/{policyId}`)
+### 3.6 Policies (`/policies/{policyId}`)
 
 | Operation | Rule | Who |
 |-----------|------|-----|
@@ -96,7 +186,7 @@ Every Firestore read/write is validated server-side. The rules below are the **a
 | **Update** | `isAdminOrManager()` + premium_amount > 0 if changed | Admin, Manager |
 | **Delete** | `isAdmin()` | Admin only |
 
-### 2.7 Renewals (`/renewals/{renewalId}`)
+### 3.7 Renewals (`/renewals/{renewalId}`)
 
 | Operation | Rule | Who |
 |-----------|------|-----|
@@ -105,16 +195,16 @@ Every Firestore read/write is validated server-side. The rules below are the **a
 | **Update** | `isAdminOrManager()` | Admin, Manager |
 | **Delete** | `isAdmin()` | Admin only |
 
-### 2.8 Premiums (`/premiums/{premiumId}`)
+### 3.8 Premiums (`/premiums/{premiumId}`)
 
 | Operation | Rule | Who |
 |-----------|------|-----|
 | **Read** | `isAuthenticated()` | All (employee filtered in UI) |
-| **Create** | `isAdmin()` (unrestricted) OR `isAdminOrManager()` + amount > 0 | Admin, Manager |
-| **Update** | `isAdmin()` (unrestricted) OR `isAdminOrManager()` + amount > 0 | Admin, Manager |
+| **Create** | `isAdminOrManager()` + amount > 0 | Admin, Manager |
+| **Update** | `isAdminOrManager()` + amount > 0 if changed | Admin, Manager |
 | **Delete** | `isAdmin()` | Admin only |
 
-### 2.9 Commissions (`/commissions/{commissionId}`)
+### 3.9 Commissions (`/commissions/{commissionId}`)
 
 | Operation | Rule | Who |
 |-----------|------|-----|
@@ -123,23 +213,23 @@ Every Firestore read/write is validated server-side. The rules below are the **a
 | **Update** | `isAdminOrManager()` | Admin, Manager |
 | **Delete** | `isAdmin()` | Admin only |
 
-### 2.10 Commission Rules (`/commission_rules/{ruleId}`)
+### 3.10 Commission Rules (`/commission_rules/{ruleId}`)
 
 | Operation | Rule | Who |
 |-----------|------|-----|
 | **Read** | `isAuthenticated()` | All |
 | **Write** | `isAdminOrManager()` | Admin, Manager |
 
-### 2.11 Attendance (`/attendance/{attendanceId}`)
+### 3.11 Attendance (`/attendance/{attendanceId}`)
 
 | Operation | Rule | Who |
 |-----------|------|-----|
 | **Read** | `isAuthenticated()` | All |
-| **Create** | `isActiveUser()` + date, status required + status ∈ `[present, absent, leave, half-day, late]` + (own `user_id == auth.uid` OR `isAdminOrManager()`) | Self (check-in), Admin/Manager (mark absent/leave) |
+| **Create** | `isActiveUser()` + date, status required + status in `[present, absent, leave, half-day, late]` + (own `user_id == auth.uid` OR `isAdminOrManager()`) | Self (check-in), Admin/Manager (mark absent/leave) |
 | **Update** | `isAdminOrManager()` OR employee (own record, can't change `override_by`/`override_reason`) | Admin/Manager (any field), Employee (own, limited) |
 | **Delete** | `isAdmin()` | Admin only |
 
-### 2.12 Early Checkout Requests (`/early_checkout_requests/{requestId}`)
+### 3.12 Early Checkout Requests (`/early_checkout_requests/{requestId}`)
 
 | Operation | Rule | Who |
 |-----------|------|-----|
@@ -148,16 +238,16 @@ Every Firestore read/write is validated server-side. The rules below are the **a
 | **Update** | `isAdminOrManager()` | Admin, Manager (approve/reject) |
 | **Delete** | `isAdmin()` | Admin only |
 
-### 2.13 Notifications (`/notifications/{notificationId}`)
+### 3.13 Notifications (`/notifications/{notificationId}`)
 
 | Operation | Rule | Who |
 |-----------|------|-----|
 | **Read** | `isAuthenticated()` | All |
-| **Create** | `isActiveUser()` + user_id required | All active users (creates notifications for other users) |
+| **Create** | `isActiveUser()` + user_id required | All active users |
 | **Update** | Owner only (`resource.data.user_id == auth.uid`) | Self only (mark as read) |
 | **Delete** | `isAdmin()` OR owner | Admin, Self |
 
-### 2.14 Documents (`/documents/{documentId}`)
+### 3.14 Documents (`/documents/{documentId}`)
 
 | Operation | Rule | Who |
 |-----------|------|-----|
@@ -166,7 +256,7 @@ Every Firestore read/write is validated server-side. The rules below are the **a
 | **Update** | `isAdminOrManager()` | Admin, Manager |
 | **Delete** | `isAdminOrManager()` | Admin, Manager |
 
-### 2.15 Campaigns (`/campaigns/{campaignId}`)
+### 3.15 Campaigns (`/campaigns/{campaignId}`)
 
 | Operation | Rule | Who |
 |-----------|------|-----|
@@ -175,7 +265,7 @@ Every Firestore read/write is validated server-side. The rules below are the **a
 | **Update** | `isAdminOrManager()` | Admin, Manager |
 | **Delete** | `isAdmin()` | Admin only |
 
-### 2.16 Audit Logs (`/audit_logs/{logId}`)
+### 3.16 Audit Logs (`/audit_logs/{logId}`)
 
 | Operation | Rule | Who |
 |-----------|------|-----|
@@ -184,35 +274,35 @@ Every Firestore read/write is validated server-side. The rules below are the **a
 | **Update** | `false` | Nobody — immutable |
 | **Delete** | `false` | Nobody — immutable |
 
-### 2.17 Weekly Aggregations (`/weekly_aggregations/{aggId}`)
+### 3.17 Weekly Aggregations (`/weekly_aggregations/{aggId}`)
 
 | Operation | Rule | Who |
 |-----------|------|-----|
 | **Read** | `isAdminOrManager()` | Admin, Manager |
 | **Write** | `false` | Nobody — Cloud Functions only |
 
-### 2.18 Company Templates (`/company_templates/{templateId}`)
+### 3.18 Company Templates (`/company_templates/{templateId}`)
 
 | Operation | Rule | Who |
 |-----------|------|-----|
 | **Read** | `isAuthenticated()` | All |
 | **Write** | `isAdmin()` | Admin only |
 
-### 2.19 Holidays (`/holidays/{holidayId}`)
+### 3.19 Holidays (`/holidays/{holidayId}`)
 
 | Operation | Rule | Who |
 |-----------|------|-----|
 | **Read** | `isAuthenticated()` | All |
 | **Write** | `isAdminOrManager()` | Admin, Manager |
 
-### 2.20 Counters (`/counters/{counterId}`)
+### 3.20 Counters (`/counters/{counterId}`)
 
 | Operation | Rule | Who |
 |-----------|------|-----|
 | **Read** | `isAuthenticated()` | All |
 | **Write** | `isActiveUser()` + current must be positive int | All (auto-increment for UIDs) |
 
-### 2.21 Daily Reminders (`/daily_reminders/{reminderId}`)
+### 3.21 Daily Reminders (`/daily_reminders/{reminderId}`)
 
 | Operation | Rule | Who |
 |-----------|------|-----|
@@ -221,7 +311,7 @@ Every Firestore read/write is validated server-side. The rules below are the **a
 | **Update** | Owner only | Self only |
 | **Delete** | `isAdmin()` | Admin only |
 
-### 2.22 Employee Daily Stats (`/employee_daily_stats/{statId}`)
+### 3.22 Employee Daily Stats (`/employee_daily_stats/{statId}`)
 
 | Operation | Rule | Who |
 |-----------|------|-----|
@@ -230,7 +320,7 @@ Every Firestore read/write is validated server-side. The rules below are the **a
 | **Update** | Owner only | Self only |
 | **Delete** | `isAdmin()` | Admin only |
 
-### 2.23 Policy Verification Log (`/policy_verification_log/{logId}`)
+### 3.23 Policy Verification Log (`/policy_verification_log/{logId}`)
 
 | Operation | Rule | Who |
 |-----------|------|-----|
@@ -239,29 +329,33 @@ Every Firestore read/write is validated server-side. The rules below are the **a
 | **Update** | `false` | Nobody — immutable |
 | **Delete** | `false` | Nobody — immutable |
 
-### 2.24 Catch-All
+### 3.24 Catch-All
 
 All undefined collections are **denied** by default. No collection outside the ones listed above is accessible.
 
 ---
 
-## 3. Dashboard UI — Role-Gated Elements
+## 4. Dashboard UI — Role-Gated Elements
 
-This section documents what each role **sees** in the UI.
+This section documents what each role **sees** in the UI per page.
 
-### 3.1 Dashboard Home
+### 4.1 Dashboard Home (`/dashboard`)
 
 | UI Element | Admin | Manager | Employee |
 |------------|:-----:|:-------:|:--------:|
 | Personal stat cards | ✅ | ✅ | ✅ |
 | Team stats row (Present Today, On Leave, etc.) | ✅ | ✅ | ❌ |
 | Quick Actions bar | ✅ | ✅ | ✅ |
+| "Add Customer" quick action | ✅ | ✅ | ✅ |
+| "New Policy" quick action | ✅ | ✅ | ✅ |
+| "Record Premium" quick action | ✅ | ✅ | ❌ |
+| "View Reports" quick action | ✅ | ✅ | ❌ |
 | "Audit Logs" quick action | ✅ | ✅ | ❌ |
 | Overdue alerts | ✅ | ✅ | ✅ |
 | Upcoming renewals | ✅ | ✅ | ✅ |
 | Recent activity feed | ✅ | ✅ | ✅ |
 
-### 3.2 Customers
+### 4.2 Customers (`/dashboard/customers`)
 
 | UI Element | Admin | Manager | Employee |
 |------------|:-----:|:-------:|:--------:|
@@ -273,44 +367,63 @@ This section documents what each role **sees** in the UI.
 | Customer detail → Edit button | ✅ | ✅ | ❌ |
 | Customer detail → Delete button | ✅ | ❌ | ❌ |
 
-### 3.3 Policies
+### 4.3 Policies (`/dashboard/policies`)
 
 | UI Element | Admin | Manager | Employee |
 |------------|:-----:|:-------:|:--------:|
 | All policies list | ✅ | ✅ | ❌ |
 | Assigned policies only | ❌ | ❌ | ✅ |
-| Create policy (Manual entry) | ✅ | ✅ | ❌ |
+| "Add Policy" button | ✅ | ✅ | ✅ |
 | Create policy (Upload + verify) | ✅ | ✅ | ✅ |
 | CSV Import button | ✅ | ✅ | ❌ |
+| Bulk Import dialog | ✅ | ✅ | ❌ |
 | Edit any policy | ✅ | ✅ | ❌ |
 | Edit assigned & unlocked policy | ❌ | ❌ | ✅ |
 | Lock/Unlock policy for employee | ✅ | ✅ | ❌ |
-| Delete policy | ✅ (rules) | ❌ (rules) | ❌ |
+| Delete policy | ✅ | ❌ | ❌ |
 
-### 3.4 Renewals
+### 4.4 Policies → Expiry (`/dashboard/policies/expiry`)
+
+| UI Element | Admin | Manager | Employee |
+|------------|:-----:|:-------:|:--------:|
+| View expiring policies | ✅ (all) | ✅ (all) | ✅ (assigned only) |
+| Renew button | ✅ | ✅ | ✅ |
+
+### 4.5 Policies → Weekly (`/dashboard/policies/weekly`)
+
+| UI Element | Admin | Manager | Employee |
+|------------|:-----:|:-------:|:--------:|
+| View weekly policy data | ✅ (all) | ✅ (all) | ✅ (assigned only) |
+
+### 4.6 Renewals (`/dashboard/renewals`)
 
 | UI Element | Admin | Manager | Employee |
 |------------|:-----:|:-------:|:--------:|
 | View renewals list | ✅ | ✅ | ✅ |
 | Auto-Generate (30 days) button | ✅ | ✅ | ❌ |
 
-### 3.5 Premiums
+### 4.7 Premiums (`/dashboard/premiums`)
 
 | UI Element | Admin | Manager | Employee |
 |------------|:-----:|:-------:|:--------:|
+| **Page guard** (blocks entire page) | ✅ | ✅ | ❌ (blocked) |
 | Sidebar link visible | ✅ | ✅ | ❌ |
-| Auto-Generate premiums button | ✅ | ✅ | ❌ |
-| Premium quick actions | ✅ | ✅ | ❌ |
+| Auto-Generate premiums button | ✅ | ✅ | — |
+| Premium quick actions (status change) | ✅ | ✅ | — |
+| Premium chart toggle | ✅ | ✅ | — |
 
-### 3.6 Commissions
+### 4.8 Commissions (`/dashboard/commissions`)
 
 | UI Element | Admin | Manager | Employee |
 |------------|:-----:|:-------:|:--------:|
+| **Page guard** (blocks entire page) | ✅ | ✅ | ❌ (blocked) |
 | Sidebar link visible | ✅ | ✅ | ❌ |
-| Calculate All button | ✅ | ✅ | ❌ |
-| Add Rule dialog | ✅ | ✅ | ❌ |
+| Calculate All button | ✅ | ✅ | — |
+| Commission Rules tab | ✅ | ✅ | — |
+| Add Rule dialog | ✅ | ✅ | — |
+| Toggle/Delete rule | ✅ | ✅ | — |
 
-### 3.7 Attendance
+### 4.9 Attendance (`/dashboard/attendance`)
 
 | UI Element | Admin | Manager | Employee |
 |------------|:-----:|:-------:|:--------:|
@@ -324,7 +437,7 @@ This section documents what each role **sees** in the UI.
 | "Holidays" tab | ✅ | ✅ | ❌ |
 | Manage holidays (add/remove) | ✅ | ✅ | ❌ |
 
-### 3.8 Documents
+### 4.10 Documents (`/dashboard/documents`)
 
 | UI Element | Admin | Manager | Employee |
 |------------|:-----:|:-------:|:--------:|
@@ -332,7 +445,7 @@ This section documents what each role **sees** in the UI.
 | Upload document | ✅ | ✅ | ✅ |
 | Delete document button | ✅ | ✅ | ❌ |
 
-### 3.9 Notifications
+### 4.11 Notifications (`/dashboard/notifications`)
 
 | UI Element | Admin | Manager | Employee |
 |------------|:-----:|:-------:|:--------:|
@@ -341,55 +454,55 @@ This section documents what each role **sees** in the UI.
 | Delete own notifications | ✅ | ✅ | ✅ |
 | Broadcast Notification button | ✅ | ✅ | ❌ |
 
-### 3.10 Campaigns
+### 4.12 Campaigns (`/dashboard/campaigns`)
 
 | UI Element | Admin | Manager | Employee |
 |------------|:-----:|:-------:|:--------:|
+| **Page guard** (blocks entire page) | ✅ | ✅ | ❌ (blocked) |
 | Sidebar link visible | ✅ | ✅ | ❌ |
-| **Page guard** (blocks page) | ✅ | ✅ | ❌ (blocked) |
 
-### 3.11 Reports
+### 4.13 Reports (`/dashboard/reports`)
 
 | UI Element | Admin | Manager | Employee |
 |------------|:-----:|:-------:|:--------:|
+| **Page guard** (blocks entire page) | ✅ | ✅ | ❌ (blocked) |
 | Sidebar link visible | ✅ | ✅ | ❌ |
-| **Page guard** (blocks page) | ✅ | ✅ | ❌ (blocked) |
 
-### 3.12 Audit Logs
+### 4.14 Audit Logs (`/dashboard/audit-logs`)
 
 | UI Element | Admin | Manager | Employee |
 |------------|:-----:|:-------:|:--------:|
+| **Page guard** (blocks entire page) | ✅ | ✅ | ❌ (blocked) |
 | Sidebar link visible | ✅ | ✅ | ❌ |
-| **Page guard** (blocks page) | ✅ | ✅ | ❌ (blocked) |
 
-### 3.13 Archives
+### 4.15 Archives (`/dashboard/archives`)
 
 | UI Element | Admin | Manager | Employee |
 |------------|:-----:|:-------:|:--------:|
 | View archived policies | ✅ | ✅ | ✅ |
 | Actions column (Restore) | ✅ | ✅ | ❌ |
 
-### 3.14 User Management
+### 4.16 User Management (`/dashboard/users`)
 
 | UI Element | Admin | Manager | Employee |
 |------------|:-----:|:-------:|:--------:|
 | Sidebar link visible | ✅ | ❌ | ❌ |
-| **Page guard** (strict admin) | ✅ | ❌ (blocked) | ❌ (blocked) |
+| **Page guard** (strict admin-only) | ✅ | ❌ (blocked) | ❌ (blocked) |
 
-### 3.15 Settings
+### 4.17 Settings (`/dashboard/settings`)
 
 | UI Element | Admin | Manager | Employee |
 |------------|:-----:|:-------:|:--------:|
 | Sidebar link visible | ✅ | ❌ | ❌ |
-| **Page guard** (strict admin) | ✅ | ❌ (blocked) | ❌ (blocked) |
+| **Page guard** (strict admin-only) | ✅ | ❌ (blocked) | ❌ (blocked) |
 
-### 3.16 Profile
+### 4.18 Profile (`/dashboard/profile`)
 
 | UI Element | Admin | Manager | Employee |
 |------------|:-----:|:-------:|:--------:|
 | View/edit own profile | ✅ | ✅ | ✅ |
 
-### 3.17 Daily Reminder Popup
+### 4.19 Daily Reminder Popup
 
 | UI Element | Admin | Manager | Employee |
 |------------|:-----:|:-------:|:--------:|
@@ -397,7 +510,7 @@ This section documents what each role **sees** in the UI.
 
 ---
 
-## 4. Sidebar Navigation by Role
+## 5. Sidebar Navigation by Role
 
 | Menu Item | Admin | Manager | Employee |
 |-----------|:-----:|:-------:|:--------:|
@@ -419,93 +532,16 @@ This section documents what each role **sees** in the UI.
 
 ---
 
-## 5. Issues Found & Resolved
-
-### 5.1 `lib/permissions.ts` Is **Unused**
-
-The centralized `hasPermission()` function and `PERMISSIONS` matrix in `lib/permissions.ts` are **defined but never called** by any page or component. All UI role checks use inline `role === "..."` comparisons. The sidebar uses its own `ALL_MENU_ITEMS` roles array.
-
-**Impact:** Low — the matrix is kept in sync for reference, but components don't consume it.
-
-### ~~5.2 `permissions.ts` Manager Premiums/Commissions — FIXED~~
-
-`permissions.ts` previously listed manager as `view, export` only for Premiums & Commissions. Updated to `view, create, edit, export` to match Firestore rules and UI.
-
-### ~~5.3 Documents Delete Mismatch — FIXED~~
-
-Firestore rules previously only allowed `isAdmin()` for document delete, but the UI showed the delete button for manager too. **Fixed:** Firestore rule updated to `isAdminOrManager()`.
-
-### ~~5.4 Holidays Manager Mismatch — FIXED~~
-
-Firestore rules previously only allowed `isAdmin()` for holiday writes, but the UI showed the Holidays tab for manager. **Fixed:** Firestore rule updated to `isAdminOrManager()`.
-
-### ~~5.5 Missing Page Guards — FIXED~~
-
-Premiums, Commissions, and Reports pages had no in-page role guards — employees could access them via direct URL. **Fixed:** Added "Admin or Manager access required" page guards (same pattern as Campaigns and Audit Logs).
-
-### ~~5.6 Variable Naming `isAdmin` — FIXED~~
-
-All dashboard pages previously used `const isAdmin = role === "admin" || role === "manager"` which was misleading. **Fixed:** Renamed to `isAdminOrManager` across all 12 affected page files.
-
----
-
-## 6. What Each Role Can Do — Summary
-
-### Admin
-
-- **Full control** over every module — create, read, update, delete, and export
-- **Only role** that can manage users (invite, edit roles, deactivate)
-- **Only role** that can access Settings (company info, branches, templates)
-- **Only role** that can manage company templates
-- Can manage holidays (add/remove)
-- Can broadcast notifications to all users
-- Can view Audit Logs to monitor all user activity
-- Can delete customers, policies, documents, premiums, commissions, campaigns
-- Can lock/unlock policies for employees
-- Can override attendance records
-- Can approve/reject early checkout requests
-- Can restore archived policies
-- Can export any data to Excel/CSV
-- Excluded from daily reminder popup
-
-### Manager
-
-- Can **view and edit** most modules
-- Can create and manage premiums, commissions, commission rules
-- Can create and edit campaigns, attendance, documents, renewals
-- Can manage holidays (add/remove)
-- Can delete documents
-- Can override attendance and approve early checkout requests
-- Can broadcast notifications
-- Can view reports and audit logs (read-only)
-- Can restore archived policies
-- **Cannot** delete any records except documents (enforced by Firestore rules)
-- **Cannot** manage users or access settings
-- **Cannot** manage company templates
-- Subject to daily reminder popup
-
-### Employee
-
-- **Limited access** — primarily data entry and own-record viewing
-- Can **create** customers and policies (upload + verify flow)
-- Can **check in/out** and request early checkout
-- Can **edit** own attendance records (no override fields)
-- Can **upload** documents
-- Can **view** renewals, archives, dashboard (own stats only)
-- Can **view** own policies (assigned only) and edit if not locked
-- Sees customer lookup (UID search) instead of full list
-- **Cannot** access premiums, commissions, campaigns, reports, audit logs, users, or settings
-- Subject to daily reminder popup
-
----
-
-## 7. How Permissions Are Enforced
+## 6. How Permissions Are Enforced
 
 ### Layer 1 — Client-side UI
 
 - **Sidebar filtering:** Menu items rendered based on `item.roles.includes(role)` in `components/global/sidebar.tsx`
-- **In-page guards:** Pages render an "Access required" message for unauthorized roles (Premiums, Commissions, Reports, Campaigns, Audit Logs, Users, Settings)
-- **Conditional rendering:** Action buttons (Edit, Delete, Export) are hidden when the role lacks permission
+- **In-page guards:** Pages with `if (!isAdminOrManager) return <Shield />` block:
+  - Premiums, Commissions, Reports, Campaigns, Audit Logs → admin/manager required
+  - Users, Settings → admin-only (`dbUser.role !== "admin"`)
+- **Conditional rendering:** Action buttons (Edit, Delete, Export, Override) are hidden when the role lacks permission
+- **Alternate views:** Customers page shows `<CustomerLookup />` for employees instead of full list
 
 ### Layer 2 — Firestore Security Rules
 
@@ -513,6 +549,7 @@ All dashboard pages previously used `const isAdmin = role === "admin" || role ==
 - Helper functions check role from the user's Firestore document: `isAdmin()`, `isManager()`, `isEmployee()`, `isAdminOrManager()`
 - Active status is checked via `isActiveUser()` for write operations
 - Deactivated users are blocked even within their auth token window
+- Document size limits enforced: small (10KB), standard (50KB), large (500KB)
 
 ### Layer 3 — API Routes
 
@@ -523,19 +560,83 @@ All dashboard pages previously used `const isAdmin = role === "admin" || role ==
 ### Layer 4 — Firebase Storage
 
 - Storage rules in `storage.rules` control file uploads/downloads
+- Uses Firebase Auth **custom claims** (`request.auth.token.role`) for role checks
+- Custom claims are synced automatically via Cloud Function `syncCustomClaims` whenever a user's role or status changes in Firestore
+
+### Layer 5 — Cloud Functions
+
+| Function | Trigger | Purpose |
+|----------|---------|--------|
+| `autoMarkAbsent` | Scheduled (23:30 IST, Mon–Fri) | Marks absent employees with no attendance record |
+| `autoArchiveExpiredPolicies` | Scheduled (02:00 IST daily) | Archives policies expired ≥1 year |
+| `computeDailyAggregations` | Scheduled (01:00 IST daily) | Pre-computes report stats |
+| `archiveOldAuditLogs` | Scheduled (1st of month, 03:00 IST) | Archives audit logs >12 months |
+| `cascadeCustomerUpdates` | Firestore trigger (customer update) | Propagates name/phone changes to policies |
+| `syncCustomClaims` | Firestore trigger (user update) | Syncs role/status to Auth custom claims for Storage rules |
 
 ---
 
-## 8. Changing a User's Role
+## 7. `lib/permissions.ts` — Centralized Matrix
 
-1. Go to **User Management** (Admin only)
+The file defines a `PERMISSIONS` matrix and exports `hasPermission()`, `getAccessibleModules()`, `getMenuItemsForRole()`, and `getAllowedActions()`.
+
+**Current status:** `hasPermission()` is **defined but never called** by any page or component. All pages use inline `role === "admin" || role === "manager"` checks. The sidebar uses `ALL_MENU_ITEMS.roles` for filtering.
+
+The matrix is kept in sync for reference purposes. Here's the current state:
+
+| Module | Admin | Manager | Employee |
+|--------|-------|---------|----------|
+| dashboard | view | view | view |
+| customers | view, create, edit, delete, export | view, create, edit, export | view, create |
+| policies | view, create, edit, delete, export | view, create, edit, export | view, create |
+| renewals | view, create, edit, delete, export | view, create, edit, export | view |
+| premiums | view, create, edit, delete, export | view, create, edit, export | — |
+| commissions | view, create, edit, delete, export | view, create, edit, export | — |
+| attendance | view, create, edit, delete, export | view, create, edit, export | view, create, edit |
+| documents | view, create, edit, delete, export | view, create, edit, export | view, create |
+| notifications | view, create, edit, delete | view, edit | view, edit |
+| campaigns | view, create, edit, delete, export | view, create, edit, export | — |
+| reports | view, export | view, export | — |
+| audit-logs | view, export | view, export | — |
+| archives | view, export | view, export | view |
+| users | view, create, edit, delete | — | — |
+| settings | view, edit | — | — |
+| profile | view, edit | view, edit | view, edit |
+
+---
+
+## 8. Known Issues & Discrepancies
+
+### 8.1 `hasPermission()` Unused (Low)
+
+**Impact:** Low  
+**Location:** `lib/permissions.ts`
+
+The centralized `hasPermission()` function is never called. All 15+ pages duplicate inline role checks like `role === "admin" || role === "manager"`. This creates maintenance risk — changing permissions requires editing many files.
+
+**Recommendation:** Gradually refactor pages to use `hasPermission(role, module, action)`.
+
+### 8.2 Data Fetching Before Role Guard (Info)
+
+**Impact:** Informational  
+**Location:** Premiums, Commissions, Reports, Audit Logs pages
+
+Pages with role guards call SWR data-fetching hooks **before** the guard check (required by React Rules of Hooks). This means an unauthorized user triggers a network request before the guard blocks rendering. The request will fail at Firestore rules anyway, but it's a wasted call.
+
+**Recommendation:** Pass `null` as the SWR key when the user doesn't have permission.
+
+---
+
+## 9. Changing a User's Role
+
+1. Go to **User Management** (Admin only, sidebar → "User Management")
 2. Click the user's row → **Edit**
 3. Select new role from the dropdown (Admin / Manager / Employee)
 4. Save — change takes effect on the user's next page load
 
 ---
 
-## 9. Adding a New Module
+## 10. Adding a New Module
 
 To add a new module to the RBAC system:
 
@@ -544,4 +645,26 @@ To add a new module to the RBAC system:
 3. Add a sidebar entry in `ALL_MENU_ITEMS` with the appropriate roles
 4. Add Firestore Security Rules for the new collection in `firestore.rules`
 5. Add an in-page role guard if the page should be fully blocked for unauthorized roles
-6. **Actually use `hasPermission()`** in components — currently unused (see §5.1)
+6. Add conditional rendering for action buttons based on role
+7. **Consider using `hasPermission()`** in components instead of inline checks
+
+---
+
+## 11. Previous Issues — Resolved
+
+| Issue | Status | Details |
+|-------|--------|---------|
+| Hooks-before-return violation (premiums, commissions, reports) | ✅ Fixed Feb 2026 | Moved all hooks above role guard early returns |
+| `permissions.ts` manager premiums/commissions wrong actions | ✅ Fixed | Updated to `view, create, edit, export` |
+| Documents delete Firestore rule mismatch | ✅ Fixed | Rule updated to `isAdminOrManager()` |
+| Holidays Firestore rule manager mismatch | ✅ Fixed | Rule updated to `isAdminOrManager()` |
+| Missing page guards (premiums, commissions, reports) | ✅ Fixed | Added "Admin or Manager access required" guards |
+| Misleading `isAdmin` variable naming | ✅ Fixed | Renamed to `isAdminOrManager` across all pages |
+| Policies/expiry missing employee filter | ✅ Fixed Feb 2026 | Added `assigned_to` filter via `visiblePolicies` useMemo |
+| Policies/weekly missing employee filter | ✅ Fixed Feb 2026 | Added `assigned_to` filter via `allPolicies` useMemo |
+| QuickActionsBar links visible to employees | ✅ Fixed Feb 2026 | Record Premium, View Reports, Audit Logs now hidden for employees |
+| Premiums dual `allow create` bypassing amount validation | ✅ Fixed Feb 2026 | Consolidated to single rule: `isAdminOrManager()` + `amount > 0` |
+| Notifications delete using `isAuthenticated()` | ✅ Fixed Feb 2026 | Changed to `isActiveUser()` to block deactivated users |
+| Custom claims not synced on role change | ✅ Fixed Feb 2026 | Added `syncCustomClaims` Cloud Function trigger |
+| User create not setting `status` in custom claims | ✅ Fixed Feb 2026 | `/api/users/create` now sets `{ role, status: "active" }` |
+| Duplicate Firestore indexes | ✅ Fixed Feb 2026 | Removed 4 duplicate indexes (commissions, notifications x2, audit_logs) |
