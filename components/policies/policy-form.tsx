@@ -33,16 +33,12 @@ import {
   POLICY_TYPES,
   type PolicyFormData,
 } from "@/lib/validations/policy";
-import { policyService } from "@/lib/firebase/services/policy.service";
-import { customerService } from "@/lib/firebase/services/customer.service";
-import { auditLogService } from "@/lib/firebase/services/audit-log.service";
+import { policyService, customerService, auditLogService } from "@/lib/mock/services";
 import { extractPolicyDataFromFile, isSupportedFileType, type ExtractedPolicyData } from "@/lib/utils/pdf-extractor";
 import { uploadPolicyDocument, getMaxFileSize } from "@/lib/utils/storage";
 import { useAuth } from "@/lib/context/auth-context";
 import { invalidatePolicies } from "@/lib/hooks/use-policies";
 import { friendlyError } from "@/lib/utils/friendly-error";
-import { doc, setDoc, getDoc, increment } from "firebase/firestore";
-import { db } from "@/lib/firebase/config";
 import type { Policy, Customer, UserRole } from "@/lib/types";
 
 // ---- Props ----
@@ -336,23 +332,12 @@ export function PolicyForm({
         // Audit log: policy create
         auditLogService.logAction(
           user.uid, user.name || "", "create", "policies",
-          `Created policy (${data.policy_type}) for ${data.customer_name}`,
-          undefined, !!pdfUrl
+          `Created policy (${data.policy_type}) for ${data.customer_name}`
         ).catch(() => {});
 
-        // Track employee daily policy count in Firestore (replaces localStorage)
+        // Track employee daily policy count (mock — no-op)
         if (isEmployee) {
-          // Use local date for daily stats to avoid timezone issues
-          const today = new Date();
-          const offset = today.getTimezoneOffset();
-          const localDate = new Date(today.getTime() - offset * 60 * 1000);
-          const todayStr = localDate.toISOString().split("T")[0];
-          const statRef = doc(db, "employee_daily_stats", `${user.uid}_${todayStr}`);
-          setDoc(statRef, {
-            user_id: user.uid,
-            date: todayStr,
-            policy_count: increment(1),
-          }, { merge: true }).catch(() => {});
+          // In mock mode, this is a no-op
         }
       }
 

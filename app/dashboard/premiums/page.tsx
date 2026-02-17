@@ -42,6 +42,16 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 import { ExportButton } from "@/components/global";
 import {
@@ -55,9 +65,9 @@ import {
   usePremiumStats,
   invalidatePremiums,
 } from "@/lib/hooks/use-premiums";
-import { premiumService } from "@/lib/firebase/services/premium.service";
-import { policyService } from "@/lib/firebase/services/policy.service";
-import { auditLogService } from "@/lib/firebase/services/audit-log.service";
+import { premiumService } from "@/lib/mock/services";
+import { policyService } from "@/lib/mock/services";
+import { auditLogService } from "@/lib/mock/services";
 import { useAuth } from "@/lib/context/auth-context";
 import { PREMIUM_STATUSES } from "@/lib/validations/premium";
 import { staggerContainer, staggerItem } from "@/lib/utils/animations";
@@ -80,6 +90,7 @@ export default function PremiumsPage() {
 
   // Status dialog
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Premium | null>(null);
   const [selectedPremium, setSelectedPremium] = useState<Premium | null>(null);
 
   // ---- Data ----
@@ -414,22 +425,7 @@ export default function PremiumsPage() {
                                 variant="ghost"
                                 className="h-7 w-7 p-0 text-red-400 hover:text-red-300 hover:bg-red-500/10"
                                 title="Delete Premium"
-                                onClick={async () => {
-                                  if (!window.confirm("Are you sure you want to delete this premium?")) return;
-                                  try {
-                                    await premiumService.delete(premium.id);
-                                    toast.success("Premium deleted");
-                                    invalidatePremiums();
-                                    auditLogService.logAction(
-                                      dbUser.uid || dbUser.id, dbUser.name || "", "delete", "premiums",
-                                      `Deleted premium ${premium.id} (${premium.period})`
-                                    ).catch((err) => {
-                                      console.error(`[AuditLog] Failed to log delete for premium ${premium.id} by user ${dbUser.uid || dbUser.id}:`, err);
-                                    });
-                                  } catch {
-                                    toast.error("Failed to delete premium");
-                                  }
-                                }}
+                                onClick={() => setDeleteTarget(premium)}
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
                               </Button>
@@ -525,6 +521,43 @@ export default function PremiumsPage() {
         open={dialogOpen}
         onOpenChange={setDialogOpen}
       />
+
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+        <AlertDialogContent className="bg-card-elevated border-border-strong">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-foreground">Delete Premium</AlertDialogTitle>
+            <AlertDialogDescription className="text-muted-foreground">
+              Are you sure you want to delete this premium{deleteTarget?.period ? ` for ${deleteTarget.period}` : ""}? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="border-border-strong text-foreground">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-red-600 text-white hover:bg-red-700"
+              onClick={async () => {
+                if (!deleteTarget || !dbUser) return;
+                try {
+                  await premiumService.delete(deleteTarget.id);
+                  toast.success("Premium deleted");
+                  invalidatePremiums();
+                  auditLogService.logAction(
+                    dbUser.uid || dbUser.id, dbUser.name || "", "delete", "premiums",
+                    `Deleted premium ${deleteTarget.id} (${deleteTarget.period})`
+                  ).catch((err) => {
+                    console.error(`[AuditLog] Failed to log delete for premium ${deleteTarget.id} by user ${dbUser.uid || dbUser.id}:`, err);
+                  });
+                } catch {
+                  toast.error("Failed to delete premium");
+                }
+                setDeleteTarget(null);
+              }}
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </motion.div>
   );
 }

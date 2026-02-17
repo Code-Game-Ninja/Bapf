@@ -25,8 +25,8 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Attendance, AttendanceStatus } from "@/lib/types";
-import { attendanceService } from "@/lib/firebase/services/attendance.service";
-import { auditLogService } from "@/lib/firebase/services/audit-log.service";
+import { attendanceService } from "@/lib/mock/services";
+import { auditLogService } from "@/lib/mock/services";
 import { invalidateAttendance } from "@/lib/hooks/use-attendance";
 import { friendlyError } from "@/lib/utils/friendly-error";
 import {

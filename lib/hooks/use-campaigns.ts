@@ -1,19 +1,15 @@
 import useSWR, { mutate } from "swr";
-import { campaignService } from "@/lib/firebase/services/campaign.service";
-import { archiveService } from "@/lib/firebase/services/archive.service";
-import { Policy, Campaign } from "@/lib/types";
+import { campaignService, archiveService } from "@/lib/mock/services";
+import { Campaign, Policy } from "@/lib/types";
 import { useAuth } from "@/lib/context/auth-context";
-import { useFirestoreCollection, useFirestoreDoc } from "./use-firestore";
+import { useFirestoreCollection } from "./use-firestore";
 
-// ─── Campaign: Real-time hooks (onSnapshot) ────────────────────────
+// ─── Campaign hooks ────────────────────────────────────────────────
 
-/**
- * Real-time: all campaigns
- */
 export function useCampaigns() {
   const { user } = useAuth();
   return useFirestoreCollection<Campaign>(
-    user ? "campaigns-all" : null,
+    user ? "campaigns" : null,
     "campaigns",
     undefined,
     "createdAt",
@@ -21,46 +17,31 @@ export function useCampaigns() {
   );
 }
 
-/**
- * Real-time: campaigns by status
- */
-/**
- * Real-time: campaigns by status
- */
-export function useCampaignsByStatus(status?: string) {
-  const { user } = useAuth();
+export function useCampaignsByStatus(status: string | null) {
   return useFirestoreCollection<Campaign>(
-    user && status ? `campaigns-status-${status}` : null,
+    status ? `campaigns-status-${status}` : null,
     "campaigns",
-    status ? [{ field: "status", operator: "==" as const, value: status }] : undefined,
+    status ? [{ field: "status", operator: "==", value: status }] : undefined,
     "createdAt",
     "desc"
   );
 }
 
-/**
- * Real-time: single campaign by ID
- */
-export function useCampaign(id?: string) {
-  const { user } = useAuth();
-  return useFirestoreDoc<Campaign>(
-    user && id ? `campaign-${id}` : null,
-    "campaigns",
-    id || null
+export function useCampaign(id: string | null) {
+  return useSWR<Campaign | null>(
+    id ? `campaign-${id}` : null,
+    () => (id ? campaignService.getById(id) : null),
+    { revalidateOnFocus: false }
   );
 }
 
-// ─── Campaign: SWR polling hooks ───────────────────────────────────
-
-/**
- * SWR hook: Campaign stats
- */
 export function useCampaignStats() {
   const { user } = useAuth();
-  return useSWR(user ? "campaigns-stats" : null, () => campaignService.getStats(), {
-    revalidateOnFocus: false,
-    refreshInterval: 60000,
-  });
+  return useSWR(
+    user ? "campaign-stats" : null,
+    () => campaignService.getStats(),
+    { revalidateOnFocus: false, refreshInterval: 60000 }
+  );
 }
 
 export function invalidateCampaigns() {
@@ -71,80 +52,54 @@ export function invalidateCampaigns() {
   );
 }
 
-// ─── Archive: Real-time hooks (onSnapshot) ─────────────────────────
+// ─── Archive hooks ─────────────────────────────────────────────────
 
-/**
- * Real-time: all inactive policies (archived + cancelled + expired)
- */
 export function useArchives() {
   const { user } = useAuth();
-  return useFirestoreCollection<Policy>(
-    user ? "archives-all" : null,
-    "policies",
-    [{ field: "status", operator: "in", value: ["archived", "cancelled", "expired"] }],
-    "updatedAt",
-    "desc"
+  return useSWR<Policy[]>(
+    user ? "archives" : null,
+    () => archiveService.getAll(),
+    { revalidateOnFocus: false, refreshInterval: 60000 }
   );
 }
 
-/**
- * Real-time: archived policies
- */
 export function useArchivedPolicies() {
-  const { user } = useAuth();
-  return useFirestoreCollection<Policy>(
-    user ? "archives-archived" : null,
-    "policies",
-    [{ field: "status", operator: "==", value: "archived" }],
-    "updatedAt",
-    "desc"
+  return useSWR<Policy[]>(
+    "archives-archived",
+    () => archiveService.getByStatus("archived"),
+    { revalidateOnFocus: false }
   );
 }
 
-/**
- * Real-time: cancelled policies
- */
 export function useCancelledPolicies() {
-  const { user } = useAuth();
-  return useFirestoreCollection<Policy>(
-    user ? "archives-cancelled" : null,
-    "policies",
-    [{ field: "status", operator: "==", value: "cancelled" }],
-    "updatedAt",
-    "desc"
+  return useSWR<Policy[]>(
+    "archives-cancelled",
+    () => archiveService.getByStatus("cancelled"),
+    { revalidateOnFocus: false }
   );
 }
 
-/**
- * Real-time: expired policies
- */
 export function useExpiredPolicies() {
-  const { user } = useAuth();
-  return useFirestoreCollection<Policy>(
-    user ? "archives-expired" : null,
-    "policies",
-    [{ field: "status", operator: "==", value: "expired" }],
-    "updatedAt",
-    "desc"
+  return useSWR<Policy[]>(
+    "archives-expired",
+    () => archiveService.getByStatus("expired"),
+    { revalidateOnFocus: false }
   );
 }
 
-// ─── Archive: SWR polling hooks ────────────────────────────────────
-
-/**
- * SWR hook: Archive stats
- */
 export function useArchiveStats() {
   const { user } = useAuth();
-  return useSWR(user ? "archives-stats" : null, () => archiveService.getStats(), {
-    revalidateOnFocus: false,
-    refreshInterval: 60000,
-  });
+  return useSWR(
+    user ? "archive-stats" : null,
+    () => archiveService.getStats(),
+    { revalidateOnFocus: false, refreshInterval: 60000 }
+  );
 }
 
 export function invalidateArchives() {
   mutate(
-    (key: string) => typeof key === "string" && key.startsWith("archives"),
+    (key: string) =>
+      typeof key === "string" && (key.startsWith("archive") || key.startsWith("archives")),
     undefined,
     { revalidate: true }
   );

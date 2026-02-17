@@ -46,6 +46,16 @@ import {
 } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 import { ExportButton } from "@/components/global";
 import { RenewalCalendar } from "@/components/renewals/renewal-calendar";
@@ -59,9 +69,9 @@ import {
   useOverdueRenewals,
   invalidateRenewals,
 } from "@/lib/hooks/use-renewals";
-import { renewalService } from "@/lib/firebase/services/renewal.service";
-import { customerService } from "@/lib/firebase/services/customer.service";
-import { auditLogService } from "@/lib/firebase/services/audit-log.service";
+import { renewalService } from "@/lib/mock/services";
+import { customerService } from "@/lib/mock/services";
+import { auditLogService } from "@/lib/mock/services";
 import { useAuth } from "@/lib/context/auth-context";
 import { RENEWAL_STATUSES } from "@/lib/validations/renewal";
 import { sendWhatsAppReminder } from "@/lib/utils/whatsapp";
@@ -113,6 +123,7 @@ export default function RenewalsPage() {
   const [selectedRenewal, setSelectedRenewal] = useState<Renewal | null>(null);
   const [showStatusDialog, setShowStatusDialog] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Renewal | null>(null);
 
   // Data
   const { data: allRenewals, isLoading } = useRenewals();
@@ -538,20 +549,9 @@ export default function RenewalsPage() {
                                       size="icon"
                                       className="h-7 w-7 text-red-400 hover:text-red-300 hover:bg-red-500/10"
                                       title="Delete Renewal"
-                                      onClick={async (e) => {
+                                      onClick={(e) => {
                                         e.stopPropagation();
-                                        if (!window.confirm("Are you sure you want to delete this renewal?")) return;
-                                        try {
-                                          await renewalService.delete(renewal.id);
-                                          toast.success("Renewal deleted");
-                                          invalidateRenewals();
-                                          auditLogService.logAction(
-                                            user.uid, user.name || "", "delete", "renewals",
-                                            `Deleted renewal ${renewal.id} (${renewal.policy_number})`
-                                          ).catch(() => {});
-                                        } catch {
-                                          toast.error("Failed to delete renewal");
-                                        }
+                                        setDeleteTarget(renewal);
                                       }}
                                     >
                                       <Trash2 className="h-3.5 w-3.5" />
@@ -651,20 +651,9 @@ export default function RenewalsPage() {
                                   size="icon"
                                   className="h-7 w-7 text-red-400 hover:text-red-300 hover:bg-red-500/10"
                                   title="Delete Renewal"
-                                  onClick={async (e) => {
+                                  onClick={(e) => {
                                     e.stopPropagation();
-                                    if (!window.confirm("Are you sure you want to delete this renewal?")) return;
-                                    try {
-                                      await renewalService.delete(renewal.id);
-                                      toast.success("Renewal deleted");
-                                      invalidateRenewals();
-                                      auditLogService.logAction(
-                                        user.uid, user.name || "", "delete", "renewals",
-                                        `Deleted renewal ${renewal.id} (${renewal.policy_number})`
-                                      ).catch(() => {});
-                                    } catch {
-                                      toast.error("Failed to delete renewal");
-                                    }
+                                    setDeleteTarget(renewal);
                                   }}
                                 >
                                   <Trash2 className="h-3.5 w-3.5" />
@@ -724,6 +713,41 @@ export default function RenewalsPage() {
         renewal={selectedRenewal}
         onSuccess={() => setSelectedRenewal(null)}
       />
+
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+        <AlertDialogContent className="bg-card-elevated border-border-strong">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-foreground">Delete Renewal</AlertDialogTitle>
+            <AlertDialogDescription className="text-muted-foreground">
+              Are you sure you want to delete this renewal{deleteTarget?.policy_number ? ` for ${deleteTarget.policy_number}` : ""}? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="border-border-strong text-foreground">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-red-600 text-white hover:bg-red-700"
+              onClick={async () => {
+                if (!deleteTarget || !user) return;
+                try {
+                  await renewalService.delete(deleteTarget.id);
+                  toast.success("Renewal deleted");
+                  invalidateRenewals();
+                  auditLogService.logAction(
+                    user.uid, user.name || "", "delete", "renewals",
+                    `Deleted renewal ${deleteTarget.id} (${deleteTarget.policy_number})`
+                  ).catch(() => {});
+                } catch {
+                  toast.error("Failed to delete renewal");
+                }
+                setDeleteTarget(null);
+              }}
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }

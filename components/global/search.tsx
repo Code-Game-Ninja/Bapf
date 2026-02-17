@@ -32,8 +32,8 @@ import {
   CommandList,
   CommandSeparator,
 } from "@/components/ui/command";
-import { customerService } from "@/lib/firebase/services/customer.service";
-import { policyService } from "@/lib/firebase/services/policy.service";
+import { customerService } from "@/lib/mock/services";
+import { policyService } from "@/lib/mock/services";
 import { useAuth } from "@/lib/context/auth-context";
 
 interface SearchItem {

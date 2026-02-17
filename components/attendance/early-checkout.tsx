@@ -25,10 +25,10 @@ import {
   AlertTriangle,
 } from "lucide-react";
 
-import { earlyCheckoutService } from "@/lib/firebase/services/early-checkout.service";
-import { notificationService } from "@/lib/firebase/services/notification.service";
-import { auditLogService } from "@/lib/firebase/services/audit-log.service";
-import { userService } from "@/lib/firebase/services/user.service";
+import { earlyCheckoutService } from "@/lib/mock/services";
+import { notificationService } from "@/lib/mock/services";
+import { auditLogService } from "@/lib/mock/services";
+import { userService } from "@/lib/mock/services";
 import {
   invalidateAttendance,
   invalidateEarlyCheckouts,
@@ -223,7 +223,7 @@ export function EarlyCheckoutRequestsPanel({
       toast.success(`Early checkout approved for ${request.user_name}`);
       invalidateEarlyCheckouts();
       invalidateAttendance();
-      invalidateNotifications(request.user_id);
+      invalidateNotifications();
 
       auditLogService
         .logAction(
@@ -247,7 +247,7 @@ export function EarlyCheckoutRequestsPanel({
       await earlyCheckoutService.reject(request.id, adminName, rejectNote || undefined);
       toast.success(`Early checkout rejected for ${request.user_name}`);
       invalidateEarlyCheckouts();
-      invalidateNotifications(request.user_id);
+      invalidateNotifications();
       setRejectingId(null);
       setRejectNote("");
 

@@ -13,7 +13,7 @@ import { Bell } from "lucide-react";
 export function NotificationBell() {
   const { user: dbUser } = useAuth();
   const router = useRouter();
-  const { data: unread } = useUnreadNotifications(dbUser?.id);
+  const { data: unread } = useUnreadNotifications();
   const count = unread?.length ?? 0;
 
   return (

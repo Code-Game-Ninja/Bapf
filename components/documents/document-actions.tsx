@@ -15,6 +15,16 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -25,8 +35,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
-import { documentService } from "@/lib/firebase/services/document.service";
-import { auditLogService } from "@/lib/firebase/services/audit-log.service";
+import { documentService } from "@/lib/mock/services";
+import { auditLogService } from "@/lib/mock/services";
 import { useAuth } from "@/lib/context/auth-context";
 import { invalidateDocuments } from "@/lib/hooks/use-documents";
 import { friendlyError } from "@/lib/utils/friendly-error";
@@ -153,8 +163,7 @@ export function UploadDialog({
       if (user) {
         auditLogService.logAction(
           user.uid, user.name || "", "create", "documents",
-          `Uploaded document (${data.document_type}) by ${userId}`,
-          undefined, true
+          `Uploaded document (${data.document_type}) by ${userId}`
         ).catch(() => {});
       }
       setOpen(false);
@@ -343,9 +352,14 @@ interface DeleteDocButtonProps {
 export function DeleteDocButton({ docId, onDeleted }: DeleteDocButtonProps) {
   const { user } = useAuth();
   const [loading, setLoading] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
+  const isAdminOrManager = user?.role === "admin" || user?.role === "manager";
 
   const handleDelete = async () => {
-    if (!confirm("Delete this document? This cannot be undone.")) return;
+    if (!isAdminOrManager) {
+      toast.error("Only admins and managers can delete documents");
+      return;
+    }
 
     try {
       setLoading(true);
@@ -369,19 +383,40 @@ export function DeleteDocButton({ docId, onDeleted }: DeleteDocButtonProps) {
   };
 
   return (
-    <Button
-      variant="ghost"
-      size="icon"
-      className="h-8 w-8 text-red-400 hover:text-red-300"
-      disabled={loading}
-      onClick={handleDelete}
-    >
-      {loading ? (
-        <Loader2 className="h-4 w-4 animate-spin" />
-      ) : (
-        <Trash2 className="h-4 w-4" />
-      )}
-    </Button>
+    <>
+      <Button
+        variant="ghost"
+        size="icon"
+        className="h-8 w-8 text-red-400 hover:text-red-300"
+        disabled={loading}
+        onClick={() => setShowConfirm(true)}
+      >
+        {loading ? (
+          <Loader2 className="h-4 w-4 animate-spin" />
+        ) : (
+          <Trash2 className="h-4 w-4" />
+        )}
+      </Button>
+      <AlertDialog open={showConfirm} onOpenChange={setShowConfirm}>
+        <AlertDialogContent className="bg-card-elevated border-border-strong">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-foreground">Delete Document</AlertDialogTitle>
+            <AlertDialogDescription className="text-muted-foreground">
+              Are you sure you want to delete this document? This cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="border-border-strong text-foreground">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-red-600 text-white hover:bg-red-700"
+              onClick={handleDelete}
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }
 

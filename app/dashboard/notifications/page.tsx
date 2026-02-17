@@ -38,8 +38,8 @@ import {
   useUsers,
   invalidateNotifications,
 } from "@/lib/hooks/use-settings";
-import { notificationService } from "@/lib/firebase/services/notification.service";
-import { auditLogService } from "@/lib/firebase/services/audit-log.service";
+import { notificationService } from "@/lib/mock/services";
+import { auditLogService } from "@/lib/mock/services";
 import { NOTIFICATION_TYPES } from "@/lib/validations/settings";
 import {
   Bell,
@@ -79,8 +79,8 @@ export default function NotificationsPage() {
   const userId = dbUser?.id;
   const isAdminOrManager = dbUser?.role === "admin" || dbUser?.role === "manager";
 
-  const { data: notifications, isLoading } = useNotifications(userId);
-  const { data: unreadCount } = useUnreadCount(userId);
+  const { data: notifications, isLoading } = useNotifications();
+  const { data: unreadCount } = useUnreadCount();
 
   const [tab, setTab] = useState("all");
   const [processing, setProcessing] = useState<string | null>(null);
@@ -101,7 +101,7 @@ export default function NotificationsPage() {
     try {
       setProcessing(id);
       await notificationService.markAsRead(id);
-      invalidateNotifications(userId);
+      invalidateNotifications();
     } catch {
       toast.error("Failed to mark as read");
     } finally {
@@ -115,7 +115,7 @@ export default function NotificationsPage() {
       setProcessing("all");
       await notificationService.markAllAsRead(userId);
       toast.success("All notifications marked as read");
-      invalidateNotifications(userId);
+      invalidateNotifications();
     } catch {
       toast.error("Failed to mark all as read");
     } finally {
@@ -130,7 +130,7 @@ export default function NotificationsPage() {
       setProcessing("clear");
       await notificationService.clearAll(userId);
       toast.success("All notifications cleared");
-      invalidateNotifications(userId);
+      invalidateNotifications();
       auditLogService.logAction(
         dbUser.uid || dbUser.id, dbUser.name || "", "delete", "notifications",
         "Cleared all notifications"
@@ -146,7 +146,7 @@ export default function NotificationsPage() {
     try {
       setProcessing(id);
       await notificationService.delete(id);
-      invalidateNotifications(userId);
+      invalidateNotifications();
     } catch {
       toast.error("Failed to delete");
     } finally {

@@ -33,9 +33,9 @@ import {
   useCommission,
   invalidateCommissions,
 } from "@/lib/hooks/use-commissions";
-import { commissionService } from "@/lib/firebase/services/commission.service";
-import { policyService } from "@/lib/firebase/services/policy.service";
-import { auditLogService } from "@/lib/firebase/services/audit-log.service";
+import { commissionService } from "@/lib/mock/services";
+import { policyService } from "@/lib/mock/services";
+import { auditLogService } from "@/lib/mock/services";
 import { useAuth } from "@/lib/context/auth-context";
 import { COMMISSION_STATUSES } from "@/lib/validations/commission";
 import { staggerContainer, staggerItem } from "@/lib/utils/animations";

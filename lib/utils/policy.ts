@@ -1,4 +1,4 @@
-import { Timestamp } from "firebase/firestore";
+import { Timestamp } from "@/lib/mock/timestamp";
 import { Policy } from "@/lib/types";
 
 // ---- Expiry Bucket Types ----

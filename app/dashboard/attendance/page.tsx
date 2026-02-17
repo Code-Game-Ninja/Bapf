@@ -29,7 +29,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Timestamp } from "firebase/firestore";
+import { Timestamp } from "@/lib/mock/timestamp";
 import {
   AttendanceStatusBadge,
   CheckInOutButton,
@@ -41,8 +41,8 @@ import {
   EarlyCheckoutDialog,
   EarlyCheckoutRequestsPanel,
 } from "@/components/attendance/early-checkout";
-import { attendanceService } from "@/lib/firebase/services/attendance.service";
-import { auditLogService } from "@/lib/firebase/services/audit-log.service";
+import { attendanceService } from "@/lib/mock/services";
+import { auditLogService } from "@/lib/mock/services";
 import {
   useTodayAttendance,
   useTodayAllAttendance,

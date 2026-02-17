@@ -1,20 +1,9 @@
 /**
- * Firebase Storage Upload Utility
+ * Mock Storage Upload Utility
  *
- * Handles file uploads to Firebase Storage with:
- * - MIME type validation
- * - Progress tracking
- * - Download URL retrieval
+ * Simulates file uploads by generating fake URLs.
+ * All validation (MIME type, size) is preserved.
  */
-
-import {
-  ref,
-  uploadBytesResumable,
-  getDownloadURL,
-  deleteObject,
-  UploadTaskSnapshot,
-} from "firebase/storage";
-import { storage } from "@/lib/firebase/config";
 
 export type UploadProgressCallback = (progress: number) => void;
 
@@ -40,26 +29,18 @@ const ALLOWED_MIME_TYPES: Record<string, string[]> = {
 };
 
 const DEFAULT_MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB default
-
-// Allow dynamic override from admin settings
 let _maxFileSizeOverride: number | null = null;
 
-/**
- * Set the max file size limit (in MB). Called from admin settings.
- */
 export function setMaxFileSizeMB(mb: number) {
   _maxFileSizeOverride = mb * 1024 * 1024;
 }
 
-/**
- * Get the current max file size limit in bytes.
- */
 export function getMaxFileSize(): number {
   return _maxFileSizeOverride ?? DEFAULT_MAX_FILE_SIZE;
 }
 
 /**
- * Upload a policy document (PDF or image) to Firebase Storage
+ * Upload a policy document (PDF or image) — mock version
  */
 export async function uploadPolicyDocument(
   file: File,
@@ -70,7 +51,7 @@ export async function uploadPolicyDocument(
 }
 
 /**
- * @deprecated Use uploadPolicyDocument instead. Kept for backward compatibility.
+ * @deprecated Use uploadPolicyDocument instead.
  */
 export async function uploadPolicyPdf(
   file: File,
@@ -81,7 +62,7 @@ export async function uploadPolicyPdf(
 }
 
 /**
- * Upload a document to Firebase Storage
+ * Upload a document — mock version
  */
 export async function uploadDocument(
   file: File,
@@ -93,7 +74,7 @@ export async function uploadDocument(
 }
 
 /**
- * Generic file upload with MIME validation
+ * Generic file upload with MIME validation — mock version
  */
 export async function uploadFile(
   file: File,
@@ -135,41 +116,27 @@ async function uploadFileRaw(
   const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
   const fullPath = `${storagePath}/${timestamp}_${safeName}`;
 
-  const storageRef = ref(storage, fullPath);
-  const uploadTask = uploadBytesResumable(storageRef, file, {
-    contentType: file.type,
-  });
+  // Simulate upload progress
+  if (onProgress) {
+    for (let p = 0; p <= 100; p += 20) {
+      onProgress(p);
+      await new Promise((r) => setTimeout(r, 50));
+    }
+  }
 
-  return new Promise<UploadResult>((resolve, reject) => {
-    uploadTask.on(
-      "state_changed",
-      (snapshot: UploadTaskSnapshot) => {
-        const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
-        onProgress?.(Math.round(progress));
-      },
-      (error) => {
-        reject(new Error(`Upload failed: ${error.message}`));
-      },
-      async () => {
-        try {
-          const url = await getDownloadURL(uploadTask.snapshot.ref);
-          resolve({
-            url,
-            path: fullPath,
-            fileName: safeName,
-          });
-        } catch (err) {
-          reject(new Error("Failed to get download URL"));
-        }
-      }
-    );
-  });
+  // Create a local blob URL as a mock download URL
+  const url = URL.createObjectURL(file);
+
+  return {
+    url,
+    path: fullPath,
+    fileName: safeName,
+  };
 }
 
 /**
- * Delete a file from Firebase Storage by path
+ * Delete a file from storage — mock version (no-op)
  */
-export async function deleteStorageFile(path: string): Promise<void> {
-  const storageRef = ref(storage, path);
-  await deleteObject(storageRef);
+export async function deleteStorageFile(_path: string): Promise<void> {
+  // No-op in mock mode
 }

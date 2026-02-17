@@ -20,7 +20,7 @@
  * - Confidence scoring
  */
 
-import { auth } from "@/lib/firebase/config";
+// No Firebase auth needed in mock mode
 
 // Supported MIME types for extraction
 export const SUPPORTED_EXTRACT_TYPES = [
@@ -213,12 +213,8 @@ export async function extractTextFromFile(file: File): Promise<string> {
     throw new Error(`Unsupported file type: ${file.type}. Supported: PDF, JPEG, PNG, WEBP, BMP, TIFF, GIF`);
   }
 
-  // Get Firebase auth token for the server-side route
-  const user = auth.currentUser;
-  if (!user) {
-    throw new Error("You must be signed in to extract text from documents.");
-  }
-  const idToken = await user.getIdToken();
+  // Mock mode — skip auth check
+  const idToken = "mock-token";
 
   const base64Content = await fileToBase64(file);
 

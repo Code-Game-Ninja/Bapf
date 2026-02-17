@@ -1,37 +1,31 @@
 import useSWR, { mutate } from "swr";
-import { notificationService } from "@/lib/firebase/services/notification.service";
-import { settingsService } from "@/lib/firebase/services/settings.service";
-import { userService } from "@/lib/firebase/services/user.service";
-import { Notification, User } from "@/lib/types";
+import { notificationService, settingsService, userService } from "@/lib/mock/services";
+import { Notification, SystemConfig, User } from "@/lib/types";
 import { useAuth } from "@/lib/context/auth-context";
-import { useFirestoreCollection, useFirestoreDoc } from "./use-firestore";
+import { useFirestoreCollection } from "./use-firestore";
 
-// ─── Notification: Real-time hooks (onSnapshot) ────────────────────
+// ─── Notification hooks ────────────────────────────────────────────
 
-/**
- * Real-time: notifications for a user
- */
-export function useNotifications(userId?: string) {
+export function useNotifications() {
+  const { user } = useAuth();
   return useFirestoreCollection<Notification>(
-    userId ? `notifications-${userId}` : null,
+    user ? `notifications-${user.id}` : null,
     "notifications",
-    userId ? [{ field: "user_id", operator: "==" as const, value: userId }] : undefined,
+    user ? [{ field: "userId", operator: "==", value: user.id }] : undefined,
     "createdAt",
     "desc"
   );
 }
 
-/**
- * Real-time: unread notifications for a user
- */
-export function useUnreadNotifications(userId?: string) {
+export function useUnreadNotifications() {
+  const { user } = useAuth();
   return useFirestoreCollection<Notification>(
-    userId ? `notifications-unread-${userId}` : null,
+    user ? `notifications-unread-${user.id}` : null,
     "notifications",
-    userId
+    user
       ? [
-          { field: "user_id", operator: "==" as const, value: userId },
-          { field: "read", operator: "==" as const, value: false },
+          { field: "userId", operator: "==", value: user.id },
+          { field: "read", operator: "==", value: false },
         ]
       : undefined,
     "createdAt",
@@ -39,125 +33,104 @@ export function useUnreadNotifications(userId?: string) {
   );
 }
 
-// ─── Notification: SWR polling hooks ───────────────────────────────
-
-/**
- * SWR hook: Unread notification count
- */
-export function useUnreadCount(userId?: string) {
-  return useSWR(
-    userId ? `notifications-unread-count-${userId}` : null,
-    () => notificationService.getUnreadCount(userId!),
-    { refreshInterval: 30000 }
+export function useUnreadCount() {
+  const { user } = useAuth();
+  return useSWR<number>(
+    user ? `notifications-unread-count-${user.id}` : null,
+    () => (user ? notificationService.getUnreadCount(user.id) : 0),
+    { revalidateOnFocus: false, refreshInterval: 30000 }
   );
 }
 
-export function invalidateNotifications(userId?: string) {
-  if (userId) {
-    mutate(`notifications-${userId}`);
-    mutate(`notifications-unread-${userId}`);
-    mutate(`notifications-unread-count-${userId}`);
-  }
-  mutate((key: string) => typeof key === "string" && key.startsWith("notifications-"), undefined, {
-    revalidate: true,
-  });
+export function invalidateNotifications() {
+  mutate(
+    (key: string) => typeof key === "string" && key.startsWith("notification"),
+    undefined,
+    { revalidate: true }
+  );
 }
 
-// ─── Settings: SWR hooks (rarely changes) ──────────────────────────
+// ─── Settings hooks ────────────────────────────────────────────────
 
 export function useSettings() {
   const { user } = useAuth();
-  return useSWR(user ? "settings-all" : null, () => settingsService.getAllSettings(), {
-    revalidateOnFocus: false,
-  });
-}
-
-export function useSettingsByCategory(category?: string) {
-  return useSWR(
-    category ? `settings-${category}` : null,
-    () => settingsService.getByCategory(category!),
+  return useSWR<SystemConfig[]>(
+    user ? "settings" : null,
+    () => settingsService.getAll(),
     { revalidateOnFocus: false }
   );
 }
 
-export function useSettingValue<V = unknown>(key?: string) {
-  return useSWR(
-    key ? `settings-value-${key}` : null,
-    () => settingsService.getValue<V>(key!),
+export function useSettingsByCategory(category: string | null) {
+  return useSWR<SystemConfig[]>(
+    category ? `settings-cat-${category}` : null,
+    () => (category ? settingsService.getByCategory(category) : []),
+    { revalidateOnFocus: false }
+  );
+}
+
+export function useSettingValue<T = string>(key: string | null) {
+  return useSWR<T | null>(
+    key ? `setting-val-${key}` : null,
+    () => (key ? settingsService.getValue<T>(key) : null),
     { revalidateOnFocus: false }
   );
 }
 
 export function invalidateSettings() {
-  mutate((key: string) => typeof key === "string" && key.startsWith("settings"), undefined, {
-    revalidate: true,
-  });
+  mutate(
+    (key: string) => typeof key === "string" && key.startsWith("setting"),
+    undefined,
+    { revalidate: true }
+  );
 }
 
-// ─── User Management: Real-time hooks (onSnapshot) ─────────────────
+// ─── User hooks ────────────────────────────────────────────────────
 
-/**
- * Real-time: all users
- */
 export function useUsers() {
   const { user } = useAuth();
   return useFirestoreCollection<User>(
-    user ? "users-all" : null,
+    user ? "users" : null,
     "users",
     undefined,
-    "name",
+    "displayName",
     "asc"
   );
 }
 
-/**
- * Real-time: active users only
- */
 export function useActiveUsers() {
   const { user } = useAuth();
   return useFirestoreCollection<User>(
     user ? "users-active" : null,
     "users",
-    [{ field: "isActive", operator: "==", value: true }],
-    "name",
+    [{ field: "status", operator: "==", value: "active" }],
+    "displayName",
     "asc"
   );
 }
 
-/**
- * Real-time: users by role
- */
-/**
- * Real-time: users by role
- */
-export function useUsersByRole(role?: string) {
-  const { user } = useAuth();
+export function useUsersByRole(role: string | null) {
   return useFirestoreCollection<User>(
-    user && role ? `users-role-${role}` : null,
+    role ? `users-role-${role}` : null,
     "users",
     role ? [{ field: "role", operator: "==", value: role }] : undefined,
-    "name",
+    "displayName",
     "asc"
   );
 }
 
-/**
- * Real-time: single user by ID
- */
-export function useUser(id?: string) {
-  const { user } = useAuth();
-  return useFirestoreDoc<User>(
-    user && id ? `user-${id}` : null,
-    "users",
-    id || null
+export function useUser(id: string | null) {
+  return useSWR<User | null>(
+    id ? `user-${id}` : null,
+    () => (id ? userService.getById(id) : null),
+    { revalidateOnFocus: false }
   );
 }
 
 export function invalidateUsers() {
-  mutate((key: string) => typeof key === "string" && key.startsWith("users"), undefined, {
-    revalidate: true,
-  });
-  mutate((key: string) => typeof key === "string" && key.startsWith("user-"), undefined, {
-    revalidate: true,
-  });
+  mutate(
+    (key: string) => typeof key === "string" && key.startsWith("user"),
+    undefined,
+    { revalidate: true }
+  );
 }

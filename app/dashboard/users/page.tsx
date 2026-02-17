@@ -43,8 +43,8 @@ import {
   useUsers,
   invalidateUsers,
 } from "@/lib/hooks/use-settings";
-import { userService } from "@/lib/firebase/services/user.service";
-import { auditLogService } from "@/lib/firebase/services/audit-log.service";
+import { userService } from "@/lib/mock/services";
+import { auditLogService } from "@/lib/mock/services";
 import { friendlyError } from "@/lib/utils/friendly-error";
 import {
   createUserSchema,
@@ -66,7 +66,7 @@ import {
 } from "lucide-react";
 
 export default function UserManagementPage() {
-  const { user: dbUser, firebaseUser } = useAuth();
+  const { user: dbUser } = useAuth();
   const { data: users, isLoading } = useUsers();
 
   const [search, setSearch] = useState("");
@@ -122,17 +122,15 @@ export default function UserManagementPage() {
   const onCreateUser = async (data: CreateUserFormData) => {
     try {
       setCreating(true);
-      const token = await firebaseUser?.getIdToken();
-      const res = await fetch("/api/users/create", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(data),
-      });
-      const result = await res.json();
-      if (!res.ok) throw new Error(result.error || "Failed to create user");
+      await userService.create({
+        name: data.name,
+        email: data.email,
+        role: data.role as any,
+        phone: data.phone || "",
+        status: "active",
+        uid: `uid-${Date.now()}`,
+        displayName: data.name,
+      } as any);
 
       toast.success(`User "${data.name}" created successfully`);
       invalidateUsers();

@@ -44,9 +44,9 @@ import {
 } from "@/components/ui/table";
 
 import { csvPolicyRowSchema, type CSVPolicyRow } from "@/lib/validations/policy";
-import { policyService } from "@/lib/firebase/services/policy.service";
-import { customerService } from "@/lib/firebase/services/customer.service";
-import { auditLogService } from "@/lib/firebase/services/audit-log.service";
+import { policyService } from "@/lib/mock/services";
+import { customerService } from "@/lib/mock/services";
+import { auditLogService } from "@/lib/mock/services";
 import { useAuth } from "@/lib/context/auth-context";
 import { invalidatePolicies } from "@/lib/hooks/use-policies";
 

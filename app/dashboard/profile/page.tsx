@@ -26,8 +26,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { userService } from "@/lib/firebase/services/user.service";
-import { auditLogService } from "@/lib/firebase/services/audit-log.service";
+import { userService } from "@/lib/mock/services";
+import { auditLogService } from "@/lib/mock/services";
 import { AuditLog } from "@/lib/types";
 import {
   UserCircle,

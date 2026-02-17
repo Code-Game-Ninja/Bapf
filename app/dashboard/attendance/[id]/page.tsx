@@ -4,9 +4,9 @@ import { useParams, useRouter } from "next/navigation";
 import { use } from "react";
 import useSWR from "swr";
 import { format } from "date-fns";
-import { Timestamp } from "firebase/firestore";
+import { Timestamp } from "@/lib/mock/timestamp";
 import { useAuth } from "@/lib/context/auth-context";
-import { attendanceService } from "@/lib/firebase/services/attendance.service";
+import { attendanceService } from "@/lib/mock/services";
 import { Attendance } from "@/lib/types";
 import {
   Card,

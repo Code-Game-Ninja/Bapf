@@ -3,7 +3,8 @@
 // Mapped from ER Diagram (14 entities) + Existing Codebase
 // ============================================================
 
-import { Timestamp } from "firebase/firestore";
+import { Timestamp } from "@/lib/mock/timestamp";
+export { Timestamp } from "@/lib/mock/timestamp";
 
 // ---- Enums & Unions ----
 

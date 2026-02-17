@@ -1,93 +1,63 @@
 import useSWR, { mutate } from "swr";
-import { auditLogService } from "@/lib/firebase/services/audit-log.service";
-import { AuditAction, AuditLog } from "@/lib/types";
+import { auditLogService } from "@/lib/mock/services";
+import { AuditLog } from "@/lib/types";
 import { useAuth } from "@/lib/context/auth-context";
 import { useFirestoreCollection } from "./use-firestore";
 
-// ─── Real-time hooks (onSnapshot) ──────────────────────────────────
-
-/**
- * Real-time: recent audit logs
- */
-export function useAuditLogs() {
+export function useAuditLogs(limit?: number) {
   const { user } = useAuth();
   return useFirestoreCollection<AuditLog>(
-    user ? "audit-logs-recent" : null,
+    user ? "audit-logs" : null,
     "audit_logs",
     undefined,
-    "createdAt",
+    "timestamp",
     "desc",
-    200
+    limit
   );
 }
 
-/**
- * Real-time: audit logs by user
- */
-/**
- * Real-time: audit logs by user
- */
-export function useAuditLogsByUser(userId?: string) {
-  const { user } = useAuth();
+export function useAuditLogsByUser(userId: string | null) {
   return useFirestoreCollection<AuditLog>(
-    user && userId ? `audit-logs-user-${userId}` : null,
+    userId ? `audit-logs-user-${userId}` : null,
     "audit_logs",
-    userId ? [{ field: "user_id", operator: "==", value: userId }] : undefined,
-    "createdAt",
-    "desc",
-    200
+    userId ? [{ field: "userId", operator: "==", value: userId }] : undefined,
+    "timestamp",
+    "desc"
   );
 }
 
-/**
- * Real-time: audit logs by action
- */
-export function useAuditLogsByAction(action?: AuditAction) {
-  const { user } = useAuth();
+export function useAuditLogsByAction(action: string | null) {
   return useFirestoreCollection<AuditLog>(
-    user && action ? `audit-logs-action-${action}` : null,
+    action ? `audit-logs-action-${action}` : null,
     "audit_logs",
     action ? [{ field: "action", operator: "==", value: action }] : undefined,
-    "createdAt",
-    "desc",
-    200
+    "timestamp",
+    "desc"
   );
 }
 
-/**
- * Real-time: audit logs by module
- */
-export function useAuditLogsByModule(module?: string) {
-  const { user } = useAuth();
+export function useAuditLogsByModule(module: string | null) {
   return useFirestoreCollection<AuditLog>(
-    user && module ? `audit-logs-module-${module}` : null,
+    module ? `audit-logs-module-${module}` : null,
     "audit_logs",
     module ? [{ field: "module", operator: "==", value: module }] : undefined,
-    "createdAt",
-    "desc",
-    100
+    "timestamp",
+    "desc"
   );
 }
 
-// ─── SWR polling hooks (derived / aggregated) ──────────────────────
-
-/**
- * SWR hook: Audit stats
- */
 export function useAuditStats() {
   const { user } = useAuth();
-  return useSWR(user ? "audit-logs-stats" : null, () => auditLogService.getStats(), {
-    revalidateOnFocus: false,
-    refreshInterval: 60000,
-  });
+  return useSWR(
+    user ? "audit-stats" : null,
+    () => auditLogService.getStats(),
+    { revalidateOnFocus: false, refreshInterval: 60000 }
+  );
 }
 
-/**
- * Invalidate all audit-log-related SWR caches
- */
 export function invalidateAuditLogs() {
   mutate(
-    (key: string) => typeof key === "string" && key.startsWith("audit-logs"),
+    (key: string) => typeof key === "string" && key.startsWith("audit-log"),
     undefined,
     { revalidate: true }
   );

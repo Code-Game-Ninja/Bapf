@@ -6,8 +6,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, UserPlus, Save } from "lucide-react";
 import { toast } from "sonner";
 
-import { customerService } from "@/lib/firebase/services/customer.service";
-import { auditLogService } from "@/lib/firebase/services/audit-log.service";
+import { customerService } from "@/lib/mock/services";
+import { auditLogService } from "@/lib/mock/services";
 import { useAuth } from "@/lib/context/auth-context";
 import { invalidateCustomers } from "@/lib/hooks/use-customers";
 import { friendlyError } from "@/lib/utils/friendly-error";

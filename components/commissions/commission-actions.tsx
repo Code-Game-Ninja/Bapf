@@ -27,8 +27,8 @@ import {
 } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 
-import { commissionService } from "@/lib/firebase/services/commission.service";
-import { auditLogService } from "@/lib/firebase/services/audit-log.service";
+import { commissionService } from "@/lib/mock/services";
+import { auditLogService } from "@/lib/mock/services";
 import { useAuth } from "@/lib/context/auth-context";
 import { invalidateCommissions } from "@/lib/hooks/use-commissions";
 import { COMMISSION_STATUSES } from "@/lib/validations/commission";

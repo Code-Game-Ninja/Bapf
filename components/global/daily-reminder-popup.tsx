@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/context/auth-context";
-import { policyService } from "@/lib/firebase/services/policy.service";
+import { policyService } from "@/lib/mock/services";
 import {
   Dialog,
   DialogContent,
@@ -13,16 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { AlertTriangle, FileText, X } from "lucide-react";
-import {
-  collection,
-  query,
-  where,
-  getDocs,
-  setDoc,
-  doc,
-  Timestamp,
-} from "firebase/firestore";
-import { db } from "@/lib/firebase/config";
+import { Timestamp } from "@/lib/mock/timestamp";
 
 /**
  * DailyReminderPopup
@@ -52,17 +43,9 @@ export function DailyReminderPopup() {
     const MAX_RETRIES = 2;
     for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
       try {
-        // 1. Check if already dismissed today
-        const reminderSnap = await getDocs(
-          query(
-            collection(db, "daily_reminders"),
-            where("user_id", "==", user.id),
-            where("date", "==", todayStr)
-          )
-        );
-
-        if (!reminderSnap.empty) {
-          // Already dismissed today
+        // 1. Check if already dismissed today (use sessionStorage in mock mode)
+        const dismissKey = `reminder_dismissed_${user.id}_${todayStr}`;
+        if (sessionStorage.getItem(dismissKey)) {
           setChecking(false);
           return;
         }
@@ -119,14 +102,9 @@ export function DailyReminderPopup() {
     const todayStr = new Date().toISOString().split("T")[0];
 
     try {
-      // Record dismissal in Firestore (merge to avoid create vs update rule conflicts)
-      await setDoc(doc(db, "daily_reminders", `${user.id}_${todayStr}`), {
-        user_id: user.id,
-        date: todayStr,
-        dismissed_at: Timestamp.now(),
-        created_at: Timestamp.now(),
-        updated_at: Timestamp.now(),
-      }, { merge: true });
+      // Record dismissal in sessionStorage (mock mode)
+      const dismissKey = `reminder_dismissed_${user.id}_${todayStr}`;
+      sessionStorage.setItem(dismissKey, "1");
     } catch {
       // Best-effort — dismissal state is tracked locally by the Dialog closing
     }

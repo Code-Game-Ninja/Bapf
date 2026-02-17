@@ -1,71 +1,94 @@
 "use client";
 
-import { useState, useEffect, useRef, useMemo, useCallback } from "react";
-import {
-  Query,
-  DocumentReference,
-  onSnapshot,
-  DocumentData,
-  FirestoreError,
-  query,
-  collection,
-  where,
-  orderBy,
-  limit,
-  doc,
-  WhereFilterOp,
-} from "firebase/firestore";
-import { db } from "@/lib/firebase/config";
-
-// ─── Page Visibility Hook (pause listeners when tab hidden) ────────
-
-function usePageVisibility(): boolean {
-  const [visible, setVisible] = useState(true);
-
-  useEffect(() => {
-    const handler = () => setVisible(document.visibilityState === "visible");
-    document.addEventListener("visibilitychange", handler);
-    return () => document.removeEventListener("visibilitychange", handler);
-  }, []);
-
-  return visible;
-}
+import { useState, useEffect, useCallback, useMemo } from "react";
+import { Timestamp } from "@/lib/mock/timestamp";
+import * as store from "@/lib/mock/data";
 
 // ─── Types ─────────────────────────────────────────────────────────
 
 export interface QueryFilter {
   field: string;
-  operator: WhereFilterOp;
+  operator: string;
   value: unknown;
 }
 
-interface FirestoreCollectionResult<T> {
+interface MockCollectionResult<T> {
   data: T[] | undefined;
-  error: FirestoreError | undefined;
+  error: Error | undefined;
   isLoading: boolean;
   mutate: () => void;
 }
 
-interface FirestoreDocResult<T> {
+interface MockDocResult<T> {
   data: T | null | undefined;
-  error: FirestoreError | undefined;
+  error: Error | undefined;
   isLoading: boolean;
   mutate: () => void;
 }
 
-// ─── Collection-level real-time hook ───────────────────────────────
+// ─── Collection map ────────────────────────────────────────────────
 
-/**
- * Subscribe to a Firestore collection query in real-time via `onSnapshot`.
- * Returns `{ data, error, isLoading }` — same shape as useSWR.
- *
- * @param key            Unique cache key (or `null` to disable)
- * @param collectionName Firestore collection path
- * @param filters        Optional array of where-clause filters
- * @param sortField      Optional field to order by
- * @param sortDir        Optional sort direction ("asc" | "desc")
- * @param maxResults     Optional limit on number of results
- */
+function getCollection(name: string): Array<Record<string, unknown>> {
+  const map: Record<string, unknown[]> = {
+    users: store.users,
+    branches: store.branches,
+    customers: store.customers,
+    policies: store.policies,
+    renewals: store.renewals,
+    premiums: store.premiums,
+    commissions: store.commissions,
+    commission_rules: store.commissionRules,
+    attendance: store.attendance,
+    early_checkout_requests: store.earlyCheckoutRequests,
+    notifications: store.notifications,
+    documents: store.documents,
+    campaigns: store.campaigns,
+    audit_logs: store.auditLogs,
+    company_templates: store.companyTemplates,
+    system_config: store.systemConfig,
+    holidays: store.holidays,
+    daily_reminders: store.dailyReminders,
+  };
+  return (map[name] || []) as Array<Record<string, unknown>>;
+}
+
+function applyFilters<T extends Record<string, unknown>>(items: T[], filters?: QueryFilter[]): T[] {
+  if (!filters || filters.length === 0) return items;
+  return items.filter((item) =>
+    filters.every((f) => {
+      const val = item[f.field];
+      switch (f.operator) {
+        case "==": return val === f.value;
+        case "!=": return val !== f.value;
+        case ">": return (val as number) > (f.value as number);
+        case ">=": return (val as number) >= (f.value as number);
+        case "<": return (val as number) < (f.value as number);
+        case "<=": return (val as number) <= (f.value as number);
+        case "in": return Array.isArray(f.value) && (f.value as unknown[]).includes(val);
+        case "array-contains": return Array.isArray(val) && (val as unknown[]).includes(f.value);
+        default: return true;
+      }
+    })
+  );
+}
+
+function sortItems<T>(items: T[], field?: string, dir: "asc" | "desc" = "desc"): T[] {
+  if (!field) return items;
+  return [...items].sort((a, b) => {
+    const aVal = (a as Record<string, unknown>)[field];
+    const bVal = (b as Record<string, unknown>)[field];
+    const aTime = aVal instanceof Timestamp ? aVal.toMillis() : aVal;
+    const bTime = bVal instanceof Timestamp ? bVal.toMillis() : bVal;
+    if (typeof aTime === "string" && typeof bTime === "string")
+      return dir === "asc" ? aTime.localeCompare(bTime) : bTime.localeCompare(aTime);
+    if (typeof aTime === "number" && typeof bTime === "number")
+      return dir === "asc" ? aTime - bTime : bTime - aTime;
+    return 0;
+  });
+}
+
+// ─── Collection-level mock hook ────────────────────────────────────
+
 export function useFirestoreCollection<T extends { id: string }>(
   key: string | null,
   collectionName: string,
@@ -73,120 +96,79 @@ export function useFirestoreCollection<T extends { id: string }>(
   sortField?: string,
   sortDir?: "asc" | "desc",
   maxResults?: number
-): FirestoreCollectionResult<T> {
+): MockCollectionResult<T> {
   const [data, setData] = useState<T[] | undefined>(undefined);
-  const [error, setError] = useState<FirestoreError | undefined>(undefined);
-  const [isLoading, setIsLoading] = useState<boolean>(key !== null);
-  const isVisible = usePageVisibility();
+  const [isLoading, setIsLoading] = useState(key !== null);
 
-  // Serialize filters to a stable string for dependency checking
   const filtersKey = useMemo(() => JSON.stringify(filters), [filters]);
 
   useEffect(() => {
     if (!key) {
       setData(undefined);
-      setError(undefined);
       setIsLoading(false);
       return;
     }
 
-    // Pause listener when tab is hidden — keep stale data in state
-    if (!isVisible) return;
-
+    // Simulate async fetch with minimal delay
     setIsLoading(true);
+    const timer = setTimeout(() => {
+      let items = getCollection(collectionName) as unknown as T[];
+      items = applyFilters(items as unknown as Record<string, unknown>[], filters) as unknown as T[];
+      items = sortItems(items, sortField, sortDir || "desc");
+      if (maxResults) items = items.slice(0, maxResults);
+      setData(items);
+      setIsLoading(false);
+    }, 50);
 
-    // Build query constraints
-    const constraints = [];
-    if (filters) {
-      for (const f of filters) {
-        constraints.push(where(f.field, f.operator, f.value));
-      }
-    }
-    if (sortField) {
-      constraints.push(orderBy(sortField, sortDir || "desc"));
-    }
-    if (maxResults) {
-      constraints.push(limit(maxResults));
-    }
+    return () => clearTimeout(timer);
+  }, [key, collectionName, filtersKey, sortField, sortDir, maxResults]);
 
-    const q = query(collection(db, collectionName), ...constraints);
+  const mutate = useCallback(() => {
+    if (!key) return;
+    let items = getCollection(collectionName) as unknown as T[];
+    items = applyFilters(items as unknown as Record<string, unknown>[], filters) as unknown as T[];
+    items = sortItems(items, sortField, sortDir || "desc");
+    if (maxResults) items = items.slice(0, maxResults);
+    setData(items);
+  }, [key, collectionName, filtersKey, sortField, sortDir, maxResults]);
 
-    const unsub = onSnapshot(
-      q,
-      (snapshot) => {
-        const docs = snapshot.docs.map(
-          (d) => ({ id: d.id, ...d.data() }) as unknown as T
-        );
-        setData(docs);
-        setError(undefined);
-        setIsLoading(false);
-      },
-      (err) => {
-        setError(err);
-        setIsLoading(false);
-      }
-    );
-
-    return unsub;
-  }, [key, collectionName, filtersKey, sortField, sortDir, maxResults, isVisible]);
-
-  // No-op mutate — real-time listener auto-updates, but callers may still reference it
-  const mutate = useCallback(() => {}, []);
-
-  return { data, error, isLoading, mutate };
+  return { data, error: undefined, isLoading, mutate };
 }
 
-// ─── Single-document real-time hook ────────────────────────────────
+// ─── Single-document mock hook ─────────────────────────────────────
 
-/**
- * Subscribe to a single Firestore document in real-time.
- */
 export function useFirestoreDoc<T extends { id: string }>(
   key: string | null,
   collectionName: string,
   docId: string | null
-): FirestoreDocResult<T> {
+): MockDocResult<T> {
   const [data, setData] = useState<T | null | undefined>(undefined);
-  const [error, setError] = useState<FirestoreError | undefined>(undefined);
-  const [isLoading, setIsLoading] = useState<boolean>(key !== null);
-  const isVisible = usePageVisibility();
+  const [isLoading, setIsLoading] = useState(key !== null);
 
   useEffect(() => {
     if (!key || !docId) {
       setData(undefined);
-      setError(undefined);
       setIsLoading(false);
       return;
     }
 
-    // Pause listener when tab is hidden — keep stale data in state
-    if (!isVisible) return;
-
     setIsLoading(true);
+    const timer = setTimeout(() => {
+      const items = getCollection(collectionName) as unknown as T[];
+      const found = items.find((item) => item.id === docId) || null;
+      setData(found);
+      setIsLoading(false);
+    }, 30);
 
-    const docRef = doc(db, collectionName, docId);
+    return () => clearTimeout(timer);
+  }, [key, collectionName, docId]);
 
-    const unsub = onSnapshot(
-      docRef,
-      (snapshot) => {
-        if (snapshot.exists()) {
-          setData({ id: snapshot.id, ...snapshot.data() } as unknown as T);
-        } else {
-          setData(null);
-        }
-        setError(undefined);
-        setIsLoading(false);
-      },
-      (err) => {
-        setError(err);
-        setIsLoading(false);
-      }
-    );
+  const mutate = useCallback(() => {
+    if (!key || !docId) return;
+    const items = getCollection(collectionName) as unknown as T[];
+    const found = items.find((item) => item.id === docId) || null;
+    setData(found);
+  }, [key, collectionName, docId]);
 
-    return unsub;
-  }, [key, collectionName, docId, isVisible]);
-
-  const mutate = useCallback(() => {}, []);
-
-  return { data, error, isLoading, mutate };
+  return { data, error: undefined, isLoading, mutate };
 }

@@ -5,7 +5,7 @@
  * Call from API routes or client-side guards when access is denied.
  */
 
-import { auditLogService } from "@/lib/firebase/services/audit-log.service";
+import { auditLogService } from "@/lib/mock/services";
 import type { AuditAction } from "@/lib/types";
 
 interface ForbiddenAttemptParams {
@@ -29,8 +29,7 @@ export async function logForbiddenAttempt(
       params.userName || "Unknown",
       params.action,
       params.module,
-      `[FORBIDDEN] ${params.details}`,
-      params.ipAddress
+      `[FORBIDDEN] ${params.details}`
     );
   } catch (err) {
     // Don't let logging failures break the app

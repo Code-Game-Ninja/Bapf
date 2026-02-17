@@ -31,9 +31,9 @@ import {
   PremiumStatusBadge,
 } from "@/components/premiums/premium-actions";
 import { usePremium, invalidatePremiums } from "@/lib/hooks/use-premiums";
-import { premiumService } from "@/lib/firebase/services/premium.service";
-import { policyService } from "@/lib/firebase/services/policy.service";
-import { auditLogService } from "@/lib/firebase/services/audit-log.service";
+import { premiumService } from "@/lib/mock/services";
+import { policyService } from "@/lib/mock/services";
+import { auditLogService } from "@/lib/mock/services";
 import { useAuth } from "@/lib/context/auth-context";
 import { friendlyError } from "@/lib/utils/friendly-error";
 import { PREMIUM_STATUSES } from "@/lib/validations/premium";

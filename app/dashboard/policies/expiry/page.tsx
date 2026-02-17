@@ -37,8 +37,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 import { usePolicies } from "@/lib/hooks/use-policies";
 import { useAuth } from "@/lib/context/auth-context";
-import { renewalService } from "@/lib/firebase/services/renewal.service";
-import { auditLogService } from "@/lib/firebase/services/audit-log.service";
+import { renewalService } from "@/lib/mock/services";
+import { auditLogService } from "@/lib/mock/services";
 import {
   ExpiryBucket,
   EXPIRY_BUCKETS,

@@ -9,7 +9,7 @@ import {
 } from "react";
 import { useSettings } from "@/lib/hooks/use-settings";
 import { setMaxFileSizeMB } from "@/lib/utils/storage";
-import { attendanceService } from "@/lib/firebase/services/attendance.service";
+import { attendanceService } from "@/lib/mock/services";
 
 // ---- Types ----
 

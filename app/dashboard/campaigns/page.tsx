@@ -38,9 +38,19 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { ExportButton } from "@/components/global";
-import { campaignService } from "@/lib/firebase/services/campaign.service";
-import { auditLogService } from "@/lib/firebase/services/audit-log.service";
+import { campaignService } from "@/lib/mock/services";
+import { auditLogService } from "@/lib/mock/services";
 import {
   useCampaigns,
   useCampaignStats,
@@ -69,7 +79,7 @@ import {
   Percent,
 } from "lucide-react";
 import { Campaign } from "@/lib/types";
-import { Timestamp } from "firebase/firestore";
+import { Timestamp } from "@/lib/mock/timestamp";
 
 export default function CampaignsPage() {
   const { user: dbUser } = useAuth();
@@ -84,6 +94,7 @@ export default function CampaignsPage() {
   const [addOpen, setAddOpen] = useState(false);
   const [editCampaign, setEditCampaign] = useState<Campaign | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
 
   if (!isAdminOrManager) {
     return (
@@ -109,7 +120,6 @@ export default function CampaignsPage() {
 
   const handleDelete = async (id: string) => {
     if (dbUser?.role !== "admin") return;
-    if (!confirm("Delete this campaign?")) return;
     setDeleting(id);
     try {
       await campaignService.delete(id);
@@ -336,7 +346,7 @@ export default function CampaignsPage() {
                             <Button
                               variant="ghost"
                               size="icon"
-                              onClick={() => handleDelete(c.id)}
+                              onClick={() => setDeleteTarget(c.id)}
                               disabled={deleting === c.id}
                               className="h-8 w-8 text-red-400 hover:text-red-300"
                             >
@@ -369,6 +379,30 @@ export default function CampaignsPage() {
           />
         </Dialog>
       )}
+
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+        <AlertDialogContent className="bg-card-elevated border-border-strong">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-foreground">Delete Campaign</AlertDialogTitle>
+            <AlertDialogDescription className="text-muted-foreground">
+              Are you sure you want to delete this campaign? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="border-border-strong text-foreground">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-red-600 text-white hover:bg-red-700"
+              onClick={() => {
+                if (deleteTarget) handleDelete(deleteTarget);
+                setDeleteTarget(null);
+              }}
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

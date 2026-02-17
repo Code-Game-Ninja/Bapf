@@ -40,8 +40,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { settingsService } from "@/lib/firebase/services/settings.service";
-import { auditLogService } from "@/lib/firebase/services/audit-log.service";
+import { settingsService } from "@/lib/mock/services";
+import { auditLogService } from "@/lib/mock/services";
 import { friendlyError } from "@/lib/utils/friendly-error";
 import {
   useSettings,

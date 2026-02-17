@@ -21,8 +21,8 @@ import { toast } from "sonner";
 import { format } from "date-fns";
 
 import { useCustomer, invalidateCustomers } from "@/lib/hooks/use-customers";
-import { customerService } from "@/lib/firebase/services/customer.service";
-import { auditLogService } from "@/lib/firebase/services/audit-log.service";
+import { customerService } from "@/lib/mock/services";
+import { auditLogService } from "@/lib/mock/services";
 import { useAuth } from "@/lib/context/auth-context";
 import { pageTransition } from "@/lib/utils/animations";
 
