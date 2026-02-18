@@ -1,10 +1,10 @@
 import { redirect } from "next/navigation";
 
 /**
- * Root page — middleware handles the actual redirect (authenticated → /dashboard,
- * unauthenticated → /login). This server component is a fallback that should
- * rarely render.
+ * Root page — redirects to /dashboard.
+ * The dashboard layout handles auth: if unauthenticated, it redirects to /login.
+ * This avoids the double-redirect (/ → /login → /dashboard) for authenticated users.
  */
 export default function Home() {
-  redirect("/login");
+  redirect("/dashboard");
 }

@@ -17,6 +17,7 @@ import {
 import { toast } from "sonner";
 
 import { useCustomerByUID } from "@/lib/hooks/use-customers";
+import { usePoliciesByCustomer } from "@/lib/hooks/use-policies";
 import { Customer } from "@/lib/types";
 
 import { Button } from "@/components/ui/button";
@@ -31,6 +32,7 @@ export function CustomerLookup() {
   const [copied, setCopied] = useState(false);
 
   const { data: customer, isLoading, error } = useCustomerByUID(searchUID);
+  const { data: linkedPolicies } = usePoliciesByCustomer(customer?.id ?? null);
 
   const handleSearch = () => {
     const cleaned = uidInput.trim().toUpperCase();
@@ -71,7 +73,7 @@ export function CustomerLookup() {
           variant="outline"
           size="sm"
           className="mt-3 gap-1.5"
-          onClick={() => router.push("/dashboard/customers/new")}
+          onClick={() => router.push("/dashboard/customers")}
         >
           <Plus className="h-4 w-4" />
           Create Customer
@@ -216,14 +218,42 @@ export function CustomerLookup() {
 
             <Separator />
 
-            {/* Linked policies placeholder */}
+            {/* Linked policies */}
             <div>
               <p className="text-xs text-muted-foreground uppercase tracking-wider font-cabin mb-3 flex items-center gap-2">
                 <FileText className="w-3.5 h-3.5" /> Linked Policies
+                {linkedPolicies && linkedPolicies.length > 0 && (
+                  <Badge variant="secondary" className="text-xs">{linkedPolicies.length}</Badge>
+                )}
               </p>
-              <p className="text-muted-foreground text-sm text-center py-4">
-                Policies will appear here once Policy Management is built.
-              </p>
+              {linkedPolicies && linkedPolicies.length > 0 ? (
+                <div className="space-y-1.5">
+                  {linkedPolicies.map((p) => {
+                    const statusColor: Record<string, string> = {
+                      active: "bg-green-500/10 text-green-400",
+                      expired: "bg-red-500/10 text-red-400",
+                      cancelled: "bg-gray-500/10 text-gray-400",
+                      archived: "bg-amber-500/10 text-amber-400",
+                    };
+                    return (
+                      <button
+                        key={p.id}
+                        onClick={() => router.push(`/dashboard/policies/${p.id}`)}
+                        className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-muted/30 hover:bg-muted/60 transition-colors text-left text-sm"
+                      >
+                        <span className="text-foreground truncate">{p.policy_number || "—"}</span>
+                        <Badge className={`text-xs capitalize ${statusColor[p.status] || ""}`}>
+                          {p.status}
+                        </Badge>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="text-muted-foreground text-sm text-center py-4">
+                  No policies linked yet.
+                </p>
+              )}
             </div>
           </motion.div>
         )}

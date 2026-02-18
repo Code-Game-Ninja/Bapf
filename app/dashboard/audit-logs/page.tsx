@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useAuth } from "@/lib/context/auth-context";
 import {
   Card,
@@ -49,6 +49,7 @@ import {
   ModuleBadge,
   LogTimestamp,
 } from "@/components/audit-logs/audit-log-badges";
+import { ExportButton } from "@/components/global";
 import {
   Shield,
   Search,
@@ -59,6 +60,8 @@ import {
   FileText,
   Eye,
   CalendarDays,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import { AuditLog } from "@/lib/types";
 
@@ -73,6 +76,10 @@ export default function AuditLogsPage() {
   const [actionFilter, setActionFilter] = useState("all");
   const [moduleFilter, setModuleFilter] = useState("all");
   const [selectedLog, setSelectedLog] = useState<AuditLog | null>(null);
+  const [page, setPage] = useState(1);
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const PAGE_SIZE = 20;
 
   if (!isAdminOrManager) {
     return (
@@ -98,8 +105,46 @@ export default function AuditLogsPage() {
     const matchesModule =
       moduleFilter === "all" || log.module === moduleFilter;
 
-    return matchesSearch && matchesAction && matchesModule;
+    const matchesDate = (() => {
+      if (!dateFrom && !dateTo) return true;
+      if (!log.createdAt) return false;
+      const logDate = log.createdAt.toDate();
+      if (dateFrom && logDate < new Date(dateFrom)) return false;
+      if (dateTo) {
+        const endDate = new Date(dateTo);
+        endDate.setHours(23, 59, 59, 999);
+        if (logDate > endDate) return false;
+      }
+      return true;
+    })();
+
+    return matchesSearch && matchesAction && matchesModule && matchesDate;
   });
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const paginated = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
+  // Reset page on filter change
+  const handleFilterChange = (setter: (v: string) => void, value: string) => {
+    setter(value);
+    setPage(1);
+  };
+
+  // Export data
+  const exportColumns = {
+    timestamp: "Timestamp",
+    user_name: "User",
+    action: "Action",
+    module: "Module",
+    details: "Details",
+  };
+  const exportData = filtered.map((log) => ({
+    timestamp: log.createdAt ? log.createdAt.toDate().toLocaleString("en-IN") : "",
+    user_name: log.user_name || log.user_id,
+    action: log.action,
+    module: log.module,
+    details: log.details,
+  }));
 
   // Top actors from stats
   const topModules = stats
@@ -206,59 +251,90 @@ export default function AuditLogsPage() {
       )}
 
       {/* Filters */}
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder="Search by user, details, module..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-10 bg-background border-border-strong text-foreground"
-          />
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col sm:flex-row gap-3">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Search by user, details, module..."
+              value={search}
+              onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+              className="pl-10 bg-background border-border-strong text-foreground"
+            />
+          </div>
+          <Select value={actionFilter} onValueChange={(v) => handleFilterChange(setActionFilter, v)}>
+            <SelectTrigger className="w-[160px] bg-background border-border-strong text-foreground">
+              <SelectValue placeholder="All Actions" />
+            </SelectTrigger>
+            <SelectContent className="bg-card-elevated border-border-strong">
+              <SelectItem value="all" className="text-foreground">
+                All Actions
+              </SelectItem>
+              {AUDIT_ACTIONS.map((a) => (
+                <SelectItem
+                  key={a.value}
+                  value={a.value}
+                  className="text-foreground"
+                >
+                  {a.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={moduleFilter} onValueChange={(v) => handleFilterChange(setModuleFilter, v)}>
+            <SelectTrigger className="w-[160px] bg-background border-border-strong text-foreground">
+              <SelectValue placeholder="All Modules" />
+            </SelectTrigger>
+            <SelectContent className="bg-card-elevated border-border-strong">
+              <SelectItem value="all" className="text-foreground">
+                All Modules
+              </SelectItem>
+              {AUDIT_MODULES.map((m) => (
+                <SelectItem
+                  key={m.value}
+                  value={m.value}
+                  className="text-foreground"
+                >
+                  {m.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
-        <Select value={actionFilter} onValueChange={setActionFilter}>
-          <SelectTrigger className="w-[160px] bg-background border-border-strong text-foreground">
-            <SelectValue placeholder="All Actions" />
-          </SelectTrigger>
-          <SelectContent className="bg-card-elevated border-border-strong">
-            <SelectItem value="all" className="text-foreground">
-              All Actions
-            </SelectItem>
-            {AUDIT_ACTIONS.map((a) => (
-              <SelectItem
-                key={a.value}
-                value={a.value}
-                className="text-foreground"
-              >
-                {a.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select value={moduleFilter} onValueChange={setModuleFilter}>
-          <SelectTrigger className="w-[160px] bg-background border-border-strong text-foreground">
-            <SelectValue placeholder="All Modules" />
-          </SelectTrigger>
-          <SelectContent className="bg-card-elevated border-border-strong">
-            <SelectItem value="all" className="text-foreground">
-              All Modules
-            </SelectItem>
-            {AUDIT_MODULES.map((m) => (
-              <SelectItem
-                key={m.value}
-                value={m.value}
-                className="text-foreground"
-              >
-                {m.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center">
+          <div className="flex items-center gap-2">
+            <CalendarDays className="h-4 w-4 text-muted-foreground" />
+            <Input
+              type="date"
+              value={dateFrom}
+              onChange={(e) => { setDateFrom(e.target.value); setPage(1); }}
+              className="w-[160px] bg-background border-border-strong text-foreground text-sm"
+              placeholder="From"
+            />
+            <span className="text-muted-foreground text-sm">to</span>
+            <Input
+              type="date"
+              value={dateTo}
+              onChange={(e) => { setDateTo(e.target.value); setPage(1); }}
+              className="w-[160px] bg-background border-border-strong text-foreground text-sm"
+              placeholder="To"
+            />
+            {(dateFrom || dateTo) && (
+              <Button variant="ghost" size="sm" className="text-xs text-muted-foreground" onClick={() => { setDateFrom(""); setDateTo(""); setPage(1); }}>
+                Clear
+              </Button>
+            )}
+          </div>
+          <div className="sm:ml-auto">
+            <ExportButton data={exportData} columns={exportColumns} filename="audit-logs" />
+          </div>
+        </div>
       </div>
 
       {/* Results count */}
       <p className="text-muted-foreground text-sm">
-        Showing {filtered.length} of {(logs || []).length} logs
+        Showing {Math.min((page - 1) * PAGE_SIZE + 1, filtered.length)}–{Math.min(page * PAGE_SIZE, filtered.length)} of {filtered.length} logs
+        {filtered.length !== (logs || []).length && ` (${(logs || []).length} total)`}
       </p>
 
       {/* Logs Table */}
@@ -288,7 +364,7 @@ export default function AuditLogsPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filtered.map((log) => (
+                  {paginated.map((log) => (
                     <TableRow key={log.id} className="border-border-strong hover:bg-background">
                       <TableCell>
                         <ActionIcon action={log.action} />
@@ -315,6 +391,7 @@ export default function AuditLogsPage() {
                           variant="ghost"
                           size="icon"
                           className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                          aria-label="View log details"
                           onClick={() => setSelectedLog(log)}
                         >
                           <Eye className="h-4 w-4" />
@@ -328,6 +405,35 @@ export default function AuditLogsPage() {
           )}
         </CardContent>
       </Card>
+
+      {/* Pagination */}
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between">
+          <p className="text-sm text-muted-foreground">
+            Page {page} of {totalPages}
+          </p>
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={page <= 1}
+              onClick={() => setPage((p) => p - 1)}
+              className="border-border-strong text-foreground"
+            >
+              <ChevronLeft className="h-4 w-4 mr-1" /> Previous
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={page >= totalPages}
+              onClick={() => setPage((p) => p + 1)}
+              className="border-border-strong text-foreground"
+            >
+              Next <ChevronRight className="h-4 w-4 ml-1" />
+            </Button>
+          </div>
+        </div>
+      )}
 
       {/* Detail Dialog */}
       <Dialog

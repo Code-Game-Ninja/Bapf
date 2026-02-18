@@ -4,6 +4,7 @@ import { useState, useMemo, useCallback } from "react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
+import { formatCurrency } from "@/lib/utils";
 import {
   AlertTriangle,
   Calendar,
@@ -363,7 +364,7 @@ export default function PolicyExpiryPage() {
                               <TableCell className="hidden lg:table-cell">
                                 <span className="text-primary font-cabin">
                                   <IndianRupee className="w-3 h-3 inline mr-0.5" />
-                                  {(policy.premium_amount || 0).toLocaleString("en-IN")}
+                                  {formatCurrency(policy.premium_amount || 0).replace('₹', '')}
                                 </span>
                               </TableCell>
                               <TableCell className="text-right">

@@ -5,6 +5,7 @@ import { useAuth } from "@/lib/context/auth-context";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
+import { formatCurrency } from "@/lib/utils";
 import {
   Card,
   CardContent,
@@ -209,7 +210,7 @@ export default function CampaignsPage() {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-2xl font-bold">₹{stats.totalBudget.toLocaleString("en-IN")}</p>
+              <p className="text-2xl font-bold">{formatCurrency(stats.totalBudget)}</p>
             </CardContent>
           </Card>
           <Card>
@@ -219,7 +220,7 @@ export default function CampaignsPage() {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-2xl font-bold">₹{stats.totalPremiumGenerated.toLocaleString("en-IN")}</p>
+              <p className="text-2xl font-bold">{formatCurrency(stats.totalPremiumGenerated)}</p>
             </CardContent>
           </Card>
           <Card>
@@ -324,7 +325,7 @@ export default function CampaignsPage() {
                         })()}
                       </TableCell>
                       <TableCell className="text-right">
-                        ₹{(c.budget || 0).toLocaleString("en-IN")}
+                        {formatCurrency(c.budget || 0)}
                       </TableCell>
                       <TableCell className="text-right">
                         {c.linked_policies_count || 0}

@@ -42,6 +42,16 @@ import { notificationService } from "@/lib/mock/services";
 import { auditLogService } from "@/lib/mock/services";
 import { NOTIFICATION_TYPES } from "@/lib/validations/settings";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
   Bell,
   BellOff,
   CheckCheck,
@@ -57,6 +67,8 @@ import {
   Settings,
   Megaphone,
   Send,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import { Notification, NotificationType } from "@/lib/types";
 
@@ -84,6 +96,9 @@ export default function NotificationsPage() {
 
   const [tab, setTab] = useState("all");
   const [processing, setProcessing] = useState<string | null>(null);
+  const [clearAllOpen, setClearAllOpen] = useState(false);
+  const [notiPage, setNotiPage] = useState(1);
+  const NOTI_PAGE_SIZE = 15;
 
   if (!dbUser) return null;
 
@@ -96,6 +111,9 @@ export default function NotificationsPage() {
       : tab === "unread"
         ? unread
         : read;
+
+  const notiTotalPages = Math.max(1, Math.ceil(displayed.length / NOTI_PAGE_SIZE));
+  const displayedPage = displayed.slice((notiPage - 1) * NOTI_PAGE_SIZE, notiPage * NOTI_PAGE_SIZE);
 
   const markAsRead = async (id: string) => {
     try {
@@ -125,7 +143,6 @@ export default function NotificationsPage() {
 
   const clearAll = async () => {
     if (!userId) return;
-    if (!confirm("Delete all notifications? This cannot be undone.")) return;
     try {
       setProcessing("clear");
       await notificationService.clearAll(userId);
@@ -189,7 +206,7 @@ export default function NotificationsPage() {
               variant="outline"
               size="sm"
               className="border-border-strong text-red-400"
-              onClick={clearAll}
+              onClick={() => setClearAllOpen(true)}
               disabled={processing === "clear"}
             >
               {processing === "clear" ? (
@@ -247,7 +264,7 @@ export default function NotificationsPage() {
       </div>
 
       {/* Tabs */}
-      <Tabs value={tab} onValueChange={setTab}>
+      <Tabs value={tab} onValueChange={(v) => { setTab(v); setNotiPage(1); }}>
         <TabsList className="bg-background border border-border-strong">
           <TabsTrigger
             value="all"
@@ -292,7 +309,7 @@ export default function NotificationsPage() {
             </Card>
           ) : (
             <div className="space-y-2">
-              {displayed.map((n) => (
+              {displayedPage.map((n) => (
                 <NotificationCard
                   key={n.id}
                   notification={n}
@@ -306,8 +323,53 @@ export default function NotificationsPage() {
               ))}
             </div>
           )}
+          {notiTotalPages > 1 && (
+            <div className="flex items-center justify-between mt-4">
+              <p className="text-sm text-muted-foreground">
+                Page {notiPage} of {notiTotalPages} ({displayed.length} notifications)
+              </p>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={notiPage <= 1}
+                  onClick={() => setNotiPage((p) => p - 1)}
+                  className="border-border-strong text-foreground"
+                >
+                  <ChevronLeft className="h-4 w-4 mr-1" /> Previous
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={notiPage >= notiTotalPages}
+                  onClick={() => setNotiPage((p) => p + 1)}
+                  className="border-border-strong text-foreground"
+                >
+                  Next <ChevronRight className="h-4 w-4 ml-1" />
+                </Button>
+              </div>
+            </div>
+          )}
         </TabsContent>
       </Tabs>
+
+      {/* Clear All AlertDialog */}
+      <AlertDialog open={clearAllOpen} onOpenChange={setClearAllOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Clear All Notifications</AlertDialogTitle>
+            <AlertDialogDescription>
+              Delete all notifications? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction className="bg-red-600 hover:bg-red-700" onClick={async () => { await clearAll(); setClearAllOpen(false); }}>
+              Delete All
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
@@ -383,6 +445,7 @@ function NotificationCard({
                 variant="ghost"
                 size="icon"
                 className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                aria-label="Go to linked page"
                 onClick={onNavigate}
               >
                 <ExternalLink className="h-3.5 w-3.5" />
@@ -393,6 +456,7 @@ function NotificationCard({
                 variant="ghost"
                 size="icon"
                 className="h-8 w-8 text-muted-foreground hover:text-green-400"
+                aria-label="Mark as read"
                 onClick={onMarkRead}
                 disabled={processing}
               >
@@ -407,6 +471,7 @@ function NotificationCard({
               variant="ghost"
               size="icon"
               className="h-8 w-8 text-muted-foreground hover:text-red-400"
+              aria-label="Delete notification"
               onClick={onDelete}
               disabled={processing}
             >

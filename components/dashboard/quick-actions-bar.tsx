@@ -45,11 +45,13 @@ export function QuickActionsBar({ isAdmin }: QuickActionsBarProps) {
         {quickActions.map((action) => {
           const Icon = action.icon;
           return (
-            <Link key={action.label} href={action.href}>
-              <button className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-foreground/80 hover:bg-muted hover:text-foreground transition-colors text-left">
-                <Icon className={`w-4 h-4 ${action.color}`} />
-                {action.label}
-              </button>
+            <Link
+              key={action.label}
+              href={action.href}
+              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-foreground/80 hover:bg-muted hover:text-foreground transition-colors text-left"
+            >
+              <Icon className={`w-4 h-4 ${action.color}`} />
+              {action.label}
             </Link>
           );
         })}

@@ -4,6 +4,7 @@ import { useState, useMemo, useCallback } from "react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
+import { formatCurrency } from "@/lib/utils";
 import {
   DollarSign,
   Search,
@@ -284,7 +285,7 @@ export default function PremiumsPage() {
                     {stat.value}
                   </p>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    ₹{stat.amount.toLocaleString("en-IN")}
+                    {formatCurrency(stat.amount)}
                   </p>
                 </div>
                 <stat.icon
@@ -397,7 +398,7 @@ export default function PremiumsPage() {
                           {premium.policy_id.slice(0, 12)}...
                         </TableCell>
                         <TableCell className="text-foreground text-right font-medium">
-                          ₹{premium.amount?.toLocaleString("en-IN")}
+                          {formatCurrency(premium.amount ?? 0)}
                         </TableCell>
                         <TableCell>
                           <PremiumStatusBadge status={premium.status} />
@@ -412,6 +413,7 @@ export default function PremiumsPage() {
                               size="sm"
                               variant="ghost"
                               className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground"
+                              aria-label="View premium details"
                               onClick={() => {
                                 setSelectedPremium(premium);
                                 setDialogOpen(true);
@@ -454,7 +456,7 @@ export default function PremiumsPage() {
                     <div className="flex items-center justify-between text-sm">
                       <span className="text-muted-foreground">Amount</span>
                       <span className="text-foreground font-medium">
-                        ₹{premium.amount?.toLocaleString("en-IN")}
+                        {formatCurrency(premium.amount ?? 0)}
                       </span>
                     </div>
                     {premium.notes && (

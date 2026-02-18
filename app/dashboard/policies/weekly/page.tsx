@@ -4,6 +4,7 @@ import { useState, useMemo } from "react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
+import { formatCurrency } from "@/lib/utils";
 import {
   ChevronLeft,
   ChevronRight,
@@ -246,7 +247,7 @@ export default function PolicyWeeklyPage() {
                   Total Premium
                 </p>
                 <p className="text-2xl font-bold text-foreground font-cabin">
-                  ₹{totalPremium.toLocaleString("en-IN")}
+                  {formatCurrency(totalPremium)}
                 </p>
               </div>
             </div>
@@ -318,7 +319,7 @@ export default function PolicyWeeklyPage() {
                         fontSize: "12px",
                       }}
                       formatter={(value, name) => [
-                        name === "premium" ? `₹${Number(value || 0).toLocaleString("en-IN")}` : value,
+                        name === "premium" ? formatCurrency(Number(value || 0)) : value,
                         name === "premium" ? "Premium" : "Policies",
                       ]}
                     />
@@ -371,7 +372,7 @@ export default function PolicyWeeklyPage() {
                           {dayData.policies.length} {dayData.policies.length === 1 ? "policy" : "policies"}
                         </Badge>
                         <span className="text-xs text-primary font-cabin">
-                          ₹{dayData.totalPremium.toLocaleString("en-IN")}
+                          {formatCurrency(dayData.totalPremium)}
                         </span>
                       </div>
                     </div>
@@ -411,7 +412,7 @@ export default function PolicyWeeklyPage() {
                             </TableCell>
                             <TableCell>
                               <span className="text-primary font-cabin text-sm">
-                                ₹{(policy.premium_amount || 0).toLocaleString("en-IN")}
+                                {formatCurrency(policy.premium_amount || 0)}
                               </span>
                             </TableCell>
                             <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>

@@ -21,6 +21,7 @@ import { toast } from "sonner";
 import { format } from "date-fns";
 
 import { useCustomer, invalidateCustomers } from "@/lib/hooks/use-customers";
+import { usePoliciesByCustomer } from "@/lib/hooks/use-policies";
 import { customerService } from "@/lib/mock/services";
 import { auditLogService } from "@/lib/mock/services";
 import { useAuth } from "@/lib/context/auth-context";
@@ -48,6 +49,7 @@ export default function CustomerDetailPage() {
   const { user, role } = useAuth();
   const customerId = params.id as string;
   const { data: customer, isLoading } = useCustomer(customerId);
+  const { data: linkedPolicies, isLoading: policiesLoading } = usePoliciesByCustomer(customerId);
 
   const [formOpen, setFormOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -205,15 +207,57 @@ export default function CustomerDetailPage() {
         </div>
       </div>
 
-      {/* Linked policies placeholder */}
+      {/* Linked Policies */}
       <div className="bg-card border border-border rounded-xl p-6">
         <h3 className="font-cabin font-bold uppercase tracking-wider text-sm text-foreground mb-4 flex items-center gap-2">
           <FileText className="w-4 h-4 text-primary" />
           Linked Policies
+          {linkedPolicies && linkedPolicies.length > 0 && (
+            <Badge variant="secondary" className="text-xs">{linkedPolicies.length}</Badge>
+          )}
         </h3>
-        <p className="text-muted-foreground text-sm text-center py-8">
-          Policies will appear here once Policy Management is built (Phase 4).
-        </p>
+        {policiesLoading ? (
+          <div className="space-y-3">
+            <Skeleton className="h-12 w-full bg-secondary" />
+            <Skeleton className="h-12 w-full bg-secondary" />
+          </div>
+        ) : linkedPolicies && linkedPolicies.length > 0 ? (
+          <div className="space-y-2">
+            {linkedPolicies.map((p) => {
+              const statusColor: Record<string, string> = {
+                active: "bg-green-500/10 text-green-400",
+                expired: "bg-red-500/10 text-red-400",
+                cancelled: "bg-gray-500/10 text-gray-400",
+                archived: "bg-amber-500/10 text-amber-400",
+              };
+              return (
+                <button
+                  key={p.id}
+                  onClick={() => router.push(`/dashboard/policies/${p.id}`)}
+                  className="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-lg bg-muted/30 hover:bg-muted/60 transition-colors text-left"
+                >
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-foreground truncate">
+                      {p.policy_number || "—"}
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-0.5 truncate">
+                      {p.policy_type ? p.policy_type.replace(/_/g, " ").replace(/\b\w/g, (l: string) => l.toUpperCase()) : "—"} · {p.insurer_name || "—"}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 flex-shrink-0">
+                    <Badge className={`text-xs capitalize ${statusColor[p.status] || ""}`}>
+                      {p.status}
+                    </Badge>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="text-muted-foreground text-sm text-center py-8">
+            No policies linked to this customer yet.
+          </p>
+        )}
       </div>
 
       {/* Edit dialog */}

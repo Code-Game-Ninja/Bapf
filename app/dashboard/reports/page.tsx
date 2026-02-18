@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useAuth } from "@/lib/context/auth-context";
+import { formatCurrency } from "@/lib/utils";
 import {
   Card,
   CardContent,
@@ -116,7 +117,7 @@ export default function ReportsPage() {
 
   if (!dbUser) return null;
 
-  const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
+  const inr = (n: number) => formatCurrency(n);
 
   return (
     <div className="space-y-6">
@@ -408,7 +409,7 @@ export default function ReportsPage() {
               <SelectContent className="bg-card-elevated border-border-strong">
                 {Array.from({ length: 12 }, (_, i) => (
                   <SelectItem key={i + 1} value={String(i + 1)} className="text-foreground">
-                    {new Date(2026, i).toLocaleString("en-IN", { month: "long" })}
+                    {new Date(new Date().getFullYear(), i).toLocaleString("en-IN", { month: "long" })}
                   </SelectItem>
                 ))}
               </SelectContent>

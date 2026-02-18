@@ -44,6 +44,16 @@ import {
 import { attendanceService } from "@/lib/mock/services";
 import { auditLogService } from "@/lib/mock/services";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
   useTodayAttendance,
   useTodayAllAttendance,
   useTodayStats,
@@ -107,6 +117,7 @@ export default function AttendancePage() {
   const { data: pendingEarlyCheckouts } = usePendingEarlyCheckouts();
   const { data: myEarlyCheckouts } = useMyTodayEarlyCheckout(dbUser?.id || null);
   const hasPendingRequest = (myEarlyCheckouts || []).some((r) => r.status === "pending");
+  const [deleteAttendanceTarget, setDeleteAttendanceTarget] = useState<{ id: string; name: string } | null>(null);
 
   // Navigation
   const goMonth = (dir: number) => {
@@ -476,6 +487,7 @@ export default function AttendancePage() {
                                   variant="ghost"
                                   size="icon"
                                   className="h-8 w-8 text-muted-foreground"
+                                  aria-label="View attendance record"
                                   onClick={() =>
                                     router.push(
                                       `/dashboard/attendance/${record.id}`
@@ -490,20 +502,7 @@ export default function AttendancePage() {
                                     size="icon"
                                     className="h-8 w-8 text-red-400 hover:text-red-300 hover:bg-red-500/10"
                                     title="Delete Record"
-                                    onClick={async () => {
-                                      if (!window.confirm("Are you sure you want to delete this attendance record?")) return;
-                                      try {
-                                        await attendanceService.delete(record.id);
-                                        toast.success("Attendance record deleted");
-                                        invalidateAttendance();
-                                        auditLogService.logAction(
-                                          dbUser.uid || dbUser.id, dbUser.name || dbUser.email || "", "delete", "attendance",
-                                          `Deleted attendance record ${record.id} (${record.user_name})`
-                                        ).catch(() => {});
-                                      } catch {
-                                        toast.error("Failed to delete attendance record");
-                                      }
-                                    }}
+                                    onClick={() => setDeleteAttendanceTarget({ id: record.id, name: record.user_name || "Unknown" })}
                                   >
                                     <Trash2 className="h-4 w-4" />
                                   </Button>
@@ -551,6 +550,37 @@ export default function AttendancePage() {
           </TabsContent>
         )}
       </Tabs>
+
+      {/* Delete Attendance Record AlertDialog */}
+      <AlertDialog open={!!deleteAttendanceTarget} onOpenChange={(open) => !open && setDeleteAttendanceTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Attendance Record</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete the attendance record for {deleteAttendanceTarget?.name}? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction className="bg-red-600 hover:bg-red-700" onClick={async () => {
+              if (deleteAttendanceTarget && dbUser) {
+                try {
+                  await attendanceService.delete(deleteAttendanceTarget.id);
+                  toast.success("Attendance record deleted");
+                  invalidateAttendance();
+                  auditLogService.logAction(
+                    dbUser.uid || dbUser.id, dbUser.name || dbUser.email || "", "delete", "attendance",
+                    `Deleted attendance record ${deleteAttendanceTarget.id} (${deleteAttendanceTarget.name})`
+                  ).catch(() => {});
+                } catch {
+                  toast.error("Failed to delete attendance record");
+                }
+              }
+              setDeleteAttendanceTarget(null);
+            }}>Delete</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

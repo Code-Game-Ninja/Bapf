@@ -4,6 +4,7 @@ import { use, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
+import { formatCurrency } from "@/lib/utils";
 import {
   ArrowLeft,
   Wallet,
@@ -40,6 +41,7 @@ import { useAuth } from "@/lib/context/auth-context";
 import { COMMISSION_STATUSES } from "@/lib/validations/commission";
 import { staggerContainer, staggerItem } from "@/lib/utils/animations";
 import type { Policy, CommissionStatus } from "@/lib/types";
+import { Shield } from "lucide-react";
 
 export default function CommissionDetailPage({
   params,
@@ -48,7 +50,24 @@ export default function CommissionDetailPage({
 }) {
   const { id } = use(params);
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, role } = useAuth();
+
+  // Role guard — commissions are admin/manager only
+  if (role === "employee") {
+    return (
+      <div className="flex flex-col items-center justify-center py-20 text-center">
+        <Shield className="h-12 w-12 mx-auto text-border-strong mb-3" />
+        <p className="text-muted-foreground">Admin or Manager access required</p>
+        <Button
+          variant="outline"
+          className="mt-4 border-secondary text-foreground"
+          onClick={() => router.push("/dashboard")}
+        >
+          Back to Dashboard
+        </Button>
+      </div>
+    );
+  }
 
   const { data: commission, isLoading } = useCommission(id);
   const [policy, setPolicy] = useState<Policy | null>(null);
@@ -166,7 +185,7 @@ export default function CommissionDetailPage({
                 <div>
                   <p className="text-xs text-muted-foreground">Amount</p>
                   <p className="text-primary font-bold text-lg">
-                    ₹{commission.amount?.toLocaleString("en-IN")}
+                    {formatCurrency(commission.amount ?? 0)}
                   </p>
                 </div>
                 <div>
@@ -232,7 +251,7 @@ export default function CommissionDetailPage({
                   <div>
                     <p className="text-xs text-muted-foreground">Premium</p>
                     <p className="text-foreground">
-                      ₹{policy.premium_amount?.toLocaleString("en-IN")}
+                      {formatCurrency(policy.premium_amount ?? 0)}
                     </p>
                   </div>
                   <div>

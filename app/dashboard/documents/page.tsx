@@ -46,6 +46,8 @@ import {
   FileText,
   Loader2,
   Eye,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 
 export default function DocumentsPage() {
@@ -58,6 +60,8 @@ export default function DocumentsPage() {
 
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 15;
 
   // Filter documents
   const filtered = (documents || []).filter((doc) => {
@@ -73,6 +77,9 @@ export default function DocumentsPage() {
 
     return matchesSearch && matchesType;
   });
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const paginated = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   if (!dbUser) return null;
 
@@ -199,7 +206,7 @@ export default function DocumentsPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filtered.map((doc) => (
+                  {paginated.map((doc) => (
                     <TableRow
                       key={doc.id}
                       className="border-border-strong hover:bg-background cursor-pointer"
@@ -251,6 +258,7 @@ export default function DocumentsPage() {
                             variant="ghost"
                             size="icon"
                             className="h-8 w-8 text-muted-foreground"
+                            aria-label="View document"
                             onClick={() =>
                               router.push(
                                 `/dashboard/documents/${doc.id}`
@@ -269,6 +277,35 @@ export default function DocumentsPage() {
           )}
         </CardContent>
       </Card>
+
+      {/* Pagination */}
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between">
+          <p className="text-sm text-muted-foreground">
+            Page {page} of {totalPages} ({filtered.length} documents)
+          </p>
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={page <= 1}
+              onClick={() => setPage((p) => p - 1)}
+              className="border-border-strong text-foreground"
+            >
+              <ChevronLeft className="h-4 w-4 mr-1" /> Previous
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={page >= totalPages}
+              onClick={() => setPage((p) => p + 1)}
+              className="border-border-strong text-foreground"
+            >
+              Next <ChevronRight className="h-4 w-4 ml-1" />
+            </Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -45,8 +45,19 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 import { ExportButton } from "@/components/global";
+import { formatCurrency } from "@/lib/utils";
 import {
   CommissionStatusBadge,
   CommissionStatusDialog,
@@ -86,6 +97,8 @@ export default function CommissionsPage() {
 
   // Status dialog
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [deleteRuleTarget, setDeleteRuleTarget] = useState<string | null>(null);
+  const [deleteCommTarget, setDeleteCommTarget] = useState<string | null>(null);
   const [selectedCommission, setSelectedCommission] =
     useState<Commission | null>(null);
 
@@ -156,7 +169,6 @@ export default function CommissionsPage() {
   };
 
   const handleDeleteRule = async (ruleId: string) => {
-    if (!confirm("Are you sure you want to delete this commission rule?")) return;
     try {
       await commissionRuleService.delete(ruleId);
       toast.success("Rule deleted");
@@ -293,7 +305,7 @@ export default function CommissionsPage() {
                     {stat.count}
                   </p>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    ₹{Number(stat.amount ?? 0).toLocaleString("en-IN")}
+                    {formatCurrency(Number(stat.amount ?? 0))}
                   </p>
                 </div>
                 <stat.icon
@@ -418,8 +430,7 @@ export default function CommissionsPage() {
                               {commission.user_name || "—"}
                             </TableCell>
                             <TableCell className="text-foreground text-right font-medium">
-                              ₹
-                              {commission.amount?.toLocaleString("en-IN")}
+                              {formatCurrency(commission.amount ?? 0)}
                             </TableCell>
                             <TableCell>
                               <CommissionStatusBadge
@@ -435,6 +446,7 @@ export default function CommissionsPage() {
                                   size="sm"
                                   variant="ghost"
                                   className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground"
+                                  aria-label="View commission details"
                                   onClick={() => {
                                     setSelectedCommission(commission);
                                     setDialogOpen(true);
@@ -448,20 +460,7 @@ export default function CommissionsPage() {
                                     variant="ghost"
                                     className="h-7 w-7 p-0 text-red-400 hover:text-red-300 hover:bg-red-500/10"
                                     title="Delete Commission"
-                                    onClick={async () => {
-                                      if (!window.confirm("Are you sure you want to delete this commission?")) return;
-                                      try {
-                                        await commissionService.delete(commission.id);
-                                        toast.success("Commission deleted");
-                                        invalidateCommissions();
-                                        auditLogService.logAction(
-                                          dbUser.uid || dbUser.id, dbUser.name || "", "delete", "commissions",
-                                          `Deleted commission ${commission.id} (${commission.policy_number})`
-                                        ).catch(() => {});
-                                      } catch {
-                                        toast.error("Failed to delete commission");
-                                      }
-                                    }}
+                                    onClick={() => setDeleteCommTarget(commission.id)}
                                   >
                                     <Trash2 className="h-3.5 w-3.5" />
                                   </Button>
@@ -489,7 +488,7 @@ export default function CommissionsPage() {
                             {commission.user_name || "—"}
                           </span>
                           <span className="text-foreground font-medium">
-                            ₹{commission.amount?.toLocaleString("en-IN")}
+                            {formatCurrency(commission.amount ?? 0)}
                           </span>
                         </div>
                         <div className="flex justify-end gap-1 pt-1">
@@ -597,11 +596,11 @@ export default function CommissionsPage() {
                           <TableCell className="text-primary text-right font-medium">
                             {rule.commission_type === "percentage"
                               ? `${Number(rule.value ?? 0)}%`
-                              : `₹${Number(rule.value ?? 0).toLocaleString("en-IN")}`}
+                              : formatCurrency(Number(rule.value ?? 0))}
                           </TableCell>
                           <TableCell className="text-muted-foreground text-sm">
                             {rule.min_premium || rule.max_premium
-                              ? `₹${Number(rule.min_premium ?? 0).toLocaleString("en-IN")} — ₹${Number(rule.max_premium ?? 0).toLocaleString("en-IN") || "∞"}`
+                              ? `${formatCurrency(Number(rule.min_premium ?? 0))} — ${formatCurrency(Number(rule.max_premium ?? 0))}`
                               : "Any"}
                           </TableCell>
                           <TableCell className="text-muted-foreground text-sm">
@@ -661,7 +660,7 @@ export default function CommissionsPage() {
                         <span className="text-primary font-medium">
                           {rule.commission_type === "percentage"
                             ? `${Number(rule.value ?? 0)}%`
-                            : `₹${Number(rule.value ?? 0).toLocaleString("en-IN")}`}
+                            : formatCurrency(Number(rule.value ?? 0))}
                         </span>
                       </div>
                       {rule.insurer_name && (
@@ -698,6 +697,44 @@ export default function CommissionsPage() {
         open={dialogOpen}
         onOpenChange={setDialogOpen}
       />
+
+      {/* Delete Rule AlertDialog */}
+      <AlertDialog open={!!deleteRuleTarget} onOpenChange={(open) => !open && setDeleteRuleTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Commission Rule</AlertDialogTitle>
+            <AlertDialogDescription>Are you sure you want to delete this commission rule? This action cannot be undone.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction className="bg-red-600 hover:bg-red-700" onClick={async () => { if (deleteRuleTarget) await handleDeleteRule(deleteRuleTarget); setDeleteRuleTarget(null); }}>Delete</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Delete Commission AlertDialog */}
+      <AlertDialog open={!!deleteCommTarget} onOpenChange={(open) => !open && setDeleteCommTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Commission</AlertDialogTitle>
+            <AlertDialogDescription>Are you sure you want to delete this commission? This action cannot be undone.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction className="bg-red-600 hover:bg-red-700" onClick={async () => {
+              if (deleteCommTarget && dbUser) {
+                try {
+                  await commissionService.delete(deleteCommTarget);
+                  toast.success("Commission deleted");
+                  invalidateCommissions();
+                  auditLogService.logAction(dbUser.uid || dbUser.id, dbUser.name || "", "delete", "commissions", `Deleted commission ${deleteCommTarget}`).catch(() => {});
+                } catch { toast.error("Failed to delete commission"); }
+              }
+              setDeleteCommTarget(null);
+            }}>Delete</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </motion.div>
   );
 }

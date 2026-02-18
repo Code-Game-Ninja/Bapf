@@ -1,9 +1,9 @@
-# Frontend Code Review Report
+# Frontend Review Report — BP & AF Insurance Portal
 
-**Project:** BP & AF Insurance Broker — Operations Management Platform  
-**Review Date:** February 13, 2026  
+**Date:** 2026-02-17  
 **Reviewer:** Senior Frontend Developer & UI/UX Designer  
-**Stack:** Next.js 16.1.6 · React 19 · TypeScript 5 · Tailwind CSS 4 · Firebase · SWR · Framer Motion · shadcn/ui
+**Stack:** Next.js 16.1.6 (Turbopack) · React 19 · TypeScript · Tailwind CSS · ShadCN/UI · SWR · Framer Motion · Recharts  
+**Architecture:** Fully client-side ("use client") with in-memory mock data — no backend dependencies
 
 ---
 
@@ -11,520 +11,694 @@
 
 1. [Executive Summary](#1-executive-summary)
 2. [Architecture & Project Structure](#2-architecture--project-structure)
-3. [Tech Stack Assessment](#3-tech-stack-assessment)
-4. [Routing & Page Organization](#4-routing--page-organization)
-5. [Component Architecture](#5-component-architecture)
-6. [State Management & Data Fetching](#6-state-management--data-fetching)
-7. [UI/UX & Design System](#7-uiux--design-system)
-8. [Performance Optimization](#8-performance-optimization)
-9. [Security](#9-security)
-10. [Error Handling & Resilience](#10-error-handling--resilience)
-11. [Accessibility (a11y)](#11-accessibility-a11y)
-12. [Testing](#12-testing)
-13. [Code Quality & Maintainability](#13-code-quality--maintainability)
-14. [Deployment & DevOps](#14-deployment--devops)
-15. [Issues & Recommendations Summary](#15-issues--recommendations-summary)
-16. [Scorecard](#16-scorecard)
+3. [Auth & Session Management](#3-auth--session-management)
+4. [Dashboard Home](#4-dashboard-home)
+5. [Customers Module](#5-customers-module)
+6. [Policies Module](#6-policies-module)
+7. [Renewals Module](#7-renewals-module)
+8. [Premiums Module](#8-premiums-module)
+9. [Commissions Module](#9-commissions-module)
+10. [Attendance Module](#10-attendance-module)
+11. [Documents Module](#11-documents-module)
+12. [Notifications Module](#12-notifications-module)
+13. [Users Module](#13-users-module)
+14. [Reports Module](#14-reports-module)
+15. [Settings Module](#15-settings-module)
+16. [Audit Logs Module](#16-audit-logs-module)
+17. [Archives Module](#17-archives-module)
+18. [Campaigns Module](#18-campaigns-module)
+19. [Profile Module](#19-profile-module)
+20. [Cross-Cutting Issues](#20-cross-cutting-issues)
+21. [Accessibility Audit](#21-accessibility-audit)
+22. [Performance Observations](#22-performance-observations)
+23. [Issue Summary & Priority Matrix](#23-issue-summary--priority-matrix)
 
 ---
 
 ## 1. Executive Summary
 
-This is a **well-structured, production-grade** insurance operations management platform built on the latest Next.js 16 / React 19 stack. The codebase demonstrates strong engineering fundamentals — clean separation of concerns, consistent naming conventions, comprehensive type safety, and good use of modern tooling.
+The BP & AF Insurance Portal is a comprehensive insurance operations management platform with **20+ dashboard pages**, **12+ component modules**, and **21 mock service objects**. The frontend is production-quality in terms of visual design, component architecture, and data flow patterns.
 
-### Strengths
-- Clean App Router architecture with proper layouts, error boundaries, and not-found pages at every level
-- Robust authentication with session timeout, auto-logout, and activity-based extension
-- Well-designed service layer with abstract `BaseFirestoreService` for consistent CRUD operations
-- Real-time data via Firestore `onSnapshot` hooks alongside SWR for polling-based data
-- Comprehensive role-based permission system (admin / manager / employee)
-- Proper lazy-loading of heavy chart components via `next/dynamic`
-- Dark theme with a cohesive, branded color palette (#EEAE9D accent on #161616 background)
-- Production security: CORS, rate limiter, security headers, audit logging, forbidden access logging
-- Solid test infrastructure with Vitest, React Testing Library, and integration tests
+### Scorecard
 
-### Key Concerns
-- Heavy use of hardcoded color values (e.g., `bg-[#161616]`, `text-[#EEAE9D]`) instead of semantic CSS variables
-- Several large components (900+ LOC in `policy-form.tsx`) that need decomposition
-- Missing `loading.tsx` route segment files for instant loading states
-- No middleware for auth/RBAC — guard logic lives in client components only
-- Accessibility gaps: missing ARIA labels, skip-nav links, and focus management
-- In-memory rate limiter resets per serverless cold start — not suitable for production
+| Category | Score | Notes |
+|----------|-------|-------|
+| **Visual Design** | 9/10 | Dark theme, polished animations, consistent card/badge system |
+| **Code Quality** | 8/10 | Clean TypeScript, proper hooks, good separation of concerns |
+| **Responsiveness** | 8/10 | Mobile cards + desktop tables throughout; minor gaps |
+| **Accessibility** | 6/10 | Skip-to-content, ARIA labels on some elements; gaps in tables & icon buttons |
+| **Error Handling** | 7/10 | Toast notifications + boundaries present; some missing fetch error states |
+| **RBAC** | 9/10 | 3-tier role system enforced consistently; 2 detail pages lack guards |
+| **Data Flow** | 9/10 | SWR hooks + invalidation pattern works correctly everywhere |
+| **Form Validation** | 9/10 | Zod + react-hook-form on all create/edit forms |
+| **Loading States** | 7/10 | Skeletons on most pages; a few use spinners inconsistently |
+| **Feature Completeness** | 7/10 | All CRUD flows work; some stale placeholders and missing pagination |
+
+**Overall: 7.9/10** — Production-ready UI with solid foundations. Needs targeted fixes for accessibility, consistency, and a few broken flows.
 
 ---
 
 ## 2. Architecture & Project Structure
 
-### Directory Layout
+### Layout Hierarchy
 
 ```
-app/                    # Next.js App Router pages
-  api/                  # API routes (search, users, vision)
-  dashboard/            # Protected dashboard with 15+ sub-modules
-  login/                # Public login page
-components/
-  global/               # Shared layout components (sidebar, navbar, breadcrumbs, search)
-  layouts/              # Dashboard layout wrapper
-  policies/             # Feature-specific components
-  customers/
-  premiums/
-  ...
-  ui/                   # shadcn/ui primitives (26 components)
-lib/
-  context/              # React context (auth)
-  firebase/             # Firebase config + services (19 services)
-  hooks/                # Custom hooks (14 hooks)
-  security/             # Rate limiter, CORS, headers, forbidden logger
-  services/             # Non-Firebase services (email)
-  types/                # TypeScript type definitions
-  utils/                # Utility functions (animations, export, pdf, etc.)
-  validations/          # Zod schemas (10 modules)
-tests/                  # Vitest test suites
-docs/                   # Documentation
+RootLayout (app/layout.tsx — 68 lines)
+├── ThemeProvider (dark/light/system)
+├── AuthProvider (mock auth + session timer)
+├── SWRProvider (global fetch config)
+├── TooltipProvider
+├── Skip-to-content link (WCAG 2.4.1)
+└── Toaster (sonner — top-right)
+
+DashboardLayout (app/dashboard/layout.tsx → components/layouts/dashboard-layout.tsx — 121 lines)
+├── Auth guard (redirect to /login if unauthenticated)
+├── Collapsible sidebar (250px ↔ 60px desktop, 280px drawer mobile)
+├── Sticky navbar (search, theme toggle, notifications, user dropdown)
+├── Breadcrumbs
+├── ErrorBoundary wrapper
+├── AppSettingsProvider
+└── DailyReminderPopup
 ```
 
-### Assessment
+### Role-Based Navigation
 
-| Criterion | Rating | Notes |
-|-----------|--------|-------|
-| Separation of concerns | ★★★★★ | Clean split between pages, components, services, hooks, types |
-| Feature organization | ★★★★☆ | Feature components colocated well; could benefit from feature-level barrel exports |
-| Naming conventions | ★★★★★ | Consistent kebab-case files, PascalCase components, camelCase functions |
-| Scalability | ★★★★☆ | Good for 15+ modules; consider feature folders with colocated tests for 30+ |
+| Menu Item | Admin | Manager | Employee |
+|-----------|:-----:|:-------:|:--------:|
+| Dashboard, Customers, Policies, Renewals, Attendance, Documents, Notifications, Archives | ✅ | ✅ | ✅ |
+| Premiums, Commissions, Campaigns, Reports, Audit Logs | ✅ | ✅ | ❌ |
+| User Management, Settings | ✅ | ❌ | ❌ |
 
-### Recommendations
-1. **Colocate tests with features** — move component tests alongside their components (e.g., `components/policies/__tests__/`)
-2. **Add barrel exports** — each feature folder should have an `index.ts` re-exporting public components
-3. **Consider a `middleware.ts`** — centralize auth and RBAC checks at the edge instead of client-side guards
+### Data Flow Pattern
+
+```
+Component → useSWR hook → mockService.method() → in-memory store[]
+   ↑                                                       |
+   └── invalidate*() on mutation ← mutate(key) ←──────────┘
+```
+
+All 21 services correctly implement CRUD with `create`, `update`, `delete`, `getAll`, `getById`. SWR invalidation is called after every mutation across all modules.
+
+### Fonts & Design Tokens
+
+- **Cabin** (headings, buttons, labels) — uppercase tracking-wider
+- **Quicksand** (body text) — softer, rounded
+- Theme: CSS variables via `next-themes` with `class` strategy
+- Colors: `--primary`, `--muted`, `--card-elevated`, `--border-strong` custom tokens
 
 ---
 
-## 3. Tech Stack Assessment
+## 3. Auth & Session Management
 
-| Technology | Version | Purpose | Verdict |
-|-----------|---------|---------|---------|
-| Next.js | 16.1.6 | Framework | ✅ Latest — cutting edge |
-| React | 19.2.3 | UI Library | ✅ Latest with concurrent features |
-| TypeScript | ^5 | Type safety | ✅ Strict mode enabled |
-| Tailwind CSS | ^4 | Styling | ✅ v4 with OKLCH color format |
-| Firebase | ^12.9.0 | Backend-as-a-Service | ✅ Auth, Firestore, Storage |
-| SWR | ^2.4.0 | Data fetching | ✅ Good fit with Firebase — polling + dedup |
-| Framer Motion | ^12.34.0 | Animations | ✅ Used consistently across pages |
-| shadcn/ui | new-york | Component library | ✅ 26 primitives installed |
-| Zod | ^4.3.6 | Schema validation | ✅ Validated forms with react-hook-form |
-| Recharts | ^3.7.0 | Charts | ✅ Lazy-loaded correctly |
-| react-hook-form | ^7.71.1 | Form management | ✅ With zodResolver |
-| Vitest | ^4.0.18 | Testing | ✅ Fast, modern test runner |
+**File:** `lib/context/auth-context.tsx` (170 lines)
 
-### Potential Concerns
-- **`nodemailer`** is a server-side package — ensure it's only imported in API routes / server components to avoid bundle bloat
-- **`xlsx`** (SheetJS) is dynamically imported in `export-report.ts` — ✅ correctly done
-- **`papaparse`** — verify tree-shaking; full bundle is ~50KB
+### Flow
 
----
-
-## 4. Routing & Page Organization
-
-### Route Structure
-
-```
-/                      → Redirect to /dashboard or /login
-/login                 → Login page (public)
-/dashboard             → Main dashboard (protected)
-/dashboard/customers   → Customer list
-/dashboard/customers/[id] → Customer detail
-/dashboard/policies    → Policy list
-/dashboard/policies/[id]  → Policy detail
-/dashboard/policies/expiry → Expiry view
-/dashboard/policies/weekly → Weekly view
-/dashboard/renewals    → Renewal list + [id]
-/dashboard/premiums    → Premium list + [id]
-/dashboard/commissions → Commission management
-/dashboard/attendance  → Attendance + [id]
-/dashboard/documents   → Document management
-/dashboard/notifications → Notifications
-/dashboard/campaigns   → Campaign management
-/dashboard/reports     → Reports & analytics
-/dashboard/audit-logs  → Audit log viewer
-/dashboard/archives    → Archived records
-/dashboard/users       → User management (admin)
-/dashboard/settings    → App settings
-/dashboard/profile     → User profile
-```
-
-### What's Done Well
-- ✅ Root `layout.tsx` wraps all providers (Theme → Auth → SWR → Tooltip → Toaster)
-- ✅ Dashboard layout wraps sidebar + navbar + breadcrumbs
-- ✅ `error.tsx` at both root and dashboard levels
-- ✅ `not-found.tsx` at both root and dashboard levels
-- ✅ `global-error.tsx` for catastrophic failures
-- ✅ Dynamic segments `[id]` for detail pages
+1. User enters credentials on login page
+2. `login()` validates against `DEMO_CREDENTIALS` map
+3. User object stored in `sessionStorage` (persists across tab reloads, cleared on tab close)
+4. Session timer starts (default 30 min, configurable via `NEXT_PUBLIC_SESSION_TIMEOUT_MINUTES`)
+5. Last 60 seconds: countdown warning badge in navbar
+6. Activity detection (mousedown/keydown/scroll/touchstart/mousemove) resets timer
+7. `logout()` clears all state + sessionStorage + timers
 
 ### Issues
 
-| # | Severity | Issue | Recommendation |
-|---|----------|-------|----------------|
-| R-1 | Medium | **No `loading.tsx` files** — pages show no instant loading skeleton while JS bundles download | Add `loading.tsx` segment files to dashboard sub-routes for instant loading UX |
-| R-2 | High | **No `middleware.ts`** — auth guard is client-side only in `DashboardLayout` | Add Next.js middleware to redirect unauthenticated/unauthorized users at the edge |
-| R-3 | Low | Root page is fully client-side just to redirect | Consider using `middleware.ts` or `redirect()` in a server component instead |
-
----
-
-## 5. Component Architecture
-
-### Patterns Used
-
-| Pattern | Implementation | Quality |
-|---------|---------------|---------|
-| Compound components | shadcn/ui `Card`, `Dialog`, `Form`, etc. | ✅ Excellent |
-| Container/Presentational | Dashboard hooks + page component | ✅ Good |
-| Render props / slots | `EmptyState` with icon + action callback | ✅ Clean |
-| Error boundaries | Class-based `ErrorBoundary` with fallback prop | ✅ Proper |
-| Lazy loading | `next/dynamic` for charts | ✅ Correct `ssr: false` |
-| Provider pattern | Auth → SWR → Theme → Tooltip wrappers | ✅ Good ordering |
-
-### Component Size Audit
-
-| Component | Lines | Verdict |
-|-----------|-------|---------|
-| `policy-form.tsx` | 901 | ⚠️ **Too large** — break into sub-components |
-| `sidebar.tsx` | 352 | ⚠️ Could extract `SidebarMenuItem` and `SidebarMenuGroup` |
-| `customer-form.tsx` | 433 | ⚠️ Moderate — extract form field groups |
-| `search.tsx` | 264 | ✅ Acceptable |
-| `dashboard/page.tsx` | 478 | ⚠️ Extract stat cards, activity feed, quick actions into sub-components |
-| `login/page.tsx` | 327 | ⚠️ Extract forgot-password dialog, demo-credentials section |
-| `navbar.tsx` | 177 | ✅ Good |
-| `breadcrumbs.tsx` | 109 | ✅ Good |
-| `empty-state.tsx` | ~45 | ✅ Excellent — small, focused |
-| `error-boundary.tsx` | ~75 | ✅ Excellent |
-
-### Recommendations
-1. **Decompose `policy-form.tsx`** — extract: `PolicyUploadTab`, `PolicyManualTab`, `CustomerSearchField`, `PolicyFormActions` — each as a focused sub-component
-2. **Extract sidebar menu items** into a `SidebarMenuGroup` component with collapsible logic
-3. **Dashboard page** — extract `StatCardGrid`, `RecentActivityFeed`, `QuickActionsBar`, `UpcomingRenewalsWidget`
-4. **Login page** — extract `ForgotPasswordDialog` and `DemoCredentialsPicker`
-
----
-
-## 6. State Management & Data Fetching
-
-### Architecture
-
-```
-┌─────────────┐     ┌──────────────┐     ┌─────────────────┐
-│  React      │────►│  SWR Hooks   │────►│  Firebase        │
-│  Components │     │  (polling)   │     │  Services        │
-│             │◄────│              │◄────│  (Firestore SDK) │
-└─────────────┘     └──────────────┘     └─────────────────┘
-       │                                         ▲
-       │            ┌──────────────┐              │
-       └───────────►│  Firestore   │──────────────┘
-                    │  onSnapshot  │  (real-time)
-                    │  hooks       │
-                    └──────────────┘
-```
-
-### What's Done Well
-- ✅ **Dual data strategy** — SWR for dashboard stats (polling 30-60s intervals), `onSnapshot` for real-time collections
-- ✅ **SWR Provider** with smart error retry, exponential backoff, and `isPaused` when unauthenticated
-- ✅ **BaseFirestoreService** — abstract class provides `getById`, `getAll`, `create`, `update`, `delete`, `subscribe`, pagination
-- ✅ **Auth context** with session timeout, activity monitoring, and countdown warning
-- ✅ **Deduping** — SWR `dedupingInterval` prevents redundant fetches
-
-### Concerns
-
-| # | Severity | Issue | Recommendation |
-|---|----------|-------|----------------|
-| S-1 | Medium | **No global loading state** for initial Firebase auth resolution | Consider adding a splash screen or skeleton at app level during `loading: true` |
-| S-2 | Low | `useFirestoreCollection` recreates query on every render if `filters` array is not memoized | Document that callers must `useMemo` their filter arrays, or memoize internally via JSON key comparison |
-| S-3 | Medium | `useDashboardStats` calls `dashboardService.getStats()` which may aggregate multiple Firestore reads — no caching strategy for expensive aggregations | Consider a server-side aggregation via Cloud Functions writing to a `stats` collection |
-| S-4 | Low | `useMediaQuery` defaults to `false` on server causing hydration mismatch if layout depends on it | Use `useEffect` with layout-shift mitigation or CSS media queries instead for layout changes |
-
----
-
-## 7. UI/UX & Design System
-
-### Color Palette
-
-| Token | Light | Dark | Usage |
-|-------|-------|------|-------|
-| Background | `oklch(1 0 0)` | `#161616` | App background |
-| Foreground | `oklch(0.145 0 0)` | `#F5F4F4` | Primary text |
-| Primary | `oklch(0.205 0 0)` | `#EEAE9D` | CTAs, accent — warm salmon |
-| Muted | `oklch(0.97 0 0)` | `#2a2a2a` | Subtle backgrounds |
-| Muted FG | `oklch(0.556 0 0)` | `#5D5D5D` | Secondary text |
-| Card | `oklch(1 0 0)` | `#1e1e1e` | Card surfaces |
-| Destructive | `oklch(0.577...)` | `oklch(0.704...)` | Error/delete actions |
-
-### What's Done Well
-- ✅ Custom dark theme with branded warm accent (`#EEAE9D`)
-- ✅ Dual font system: Quicksand (body) + Cabin (headings) — imported via `next/font/google`
-- ✅ Design tokens via CSS custom properties
-- ✅ Custom scrollbar styling
-- ✅ `safe-area-inset` padding for mobile notch compatibility
-- ✅ `themeColor` meta set for mobile browsers
-- ✅ Smooth transitions with Framer Motion variants (consistent across pages)
-
-### Issues
-
-| # | Severity | Issue | Recommendation |
-|---|----------|-------|----------------|
-| D-1 | High | **Hardcoded colors everywhere** — `bg-[#161616]`, `text-[#EEAE9D]`, `text-[#5D5D5D]`, `bg-[#1a1a1a]`, `border-[#2a2a2a]` used instead of semantic tokens | Replace with `bg-background`, `text-primary`, `text-muted-foreground`, `bg-card`, `border-border` throughout |
-| D-2 | Medium | `not-found.tsx` (root) uses hardcoded `bg-[#161616]` — breaks light theme | Use `bg-background` and `text-foreground` |
-| D-3 | Medium | `global-error.tsx` uses hardcoded dark colors — breaks light theme | Same — use semantic tokens |
-| D-4 | Low | The `EmptyState` action button is hardcoded to primary accent colors | Use themed variant: `variant="default"` or a custom semantic class |
-| D-5 | Medium | `premium-chart.tsx` has all dark-theme hardcoded colors (`bg-[#1a1a1a]`, `stroke="#2a2a2a"`) | Pass chart colors from CSS variables or use a chart theme config |
-| D-6 | Low | Light theme appears to be available but dark is default and most components are hardcoded for dark | Either remove `enableSystem` from `ThemeProvider` or fix all components for both themes |
-
-### Typography
-
-- **Quicksand** — Primary body font. Rounded, friendly, good readability at body sizes.
-- **Cabin** — Heading/accent font. Used for `.font-cabin` class on headings.
-- Observation: Good font pairing. Both are Google Fonts loaded with `next/font` — zero layout shift.
-
-### Spacing & Layout
-- Consistent use of Tailwind spacing scale
-- Responsive grid: `grid-cols-1 sm:grid-cols-2 lg:grid-cols-4` for stat cards
-- Main content padding: `p-4 md:p-6` — appropriate escalation
-- Sidebar width: 250px expanded, 60px collapsed — animated with Framer Motion
-
----
-
-## 8. Performance Optimization
-
-### What's Done Well
-
-| Optimization | Implementation | Impact |
-|-------------|---------------|--------|
-| Code splitting | Charts lazy-loaded via `next/dynamic` + `ssr: false` | ✅ Major — Recharts (~200KB) deferred |
-| Font optimization | `next/font/google` with variable fonts | ✅ Zero layout shift, preloaded |
-| Image optimization | `next/image` configured with AVIF + WebP | ✅ Automatic compression |
-| Static asset caching | `Cache-Control: immutable` for `_next/static` | ✅ Aggressive caching |
-| API no-cache | `Cache-Control: no-store` for `/api/*` | ✅ Fresh data |
-| SWR deduping | `dedupingInterval: 5000` globally | ✅ Prevents duplicate requests |
-| Dynamic XLSX import | `await import("xlsx")` in export function | ✅ ~300KB deferred |
-| Turbopack | Enabled in `next.config.ts` | ✅ Faster dev builds |
-| `reactStrictMode` | Enabled | ✅ Catches issues early |
-
-### Concerns
-
-| # | Severity | Issue | Recommendation |
-|---|----------|-------|----------------|
-| P-1 | Medium | **No `loading.tsx` segments** — users see nothing during route transitions | Add skeleton-based `loading.tsx` to key routes |
-| P-2 | Medium | **All dashboard pages are `"use client"`** — no server components leveraged for initial data | Consider server components with Suspense for initial page loads |
-| P-3 | Low | `framer-motion` (~60KB) imported on every page via layout | Consider replacing simple opacity/translate animations with CSS transitions, keep framer only for complex animations |
-| P-4 | Low | `lucide-react` tree-shakes well but 40+ icons imported across files | Verify bundle analysis — consider icon sprites for frequently repeated icons |
-| P-5 | Medium | `useFirestoreCollection` opens persistent `onSnapshot` listeners — no cleanup when component unmounts during tab idle | Listeners clean up on unmount ✅, but consider pausing when tab is hidden via `document.visibilityState` |
-
----
-
-## 9. Security
-
-### What's Done Well
-
-| Feature | Implementation | Assessment |
-|---------|---------------|-----------|
-| Session timeout | 30-min configurable, activity-based extension, countdown warning | ✅ Excellent |
-| CORS | Whitelist-based origin checking | ✅ Good |
-| Security headers | X-Frame-Options, HSTS, CSP, XSS protection | ✅ Comprehensive |
-| Rate limiter | Sliding-window per IP | ⚠️ In-memory — resets per cold start |
-| Audit logging | Login/logout, CRUD, forbidden access, IP blocks | ✅ Thorough |
-| Forbidden logger | Logs unauthorized access attempts to Firestore | ✅ Good |
-| `poweredByHeader: false` | Hides Next.js fingerprint | ✅ Good |
-| Firestore rules | Security rules file exists with indexes | ✅ Good |
-| Demo credentials | Exposed in login page | ⚠️ Must be removed for production |
-
-### Concerns
-
-| # | Severity | Issue | Recommendation |
-|---|----------|-------|----------------|
-| SEC-1 | **Critical** | **Demo credentials** (`admin@bpaf.in / Admin@123`) are hardcoded in `login/page.tsx` | Remove or guard behind `NODE_ENV === 'development'` |
-| SEC-2 | High | **No Next.js middleware** — all auth checks are client-side | Add `middleware.ts` to protect `/dashboard/*` and API routes at the edge |
-| SEC-3 | High | **In-memory rate limiter** resets on every serverless cold start | Use Vercel KV, Upstash Redis, or Firestore-based rate limiting |
-| SEC-4 | Medium | No CSRF protection on API routes | Add CSRF token validation for state-changing API endpoints |
-| SEC-5 | Medium | Firebase Admin SDK credentials JSON file in repo root | Ensure it's in `.gitignore` — verify it's not committed |
-| SEC-6 | Low | `console.error` in production for error boundaries | Replace with a structured error reporting service (Sentry, etc.) |
-
----
-
-## 10. Error Handling & Resilience
-
-### What's Done Well
-- ✅ **Multi-level error boundaries**: `global-error.tsx` → dashboard `error.tsx` → component-level `<ErrorBoundary>`
-- ✅ **`friendlyError()` utility** — maps Firestore/network errors to user-friendly messages
-- ✅ **SWR error retry** with exponential backoff, skips on permission errors
-- ✅ **`isPaused`** on SWR when unauthenticated — prevents "client offline" errors
-- ✅ **Graceful degradation** — fallback UI shows retry buttons
-- ✅ **Dev-only error details** in error boundary
-
-### Concerns
-
-| # | Severity | Issue | Recommendation |
-|---|----------|-------|----------------|
-| E-1 | Medium | No error reporting service (Sentry, LogRocket, etc.) | Add production error tracking |
-| E-2 | Low | `console.error` used for error logging | Centralize logging behind an abstraction |
-| E-3 | Low | `global-error.tsx` uses inline HTML `<html><body>` — may conflict with root layout | This is correct per Next.js docs for `global-error.tsx`, but ensure styles are properly inlined |
-
----
-
-## 11. Accessibility (a11y)
-
-### What's Done Well
-- ✅ shadcn/ui components built on Radix UI (inherently accessible with ARIA)
-- ✅ `TooltipProvider` wrapping the app
-- ✅ `suppressHydrationWarning` on `<html>` for theme (prevents hydration error, not an a11y issue)
-- ✅ Semantic HTML in error pages and empty states
-
-### Concerns
-
-| # | Severity | Issue | Recommendation |
-|---|----------|-------|----------------|
-| A-1 | High | **No skip navigation link** — keyboard users can't skip sidebar | Add `<a href="#main-content" className="sr-only focus:not-sr-only">Skip to content</a>` |
-| A-2 | High | **Sidebar navigation** lacks `<nav>` landmark and `aria-label` | Wrap sidebar links in `<nav aria-label="Main navigation">` |
-| A-3 | Medium | **Color contrast** — `#5D5D5D` on `#161616` has a ratio of ~3.2:1 (fails WCAG AA 4.5:1 for body text) | Lighten muted text to at least `#8a8a8a` for AA compliance |
-| A-4 | Medium | **Loading states** not announced to screen readers | Add `aria-live="polite"` regions and `aria-busy` attributes |
-| A-5 | Medium | **Modal dialogs** — verify focus trap and escape key handling (likely handled by Radix, but verify) | Test with screen readers |
-| A-6 | Low | No `lang` region for INR currency formatting | Add `aria-label` with formatted currency for screen readers |
-| A-7 | Low | Mobile menu likely missing `aria-expanded` state on toggle button | Add `aria-expanded={mobileMenuOpen}` |
-
----
-
-## 12. Testing
-
-### Infrastructure
-- ✅ **Vitest** with React Testing Library and jsdom
-- ✅ **Path aliases** configured in `vitest.config.ts`
-- ✅ **Coverage** configured for `lib/`, `app/api/`, `components/`
-- ✅ **Firestore rules** tested separately with `vitest.emulator.config.ts`
-
-### Test Coverage
-
-| Category | Files | Assessment |
-|---------|-------|-----------|
-| API routes | `search.test.ts`, `users-create.test.ts` | ✅ |
-| Security | `rate-limiter.test.ts` | ✅ |
-| Utils | `export-report.test.ts`, `policy.test.ts` | ✅ |
-| Integration | `attendance-flow.test.ts`, `lock-enforcement.test.ts`, `policy-flow.test.ts`, `verification-popup.test.ts` | ✅ |
-| Firestore rules | `firestore-rules.test.ts` | ✅ |
-| Component unit tests | — | ❌ **Missing** |
-| Hook unit tests | — | ❌ **Missing** |
-| E2E tests | — | ❌ **Missing** |
-
-### Recommendations
-1. **Add component tests** for key UI components: `PolicyForm`, `CustomerForm`, `Sidebar`, `Navbar`, `GlobalSearch`
-2. **Add hook tests** for `useFirestoreCollection`, `useAuth`, `useDashboard*`
-3. **Add E2E tests** using Playwright or Cypress for critical flows: login → create customer → add policy → record premium
-4. **Test coverage target**: aim for 70%+ across `lib/` and `components/`
-
----
-
-## 13. Code Quality & Maintainability
+| # | Severity | Issue |
+|---|----------|-------|
+| A1 | Low | `resetSessionTimer` doesn't clear `countdownIntervalRef` — works via ref indirection but fragile |
+| A2 | Low | `useEffect` eslint-disable for session restore — intentional but could break if deps change |
+| A3 | Medium | Root `/` → `/login` → `/dashboard` double-redirect for authenticated users (no middleware) |
 
 ### Strengths
-- ✅ **TypeScript strict mode** enabled — no `any` abuse visible
-- ✅ **Consistent code style** — comments, section separators (`// ---- Section ----`), JSDoc on hooks
-- ✅ **Zod schemas** for all form validations — runtime type safety
-- ✅ **Centralized permissions** — single `PERMISSIONS` matrix for RBAC
-- ✅ **Abstract base class** for Firestore services — DRY CRUD operations
-- ✅ **14 domain-specific hooks** — clean data access layer
-- ✅ **10 Zod validation schemas** — covering all entities
-- ✅ **Separate validation constants** (Indian states, policy types, insurers)
-- ✅ **`friendlyError()`** abstraction for user-facing error messages
 
-### Concerns
-
-| # | Severity | Issue | Recommendation |
-|---|----------|-------|----------------|
-| C-1 | Medium | `policy-form.tsx` at 901 lines violates single-responsibility | Decompose into 4-5 smaller components |
-| C-2 | Low | Login page has hardcoded demo credential objects | Move to env vars or a dev-only config |
-| C-3 | Low | Some `useEffect` dependencies may be stale (e.g., `DashboardLayout` closes mobile on `isMobile` change but doesn't track pathname) | Review and add pathname to dependency arrays where needed |
-| C-4 | Low | `navigator.platform` is deprecated | Use `navigator.userAgentData?.platform` with fallback |
-| C-5 | Low | ESLint config is minimal — only Next.js core vitals + TypeScript | Add `eslint-plugin-jsx-a11y` for accessibility linting and `eslint-plugin-react-hooks` exhaustive deps |
+- Inactive account check (`status !== "active"`)
+- Proper `useCallback` memoization, ref-based timers
+- `firebaseUser: null` kept for migration compatibility
+- SWR `isPaused` correctly pauses fetches when unauthenticated
 
 ---
 
-## 14. Deployment & DevOps
+## 4. Dashboard Home
 
-### Current Setup
-- ✅ **Vercel** deployment with `vercel.json` config
-- ✅ Region set to `bom1` (Mumbai) — correct for Indian market
-- ✅ `@vercel/analytics` included for performance monitoring
-- ✅ Firebase hosting config exists (likely for Firestore rules deployment)
-- ✅ Build and dev scripts defined
-- ✅ Seed script for Firebase data
+**File:** `app/dashboard/page.tsx` (76 lines)
 
-### Recommendations
-1. **Add `vercel.json` rewrites** for clean URLs if needed
-2. **Set up preview deployments** for PRs
-3. **Add CI pipeline** — run `lint`, `type-check`, and `test` before deploy
-4. **Add bundle analysis** — `@next/bundle-analyzer` to monitor JS bundle size
-5. **Set up Sentry** or similar for production error tracking
-6. **Add `robots.txt` and `sitemap.xml`** if public-facing
+### Layout
 
----
+```
+[Stat Cards — 4-col grid] (Total Customers, Active Policies, Pending Renewals, Overdue Premiums)
+[Mini Stats — 4-col grid, admin/manager only] (Present Today, On Leave, Commission Earned, Premium Overdue)
+[3-col grid]
+  ├── [2/3] Recent Activity Feed (8 items)
+  └── [1/3] Upcoming Renewals Widget + Overdue Alerts + Quick Actions
+```
 
-## 15. Issues & Recommendations Summary
+### Issues
 
-### Priority Matrix
+| # | Severity | Issue |
+|---|----------|-------|
+| D1 | Medium | `QuickActionsBar` wraps `<button>` inside `<Link>` — invalid HTML nesting |
+| D2 | Low | Upcoming renewals + overdue widgets have no loading skeleton (layout shift) |
+| D3 | Low | `UpcomingRenewalsWidget` calls `r.due_date?.toDate()` — fragile if Timestamp not properly hydrated |
 
-| Priority | ID | Category | Issue |
-|----------|-----|----------|-------|
-| 🔴 Critical | SEC-1 | Security | Remove hardcoded demo credentials from production |
-| 🔴 Critical | SEC-2 | Security | Add Next.js middleware for auth/RBAC at the edge |
-| 🟠 High | D-1 | Design | Replace all hardcoded colors with semantic tokens |
-| 🟠 High | SEC-3 | Security | Replace in-memory rate limiter with persistent store |
-| 🟠 High | A-1 | A11y | Add skip navigation link |
-| 🟠 High | A-2 | A11y | Add semantic landmarks to sidebar |
-| 🟠 High | A-3 | A11y | Fix color contrast for muted text |
-| 🟡 Medium | R-1 | Routing | Add `loading.tsx` segment files |
-| 🟡 Medium | P-2 | Performance | Leverage server components for initial data |
-| 🟡 Medium | C-1 | Code quality | Decompose large components (policy-form, dashboard) |
-| 🟡 Medium | E-1 | Resilience | Add production error tracking (Sentry) |
-| 🟡 Medium | S-3 | Data | Server-side aggregation for dashboard stats |
-| 🟢 Low | P-3 | Performance | Evaluate Framer Motion bundle impact |
-| 🟢 Low | C-4 | Code quality | Replace deprecated `navigator.platform` |
-| 🟢 Low | C-5 | Code quality | Enhance ESLint with a11y and hooks plugins |
+### Strengths
 
-### Quick Wins (< 1 day each)
-1. Guard demo credentials behind `process.env.NODE_ENV !== "production"`
-2. Replace hardcoded `bg-[#161616]` etc. with `bg-background` across ~10 files
-3. Add `<nav aria-label="Main navigation">` to sidebar
-4. Add skip-nav link in root layout
-5. Add `loading.tsx` skeletons to top 5 dashboard routes
-6. Add `eslint-plugin-jsx-a11y` to ESLint config
+- Stat cards are `<Link>` wrapped — navigate to relevant section
+- Loading skeletons in `StatCardGrid` and `RecentActivityFeed`
+- Empty state for no activity
+- Role-adaptive content throughout
 
 ---
 
-## 16. Scorecard
+## 5. Customers Module
 
-| Category | Score | Max | Notes |
-|----------|-------|-----|-------|
-| Architecture & Structure | 9 | 10 | Clean App Router usage, good service layer |
-| Component Design | 7 | 10 | Some oversized components need decomposition |
-| State Management | 8 | 10 | Dual SWR + Firestore realtime is smart |
-| UI/UX & Design | 7 | 10 | Great dark theme; hardcoded colors hurt flexibility |
-| Performance | 7 | 10 | Good lazy loading; missing `loading.tsx` and server components |
-| Security | 6 | 10 | Good foundations but critical issues (demo creds, no middleware) |
-| Accessibility | 5 | 10 | Radix helps but significant gaps remain |
-| Error Handling | 8 | 10 | Multi-layer boundaries, friendly errors, good retry logic |
-| Testing | 6 | 10 | Good infra but missing component & E2E tests |
-| Code Quality | 8 | 10 | TypeScript strict, consistent patterns |
-| DevOps & Deployment | 7 | 10 | Vercel + Firebase; needs CI and monitoring |
-| **Overall** | **78** | **110** | **71% — Good foundation, needs security & a11y hardening** |
+**Files:** 4 files, ~877 lines total
 
----
+### Features
 
-### Verdict
+- Desktop table + mobile card view (responsive)
+- Client-side search across name, UID, phone, email, city
+- Pagination (20/page)
+- Create via dialog (Zod validation: name 2-100 chars, Indian phone 10-digit, pincode 6-digit)
+- Async duplicate checks on email/phone blur
+- Success state with UID copy
+- View detail, Edit (dialog), Delete (AlertDialog)
 
-This is a **solid, well-engineered codebase** that demonstrates strong architectural thinking and modern React patterns. The dual data-fetching strategy (SWR + Firestore realtime), comprehensive permission system, and multi-layer error handling are particularly impressive for an internal business tool.
+### Issues
 
-**Top 3 actions before going to production:**
-1. Remove demo credentials and add Next.js middleware for auth
-2. Fix hardcoded colors and accessibility gaps
-3. Add component tests and production error tracking
-
-The codebase is ~80% production-ready and requires approximately **2-3 sprints** of focused hardening to reach full production quality.
+| # | Severity | Issue |
+|---|----------|-------|
+| C1 | **High** | Copy icon uses `group-hover:opacity-100` but parent `<TableRow>` lacks `group` class — **copy button permanently invisible** |
+| C2 | **High** | Customer detail shows "Policies will appear here once Policy Management is built (Phase 4)" — **stale placeholder**, policies exist |
+| C3 | **High** | Customer lookup "Create Customer" links to `/dashboard/customers/new` — **route doesn't exist (404)** |
+| C4 | Medium | No error state rendered when `useCustomers()` fails |
+| C5 | Low | No column sorting |
 
 ---
 
-*Report generated by Senior Frontend Developer review — February 13, 2026*
+## 6. Policies Module
+
+**Files:** 6+ files, ~1,600+ lines total
+
+### Features
+
+- Desktop table + mobile card view
+- Type/Status filter dropdowns + text search
+- Pagination (20/page)
+- Create via dialog (Manual entry or Document upload tabs)
+- Document extraction with fuzzy customer matching
+- Employee verification popup (5-point checklist)
+- Policy detail: tabbed (Summary, Customer, Documents, Activity)
+- Lock/Unlock for employee, Remarks inline editing
+- Expiry view with 5 buckets + weekly view with bar chart
+- CSV import, CSV/Excel export
+
+### Sub-pages
+
+- **Expiry View** (335 lines): Best loading skeleton pattern in the project. Bucket tabs, responsive column hiding, export per bucket, renew action.
+- **Weekly View** (370 lines): ISO week navigator, dual-axis bar chart, daily breakdown tables.
+
+### Issues
+
+| # | Severity | Issue |
+|---|----------|-------|
+| P1 | Medium | Delete uses `window.confirm()` — inconsistent with AlertDialog elsewhere |
+| P2 | Low | No column sorting on main list |
+| P3 | Low | Detail page: no delete button (only on list page — inconsistent with Customers) |
+| P4 | Low | Weekly view: week 52→1 transition doesn't handle 53-week years |
+
+### Strengths
+
+- Document upload with extraction + fuzzy match is polished
+- Employee verification flow is unique and well-executed
+- Expiry view is the best-designed page in the project — perfect responsive table, skeletons, pagination
+- `formatCurrencyLabel` for `aria-label` on premium amounts
+
+---
+
+## 7. Renewals Module
+
+**Files:** 2 pages, ~1,119 lines total
+
+### Features
+
+- List + Calendar toggle views
+- 5 KPI stat cards (Due, Contacted, Renewed, Lost, Overdue)
+- Status update dialog, WhatsApp reminder, auto-generate from expiring policies
+- CSV export
+- Detail: two-column with linked policy, status update form, WhatsApp button
+
+### Issues
+
+| # | Severity | Issue |
+|---|----------|-------|
+| R1 | Medium | No error state for failed data fetch — shows empty instead |
+| R2 | Low | Calendar: clicking a day with multiple renewals opens only the first |
+| R3 | Low | Detail page: no delete option |
+
+---
+
+## 8. Premiums Module
+
+**Files:** 2 pages + chart component, ~929 lines total
+
+### Features
+
+- Admin/Manager ONLY (employee gets shield screen)
+- Stats cards: Collected, Pending, Overdue with amounts
+- Toggle-able bar chart (monthly collection)
+- Auto-generate from policies, status update dialog
+- Detail: two-column with linked policy, terminal "Collected" state
+
+### Issues
+
+| # | Severity | Issue |
+|---|----------|-------|
+| PR1 | **High** | Detail page has **no role guard** — direct URL `/dashboard/premiums/[id]` accessible by employees |
+| PR2 | Medium | Currency formatting uses raw `toLocaleString` instead of `formatCurrency` — inconsistent + missing `aria-label` |
+| PR3 | Medium | Detail page fetches linked policy via `useEffect` + direct service call instead of `usePolicy()` hook — bypasses SWR cache |
+
+---
+
+## 9. Commissions Module
+
+**Files:** 2 pages, ~1,044 lines total
+
+### Features
+
+- Admin/Manager ONLY
+- Two tabs: Commissions list + Rules management
+- Stats cards: Pending, Approved, Paid, Total
+- Bulk calculate, status update, approve/paid quick actions
+- Commission rules CRUD with active toggle
+- Forward-only status: pending → approved → paid
+
+### Issues
+
+| # | Severity | Issue |
+|---|----------|-------|
+| CO1 | **High** | Detail page has **no role guard** — direct URL accessible by employees |
+| CO2 | Medium | Delete uses `window.confirm()` in both commissions and rules tabs |
+| CO3 | Medium | Rules mobile view renders nothing for empty rules (no empty state) |
+| CO4 | Low | Status dropdown shows "pending" option even when reverting is blocked |
+| CO5 | Low | Currency values use raw `toLocaleString` |
+
+---
+
+## 10. Attendance Module
+
+**Files:** 7 files, ~1,681 lines total
+
+### Features
+
+- Check-in/check-out with timestamp
+- Monthly calendar with color-coded status dots + legend
+- Monthly stats (present, absent, half day, late, leave, hours)
+- Team tab (admin/manager): today's stats, team table by date
+- Holiday management (CRUD, recurring flag, year picker)
+- Early checkout request/approve/reject workflow with notifications
+
+### Issues
+
+| # | Severity | Issue |
+|---|----------|-------|
+| AT1 | Low | Calendar cells `h-10` — small on mobile; status dots `2x2px` hard to tap |
+| AT2 | Low | Team table: no pagination |
+| AT3 | Low | Delete uses `window.confirm()` |
+| AT4 | Low | Mojibake in calendar comment (`â†'` should be `→`) |
+| AT5 | Low | `dbUser.uid || dbUser.id` pattern — ambiguous |
+
+### Strengths
+
+- Early checkout workflow is a well-designed approval flow
+- Holiday manager with recurring support is polished
+- Calendar visualization with legend is intuitive
+
+---
+
+## 11. Documents Module
+
+**Files:** 4 files, ~804 lines total
+
+### Features
+
+- Stats: total files, total size, types, policy docs
+- Search + type filter
+- Upload with drag-to-select, type selector, optional policy/customer linking, progress bar
+- Delete with AlertDialog (admin/manager)
+- Detail: image preview, PDF iframe, file metadata, linked entity navigation
+
+### Issues
+
+| # | Severity | Issue |
+|---|----------|-------|
+| DO1 | Medium | PDF iframe uses `bg-white` — jarring in dark theme |
+| DO2 | Low | No pagination |
+| DO3 | Low | File input is hidden with click delegation — no keyboard-accessible label |
+| DO4 | Low | Uses `<img>` instead of `next/image` |
+
+---
+
+## 12. Notifications Module
+
+**File:** 1 page, 601 lines
+
+### Features
+
+- All/Unread/Read tabs
+- Mark single/all as read, clear all, delete
+- Stats cards: total, unread, read
+- Card-based display with type icons, color-coded unread border
+- Admin/Manager: broadcast dialog to all active users
+
+### Issues
+
+| # | Severity | Issue |
+|---|----------|-------|
+| N1 | Low | `confirm()` used for clear all |
+| N2 | Low | No pagination/virtualization |
+| N3 | Low | Stats `grid-cols-3` without responsive breakpoint |
+| N4 | Low | Unread indicator is color-only (2px dot) — not accessible for color-blind users |
+
+---
+
+## 13. Users Module
+
+**File:** 1 page, 508 lines
+
+### Features
+
+- Admin ONLY
+- Stats cards: Total, Active, Inactive, Admins
+- Create dialog with Zod validation
+- Toggle active/deactivate (with self-protection)
+- Search + role filter
+
+### Issues
+
+| # | Severity | Issue |
+|---|----------|-------|
+| U1 | **High** | Password collected in create form but **never passed to service** — data is lost |
+| U2 | Medium | No edit user functionality — can't change role, name, email, or phone after creation |
+| U3 | Medium | No pagination |
+| U4 | Low | Loading uses spinner instead of skeleton — inconsistent |
+| U5 | Low | Dialog description says "Creates a Firebase Auth account" — stale copy |
+
+---
+
+## 14. Reports Module
+
+**File:** 1 page, 426 lines
+
+### Features
+
+- Admin/Manager ONLY
+- Executive KPI summary (7 cards)
+- 6 tabs: Policies, Premiums, Commissions, Renewals, Customers, Attendance
+- Lazy-loaded chart components
+- Export to Excel per tab
+
+### Issues
+
+| # | Severity | Issue |
+|---|----------|-------|
+| RE1 | Medium | **Hardcoded year `2026`** in attendance month selector — should use `new Date().getFullYear()` |
+| RE2 | Low | No loading state when switching tabs |
+| RE3 | Low | No global "Export All" option |
+
+### Strengths
+
+- 15+ custom hooks consumed correctly
+- Export utility with typed `REPORT_EXPORTS` config is well-structured
+- Lazy-loaded charts reduce initial bundle
+
+---
+
+## 15. Settings Module
+
+**File:** 1 page, 356 lines
+
+### Features
+
+- Admin ONLY
+- Key-value settings CRUD
+- 10 category tabs with icons and count badges
+- Add via dialog (Zod validation), inline edit, delete
+
+### Issues
+
+| # | Severity | Issue |
+|---|----------|-------|
+| S1 | Medium | 10 category tabs overflow on mobile — no horizontal scroll or wrapping |
+| S2 | Medium | Inline edit has no Cancel — clicking away doesn't revert |
+| S3 | Low | `confirm()` for delete |
+| S4 | Low | `as never` unsafe type cast on line 120 |
+| S5 | Low | 5 of 10 categories lack description text |
+
+---
+
+## 16. Audit Logs Module
+
+**Files:** 3 files, ~441 lines total
+
+### Features
+
+- Read-only activity log viewer
+- Stats cards: total, today's count, action types, top module
+- Action breakdown chips
+- Search + action/module filters
+- Detail dialog with full record
+
+### Issues
+
+| # | Severity | Issue |
+|---|----------|-------|
+| AL1 | Medium | **No pagination** — all logs loaded client-side |
+| AL2 | Medium | **No date range filter** — critical for audit compliance |
+| AL3 | Medium | **No export** — audit logs typically need CSV/PDF export |
+
+---
+
+## 17. Archives Module
+
+**File:** 1 page, 365 lines
+
+### Features
+
+- 4 tabs: All, Archived, Cancelled, Expired
+- Restore (admin/manager) with AlertDialog
+- CSV/Excel export
+
+### Issues
+
+| # | Severity | Issue |
+|---|----------|-------|
+| AR1 | Medium | Missing `overflow-x-auto` on table — clips on mobile |
+| AR2 | Medium | No audit log on restore action |
+| AR3 | Low | Table rows not clickable — no link to policy detail |
+| AR4 | Low | Archive hooks live in `use-campaigns.ts` — confusing file name |
+
+---
+
+## 18. Campaigns Module
+
+**File:** 1 page, 601 lines
+
+### Features
+
+- Admin/Manager ONLY
+- CRUD with dialog form (Zod validation)
+- Stats: total campaigns, budget, premium generated, ROI
+- Search + status/channel filters
+- CSV/Excel export
+
+### Issues
+
+| # | Severity | Issue |
+|---|----------|-------|
+| CA1 | Low | No campaign detail page — row click does nothing |
+| CA2 | Low | Stats cards styling inconsistent (missing `bg-card-elevated`) |
+| CA3 | Low | `overflow-x-auto` missing on table |
+| CA4 | Low | Campaign dialog missing `linked_policies_count` and `roi` fields |
+
+---
+
+## 19. Profile Module
+
+**File:** 1 page, 345 lines
+
+### Features
+
+- Avatar/initials, name, email, role/status badges
+- Detail grid with contact info, branch, timestamps
+- Edit dialog (name, phone, bio with Zod validation)
+- Recent activity log (last 15 entries)
+
+### Issues
+
+| # | Severity | Issue |
+|---|----------|-------|
+| PF1 | Low | Activity fetched via `useEffect` + direct service call — bypasses SWR |
+| PF2 | Low | Avatar uses `<img>` without `next/image` |
+| PF3 | Low | Bio textarea has no character counter (max 500) |
+| PF4 | Low | No phone validation regex — accepts any string |
+| PF5 | Low | No avatar upload capability |
+
+---
+
+## 20. Cross-Cutting Issues
+
+### Consistency Issues
+
+| Issue | Affected Modules | Recommended Fix |
+|-------|-------------------|-----------------|
+| `window.confirm()` vs `AlertDialog` for deletes | Policies, Commissions, Attendance, Settings, Notifications | Standardize on `AlertDialog` |
+| Currency formatting: raw `toLocaleString` vs `formatCurrency()` | Premiums, Commissions, Renewals | Use `formatCurrency()` everywhere |
+| Policy fetch: `usePolicy()` hook vs `useEffect` + direct service | Premium detail, Commission detail | Use `usePolicy()` hook |
+| Loading states: skeletons vs spinners | Users (spinner), all others (skeletons) | Standardize on skeletons |
+| Animation variants: `"hidden"/"visible"` vs `"initial"/"animate"` | Various | Pick one naming convention |
+
+### Missing Features Across ALL Modules
+
+| Feature | Status |
+|---------|--------|
+| Column sorting on tables | Missing everywhere |
+| Bulk selection / batch operations | Missing everywhere |
+| Keyboard navigation on table rows | Missing (rows clickable but not tabbable) |
+| URL-based filter persistence (query params) | Missing (filters reset on navigation) |
+| Optimistic UI updates | Not implemented |
+
+### Stale Content
+
+| Item | Location | Issue |
+|------|----------|-------|
+| "Policies will appear here once built (Phase 4)" | Customer detail + Customer lookup | Policies module is complete — placeholder should show linked policies |
+| "Create Customer" → `/dashboard/customers/new` | Customer lookup | Route doesn't exist — 404 |
+| "Creates a Firebase Auth account" | Users create dialog | Firebase removed — misleading copy |
+| Mojibake `â†'` | Attendance calendar comment | Encoding issue — cosmetic |
+
+---
+
+## 21. Accessibility Audit
+
+### What's Done Well
+
+- Skip-to-content link on root layout (WCAG 2.4.1)
+- `aria-label="Main navigation"` on sidebar
+- `aria-live="polite"` on customer lookup results
+- `formatCurrencyLabel` for screen readers on policy premiums
+- Radix UI-based dropdowns/dialogs (keyboard accessible by default)
+- Dialog focus trapping (radix native)
+- Semantic HTML (`<nav>`, `<main>`, `<section>`)
+
+### Gaps
+
+| Issue | Severity | Affected Areas |
+|-------|----------|---------------|
+| Clickable table rows lack `role="link"` + `onKeyDown` handler | Medium | All table-based modules |
+| Icon-only buttons missing `aria-label` | Medium | Edit/delete/view buttons across most modules |
+| UID copy buttons lack `aria-label` | Low | Customers |
+| Currency amounts inconsistently have `aria-label` | Low | Premiums, Commissions |
+| Color-only unread indicator (2px dot) | Medium | Notifications |
+| Calendar cells lack `aria-label` (date + status) | Medium | Attendance |
+| Charts lack text alternatives | Medium | Reports, Premiums, Weekly policies |
+| File input hidden — no keyboard-accessible label | Low | Documents upload |
+| Global error page: no `class="dark"` on `<html>` | Low | Global error boundary |
+| Global error page: no font classes applied | Low | Global error boundary |
+
+---
+
+## 22. Performance Observations
+
+### Positive
+
+- Turbopack: 12-14s production builds
+- Lazy-loaded chart components in Reports (code splitting)
+- SWR deduplication interval: 5s (prevents duplicate fetches)
+- Exponential backoff on retry (1s → 2s → 4s → 10s cap)
+- `revalidateOnFocus: false` globally — prevents unnecessary refetches
+- Client-side filtering is instant for mock data
+
+### Areas of Concern
+
+- **No pagination on Audit Logs, Documents, Notifications** — will degrade with large datasets
+- **All table rows rendered** — no virtualization (not needed for mock data, but would be for production)
+- **Framer Motion on every list item** — could cause jank on slower devices with 100+ items
+- **Multiple SWR hooks per page** (dashboard home uses 4, reports uses 15+) — each triggers a re-render cycle
+- **`<img>` without `next/image`** — misses automatic optimization, lazy loading, and format conversion
+
+---
+
+## 23. Issue Summary & Priority Matrix
+
+### Critical / P0 (Broken Flows)
+
+| # | Issue | Module | Fix Effort |
+|---|-------|--------|------------|
+| C3 | "Create Customer" links to non-existent route (404) | Customer Lookup | 5 min |
+| U1 | Password field collected but never passed to service | Users | 10 min |
+
+### High / P1 (UX Breaking)
+
+| # | Issue | Module | Fix Effort |
+|---|-------|--------|------------|
+| C1 | Copy icon permanently invisible (missing `group` class) | Customers | 2 min |
+| C2 | Stale "Phase 4" placeholder — should show linked policies | Customer Detail | 30 min |
+| PR1 | No role guard on premium detail page | Premiums | 5 min |
+| CO1 | No role guard on commission detail page | Commissions | 5 min |
+
+### Medium / P2 (Consistency & Polish)
+
+| # | Issue | Module | Fix Effort |
+|---|-------|--------|------------|
+| D1 | `<button>` inside `<Link>` — invalid HTML | Dashboard Home | 10 min |
+| A3 | Double redirect for authenticated users visiting `/` | Root Page | 15 min |
+| RE1 | Hardcoded year 2026 in reports attendance | Reports | 2 min |
+| AR2 | No audit log on archive restore | Archives | 5 min |
+| S1 | Settings tabs overflow on mobile | Settings | 15 min |
+| AL1-3 | Audit logs: no pagination, date filter, or export | Audit Logs | 1-2 hrs |
+| U5 | "Firebase Auth" stale copy in users dialog | Users | 2 min |
+| PR2 | Inconsistent currency formatting | Premiums/Commissions | 20 min |
+| Multiple | `window.confirm()` → `AlertDialog` standardization | 5 modules | 30 min |
+
+### Low / P3 (Nice to Have)
+
+| # | Issue | Module | Fix Effort |
+|---|-------|--------|------------|
+| — | Column sorting on tables | All modules | 2-3 hrs |
+| — | URL-based filter persistence | All modules | 2-3 hrs |
+| — | `aria-label` on all icon buttons | All modules | 1 hr |
+| — | `next/image` instead of `<img>` | Profile, Documents | 15 min |
+| — | Character counter on bio textarea | Profile | 10 min |
+| — | Pagination on Audit Logs, Documents, Notifications | 3 modules | 1-2 hrs |
+
+---
+
+## Module Health Summary
+
+| Module | Lines | Score | Verdict |
+|--------|-------|-------|---------|
+| **Dashboard Home** | 76 + components | 8/10 | Solid — minor nesting issue |
+| **Customers** | 877 | 7/10 | Good CRUD — **3 broken flows** |
+| **Policies** | 1,600+ | 9/10 | Best module — expiry/weekly views are excellent |
+| **Renewals** | 1,119 | 8/10 | Well-designed — missing error state |
+| **Premiums** | 929 | 7/10 | Works — **missing role guard on detail** |
+| **Commissions** | 1,044 | 7/10 | Feature-rich — **missing role guard on detail** |
+| **Attendance** | 1,681 | 8/10 | Complex and polished — minor calendar issues |
+| **Documents** | 804 | 7/10 | Functional — dark theme PDF issue |
+| **Notifications** | 601 | 7/10 | Clean — no pagination |
+| **Users** | 508 | 6/10 | **Password not saved**, no edit, stale Firebase copy |
+| **Reports** | 426 | 8/10 | Rich charts — hardcoded year |
+| **Settings** | 356 | 7/10 | Works — tab overflow on mobile |
+| **Audit Logs** | 441 | 6/10 | Read-only — **no pagination/date filter/export** |
+| **Archives** | 365 | 7/10 | Functional — missing audit log on restore |
+| **Campaigns** | 601 | 7/10 | Clean CRUD — no detail page |
+| **Profile** | 345 | 7/10 | Good — activity fetching inconsistent |
+
+---
+
+**Total Project Size:** ~12,000+ lines of frontend code across 50+ files  
+**Mock Data Layer:** 1,525 lines (services) + 400+ lines (data store) + 60 lines (timestamp)  
+**Component Library:** ShadCN/UI with custom `bg-card-elevated`, `border-border-strong` tokens
+
+**Bottom Line:** The frontend is well-architected with a clean component hierarchy, consistent design system, and proper data flow patterns. The 2 P0 issues (broken create route, lost password) and 4 P1 issues (missing role guards, stale placeholders, hidden copy button) should be fixed before any demo or deployment. The remaining P2/P3 items are polish that would elevate the project from good to excellent.

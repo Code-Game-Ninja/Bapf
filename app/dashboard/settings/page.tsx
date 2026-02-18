@@ -40,6 +40,16 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { settingsService } from "@/lib/mock/services";
 import { auditLogService } from "@/lib/mock/services";
 import { friendlyError } from "@/lib/utils/friendly-error";
@@ -60,6 +70,7 @@ import {
   Pencil,
   Trash2,
   Save,
+  X,
   Building2,
   Lock,
   Bell,
@@ -94,6 +105,7 @@ export default function SettingsPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editValue, setEditValue] = useState("");
   const [tab, setTab] = useState("general");
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; key: string } | null>(null);
 
   const {
     register,
@@ -165,7 +177,6 @@ export default function SettingsPage() {
   };
 
   const onDelete = async (id: string, key: string) => {
-    if (!confirm(`Delete setting "${key}"?`)) return;
     try {
       await settingsService.delete(id);
       toast.success("Setting deleted");
@@ -290,7 +301,7 @@ export default function SettingsPage() {
 
       {/* Tabs */}
       <Tabs value={tab} onValueChange={setTab}>
-        <TabsList className="bg-background border border-border-strong">
+        <TabsList className="bg-background border border-border-strong flex-wrap h-auto gap-1 p-1">
           {SETTINGS_CATEGORIES.map((c) => {
             const Icon = CATEGORY_ICONS[c.value] || Settings;
             return (
@@ -368,11 +379,21 @@ export default function SettingsPage() {
                                   size="icon"
                                   variant="ghost"
                                   className="h-8 w-8 text-green-400"
+                                  aria-label="Save setting"
                                   onClick={() =>
                                     onInlineUpdate(s.id, s.key, s.category)
                                   }
                                 >
                                   <Save className="h-3.5 w-3.5" />
+                                </Button>
+                                <Button
+                                  size="icon"
+                                  variant="ghost"
+                                  className="h-8 w-8 text-muted-foreground hover:text-red-400"
+                                  aria-label="Cancel editing"
+                                  onClick={() => setEditingId(null)}
+                                >
+                                  <X className="h-3.5 w-3.5" />
                                 </Button>
                               </div>
                             ) : (
@@ -390,6 +411,7 @@ export default function SettingsPage() {
                                 variant="ghost"
                                 size="icon"
                                 className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                                aria-label="Edit setting"
                                 onClick={() => {
                                   setEditingId(s.id);
                                   setEditValue(String(s.value));
@@ -401,7 +423,8 @@ export default function SettingsPage() {
                                 variant="ghost"
                                 size="icon"
                                 className="h-8 w-8 text-red-400 hover:text-red-300"
-                                onClick={() => onDelete(s.id, s.key)}
+                                aria-label="Delete setting"
+                                onClick={() => setDeleteTarget({ id: s.id, key: s.key })}
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
                               </Button>
@@ -417,6 +440,30 @@ export default function SettingsPage() {
           </TabsContent>
         ))}
       </Tabs>
+
+      {/* Delete confirmation */}
+      <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+        <AlertDialogContent className="bg-card-elevated border-border-strong">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-foreground">Delete Setting</AlertDialogTitle>
+            <AlertDialogDescription className="text-muted-foreground">
+              Are you sure you want to delete <strong className="text-foreground">{deleteTarget?.key}</strong>? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="border-border-strong text-foreground">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-red-600 hover:bg-red-700 text-white"
+              onClick={() => {
+                if (deleteTarget) onDelete(deleteTarget.id, deleteTarget.key);
+                setDeleteTarget(null);
+              }}
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

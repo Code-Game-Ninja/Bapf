@@ -127,6 +127,7 @@ export default function UserManagementPage() {
         email: data.email,
         role: data.role as any,
         phone: data.phone || "",
+        password: data.password,
         status: "active",
         uid: `uid-${Date.now()}`,
         displayName: data.name,
@@ -196,7 +197,7 @@ export default function UserManagementPage() {
                 Create New User
               </DialogTitle>
               <DialogDescription className="text-muted-foreground">
-                Creates a Firebase Auth account and Firestore profile.
+                Create a new user account with role and permissions.
               </DialogDescription>
             </DialogHeader>
             <form

@@ -41,6 +41,16 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 import { PolicyForm } from "@/components/policies/policy-form";
 import { BulkImport } from "@/components/policies/bulk-import";
@@ -76,6 +86,7 @@ export default function PoliciesPage() {
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [currentPage, setCurrentPage] = useState(1);
   const [deletingPolicyId, setDeletingPolicyId] = useState<string | null>(null);
+  const [deleteTargetPolicy, setDeleteTargetPolicy] = useState<Policy | null>(null);
 
   // Fetch
   const { data: allPolicies, isLoading, error, mutate } = usePolicies();
@@ -367,6 +378,7 @@ export default function PoliciesPage() {
                               variant="ghost"
                               size="icon"
                               className="h-8 w-8"
+                              aria-label="View policy"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 router.push(`/dashboard/policies/${policy.id}`);
@@ -381,25 +393,10 @@ export default function PoliciesPage() {
                                 className="h-8 w-8 text-red-400 hover:text-red-300 hover:bg-red-500/10"
                                 title="Delete Policy"
                                 disabled={deletingPolicyId === policy.id}
-                                onClick={async (e) => {
+                                onClick={(e) => {
                                   e.stopPropagation();
                                   if (deletingPolicyId) return;
-                                  if (!window.confirm("Are you sure you want to delete this policy?")) return;
-                                  setDeletingPolicyId(policy.id);
-                                  try {
-                                    await policyService.delete(policy.id);
-                                    toast.success("Policy deleted");
-                                    invalidatePolicies();
-                                    mutate();
-                                    auditLogService.logAction(
-                                      user.uid, user.name || "", "delete", "policies",
-                                      `Deleted policy ${policy.id} (${policy.policy_number})`
-                                    ).catch(() => {});
-                                  } catch {
-                                    toast.error("Failed to delete policy");
-                                  } finally {
-                                    setDeletingPolicyId(null);
-                                  }
+                                  setDeleteTargetPolicy(policy);
                                 }}
                               >
                                 {deletingPolicyId === policy.id ? (
@@ -540,6 +537,47 @@ export default function PoliciesPage() {
           onSuccess={() => mutate()}
         />
       )}
+
+      {/* Delete Policy Confirmation */}
+      <AlertDialog open={!!deleteTargetPolicy} onOpenChange={(open) => !open && setDeleteTargetPolicy(null)}>
+        <AlertDialogContent className="bg-card-elevated border-border-strong">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-foreground">Delete Policy</AlertDialogTitle>
+            <AlertDialogDescription className="text-muted-foreground">
+              Are you sure you want to delete policy <strong className="text-foreground">{deleteTargetPolicy?.policy_number}</strong>? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="border-border-strong text-foreground">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-red-600 hover:bg-red-700 text-white"
+              disabled={!!deletingPolicyId}
+              onClick={async () => {
+                if (!deleteTargetPolicy || !user) return;
+                setDeletingPolicyId(deleteTargetPolicy.id);
+                try {
+                  await policyService.delete(deleteTargetPolicy.id);
+                  toast.success("Policy deleted");
+                  invalidatePolicies();
+                  mutate();
+                  auditLogService.logAction(
+                    user.uid, user.name || "", "delete", "policies",
+                    `Deleted policy ${deleteTargetPolicy.id} (${deleteTargetPolicy.policy_number})`
+                  ).catch(() => {});
+                } catch {
+                  toast.error("Failed to delete policy");
+                } finally {
+                  setDeletingPolicyId(null);
+                  setDeleteTargetPolicy(null);
+                }
+              }}
+            >
+              {deletingPolicyId ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </motion.div>
   );
 }

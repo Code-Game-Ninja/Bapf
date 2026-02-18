@@ -250,7 +250,7 @@ function CustomerListView() {
                 </div>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" className="h-8 w-8">
+                    <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Customer actions">
                       <MoreHorizontal className="w-4 h-4" />
                     </Button>
                   </DropdownMenuTrigger>
@@ -331,7 +331,7 @@ function CustomerListView() {
               {paginated.map((customer) => (
                 <TableRow
                   key={customer.id}
-                  className="cursor-pointer hover:bg-muted/30"
+                  className="group cursor-pointer hover:bg-muted/30"
                   onClick={() =>
                     router.push(`/dashboard/customers/${customer.id}`)
                   }
@@ -373,6 +373,7 @@ function CustomerListView() {
                           size="icon"
                           className="h-8 w-8"
                           onClick={(e) => e.stopPropagation()}
+                          aria-label="Customer actions"
                         >
                           <MoreHorizontal className="w-4 h-4" />
                         </Button>

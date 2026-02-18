@@ -4,6 +4,7 @@ import { use, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
+import { formatCurrency } from "@/lib/utils";
 import {
   ArrowLeft,
   DollarSign,
@@ -39,6 +40,7 @@ import { friendlyError } from "@/lib/utils/friendly-error";
 import { PREMIUM_STATUSES } from "@/lib/validations/premium";
 import { staggerContainer, staggerItem } from "@/lib/utils/animations";
 import type { Policy, PremiumStatus } from "@/lib/types";
+import { Shield } from "lucide-react";
 
 export default function PremiumDetailPage({
   params,
@@ -47,7 +49,24 @@ export default function PremiumDetailPage({
 }) {
   const { id } = use(params);
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, role } = useAuth();
+
+  // Role guard — premiums are admin/manager only
+  if (role === "employee") {
+    return (
+      <div className="flex flex-col items-center justify-center py-20 text-center">
+        <Shield className="h-12 w-12 mx-auto text-border-strong mb-3" />
+        <p className="text-muted-foreground">Admin or Manager access required</p>
+        <Button
+          variant="outline"
+          className="mt-4 border-secondary text-foreground"
+          onClick={() => router.push("/dashboard")}
+        >
+          Back to Dashboard
+        </Button>
+      </div>
+    );
+  }
 
   const { data: premium, isLoading } = usePremium(id);
   const [policy, setPolicy] = useState<Policy | null>(null);
@@ -159,7 +178,7 @@ export default function PremiumDetailPage({
                 <div>
                   <p className="text-xs text-muted-foreground">Amount</p>
                   <p className="text-primary font-bold text-lg">
-                    ₹{premium.amount?.toLocaleString("en-IN")}
+                    {formatCurrency(premium.amount ?? 0)}
                   </p>
                 </div>
                 <div>
@@ -214,7 +233,7 @@ export default function PremiumDetailPage({
                   <div>
                     <p className="text-xs text-muted-foreground">Annual Premium</p>
                     <p className="text-foreground">
-                      ₹{policy.premium_amount?.toLocaleString("en-IN")}
+                      {formatCurrency(policy.premium_amount ?? 0)}
                     </p>
                   </div>
                   <div>

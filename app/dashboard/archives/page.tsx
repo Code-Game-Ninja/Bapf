@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/context/auth-context";
 import { toast } from "sonner";
 import { Card, CardContent } from "@/components/ui/card";
@@ -27,7 +28,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { ExportButton } from "@/components/global";
-import { archiveService } from "@/lib/mock/services";
+import { archiveService, auditLogService } from "@/lib/mock/services";
 import {
   useArchives,
   useArchivedPolicies,
@@ -55,6 +56,7 @@ import { Policy } from "@/lib/types";
 
 export default function ArchivesPage() {
   const { user: dbUser } = useAuth();
+  const router = useRouter();
   const isAdminOrManager =
     dbUser?.role === "admin" || dbUser?.role === "manager";
   const { data: allInactive, isLoading: loadingAll } = useArchives();
@@ -79,6 +81,12 @@ export default function ArchivesPage() {
       await archiveService.restorePolicy(id);
       toast.success("Policy restored to active");
       invalidateArchives();
+      if (dbUser) {
+        auditLogService.logAction(
+          dbUser.uid || dbUser.id, dbUser.name || "", "update", "archives",
+          `Restored policy ${id} to active status`
+        ).catch(() => {});
+      }
     } catch {
       toast.error("Failed to restore policy");
     } finally {
@@ -253,6 +261,7 @@ export default function ArchivesPage() {
                 onRestore={setRestoreTarget}
                 restoringId={restoringId}
                 isAdminOrManager={isAdminOrManager}
+                onRowClick={(id) => router.push(`/dashboard/policies/${id}`)}
               />
             </TabsContent>
           ))}
@@ -301,12 +310,14 @@ function PolicyArchiveTable({
   onRestore,
   restoringId,
   isAdminOrManager,
+  onRowClick,
 }: {
   policies: Policy[];
   isLoading: boolean;
   onRestore: (id: string) => void;
   restoringId: string | null;
   isAdminOrManager: boolean;
+  onRowClick: (id: string) => void;
 }) {
   if (isLoading) {
     return (
@@ -331,7 +342,7 @@ function PolicyArchiveTable({
 
   return (
     <Card className="bg-card-elevated border-border-strong">
-      <CardContent className="p-0">
+      <CardContent className="p-0 overflow-x-auto">
         <Table>
           <TableHeader>
             <TableRow className="border-border-strong hover:bg-transparent">
@@ -354,7 +365,8 @@ function PolicyArchiveTable({
               return (
                 <TableRow
                   key={p.id}
-                  className="border-border-strong hover:bg-muted"
+                  className="border-border-strong hover:bg-muted cursor-pointer"
+                  onClick={() => onRowClick(p.id)}
                 >
                   <TableCell className="text-foreground font-medium font-mono text-sm">
                     {p.policy_number}
@@ -408,7 +420,7 @@ function PolicyArchiveTable({
                           size="sm"
                           className="text-primary hover:text-primary/90 hover:bg-primary/10"
                           disabled={restoringId === p.id}
-                          onClick={() => onRestore(p.id)} // triggers AlertDialog via parent
+                          onClick={(e) => { e.stopPropagation(); onRestore(p.id); }}
                         >
                           {restoringId === p.id ? (
                             <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" />
