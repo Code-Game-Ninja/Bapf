@@ -50,8 +50,8 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { ExportButton } from "@/components/global";
-import { campaignService } from "@/lib/mock/services";
-import { auditLogService } from "@/lib/mock/services";
+import { campaignService } from "@/lib/services";
+import { auditLogService } from "@/lib/services";
 import {
   useCampaigns,
   useCampaignStats,
@@ -80,7 +80,7 @@ import {
   Percent,
 } from "lucide-react";
 import { Campaign } from "@/lib/types";
-import { Timestamp } from "@/lib/mock/timestamp";
+import { Timestamp } from "firebase/firestore";
 
 export default function CampaignsPage() {
   const { user: dbUser } = useAuth();

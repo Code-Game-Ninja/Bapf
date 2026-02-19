@@ -9,9 +9,15 @@ import {
   useRef,
   ReactNode,
 } from "react";
+import {
+  signInWithEmailAndPassword,
+  signOut as fbSignOut,
+  onAuthStateChanged,
+  type User as FirebaseUser,
+} from "firebase/auth";
+import { doc, getDoc, setDoc, serverTimestamp, Timestamp } from "firebase/firestore";
+import { auth, db } from "@/lib/firebase/client";
 import { User, UserRole } from "@/lib/types";
-import { DEMO_CREDENTIALS } from "@/lib/mock/data";
-import { Timestamp } from "@/lib/mock/timestamp";
 
 // ---- Session Config ----
 
@@ -24,7 +30,7 @@ const SAFETY_BUFFER_MS = 5000;
 // ---- Context Types ----
 
 interface AuthContextType {
-  firebaseUser: null; // kept for compatibility — always null
+  firebaseUser: FirebaseUser | null;
   user: User | null;
   role: UserRole | null;
   loading: boolean;
@@ -36,13 +42,33 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-// ---- Storage key ----
+// ---- Helper: load User profile from Firestore ----
 
-const STORAGE_KEY = "bpaf_mock_user";
+async function loadUserProfile(fbUser: FirebaseUser): Promise<User | null> {
+  const snap = await getDoc(doc(db, "users", fbUser.uid));
+  if (!snap.exists()) return null;
+  const data = snap.data();
+  return {
+    id: snap.id,
+    uid: snap.id,
+    name: data.name ?? fbUser.displayName ?? "",
+    email: data.email ?? fbUser.email ?? "",
+    role: data.role as UserRole,
+    status: data.status ?? "active",
+    phone: data.phone,
+    branch_id: data.branch_id,
+    bio: data.bio,
+    avatarUrl: data.avatarUrl,
+    lastLoginAt: data.lastLoginAt as Timestamp,
+    createdAt: data.createdAt as Timestamp,
+    updatedAt: data.updatedAt as Timestamp,
+  } as User;
+}
 
 // ---- Provider ----
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [sessionCountdown, setSessionCountdown] = useState<number | null>(null);
@@ -69,23 +95,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     clearTimers();
+    await fbSignOut(auth);
+    setFirebaseUser(null);
     setUser(null);
-    try {
-      sessionStorage.removeItem(STORAGE_KEY);
-    } catch {}
   }, [clearTimers]);
 
   // ---- Start session timer ----
 
   const startSessionTimer = useCallback(() => {
     clearTimers();
-
     const expiryTime = Date.now() + SESSION_TIMEOUT_MS;
     sessionExpiryRef.current = expiryTime;
 
     countdownIntervalRef.current = setInterval(() => {
-      const remaining = Math.max(0, Math.floor((sessionExpiryRef.current - Date.now()) / 1000));
-
+      const remaining = Math.max(
+        0,
+        Math.floor((sessionExpiryRef.current - Date.now()) / 1000)
+      );
       if (remaining <= COUNTDOWN_START_SEC && remaining > 0) {
         setSessionCountdown(remaining);
       } else {
@@ -103,10 +129,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const resetSessionTimer = useCallback(() => {
     if (user) {
       sessionExpiryRef.current = Date.now() + SESSION_TIMEOUT_MS;
-
-      if (logoutTimerRef.current) {
-        clearTimeout(logoutTimerRef.current);
-      }
+      if (logoutTimerRef.current) clearTimeout(logoutTimerRef.current);
       logoutTimerRef.current = setTimeout(() => {
         logout();
       }, SESSION_TIMEOUT_MS + SAFETY_BUFFER_MS);
@@ -117,13 +140,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!user) return;
-
     const handler = () => resetSessionTimer();
-
     for (const event of ACTIVITY_EVENTS) {
       window.addEventListener(event, handler, { passive: true });
     }
-
     return () => {
       for (const event of ACTIVITY_EVENTS) {
         window.removeEventListener(event, handler);
@@ -131,65 +151,73 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [user, resetSessionTimer]);
 
-  // ---- Restore session from sessionStorage ----
+  // ---- Firebase Auth state listener (replaces sessionStorage restore) ----
 
   useEffect(() => {
-    try {
-      const stored = sessionStorage.getItem(STORAGE_KEY);
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        // Re-hydrate Timestamps
-        if (parsed.createdAt) parsed.createdAt = new Timestamp(parsed.createdAt.seconds, parsed.createdAt.nanoseconds);
-        if (parsed.updatedAt) parsed.updatedAt = new Timestamp(parsed.updatedAt.seconds, parsed.updatedAt.nanoseconds);
-        if (parsed.lastLoginAt) parsed.lastLoginAt = new Timestamp(parsed.lastLoginAt.seconds, parsed.lastLoginAt.nanoseconds);
-        setUser(parsed);
-        startSessionTimer();
+    const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
+      setFirebaseUser(fbUser);
+      if (fbUser) {
+        const profile = await loadUserProfile(fbUser);
+        if (profile && profile.status === "active") {
+          setUser(profile);
+          startSessionTimer();
+        } else {
+          await fbSignOut(auth);
+          setUser(null);
+        }
+      } else {
+        clearTimers();
+        setUser(null);
       }
-    } catch {
-      // ignore
-    }
-    setLoading(false);
+      setLoading(false);
+    });
+    return () => unsubscribe();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- Login ----
 
-  const login = useCallback(async (email: string, password: string) => {
-    const cred = DEMO_CREDENTIALS[email];
-    if (!cred || cred.password !== password) {
-      throw new Error("Invalid email or password");
-    }
-    if (cred.user.status !== "active") {
-      throw new Error("Account is inactive. Contact admin.");
-    }
+  const login = useCallback(
+    async (email: string, password: string) => {
+      const credential = await signInWithEmailAndPassword(auth, email, password);
+      const profile = await loadUserProfile(credential.user);
 
-    const userData: User = {
-      ...cred.user,
-      lastLoginAt: Timestamp.now(),
-      updatedAt: Timestamp.now(),
-    };
+      if (!profile) {
+        await fbSignOut(auth);
+        throw new Error("User profile not found. Contact admin.");
+      }
+      if (profile.status !== "active") {
+        await fbSignOut(auth);
+        throw new Error("Account is inactive. Contact admin.");
+      }
 
-    setUser(userData);
+      // Update lastLoginAt
+      await setDoc(
+        doc(db, "users", credential.user.uid),
+        { lastLoginAt: serverTimestamp() },
+        { merge: true }
+      );
 
-    // Persist to sessionStorage
-    try {
-      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(userData));
-    } catch {}
+      setFirebaseUser(credential.user);
+      setUser(profile);
+      startSessionTimer();
+    },
+    [startSessionTimer]
+  );
 
-    startSessionTimer();
-  }, [startSessionTimer]);
-
-  // ---- Refresh user data ----
+  // ---- Refresh user from Firestore ----
 
   const refreshUser = useCallback(async () => {
-    // No-op for mock — user data is already in memory
-  }, []);
+    if (!firebaseUser) return;
+    const profile = await loadUserProfile(firebaseUser);
+    if (profile) setUser(profile);
+  }, [firebaseUser]);
 
   // ---- Context value ----
 
   const value: AuthContextType = {
-    firebaseUser: null,
+    firebaseUser,
     user,
-    role: user?.role || null,
+    role: user?.role ?? null,
     loading,
     sessionCountdown,
     login,
@@ -204,8 +232,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 export function useAuth() {
   const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error("useAuth must be used within an AuthProvider");
-  }
+  if (!context) throw new Error("useAuth must be used within an AuthProvider");
   return context;
 }

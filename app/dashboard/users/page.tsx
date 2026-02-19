@@ -43,8 +43,8 @@ import {
   useUsers,
   invalidateUsers,
 } from "@/lib/hooks/use-settings";
-import { userService } from "@/lib/mock/services";
-import { auditLogService } from "@/lib/mock/services";
+import { userService } from "@/lib/services";
+import { auditLogService } from "@/lib/services";
 import { friendlyError } from "@/lib/utils/friendly-error";
 import {
   createUserSchema,

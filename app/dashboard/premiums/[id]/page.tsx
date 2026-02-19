@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { use, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -32,9 +32,9 @@ import {
   PremiumStatusBadge,
 } from "@/components/premiums/premium-actions";
 import { usePremium, invalidatePremiums } from "@/lib/hooks/use-premiums";
-import { premiumService } from "@/lib/mock/services";
-import { policyService } from "@/lib/mock/services";
-import { auditLogService } from "@/lib/mock/services";
+import { premiumService } from "@/lib/services";
+import { policyService } from "@/lib/services";
+import { auditLogService } from "@/lib/services";
 import { useAuth } from "@/lib/context/auth-context";
 import { friendlyError } from "@/lib/utils/friendly-error";
 import { PREMIUM_STATUSES } from "@/lib/validations/premium";

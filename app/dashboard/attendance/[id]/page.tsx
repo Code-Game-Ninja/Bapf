@@ -1,12 +1,12 @@
-"use client";
+﻿"use client";
 
 import { useParams, useRouter } from "next/navigation";
 import { use } from "react";
 import useSWR from "swr";
 import { format } from "date-fns";
-import { Timestamp } from "@/lib/mock/timestamp";
+import { Timestamp } from "firebase/firestore";
 import { useAuth } from "@/lib/context/auth-context";
-import { attendanceService } from "@/lib/mock/services";
+import { attendanceService } from "@/lib/services";
 import { Attendance } from "@/lib/types";
 import {
   Card,

@@ -1,5 +1,5 @@
 import useSWR, { mutate } from "swr";
-import { campaignService, archiveService } from "@/lib/mock/services";
+import { campaignService, archiveService } from "@/lib/services";
 import { Campaign, Policy } from "@/lib/types";
 import { useAuth } from "@/lib/context/auth-context";
 import { useFirestoreCollection } from "./use-firestore";

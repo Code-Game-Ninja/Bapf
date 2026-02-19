@@ -19,7 +19,7 @@
 import { test, expect } from "@playwright/test";
 
 const EMAIL = process.env.E2E_EMAIL || "admin@bpaf.com";
-const PASSWORD = process.env.E2E_PASSWORD || "Test@1234";
+const PASSWORD = process.env.E2E_PASSWORD || "Admin@123456";
 
 test.describe("Critical Flow: Login → Customer → Policy → Premium → Dashboard", () => {
   test.describe.configure({ mode: "serial" });

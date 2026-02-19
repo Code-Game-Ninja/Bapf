@@ -1,5 +1,5 @@
 import useSWR, { mutate } from "swr";
-import { customerService } from "@/lib/mock/services";
+import { searchCustomers, getCustomerCount } from "@/lib/services/customer.service";
 import { Customer } from "@/lib/types";
 import { useAuth } from "@/lib/context/auth-context";
 import {
@@ -54,19 +54,20 @@ export function useCustomerByUID(uid: string | null) {
 export function useCustomerSearch(query: string) {
   return useSWR<Customer[]>(
     query.length >= 2 ? `customer-search-${query}` : null,
-    () => customerService.searchByNameOrPhone(query),
+    () => searchCustomers(query),
     { revalidateOnFocus: false, dedupingInterval: 300 }
   );
 }
 
 export function useCustomerCount() {
   const { user } = useAuth();
-  return useSWR<number>(user ? "customer-count" : null, () => customerService.count(), {
+  return useSWR<number>(user ? "customer-count" : null, () => getCustomerCount(), {
     refreshInterval: 60000,
   });
 }
 
 export function invalidateCustomers() {
+  // Invalidate SWR caches (search, count). Firestore onSnapshot handles the rest automatically.
   mutate((key) => typeof key === "string" && key.startsWith("customer"), undefined, {
     revalidate: true,
   });

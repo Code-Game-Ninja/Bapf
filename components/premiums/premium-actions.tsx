@@ -28,8 +28,8 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 
-import { premiumService } from "@/lib/mock/services";
-import { auditLogService } from "@/lib/mock/services";
+import { premiumService } from "@/lib/services";
+import { auditLogService } from "@/lib/services";
 import { invalidatePremiums } from "@/lib/hooks/use-premiums";
 import { useAuth } from "@/lib/context/auth-context";
 import { friendlyError } from "@/lib/utils/friendly-error";

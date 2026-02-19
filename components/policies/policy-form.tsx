@@ -33,11 +33,12 @@ import {
   POLICY_TYPES,
   type PolicyFormData,
 } from "@/lib/validations/policy";
-import { policyService, customerService, auditLogService } from "@/lib/mock/services";
+import { policyService, customerService, auditLogService } from "@/lib/services";
 import { extractPolicyDataFromFile, isSupportedFileType, type ExtractedPolicyData } from "@/lib/utils/pdf-extractor";
 import { uploadPolicyDocument, getMaxFileSize } from "@/lib/utils/storage";
 import { useAuth } from "@/lib/context/auth-context";
 import { invalidatePolicies } from "@/lib/hooks/use-policies";
+import { invalidateCustomers } from "@/lib/hooks/use-customers";
 import { friendlyError } from "@/lib/utils/friendly-error";
 import type { Policy, Customer, UserRole } from "@/lib/types";
 
@@ -76,6 +77,8 @@ export function PolicyForm({
   const [isSearching, setIsSearching] = useState(false);
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
   const [fuzzyMatches, setFuzzyMatches] = useState<Customer[]>([]);
+  const [isAutoCreating, setIsAutoCreating] = useState(false);
+  const [autoCreatedCustomer, setAutoCreatedCustomer] = useState<Customer | null>(null);
 
   // Form
   const form = useForm<PolicyFormData>({
@@ -134,6 +137,8 @@ export function PolicyForm({
       setCustomerResults([]);
       setFuzzyMatches([]);
       setUploadProgress(0);
+      setAutoCreatedCustomer(null);
+      setIsAutoCreating(false);
     }
   }, [open, form]);
 
@@ -186,6 +191,9 @@ export function PolicyForm({
         }
         if (data.customerName) {
           form.setValue("customer_name", data.customerName);
+        }
+        if (data.paymentFrequency) {
+          form.setValue("payment_frequency", data.paymentFrequency as PolicyFormData["payment_frequency"]);
         }
 
         // Fuzzy-match customer
@@ -250,6 +258,55 @@ export function PolicyForm({
     setFuzzyMatches([]);
     setCustomerSearchQuery("");
   }
+
+  // ---- Auto-Create Customer from Extracted Data ----
+  const handleAutoCreateCustomer = useCallback(async () => {
+    if (!extractedData || !user) return;
+
+    setIsAutoCreating(true);
+    try {
+      const { customer, isNew } = await customerService.createCustomerFromExtraction(
+        {
+          customerName: extractedData.customerName,
+          customerPhone: extractedData.customerPhone,
+          customerEmail: extractedData.customerEmail,
+          customerAddress: extractedData.customerAddress,
+          customerCity: extractedData.customerCity || null,
+          customerState: extractedData.customerState || null,
+          customerPincode: extractedData.customerPincode || null,
+        },
+        user.uid
+      );
+
+      // Set customer in form
+      setSelectedCustomer(customer);
+      setAutoCreatedCustomer(customer);
+      form.setValue("customer_id", customer.id!);
+      form.setValue("customer_name", customer.name);
+      setFuzzyMatches([]);
+      setCustomerSearchQuery("");
+
+      // Invalidate customer cache so the new customer shows up everywhere
+      invalidateCustomers();
+
+      if (isNew) {
+        toast.success(`Customer "${customer.name}" (${customer.uid}) created automatically from document`);
+
+        // Audit log
+        auditLogService.logAction(
+          user.uid, user.name || "", "create", "customers",
+          `Auto-created customer ${customer.uid} (${customer.name}) from policy document scan`
+        ).catch(() => {});
+      } else {
+        toast.info(`Existing customer "${customer.name}" (${customer.uid}) linked from document`);
+      }
+    } catch (err: any) {
+      console.error("Auto-create customer error:", err);
+      toast.error(friendlyError(err, "Failed to auto-create customer. Please add manually."));
+    } finally {
+      setIsAutoCreating(false);
+    }
+  }, [extractedData, user, form]);
 
   // ---- Submit ----
   async function onSubmit(data: PolicyFormData) {
@@ -393,12 +450,16 @@ export function PolicyForm({
                 isUploading={isUploading}
                 uploadProgress={uploadProgress}
                 fuzzyMatches={fuzzyMatches}
+                isAutoCreating={isAutoCreating}
+                autoCreatedCustomer={autoCreatedCustomer}
                 onFileUpload={handleFileUpload}
                 onClearFile={() => {
                   setUploadedFile(null);
                   setExtractedData(null);
+                  setAutoCreatedCustomer(null);
                 }}
                 onSelectCustomer={selectCustomer}
+                onAutoCreateCustomer={handleAutoCreateCustomer}
               />
             )}
           </AnimatePresence>

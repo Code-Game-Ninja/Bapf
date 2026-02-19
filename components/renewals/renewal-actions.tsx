@@ -34,8 +34,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-import { renewalService } from "@/lib/mock/services";
-import { auditLogService } from "@/lib/mock/services";
+import { renewalService } from "@/lib/services";
+import { auditLogService } from "@/lib/services";
 import { useAuth } from "@/lib/context/auth-context";
 import { invalidateRenewals } from "@/lib/hooks/use-renewals";
 import { friendlyError } from "@/lib/utils/friendly-error";

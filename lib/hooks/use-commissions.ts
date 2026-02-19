@@ -1,5 +1,5 @@
 import useSWR, { mutate } from "swr";
-import { commissionService, commissionRuleService } from "@/lib/mock/services";
+import { commissionService, commissionRuleService } from "@/lib/services";
 import { Commission, CommissionRule, CommissionStatus } from "@/lib/types";
 import { useAuth } from "@/lib/context/auth-context";
 import { useFirestoreCollection, useFirestoreDoc } from "./use-firestore";

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
@@ -22,8 +22,8 @@ import { format } from "date-fns";
 
 import { useCustomer, invalidateCustomers } from "@/lib/hooks/use-customers";
 import { usePoliciesByCustomer } from "@/lib/hooks/use-policies";
-import { customerService } from "@/lib/mock/services";
-import { auditLogService } from "@/lib/mock/services";
+import { customerService } from "@/lib/services";
+import { auditLogService } from "@/lib/services";
 import { useAuth } from "@/lib/context/auth-context";
 import { pageTransition } from "@/lib/utils/animations";
 

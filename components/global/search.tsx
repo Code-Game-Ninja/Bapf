@@ -32,8 +32,8 @@ import {
   CommandList,
   CommandSeparator,
 } from "@/components/ui/command";
-import { customerService } from "@/lib/mock/services";
-import { policyService } from "@/lib/mock/services";
+import { customerService } from "@/lib/services";
+import { policyService } from "@/lib/services";
 import { useAuth } from "@/lib/context/auth-context";
 
 interface SearchItem {

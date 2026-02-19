@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { use, useState, useCallback } from "react";
 import { motion } from "framer-motion";
@@ -37,9 +37,9 @@ import {
 
 import { useRenewal, invalidateRenewals } from "@/lib/hooks/use-renewals";
 import { usePolicy } from "@/lib/hooks/use-policies";
-import { renewalService } from "@/lib/mock/services";
-import { customerService } from "@/lib/mock/services";
-import { auditLogService } from "@/lib/mock/services";
+import { renewalService } from "@/lib/services";
+import { customerService } from "@/lib/services";
+import { auditLogService } from "@/lib/services";
 import { useAuth } from "@/lib/context/auth-context";
 import { RENEWAL_STATUSES } from "@/lib/validations/renewal";
 import { sendWhatsAppReminder } from "@/lib/utils/whatsapp";

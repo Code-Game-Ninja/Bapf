@@ -1,0 +1,29 @@
+{
+    "name":  "functions",
+    "version":  "1.0.0",
+    "description":  "",
+    "main":  "lib/index.js",
+    "scripts":  {
+                    "build":  "tsc",
+                    "build:watch":  "tsc --watch",
+                    "deploy":  "npm run build \u0026\u0026 firebase deploy --only functions"
+                },
+    "keywords":  [
+
+                 ],
+    "author":  "",
+    "license":  "ISC",
+    "type":  "commonjs",
+    "dependencies":  {
+                         "dotenv":  "^17.3.1",
+                         "firebase-admin":  "^13.6.1",
+                         "firebase-functions":  "^7.0.5"
+                     },
+    "devDependencies":  {
+                            "@types/node":  "^25.2.3",
+                            "typescript":  "^5.9.3"
+                        },
+    "engines":  {
+                    "node":  "22"
+                }
+}

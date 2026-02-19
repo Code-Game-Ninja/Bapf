@@ -55,8 +55,8 @@ import {
 import { PolicyForm } from "@/components/policies/policy-form";
 import { BulkImport } from "@/components/policies/bulk-import";
 import { usePolicies, usePolicyCount, invalidatePolicies } from "@/lib/hooks/use-policies";
-import { policyService } from "@/lib/mock/services";
-import { auditLogService } from "@/lib/mock/services";
+import { policyService } from "@/lib/services";
+import { auditLogService } from "@/lib/services";
 import { useAuth } from "@/lib/context/auth-context";
 import { POLICY_TYPES } from "@/lib/validations/policy";
 import { staggerContainer, staggerItem } from "@/lib/utils/animations";

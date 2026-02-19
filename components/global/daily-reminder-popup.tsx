@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/context/auth-context";
-import { policyService } from "@/lib/mock/services";
+import { policyService } from "@/lib/services";
 import {
   Dialog,
   DialogContent,
@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { AlertTriangle, FileText, X } from "lucide-react";
-import { Timestamp } from "@/lib/mock/timestamp";
+import { Timestamp } from "firebase/firestore";
 
 /**
  * DailyReminderPopup

@@ -1,21 +1,21 @@
 import useSWR from "swr";
-import { dashboardService } from "@/lib/mock/services";
+import { dashboardService } from "@/lib/services";
 import { useAuth } from "@/lib/context/auth-context";
 
 export function useDashboardStats() {
-  const { user } = useAuth();
+  const { user, role } = useAuth();
   return useSWR(
-    user ? "dashboard-stats" : null,
-    () => dashboardService.getStats(),
+    user ? `dashboard-stats-${role}` : null,
+    () => dashboardService.getStats(role),
     { revalidateOnFocus: false, refreshInterval: 60000 }
   );
 }
 
 export function useRecentActivity(limit?: number) {
-  const { user } = useAuth();
+  const { user, role } = useAuth();
   return useSWR(
-    user ? "dashboard-recent-activity" : null,
-    () => dashboardService.getRecentActivity(limit),
+    user && (role === "admin" || role === "manager") ? "dashboard-recent-activity" : null,
+    () => dashboardService.getRecentActivity(limit, role),
     { revalidateOnFocus: false, refreshInterval: 30000 }
   );
 }
@@ -30,10 +30,10 @@ export function useUpcomingRenewals() {
 }
 
 export function useOverdueItems() {
-  const { user } = useAuth();
+  const { user, role } = useAuth();
   return useSWR(
-    user ? "dashboard-overdue-items" : null,
-    () => dashboardService.getOverdueItems(),
+    user ? `dashboard-overdue-items-${role}` : null,
+    () => dashboardService.getOverdueItems(role),
     { revalidateOnFocus: false, refreshInterval: 60000 }
   );
 }

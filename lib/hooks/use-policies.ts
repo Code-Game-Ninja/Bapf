@@ -1,6 +1,6 @@
 import useSWR, { mutate } from "swr";
 import { useMemo } from "react";
-import { policyService } from "@/lib/mock/services";
+import { getExpiryBuckets, getWeeklyExpiring, getPolicyCount } from "@/lib/services/policy.service";
 import { Policy } from "@/lib/types";
 import { useAuth } from "@/lib/context/auth-context";
 import {
@@ -78,20 +78,20 @@ export function usePoliciesByAssignee(userId: string | null) {
 
 export function useExpiryBuckets() {
   const { user, role } = useAuth();
-  const assignedTo = role === "employee" ? user?.id : undefined;
+  const assignedTo = role === "employee" ? user?.uid : undefined;
   return useSWR(
     user ? `policy-expiry-buckets${assignedTo ? `-${assignedTo}` : ""}` : null,
-    () => policyService.getExpiryBuckets(assignedTo),
+    () => getExpiryBuckets(assignedTo),
     { revalidateOnFocus: false, refreshInterval: 60000 }
   );
 }
 
 export function useWeeklyExpiring(weeksAhead: number = 4) {
   const { user, role } = useAuth();
-  const assignedTo = role === "employee" ? user?.id : undefined;
+  const assignedTo = role === "employee" ? user?.uid : undefined;
   return useSWR<Policy[]>(
     user ? `policies-weekly-${weeksAhead}${assignedTo ? `-${assignedTo}` : ""}` : null,
-    () => policyService.getWeeklyExpiring(weeksAhead, assignedTo),
+    () => getWeeklyExpiring(weeksAhead, assignedTo),
     { revalidateOnFocus: false, refreshInterval: 60000 }
   );
 }
@@ -114,7 +114,12 @@ export function usePolicyCount(filters?: QueryFilter[]) {
     return parts.join("-");
   }, [user, role, filters]);
 
-  return useSWR<number>(key, () => policyService.count(effectiveFilters), {
+  const assignedTo =
+    effectiveFilters?.find((f) => f.field === "assigned_to")?.value as
+      | string
+      | undefined;
+
+  return useSWR<number>(key, () => getPolicyCount(assignedTo), {
     refreshInterval: 60000,
   });
 }

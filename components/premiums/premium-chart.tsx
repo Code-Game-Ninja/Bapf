@@ -33,10 +33,10 @@ export function PremiumChart({ year }: PremiumChartProps) {
     ];
 
     return data.map((item, index) => ({
-      month: monthNames[index] || item.month,
-      collected: item.amount,
+      month: monthNames[index] || String(item.month),
+      collected: item.collected,
       pending: item.pending,
-      count: item.collected,
+      count: item.count,
     }));
   }, [data]);
 

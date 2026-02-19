@@ -27,8 +27,8 @@ import {
 } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 
-import { commissionService } from "@/lib/mock/services";
-import { auditLogService } from "@/lib/mock/services";
+import { commissionService } from "@/lib/services";
+import { auditLogService } from "@/lib/services";
 import { useAuth } from "@/lib/context/auth-context";
 import { invalidateCommissions } from "@/lib/hooks/use-commissions";
 import { COMMISSION_STATUSES } from "@/lib/validations/commission";

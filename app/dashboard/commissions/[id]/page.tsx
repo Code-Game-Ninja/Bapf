@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { use, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -34,9 +34,9 @@ import {
   useCommission,
   invalidateCommissions,
 } from "@/lib/hooks/use-commissions";
-import { commissionService } from "@/lib/mock/services";
-import { policyService } from "@/lib/mock/services";
-import { auditLogService } from "@/lib/mock/services";
+import { commissionService } from "@/lib/services";
+import { policyService } from "@/lib/services";
+import { auditLogService } from "@/lib/services";
 import { useAuth } from "@/lib/context/auth-context";
 import { COMMISSION_STATUSES } from "@/lib/validations/commission";
 import { staggerContainer, staggerItem } from "@/lib/utils/animations";

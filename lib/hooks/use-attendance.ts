@@ -1,6 +1,6 @@
 import useSWR, { mutate } from "swr";
 import { useState, useEffect } from "react";
-import { attendanceService, holidayService, earlyCheckoutService } from "@/lib/mock/services";
+import { attendanceService, holidayService, earlyCheckoutService } from "@/lib/services";
 import { Attendance, Holiday, EarlyCheckoutRequest } from "@/lib/types";
 import { useAuth } from "@/lib/context/auth-context";
 import { useFirestoreCollection } from "./use-firestore";

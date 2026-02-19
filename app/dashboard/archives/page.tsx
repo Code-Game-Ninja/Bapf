@@ -28,7 +28,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { ExportButton } from "@/components/global";
-import { archiveService, auditLogService } from "@/lib/mock/services";
+import { archiveService, auditLogService } from "@/lib/services";
 import {
   useArchives,
   useArchivedPolicies,

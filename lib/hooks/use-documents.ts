@@ -1,5 +1,5 @@
 import useSWR, { mutate } from "swr";
-import { documentService } from "@/lib/mock/services";
+import { documentService } from "@/lib/services";
 import { Document } from "@/lib/types";
 import { useAuth } from "@/lib/context/auth-context";
 import { useFirestoreCollection } from "./use-firestore";

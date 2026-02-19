@@ -9,7 +9,7 @@ import {
 } from "react";
 import { useSettings } from "@/lib/hooks/use-settings";
 import { setMaxFileSizeMB } from "@/lib/utils/storage";
-import { attendanceService } from "@/lib/mock/services";
+import { attendanceService } from "@/lib/services";
 
 // ---- Types ----
 
@@ -140,7 +140,7 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
   // Apply side effects when settings change
   useEffect(() => {
     setMaxFileSizeMB(settings.max_file_size_mb);
-    attendanceService.setLateThreshold(settings.late_threshold_time);
+    attendanceService.setLateThreshold(settings.late_threshold_time as unknown as number);
   }, [settings]);
 
   const value = useMemo<AppSettingsContextType>(() => ({

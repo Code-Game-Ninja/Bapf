@@ -1,0 +1,225 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── Helpers ──────────────────────────────────────────────────────────────
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function getUserRole() {
+      return request.auth.token.role;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && getUserRole() == 'admin';
+    }
+
+    function isManager() {
+      return isAuthenticated() && getUserRole() == 'manager';
+    }
+
+    function isEmployee() {
+      return isAuthenticated() && getUserRole() == 'employee';
+    }
+
+    function isAdminOrManager() {
+      return isAdmin() || isManager();
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // ── Users ─────────────────────────────────────────────────────────────────
+    // Admins manage all users. Users can update their own profile fields.
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create: if isAdmin();
+      allow delete: if isAdmin();
+      // Admin can update anything; user can only update own bio/avatar/updatedAt
+      allow update: if isAdmin();
+      allow update: if isOwner(userId)
+        && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['bio', 'avatarUrl', 'phone', 'lastLoginAt', 'updatedAt']);
+    }
+
+    // ── Branches ──────────────────────────────────────────────────────────────
+    match /branches/{branchId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+
+    // ── Customers ─────────────────────────────────────────────────────────────
+    // All authenticated users can read/create. Only admin/manager can modify.
+    match /customers/{customerId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated();
+      allow update: if isAdminOrManager();
+      allow delete: if isAdmin();
+    }
+
+    // ── Policies: CRITICAL — lock enforcement ─────────────────────────────────
+    // Employees CANNOT update a policy if lockedForEmployee == true.
+    // Employees can only update `remark` and `updatedAt` fields on unlocked policies.
+    match /policies/{policyId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated();
+      allow delete: if isAdmin();
+
+      // Admin/Manager can update anything
+      allow update: if isAdminOrManager();
+
+      // Employee: only allowed if NOT locked, and only remark + updatedAt
+      allow update: if isEmployee()
+        && resource.data.lockedForEmployee == false
+        && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['remark', 'updatedAt']);
+    }
+
+    // ── Policy Verification Log ───────────────────────────────────────────────
+    match /policy_verification_log/{logId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated();
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // ── Renewals ──────────────────────────────────────────────────────────────
+    match /renewals/{renewalId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated();
+      allow update: if isAuthenticated();
+      allow delete: if isAdminOrManager();
+    }
+
+    // ── Premiums ──────────────────────────────────────────────────────────────
+    // Only admin/manager can access premium collection records.
+    match /premiums/{premiumId} {
+      allow read: if isAdminOrManager()
+        || (isEmployee() && resource.data.created_by == request.auth.uid);
+      allow create: if isAdminOrManager();
+      allow update: if isAdminOrManager();
+      allow delete: if isAdmin();
+    }
+
+    // ── Commissions ───────────────────────────────────────────────────────────
+    // Employees can only see their own commissions.
+    match /commissions/{commissionId} {
+      allow read: if isAdminOrManager()
+        || (isEmployee() && resource.data.user_id == request.auth.uid);
+      allow create: if isAdminOrManager();
+      allow update: if isAdminOrManager();
+      allow delete: if isAdmin();
+    }
+
+    // ── Commission Rules ──────────────────────────────────────────────────────
+    match /commission_rules/{ruleId} {
+      allow read: if isAdminOrManager();
+      allow write: if isAdmin();
+    }
+
+    // ── Attendance ────────────────────────────────────────────────────────────
+    // Employees can create/update their own. Admin/manager can override.
+    match /attendance/{recordId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated()
+        && request.resource.data.user_id == request.auth.uid;
+      allow update: if isAdminOrManager()
+        || (isAuthenticated() && resource.data.user_id == request.auth.uid);
+      allow delete: if isAdmin();
+    }
+
+    // ── Early Checkout Requests ───────────────────────────────────────────────
+    match /early_checkout_requests/{requestId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated()
+        && request.resource.data.user_id == request.auth.uid;
+      allow update: if isAdminOrManager();
+      allow delete: if isAdmin();
+    }
+
+    // ── Notifications ─────────────────────────────────────────────────────────
+    // Users can only read their own notifications. Admin/manager can read all.
+    match /notifications/{notifId} {
+      allow read: if isAdminOrManager()
+        || (isAuthenticated() && resource.data.user_id == request.auth.uid);
+      allow create: if isAdminOrManager();
+      // User can mark own notification as read (only 'read' + 'updatedAt' keys)
+      allow update: if isOwner(resource.data.user_id)
+        && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['read', 'updatedAt']);
+      allow update: if isAdmin();
+      allow delete: if isOwner(resource.data.user_id) || isAdmin();
+    }
+
+    // ── Documents ─────────────────────────────────────────────────────────────
+    match /documents/{docId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated();
+      allow update: if isAdminOrManager()
+        || (isAuthenticated() && resource.data.uploaded_by == request.auth.uid);
+      allow delete: if isAdminOrManager();
+    }
+
+    // ── Campaigns ─────────────────────────────────────────────────────────────
+    match /campaigns/{campaignId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdminOrManager();
+    }
+
+    // ── Audit Logs ────────────────────────────────────────────────────────────
+    // Append-only: all authenticated users can create. Only admin/manager reads.
+    // No updates or deletes ever allowed (immutable trail).
+    match /audit_logs/{logId} {
+      allow read: if isAdminOrManager();
+      allow create: if isAuthenticated();
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // ── Company Templates ─────────────────────────────────────────────────────
+    match /company_templates/{templateId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+
+    // ── System Config ─────────────────────────────────────────────────────────
+    match /system_config/{configId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+
+    // ── Holidays ──────────────────────────────────────────────────────────────
+    match /holidays/{holidayId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdminOrManager();
+    }
+
+    // ── Daily Reminders ───────────────────────────────────────────────────────
+    // Each user can only access their own reminder dismissal records.
+    match /daily_reminders/{reminderId} {
+      allow read: if isAuthenticated()
+        && resource.data.user_id == request.auth.uid;
+      allow create: if isAuthenticated()
+        && request.resource.data.user_id == request.auth.uid;
+      allow update: if isAuthenticated()
+        && resource.data.user_id == request.auth.uid;
+      allow delete: if isAuthenticated()
+        && resource.data.user_id == request.auth.uid;
+    }
+
+    // ── Archives (read-only for employees) ───────────────────────────────────
+    match /archives/{archiveId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+
+    // ── Default: deny everything else ─────────────────────────────────────────
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

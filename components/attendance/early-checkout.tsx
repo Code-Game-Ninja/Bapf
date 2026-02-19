@@ -25,10 +25,10 @@ import {
   AlertTriangle,
 } from "lucide-react";
 
-import { earlyCheckoutService } from "@/lib/mock/services";
-import { notificationService } from "@/lib/mock/services";
-import { auditLogService } from "@/lib/mock/services";
-import { userService } from "@/lib/mock/services";
+import { earlyCheckoutService } from "@/lib/services";
+import { notificationService } from "@/lib/services";
+import { auditLogService } from "@/lib/services";
+import { userService } from "@/lib/services";
 import {
   invalidateAttendance,
   invalidateEarlyCheckouts,

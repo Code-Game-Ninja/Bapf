@@ -1,10 +1,11 @@
 /**
- * Policy Data Extractor — Google Cloud Vision + Indian Insurer Intelligence
+ * Policy Data Extractor — Google Gemini AI + Indian Insurer Intelligence
  *
- * Uses Google Cloud Vision API to extract text from ANY file type:
- * - PDFs (digital & scanned)
- * - Images (JPG, PNG, WEBP, BMP, TIFF)
+ * Uses Google Gemini API to extract text from ANY file type:
+ * - PDFs (digital & scanned, all pages)
+ * - Images (JPG, PNG, WEBP, BMP, TIFF, GIF, HEIC)
  * - Photos of physical documents
+ * - Plain text / CSV files
  *
  * Then applies pattern matching for Indian insurers to extract structured data.
  *
@@ -14,23 +15,31 @@
  * - United India, Oriental Insurance, National Insurance, and more
  *
  * Features:
- * - Google Vision OCR for any document type
+ * - Gemini AI multimodal OCR for any document type
  * - Indian number format parsing (e.g., 52,72,60,899)
  * - Multiple date format support (DD/MM/YYYY, DD-Mon-YYYY, etc.)
  * - Confidence scoring
  */
 
-// No Firebase auth needed in mock mode
+import { auth } from "@/lib/firebase/client";
 
-// Supported MIME types for extraction
+// Supported MIME types for Gemini-based extraction
 export const SUPPORTED_EXTRACT_TYPES = [
+  // Documents
   "application/pdf",
+  // Images — all formats Gemini supports
   "image/jpeg",
+  "image/jpg",
   "image/png",
   "image/webp",
   "image/bmp",
   "image/tiff",
   "image/gif",
+  "image/heic",
+  "image/heif",
+  // Plain text
+  "text/plain",
+  "text/csv",
 ];
 
 export function isSupportedFileType(mimeType: string): boolean {
@@ -51,6 +60,10 @@ export interface ExtractedPolicyData {
   customerPhone: string | null;
   customerEmail: string | null;
   customerAddress: string | null;
+  customerCity: string | null;
+  customerState: string | null;
+  customerPincode: string | null;
+  paymentFrequency: string | null;
   confidence: number; // 0-1
   rawText: string;
 }
@@ -213,8 +226,12 @@ export async function extractTextFromFile(file: File): Promise<string> {
     throw new Error(`Unsupported file type: ${file.type}. Supported: PDF, JPEG, PNG, WEBP, BMP, TIFF, GIF`);
   }
 
-  // Mock mode — skip auth check
-  const idToken = "mock-token";
+  // Get a fresh Firebase ID token (force-refresh to avoid 401 on expired tokens)
+  const currentUser = auth.currentUser;
+  if (!currentUser) {
+    throw new Error("Unauthorized — you must be signed in to extract document data.");
+  }
+  const idToken = await currentUser.getIdToken(/* forceRefresh */ true);
 
   const base64Content = await fileToBase64(file);
 
@@ -225,14 +242,16 @@ export async function extractTextFromFile(file: File): Promise<string> {
       Authorization: `Bearer ${idToken}`,
     },
     body: JSON.stringify({
-      content: base64Content,
+      base64: base64Content,
       mimeType: file.type,
     }),
   });
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => null);
-    const msg = errorData?.error || response.statusText;
+    // Include the actual Gemini error detail so the user sees the real reason
+    const detail = errorData?.detail ? ` (${errorData.detail})` : "";
+    const msg = (errorData?.error ?? response.statusText) + detail;
     throw new Error(msg);
   }
 
@@ -431,6 +450,77 @@ export async function extractPolicyDataFromFile(
     }
   }
 
+  // ---- Customer City ----
+  let customerCity: string | null = null;
+  const cityPatterns = [
+    /(?:city|town|district)\s*[:\-]?\s*([A-Z][a-zA-Z\s]{2,30})/i,
+    /(?:place|location)\s*[:\-]?\s*([A-Z][a-zA-Z\s]{2,30})/i,
+  ];
+  for (const pattern of cityPatterns) {
+    const match = text.match(pattern);
+    if (match) {
+      customerCity = match[1].trim().replace(/\s+/g, " ");
+      break;
+    }
+  }
+
+  // ---- Customer State ----
+  let customerState: string | null = null;
+  const INDIAN_STATES_LIST = [
+    "Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chhattisgarh",
+    "Goa", "Gujarat", "Haryana", "Himachal Pradesh", "Jharkhand",
+    "Karnataka", "Kerala", "Madhya Pradesh", "Maharashtra", "Manipur",
+    "Meghalaya", "Mizoram", "Nagaland", "Odisha", "Punjab",
+    "Rajasthan", "Sikkim", "Tamil Nadu", "Telangana", "Tripura",
+    "Uttar Pradesh", "Uttarakhand", "West Bengal",
+    "Andaman and Nicobar Islands", "Chandigarh", "Delhi",
+    "Dadra and Nagar Haveli and Daman and Diu",
+    "Jammu and Kashmir", "Ladakh", "Lakshadweep", "Puducherry",
+  ];
+  for (const state of INDIAN_STATES_LIST) {
+    if (text.toLowerCase().includes(state.toLowerCase())) {
+      customerState = state;
+      break;
+    }
+  }
+
+  // ---- Customer Pincode ----
+  let customerPincode: string | null = null;
+  const pincodePatterns = [
+    /(?:pin\s*code|pincode|pin|postal\s*code|zip)\s*[:\-]?\s*(\d{6})/i,
+    /\b(\d{6})\b/,
+  ];
+  for (const pattern of pincodePatterns) {
+    const match = text.match(pattern);
+    if (match) {
+      const pin = match[1];
+      // Validate Indian pincode range (1xxxxx - 8xxxxx)
+      if (+pin[0] >= 1 && +pin[0] <= 8) {
+        customerPincode = pin;
+        break;
+      }
+    }
+  }
+
+  // ---- Payment Frequency ----
+  let paymentFrequency: string | null = null;
+  const freqPatterns: Record<string, RegExp[]> = {
+    annual: [/annual\s*premium/i, /yearly\s*premium/i, /per\s*annum/i],
+    "semi-annual": [/semi[\-\s]annual/i, /half[\-\s]yearly/i, /bi[\-\s]annual/i],
+    quarterly: [/quarterly/i, /every\s*3\s*months/i, /per\s*quarter/i],
+    monthly: [/monthly\s*premium/i, /per\s*month/i, /monthly\s*installment/i],
+    single: [/single\s*premium/i, /one[\-\s]time/i, /lump\s*sum/i],
+  };
+  for (const [freq, patterns] of Object.entries(freqPatterns)) {
+    for (const pattern of patterns) {
+      if (pattern.test(text)) {
+        paymentFrequency = freq;
+        break;
+      }
+    }
+    if (paymentFrequency) break;
+  }
+
   // ---- Final confidence ----
   const maxConfidence = confidenceFactors * 0.15;
   const normalizedConfidence = Math.min(confidence / Math.max(maxConfidence, 0.01), 1);
@@ -447,6 +537,10 @@ export async function extractPolicyDataFromFile(
     customerPhone,
     customerEmail,
     customerAddress,
+    customerCity,
+    customerState,
+    customerPincode,
+    paymentFrequency,
     confidence: Math.round(normalizedConfidence * 100) / 100,
     rawText,
   };

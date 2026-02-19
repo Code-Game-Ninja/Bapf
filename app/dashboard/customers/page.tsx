@@ -22,8 +22,8 @@ import { useRouter } from "next/navigation";
 
 import { useAuth } from "@/lib/context/auth-context";
 import { useCustomers, invalidateCustomers } from "@/lib/hooks/use-customers";
-import { customerService } from "@/lib/mock/services";
-import { auditLogService } from "@/lib/mock/services";
+import { customerService } from "@/lib/services";
+import { auditLogService } from "@/lib/services";
 import { Customer, UserRole } from "@/lib/types";
 import { staggerContainer, staggerItem } from "@/lib/utils/animations";
 import { useIsMobile } from "@/lib/hooks/use-media-query";

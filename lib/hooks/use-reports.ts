@@ -1,5 +1,5 @@
 import useSWR from "swr";
-import { reportsService } from "@/lib/mock/services";
+import { reportsService } from "@/lib/services";
 import { useAuth } from "@/lib/context/auth-context";
 
 export function useExecutiveSummary() {

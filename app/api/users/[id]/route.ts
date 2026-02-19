@@ -1,0 +1,125 @@
+/**
+ * PUT  /api/users/[id] — Update user role, status, or profile (Admin only)
+ * DELETE /api/users/[id] — Delete user from Auth + Firestore (Admin only)
+ */
+import { NextRequest, NextResponse } from "next/server";
+import { adminAuth, adminDb } from "@/lib/firebase/admin";
+import { FieldValue } from "firebase-admin/firestore";
+
+// ── Auth helper ──────────────────────────────────────────────────────────────
+
+async function requireAdmin(req: NextRequest) {
+  const authHeader = req.headers.get("authorization") ?? "";
+  const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : null;
+  if (!token) return { error: "Unauthorized", status: 401 };
+  try {
+    const decoded = await adminAuth.verifyIdToken(token);
+    if (decoded.role !== "admin") return { error: "Forbidden", status: 403 };
+    return { callerUid: decoded.uid };
+  } catch {
+    return { error: "Unauthorized — invalid token", status: 401 };
+  }
+}
+
+// ── PUT /api/users/[id] ───────────────────────────────────────────────────────
+
+export async function PUT(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const auth = await requireAdmin(req);
+  if ("error" in auth) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
+  }
+
+  const { id: userId } = await params;
+
+  let body: Partial<{
+    name: string;
+    role: "admin" | "manager" | "employee";
+    status: "active" | "inactive";
+    phone: string;
+    branch_id: string;
+    bio: string;
+    email: string;
+    password: string;
+  }>;
+
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+  }
+
+  try {
+    const authUpdates: Record<string, unknown> = {};
+    if (body.name) authUpdates.displayName = body.name;
+    if (body.email) authUpdates.email = body.email;
+    if (body.password) authUpdates.password = body.password;
+    if (body.status === "inactive") authUpdates.disabled = true;
+    if (body.status === "active") authUpdates.disabled = false;
+
+    if (Object.keys(authUpdates).length > 0) {
+      await adminAuth.updateUser(userId, authUpdates);
+    }
+
+    // Update custom claims if role or branch changed
+    if (body.role || body.branch_id !== undefined) {
+      const existing = await adminAuth.getUser(userId);
+      const currentClaims = (existing.customClaims as Record<string, unknown>) ?? {};
+      await adminAuth.setCustomUserClaims(userId, {
+        ...currentClaims,
+        ...(body.role ? { role: body.role } : {}),
+        ...(body.branch_id !== undefined ? { branch_id: body.branch_id } : {}),
+      });
+    }
+
+    // Update Firestore profile
+    const firestoreUpdates: Record<string, unknown> = { updatedAt: FieldValue.serverTimestamp() };
+    if (body.name) firestoreUpdates.name = body.name;
+    if (body.email) firestoreUpdates.email = body.email;
+    if (body.role) firestoreUpdates.role = body.role;
+    if (body.status) firestoreUpdates.status = body.status;
+    if (body.phone !== undefined) firestoreUpdates.phone = body.phone;
+    if (body.branch_id !== undefined) firestoreUpdates.branch_id = body.branch_id;
+    if (body.bio !== undefined) firestoreUpdates.bio = body.bio;
+
+    await adminDb.collection("users").doc(userId).update(firestoreUpdates);
+
+    return NextResponse.json({ success: true, userId });
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : "Internal server error";
+    return NextResponse.json({ error: msg }, { status: 500 });
+  }
+}
+
+// ── DELETE /api/users/[id] ────────────────────────────────────────────────────
+
+export async function DELETE(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const auth = await requireAdmin(req);
+  if ("error" in auth) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
+  }
+
+  const { id: userId } = await params;
+
+  // Prevent self-deletion
+  if (auth.callerUid === userId) {
+    return NextResponse.json({ error: "Cannot delete your own account" }, { status: 400 });
+  }
+
+  try {
+    // Delete from Firebase Auth
+    await adminAuth.deleteUser(userId);
+    // Delete Firestore profile
+    await adminDb.collection("users").doc(userId).delete();
+
+    return NextResponse.json({ success: true, userId });
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : "Internal server error";
+    return NextResponse.json({ error: msg }, { status: 500 });
+  }
+}

@@ -1,0 +1,127 @@
+/**
+ * Firestore User Service
+ * Manages user profiles in the `users` collection.
+ * Firebase Auth user creation is handled separately via Admin SDK API routes.
+ */
+
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  updateDoc,
+  deleteDoc,
+  query,
+  where,
+  orderBy,
+  getCountFromServer,
+  serverTimestamp,
+} from "firebase/firestore";
+import { db } from "@/lib/firebase/client";
+import { User, UserRole } from "@/lib/types";
+
+const COL = "users";
+
+export async function getAllUsers(): Promise<User[]> {
+  const snap = await getDocs(query(collection(db, COL), orderBy("name", "asc")));
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() } as User));
+}
+
+export async function getUserById(id: string): Promise<User | null> {
+  const snap = await getDoc(doc(db, COL, id));
+  return snap.exists() ? ({ id: snap.id, ...snap.data() } as User) : null;
+}
+
+export async function getUsersByRole(role: UserRole): Promise<User[]> {
+  const snap = await getDocs(
+    query(
+      collection(db, COL),
+      where("role", "==", role),
+      where("status", "==", "active"),
+      orderBy("name", "asc")
+    )
+  );
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() } as User));
+}
+
+export async function updateUser(id: string, data: Partial<User>): Promise<void> {
+  await updateDoc(doc(db, COL, id), {
+    ...data,
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export async function setUserStatus(
+  uid: string,
+  status: "active" | "inactive"
+): Promise<void> {
+  await updateDoc(doc(db, COL, uid), {
+    status,
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export async function getUserCount(): Promise<number> {
+  const snap = await getCountFromServer(
+    query(collection(db, COL), where("status", "==", "active"))
+  );
+  return snap.data().count;
+}
+
+// Backward-compatible service wrapper
+export const userService = {
+  getAll: getAllUsers,
+  getById: getUserById,
+  getByUid: getUserById, // uid == doc id in Firebase
+  update: updateUser,
+  delete: async (id: string) => { await deleteDoc(doc(db, COL, id)); },
+  count: getUserCount,
+  getByRole: getUsersByRole,
+  setStatus: setUserStatus,
+  /**
+   * Creates a full user:
+   * - If `data.password` is provided → calls the Admin SDK API route (/api/users) to create
+   *   both the Firebase Auth account and the Firestore profile.
+   * - Otherwise → writes only the Firestore profile (for manual UID assignment).
+   */
+  create: async (data: Partial<User> & { name: string; email: string; password?: string }): Promise<User> => {
+    if (data.password) {
+      // Call the server-side API route (uses Admin SDK)
+      const { getIdToken } = await import("firebase/auth");
+      const { auth } = await import("@/lib/firebase/client");
+      const currentUser = auth.currentUser;
+      if (!currentUser) throw new Error("Not authenticated");
+      const token = await getIdToken(currentUser);
+
+      const res = await fetch("/api/users", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          name: data.name,
+          email: data.email,
+          password: data.password,
+          role: data.role ?? "employee",
+          phone: data.phone ?? undefined,
+          branch_id: data.branch_id ?? undefined,
+          bio: data.bio ?? undefined,
+        }),
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ error: "Request failed" }));
+        throw new Error(err.error ?? "Failed to create user");
+      }
+
+      const created = await res.json() as { uid: string; email: string; role: string };
+      // Return a minimal User object — full profile is readable via userService.getById
+      return { id: created.uid, uid: created.uid, name: data.name, email: created.email, role: created.role as User["role"], status: "active" } as User;
+    }
+
+    // Fallback: write Firestore profile only (no Auth account)
+    const { setDoc } = await import("firebase/firestore");
+    const id = (data as { uid?: string }).uid || `uid-${Date.now()}`;
+    const payload = { ...data, status: data.status ?? "active", createdAt: serverTimestamp(), updatedAt: serverTimestamp() };
+    await setDoc(doc(db, COL, id), payload);
+    return { id, ...payload } as unknown as User;
+  },
+};

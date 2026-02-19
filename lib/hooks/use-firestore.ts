@@ -1,93 +1,80 @@
-"use client";
+﻿"use client";
 
 import { useState, useEffect, useCallback, useMemo } from "react";
-import { Timestamp } from "@/lib/mock/timestamp";
-import * as store from "@/lib/mock/data";
+import {
+  collection,
+  query,
+  where,
+  orderBy,
+  limit,
+  onSnapshot,
+  doc,
+  type QueryConstraint,
+  type DocumentData,
+} from "firebase/firestore";
+import { db } from "@/lib/firebase/client";
 
-// ─── Types ─────────────────────────────────────────────────────────
+// Types
 
 export interface QueryFilter {
   field: string;
-  operator: string;
+  operator:
+    | "=="
+    | "!="
+    | ">"
+    | ">="
+    | "<"
+    | "<="
+    | "in"
+    | "array-contains"
+    | "array-contains-any"
+    | "not-in";
   value: unknown;
 }
 
-interface MockCollectionResult<T> {
+interface FirestoreCollectionResult<T> {
   data: T[] | undefined;
   error: Error | undefined;
   isLoading: boolean;
   mutate: () => void;
 }
 
-interface MockDocResult<T> {
+interface FirestoreDocResult<T> {
   data: T | null | undefined;
   error: Error | undefined;
   isLoading: boolean;
   mutate: () => void;
 }
 
-// ─── Collection map ────────────────────────────────────────────────
+// Helper: build Firestore query constraints
 
-function getCollection(name: string): Array<Record<string, unknown>> {
-  const map: Record<string, unknown[]> = {
-    users: store.users,
-    branches: store.branches,
-    customers: store.customers,
-    policies: store.policies,
-    renewals: store.renewals,
-    premiums: store.premiums,
-    commissions: store.commissions,
-    commission_rules: store.commissionRules,
-    attendance: store.attendance,
-    early_checkout_requests: store.earlyCheckoutRequests,
-    notifications: store.notifications,
-    documents: store.documents,
-    campaigns: store.campaigns,
-    audit_logs: store.auditLogs,
-    company_templates: store.companyTemplates,
-    system_config: store.systemConfig,
-    holidays: store.holidays,
-    daily_reminders: store.dailyReminders,
-  };
-  return (map[name] || []) as Array<Record<string, unknown>>;
+function buildConstraints(
+  filters?: QueryFilter[],
+  sortField?: string,
+  sortDir?: "asc" | "desc",
+  maxResults?: number
+): QueryConstraint[] {
+  const constraints: QueryConstraint[] = [];
+  if (filters) {
+    for (const f of filters) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      constraints.push(where(f.field, f.operator as any, f.value));
+    }
+  }
+  if (sortField) constraints.push(orderBy(sortField, sortDir ?? "desc"));
+  if (maxResults) constraints.push(limit(maxResults));
+  return constraints;
 }
 
-function applyFilters<T extends Record<string, unknown>>(items: T[], filters?: QueryFilter[]): T[] {
-  if (!filters || filters.length === 0) return items;
-  return items.filter((item) =>
-    filters.every((f) => {
-      const val = item[f.field];
-      switch (f.operator) {
-        case "==": return val === f.value;
-        case "!=": return val !== f.value;
-        case ">": return (val as number) > (f.value as number);
-        case ">=": return (val as number) >= (f.value as number);
-        case "<": return (val as number) < (f.value as number);
-        case "<=": return (val as number) <= (f.value as number);
-        case "in": return Array.isArray(f.value) && (f.value as unknown[]).includes(val);
-        case "array-contains": return Array.isArray(val) && (val as unknown[]).includes(f.value);
-        default: return true;
-      }
-    })
-  );
+// Helper: snapshot doc -> typed object
+
+function snapToData<T extends { id: string }>(
+  snap: { id: string; data: () => DocumentData }
+): T {
+  return { id: snap.id, ...snap.data() } as T;
 }
 
-function sortItems<T>(items: T[], field?: string, dir: "asc" | "desc" = "desc"): T[] {
-  if (!field) return items;
-  return [...items].sort((a, b) => {
-    const aVal = (a as Record<string, unknown>)[field];
-    const bVal = (b as Record<string, unknown>)[field];
-    const aTime = aVal instanceof Timestamp ? aVal.toMillis() : aVal;
-    const bTime = bVal instanceof Timestamp ? bVal.toMillis() : bVal;
-    if (typeof aTime === "string" && typeof bTime === "string")
-      return dir === "asc" ? aTime.localeCompare(bTime) : bTime.localeCompare(aTime);
-    if (typeof aTime === "number" && typeof bTime === "number")
-      return dir === "asc" ? aTime - bTime : bTime - aTime;
-    return 0;
-  });
-}
-
-// ─── Collection-level mock hook ────────────────────────────────────
+// Real-time collection listener
 
 export function useFirestoreCollection<T extends { id: string }>(
   key: string | null,
@@ -96,8 +83,9 @@ export function useFirestoreCollection<T extends { id: string }>(
   sortField?: string,
   sortDir?: "asc" | "desc",
   maxResults?: number
-): MockCollectionResult<T> {
+): FirestoreCollectionResult<T> {
   const [data, setData] = useState<T[] | undefined>(undefined);
+  const [error, setError] = useState<Error | undefined>(undefined);
   const [isLoading, setIsLoading] = useState(key !== null);
 
   const filtersKey = useMemo(() => JSON.stringify(filters), [filters]);
@@ -108,41 +96,41 @@ export function useFirestoreCollection<T extends { id: string }>(
       setIsLoading(false);
       return;
     }
-
-    // Simulate async fetch with minimal delay
     setIsLoading(true);
-    const timer = setTimeout(() => {
-      let items = getCollection(collectionName) as unknown as T[];
-      items = applyFilters(items as unknown as Record<string, unknown>[], filters) as unknown as T[];
-      items = sortItems(items, sortField, sortDir || "desc");
-      if (maxResults) items = items.slice(0, maxResults);
-      setData(items);
-      setIsLoading(false);
-    }, 50);
+    setError(undefined);
 
-    return () => clearTimeout(timer);
+    const constraints = buildConstraints(filters, sortField, sortDir, maxResults);
+    const q = query(collection(db, collectionName), ...constraints);
+
+    const unsubscribe = onSnapshot(
+      q,
+      (snapshot) => {
+        setData(snapshot.docs.map((d) => snapToData<T>(d)));
+        setIsLoading(false);
+      },
+      (err) => {
+        console.error(`[Firestore] ${collectionName}:`, err);
+        setError(err);
+        setIsLoading(false);
+      }
+    );
+    return () => unsubscribe();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, collectionName, filtersKey, sortField, sortDir, maxResults]);
 
-  const mutate = useCallback(() => {
-    if (!key) return;
-    let items = getCollection(collectionName) as unknown as T[];
-    items = applyFilters(items as unknown as Record<string, unknown>[], filters) as unknown as T[];
-    items = sortItems(items, sortField, sortDir || "desc");
-    if (maxResults) items = items.slice(0, maxResults);
-    setData(items);
-  }, [key, collectionName, filtersKey, sortField, sortDir, maxResults]);
-
-  return { data, error: undefined, isLoading, mutate };
+  const mutate = useCallback(() => {}, []);
+  return { data, error, isLoading, mutate };
 }
 
-// ─── Single-document mock hook ─────────────────────────────────────
+// Real-time single-doc listener
 
 export function useFirestoreDoc<T extends { id: string }>(
   key: string | null,
   collectionName: string,
   docId: string | null
-): MockDocResult<T> {
+): FirestoreDocResult<T> {
   const [data, setData] = useState<T | null | undefined>(undefined);
+  const [error, setError] = useState<Error | undefined>(undefined);
   const [isLoading, setIsLoading] = useState(key !== null);
 
   useEffect(() => {
@@ -151,24 +139,24 @@ export function useFirestoreDoc<T extends { id: string }>(
       setIsLoading(false);
       return;
     }
-
     setIsLoading(true);
-    const timer = setTimeout(() => {
-      const items = getCollection(collectionName) as unknown as T[];
-      const found = items.find((item) => item.id === docId) || null;
-      setData(found);
-      setIsLoading(false);
-    }, 30);
+    setError(undefined);
 
-    return () => clearTimeout(timer);
+    const unsubscribe = onSnapshot(
+      doc(db, collectionName, docId),
+      (snap) => {
+        setData(snap.exists() ? snapToData<T>(snap) : null);
+        setIsLoading(false);
+      },
+      (err) => {
+        console.error(`[Firestore] ${collectionName}/${docId}:`, err);
+        setError(err);
+        setIsLoading(false);
+      }
+    );
+    return () => unsubscribe();
   }, [key, collectionName, docId]);
 
-  const mutate = useCallback(() => {
-    if (!key || !docId) return;
-    const items = getCollection(collectionName) as unknown as T[];
-    const found = items.find((item) => item.id === docId) || null;
-    setData(found);
-  }, [key, collectionName, docId]);
-
-  return { data, error: undefined, isLoading, mutate };
+  const mutate = useCallback(() => {}, []);
+  return { data, error, isLoading, mutate };
 }

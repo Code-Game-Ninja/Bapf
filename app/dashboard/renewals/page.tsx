@@ -69,9 +69,9 @@ import {
   useOverdueRenewals,
   invalidateRenewals,
 } from "@/lib/hooks/use-renewals";
-import { renewalService } from "@/lib/mock/services";
-import { customerService } from "@/lib/mock/services";
-import { auditLogService } from "@/lib/mock/services";
+import { renewalService } from "@/lib/services";
+import { customerService } from "@/lib/services";
+import { auditLogService } from "@/lib/services";
 import { useAuth } from "@/lib/context/auth-context";
 import { RENEWAL_STATUSES } from "@/lib/validations/renewal";
 import { sendWhatsAppReminder } from "@/lib/utils/whatsapp";

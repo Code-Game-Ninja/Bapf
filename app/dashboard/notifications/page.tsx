@@ -38,8 +38,8 @@ import {
   useUsers,
   invalidateNotifications,
 } from "@/lib/hooks/use-settings";
-import { notificationService } from "@/lib/mock/services";
-import { auditLogService } from "@/lib/mock/services";
+import { notificationService } from "@/lib/services";
+import { auditLogService } from "@/lib/services";
 import { NOTIFICATION_TYPES } from "@/lib/validations/settings";
 import {
   AlertDialog,

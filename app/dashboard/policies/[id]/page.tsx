@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
@@ -35,8 +35,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PolicyForm } from "@/components/policies/policy-form";
 import { usePolicy } from "@/lib/hooks/use-policies";
 import { useCustomer } from "@/lib/hooks/use-customers";
-import { policyService } from "@/lib/mock/services";
-import { auditLogService } from "@/lib/mock/services";
+import { policyService } from "@/lib/services";
+import { auditLogService } from "@/lib/services";
 import { friendlyError } from "@/lib/utils/friendly-error";
 import { formatCurrency, formatCurrencyLabel } from "@/lib/utils";
 import { useAuth } from "@/lib/context/auth-context";

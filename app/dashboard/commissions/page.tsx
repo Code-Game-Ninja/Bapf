@@ -73,8 +73,8 @@ import {
 import {
   commissionService,
   commissionRuleService,
-} from "@/lib/mock/services";
-import { auditLogService } from "@/lib/mock/services";
+} from "@/lib/services";
+import { auditLogService } from "@/lib/services";
 import { useAuth } from "@/lib/context/auth-context";
 import { COMMISSION_STATUSES } from "@/lib/validations/commission";
 import { staggerContainer, staggerItem } from "@/lib/utils/animations";

@@ -50,8 +50,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { settingsService } from "@/lib/mock/services";
-import { auditLogService } from "@/lib/mock/services";
+import { settingsService } from "@/lib/services";
+import { auditLogService } from "@/lib/services";
 import { friendlyError } from "@/lib/utils/friendly-error";
 import {
   useSettings,
