@@ -64,6 +64,13 @@ export default function DocumentDetailPage({
   }
 
   const isImage = /\.(jpg|jpeg|png|webp|gif|bmp|tiff)$/i.test(doc.file_name);
+  const storageBucket = process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET;
+  const normalizedFileUrl = doc.file_url?.trim()
+    ? doc.file_url.trim()
+    : doc.file_path?.trim() && storageBucket
+      ? `https://storage.googleapis.com/${storageBucket}/${doc.file_path}`
+      : null;
+  const hasFileUrl = Boolean(normalizedFileUrl);
 
   return (
     <div className="space-y-6">
@@ -104,19 +111,19 @@ export default function DocumentDetailPage({
               <CardTitle className="text-foreground text-lg">Preview</CardTitle>
             </CardHeader>
             <CardContent>
-              {isImage ? (
+              {isImage && hasFileUrl ? (
                 <div className="rounded-lg overflow-hidden border border-border-strong">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={doc.file_url}
+                    src={normalizedFileUrl ?? undefined}
                     alt={doc.file_name}
                     className="w-full h-auto max-h-[600px] object-contain bg-background"
                   />
                 </div>
-              ) : doc.file_name.endsWith(".pdf") ? (
+              ) : doc.file_name.endsWith(".pdf") && hasFileUrl ? (
                 <div className="rounded-lg overflow-hidden border border-border-strong">
                   <iframe
-                    src={doc.file_url}
+                    src={normalizedFileUrl ?? undefined}
                     className="w-full h-[600px] bg-white"
                     title={doc.file_name}
                   />
@@ -125,19 +132,21 @@ export default function DocumentDetailPage({
                 <div className="flex flex-col items-center justify-center py-20 text-muted-foreground">
                   <FileText className="h-16 w-16 mb-4" />
                   <p>Preview not available for this file type</p>
-                  <Button
-                    variant="outline"
-                    className="mt-4 border-border-strong text-foreground"
-                    asChild
-                  >
-                    <a
-                      href={doc.file_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                  {hasFileUrl && (
+                    <Button
+                      variant="outline"
+                      className="mt-4 border-border-strong text-foreground"
+                      asChild
                     >
-                      Open in new tab
-                    </a>
-                  </Button>
+                      <a
+                        href={normalizedFileUrl ?? undefined}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Open in new tab
+                      </a>
+                    </Button>
+                  )}
                 </div>
               )}
             </CardContent>

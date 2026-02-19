@@ -41,6 +41,8 @@ const ALLOWED_MIME_TYPES = new Set([
   "image/png",
   "image/webp",
   "image/gif",
+  "image/bmp",
+  "image/tiff",
 ]);
 
 const MAX_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB

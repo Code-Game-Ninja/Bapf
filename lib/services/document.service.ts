@@ -39,6 +39,59 @@ export async function getDocumentsByPolicy(policyId: string): Promise<Document[]
   return snap.docs.map((d) => ({ id: d.id, ...d.data() } as Document));
 }
 
+function safeFileName(name: string): string {
+  return name.replace(/[^a-zA-Z0-9._-]/g, "_");
+}
+
+function makeStoragePath(fileName: string, uploadedBy?: string): string {
+  const timestamp = Date.now();
+  const owner = uploadedBy?.trim() || "unknown";
+  return `documents/${owner}/${timestamp}_${safeFileName(fileName)}`;
+}
+
+async function putFileToSignedUrl(
+  file: File,
+  uploadUrl: string,
+  onProgress?: (progress: number) => void
+): Promise<void> {
+  if (typeof XMLHttpRequest !== "undefined" && onProgress) {
+    await new Promise<void>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("PUT", uploadUrl);
+      xhr.setRequestHeader("Content-Type", file.type || "application/octet-stream");
+      xhr.upload.onprogress = (event) => {
+        if (!event.lengthComputable) return;
+        onProgress(Math.round((event.loaded / event.total) * 100));
+      };
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          onProgress(100);
+          resolve();
+          return;
+        }
+        reject(new Error(`Upload failed with status ${xhr.status}`));
+      };
+      xhr.onerror = () => reject(new Error("Upload failed due to a network error"));
+      xhr.send(file);
+    });
+    return;
+  }
+
+  const res = await fetch(uploadUrl, {
+    method: "PUT",
+    headers: {
+      "Content-Type": file.type || "application/octet-stream",
+    },
+    body: file,
+  });
+
+  if (!res.ok) {
+    throw new Error(`Upload failed with status ${res.status}`);
+  }
+
+  onProgress?.(100);
+}
+
 export const documentService = {
   create: createDocument,
   update: updateDocument,
@@ -68,14 +121,66 @@ export const documentService = {
     _onProgress?: (progress: number) => void
   ): Promise<Document> => {
     const isFile = typeof File !== "undefined" && _file instanceof File;
+    if (!isFile) {
+      const docData = {
+        file_path: "",
+        file_url: "",
+        file_name: "",
+        uploaded_by: "",
+        document_type: "other",
+        ...(data ?? (_file as Partial<Omit<Document, "id" | "createdAt" | "updatedAt">>)),
+      } as Omit<Document, "id" | "createdAt" | "updatedAt">;
+      return createDocument(docData);
+    }
+
+    const file = _file as File;
+    const { auth } = await import("@/lib/firebase/client");
+    const currentUser = auth.currentUser;
+    if (!currentUser) {
+      throw new Error("Not authenticated");
+    }
+
+    const token = await currentUser.getIdToken(true);
+    const uploadedBy = data?.uploaded_by || currentUser.uid;
+    const storagePath = makeStoragePath(file.name, uploadedBy);
+
+    const uploadInitRes = await fetch("/api/upload", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        path: storagePath,
+        mimeType: file.type,
+        size: file.size,
+      }),
+    });
+
+    if (!uploadInitRes.ok) {
+      const err = await uploadInitRes.json().catch(() => ({ error: "Failed to initialize upload" }));
+      throw new Error(err.error ?? "Failed to initialize upload");
+    }
+
+    const uploadInit = (await uploadInitRes.json()) as {
+      uploadUrl: string;
+      downloadUrl: string;
+      storagePath: string;
+    };
+
+    await putFileToSignedUrl(file, uploadInit.uploadUrl, _onProgress);
+
     const docData = {
-      file_path: "",
-      file_url: "",
-      file_name: isFile ? (_file as File).name : "",
-      uploaded_by: "",
-      document_type: "other",
-      ...(data ?? (!isFile ? (_file as Partial<Omit<Document, "id" | "createdAt" | "updatedAt">>) : {})),
+      file_path: uploadInit.storagePath,
+      file_url: uploadInit.downloadUrl,
+      file_name: file.name,
+      file_size: file.size,
+      uploaded_by: uploadedBy,
+      document_type: data?.document_type || "other",
+      policy_id: data?.policy_id,
+      customer_id: data?.customer_id,
     } as Omit<Document, "id" | "createdAt" | "updatedAt">;
+
     return createDocument(docData);
   },
   deleteWithFile: async (id: string, _fileUrl?: string): Promise<void> => {

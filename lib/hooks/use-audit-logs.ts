@@ -10,7 +10,7 @@ export function useAuditLogs(limit?: number) {
     user ? "audit-logs" : null,
     "audit_logs",
     undefined,
-    "timestamp",
+    "createdAt",
     "desc",
     limit
   );
@@ -20,8 +20,8 @@ export function useAuditLogsByUser(userId: string | null) {
   return useFirestoreCollection<AuditLog>(
     userId ? `audit-logs-user-${userId}` : null,
     "audit_logs",
-    userId ? [{ field: "userId", operator: "==", value: userId }] : undefined,
-    "timestamp",
+    userId ? [{ field: "user_id", operator: "==", value: userId }] : undefined,
+    "createdAt",
     "desc"
   );
 }
@@ -31,7 +31,7 @@ export function useAuditLogsByAction(action: string | null) {
     action ? `audit-logs-action-${action}` : null,
     "audit_logs",
     action ? [{ field: "action", operator: "==", value: action }] : undefined,
-    "timestamp",
+    "createdAt",
     "desc"
   );
 }
@@ -41,7 +41,7 @@ export function useAuditLogsByModule(module: string | null) {
     module ? `audit-logs-module-${module}` : null,
     "audit_logs",
     module ? [{ field: "module", operator: "==", value: module }] : undefined,
-    "timestamp",
+    "createdAt",
     "desc"
   );
 }

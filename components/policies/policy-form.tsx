@@ -221,7 +221,12 @@ export function PolicyForm({
         );
       } catch (err) {
         console.error("Document extraction error:", err);
-        toast.error("Failed to extract data from document. Please fill manually.");
+        const message = err instanceof Error ? err.message : "";
+        if (message.includes("not configured") || message.includes("503")) {
+          toast.error("Document extraction service is not configured. Please fill the form manually.");
+        } else {
+          toast.error("Failed to extract data from document. Please fill manually.");
+        }
       } finally {
         setIsExtracting(false);
       }

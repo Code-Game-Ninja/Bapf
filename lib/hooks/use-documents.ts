@@ -10,7 +10,7 @@ export function useDocuments() {
     user ? "documents" : null,
     "documents",
     undefined,
-    "uploadedAt",
+    "createdAt",
     "desc"
   );
 }
@@ -19,8 +19,8 @@ export function usePolicyDocuments(policyId: string | null) {
   return useFirestoreCollection<Document>(
     policyId ? `documents-policy-${policyId}` : null,
     "documents",
-    policyId ? [{ field: "policyId", operator: "==", value: policyId }] : undefined,
-    "uploadedAt",
+    policyId ? [{ field: "policy_id", operator: "==", value: policyId }] : undefined,
+    "createdAt",
     "desc"
   );
 }
@@ -30,9 +30,9 @@ export function useCustomerDocuments(customerId: string | null) {
     customerId ? `documents-customer-${customerId}` : null,
     "documents",
     customerId
-      ? [{ field: "customerId", operator: "==", value: customerId }]
+      ? [{ field: "customer_id", operator: "==", value: customerId }]
       : undefined,
-    "uploadedAt",
+    "createdAt",
     "desc"
   );
 }
@@ -41,8 +41,8 @@ export function useDocumentsByType(type: string | null) {
   return useFirestoreCollection<Document>(
     type ? `documents-type-${type}` : null,
     "documents",
-    type ? [{ field: "type", operator: "==", value: type }] : undefined,
-    "uploadedAt",
+    type ? [{ field: "document_type", operator: "==", value: type }] : undefined,
+    "createdAt",
     "desc"
   );
 }

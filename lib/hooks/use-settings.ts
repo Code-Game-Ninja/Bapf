@@ -11,7 +11,7 @@ export function useNotifications() {
   return useFirestoreCollection<Notification>(
     user ? `notifications-${user.id}` : null,
     "notifications",
-    user ? [{ field: "userId", operator: "==", value: user.id }] : undefined,
+    user ? [{ field: "user_id", operator: "==", value: user.id }] : undefined,
     "createdAt",
     "desc"
   );
@@ -24,7 +24,7 @@ export function useUnreadNotifications() {
     "notifications",
     user
       ? [
-          { field: "userId", operator: "==", value: user.id },
+          { field: "user_id", operator: "==", value: user.id },
           { field: "read", operator: "==", value: false },
         ]
       : undefined,
@@ -93,7 +93,7 @@ export function useUsers() {
     user ? "users" : null,
     "users",
     undefined,
-    "displayName",
+    "name",
     "asc"
   );
 }
@@ -104,7 +104,7 @@ export function useActiveUsers() {
     user ? "users-active" : null,
     "users",
     [{ field: "status", operator: "==", value: "active" }],
-    "displayName",
+    "name",
     "asc"
   );
 }
@@ -114,7 +114,7 @@ export function useUsersByRole(role: string | null) {
     role ? `users-role-${role}` : null,
     "users",
     role ? [{ field: "role", operator: "==", value: role }] : undefined,
-    "displayName",
+    "name",
     "asc"
   );
 }
