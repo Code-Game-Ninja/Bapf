@@ -41,6 +41,8 @@ import { useAuth } from "@/lib/context/auth-context";
 import { invalidatePolicies } from "@/lib/hooks/use-policies";
 import { invalidateCustomers } from "@/lib/hooks/use-customers";
 import { invalidateDocuments } from "@/lib/hooks/use-documents";
+import { useCampaigns } from "@/lib/hooks/use-campaigns";
+import { useActiveUsers } from "@/lib/hooks/use-settings";
 import { friendlyError } from "@/lib/utils/friendly-error";
 import type { Policy, Customer, UserRole } from "@/lib/types";
 
@@ -63,7 +65,12 @@ export function PolicyForm({
 }: PolicyFormProps) {
   const { user } = useAuth();
   const isEmployee = user?.role === "employee";
+  const isAdminOrManager = user?.role === "admin" || user?.role === "manager";
   const isEdit = !!editPolicy;
+
+  // Fetch campaigns and users for dropdowns (admin/manager only)
+  const { data: campaigns } = useCampaigns();
+  const { data: activeUsers } = useActiveUsers();
 
   // State
   const [mode, setMode] = useState<"manual" | "upload">(isEmployee ? "upload" : "manual");
@@ -100,6 +107,7 @@ export function PolicyForm({
       assigned_to_name: user?.name || "",
       remark: "",
       branch_id: user?.branch_id || "",
+      campaign_id: "",
     },
   });
 
@@ -125,6 +133,7 @@ export function PolicyForm({
         assigned_to_name: editPolicy.assigned_to_name || "",
         remark: editPolicy.remark || "",
         branch_id: editPolicy.branch_id || "",
+        campaign_id: editPolicy.campaign_id || "",
       });
     }
   }, [editPolicy, open, form]);
@@ -360,6 +369,11 @@ export function PolicyForm({
           insurer_name: data.insurer_name || undefined,
           payment_frequency: data.payment_frequency || undefined,
           remark: data.remark || undefined,
+          campaign_id: data.campaign_id || undefined,
+          ...(isAdminOrManager ? {
+            assigned_to: data.assigned_to,
+            assigned_to_name: data.assigned_to_name || undefined,
+          } : {}),
         });
         toast.success("Policy updated successfully");
 
@@ -393,6 +407,7 @@ export function PolicyForm({
             pdf_url: pdfUrl,
             remark: data.remark || undefined,
             branch_id: data.branch_id || user.branch_id || "",
+            campaign_id: data.campaign_id || null,
           }),
         });
         if (!apiRes.ok) {
@@ -513,7 +528,12 @@ export function PolicyForm({
               <Separator />
 
               {/* Policy Details */}
-              <PolicyDetailsGrid isEdit={isEdit} />
+              <PolicyDetailsGrid
+                isEdit={isEdit}
+                campaigns={isAdminOrManager ? campaigns ?? [] : []}
+                users={isAdminOrManager ? activeUsers ?? [] : []}
+                showAssignTo={isAdminOrManager}
+              />
 
               {/* Submit */}
               <div className="flex justify-end gap-2 pt-2">

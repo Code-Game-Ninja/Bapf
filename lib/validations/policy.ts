@@ -104,6 +104,10 @@ export const policySchema = z.object({
     .string()
     .optional()
     .or(z.literal("")),
+  campaign_id: z
+    .string()
+    .optional()
+    .or(z.literal("")),
 }).refine(
   (data) => {
     if (data.start_date && data.end_date) {

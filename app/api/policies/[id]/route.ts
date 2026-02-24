@@ -72,6 +72,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     "insurer_name", "payment_frequency", "assigned_to", "assigned_to_name",
     "remark", "branch_id", "status",
     "verification_confirmed", "lockedForEmployee",
+    "campaign_id",
   ]);
 
   const update: Record<string, unknown> = {};

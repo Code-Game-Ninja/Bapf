@@ -22,6 +22,9 @@ import {
   Phone,
   Mail,
   MapPin,
+  MoreVertical,
+  Archive,
+  XCircle,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -31,12 +34,30 @@ import { Textarea } from "@/components/ui/textarea";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 import { PolicyForm } from "@/components/policies/policy-form";
 import { usePolicy } from "@/lib/hooks/use-policies";
 import { useCustomer } from "@/lib/hooks/use-customers";
 import { policyService } from "@/lib/services";
 import { auditLogService } from "@/lib/services";
+import { invalidateArchives } from "@/lib/hooks/use-campaigns";
 import { friendlyError } from "@/lib/utils/friendly-error";
 import { formatCurrency, formatCurrencyLabel } from "@/lib/utils";
 import { useAuth } from "@/lib/context/auth-context";
@@ -64,6 +85,9 @@ export default function PolicyDetailPage() {
   const [remark, setRemark] = useState("");
   const [isSavingRemark, setIsSavingRemark] = useState(false);
   const [isLocking, setIsLocking] = useState(false);
+  const [archiveDialog, setArchiveDialog] = useState(false);
+  const [cancelDialog, setCancelDialog] = useState(false);
+  const [isChangingStatus, setIsChangingStatus] = useState(false);
 
   const isAdminOrManager = user?.role === "admin" || user?.role === "manager";
   const isEmployee = user?.role === "employee";
@@ -142,6 +166,36 @@ export default function PolicyDetailPage() {
       toast.error(friendlyError(err, "Failed to toggle lock"));
     } finally {
       setIsLocking(false);
+    }
+  }
+
+  async function handleStatusChange(newStatus: "archived" | "cancelled") {
+    if (!policy?.id || !user) return;
+    setIsChangingStatus(true);
+    try {
+      await policyService.update(policy.id, { status: newStatus });
+      toast.success(
+        newStatus === "archived"
+          ? "Policy archived successfully"
+          : "Policy cancelled successfully"
+      );
+      mutate();
+      invalidateArchives();
+      auditLogService
+        .logAction(
+          user.uid,
+          user.name || "",
+          "update",
+          "policies",
+          `Changed policy ${policy.policy_number} status to ${newStatus}`
+        )
+        .catch(() => {});
+    } catch (err: any) {
+      toast.error(friendlyError(err, `Failed to ${newStatus === "archived" ? "archive" : "cancel"} policy`));
+    } finally {
+      setIsChangingStatus(false);
+      setArchiveDialog(false);
+      setCancelDialog(false);
     }
   }
 
@@ -256,6 +310,34 @@ export default function PolicyDetailPage() {
             >
               <Edit className="h-4 w-4" /> Edit
             </Button>
+          )}
+
+          {/* More Actions — Archive / Cancel (Admin/Manager, active policies only) */}
+          {isAdminOrManager && policy.status === "active" && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm" className="h-8 w-8 p-0">
+                  <MoreVertical className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-48">
+                <DropdownMenuItem
+                  onClick={() => setArchiveDialog(true)}
+                  className="flex items-center gap-2 text-muted-foreground cursor-pointer"
+                >
+                  <Archive className="h-4 w-4" />
+                  Archive Policy
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onClick={() => setCancelDialog(true)}
+                  className="flex items-center gap-2 text-red-400 focus:text-red-400 cursor-pointer"
+                >
+                  <XCircle className="h-4 w-4" />
+                  Cancel Policy
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           )}
         </div>
       </div>
@@ -513,6 +595,53 @@ export default function PolicyDetailPage() {
         editPolicy={policy}
         onSuccess={() => mutate()}
       />
+
+      {/* Archive Confirmation Dialog */}
+      <AlertDialog open={archiveDialog} onOpenChange={setArchiveDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Archive Policy</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to archive policy{" "}
+              <strong>{policy.policy_number}</strong>? The policy will be moved
+              to Archives and can be restored later.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isChangingStatus}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => handleStatusChange("archived")}
+              disabled={isChangingStatus}
+            >
+              {isChangingStatus ? "Archiving..." : "Archive"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Cancel Confirmation Dialog */}
+      <AlertDialog open={cancelDialog} onOpenChange={setCancelDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Cancel Policy</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to cancel policy{" "}
+              <strong>{policy.policy_number}</strong>? This will also cancel any
+              pending commissions linked to this policy.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isChangingStatus}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => handleStatusChange("cancelled")}
+              disabled={isChangingStatus}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {isChangingStatus ? "Cancelling..." : "Cancel Policy"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </motion.div>
   );
 }

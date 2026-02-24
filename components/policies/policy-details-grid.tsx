@@ -1,7 +1,7 @@
 "use client";
 
 import { useFormContext } from "react-hook-form";
-import { Calendar, IndianRupee } from "lucide-react";
+import { Calendar, IndianRupee, Megaphone, UserCheck } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -24,13 +24,17 @@ import {
   SUPPORTED_INSURERS,
   type PolicyFormData,
 } from "@/lib/validations/policy";
+import type { Campaign, User } from "@/lib/types";
 
 interface PolicyDetailsGridProps {
   isEdit: boolean;
+  campaigns?: Campaign[];
+  users?: User[];
+  showAssignTo?: boolean;
 }
 
-export function PolicyDetailsGrid({ isEdit }: PolicyDetailsGridProps) {
-  const { control } = useFormContext<PolicyFormData>();
+export function PolicyDetailsGrid({ isEdit, campaigns, users, showAssignTo }: PolicyDetailsGridProps) {
+  const { control, setValue } = useFormContext<PolicyFormData>();
 
   return (
     <>
@@ -212,6 +216,82 @@ export function PolicyDetailsGrid({ isEdit }: PolicyDetailsGridProps) {
             </FormItem>
           )}
         />
+
+        {/* Campaign (optional) */}
+        {campaigns && campaigns.length > 0 && (
+          <FormField
+            control={control}
+            name="campaign_id"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel className="flex items-center gap-1.5">
+                  <Megaphone className="h-3.5 w-3.5" /> Campaign
+                  <span className="text-muted-foreground text-xs">(optional)</span>
+                </FormLabel>
+                <Select
+                  onValueChange={(v) => field.onChange(v === "__none__" ? "" : v)}
+                  value={field.value || "__none__"}
+                >
+                  <FormControl>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Link to campaign" />
+                    </SelectTrigger>
+                  </FormControl>
+                  <SelectContent>
+                    <SelectItem value="__none__">No Campaign</SelectItem>
+                    {campaigns
+                      .filter((c) => c.status === "active" || c.status === "draft")
+                      .map((c) => (
+                        <SelectItem key={c.id} value={c.id}>
+                          {c.name} ({c.channel})
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        )}
+
+        {/* Assign To (Admin/Manager only) */}
+        {showAssignTo && users && users.length > 0 && (
+          <FormField
+            control={control}
+            name="assigned_to"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel className="flex items-center gap-1.5">
+                  <UserCheck className="h-3.5 w-3.5" /> Assign To *
+                </FormLabel>
+                <Select
+                  onValueChange={(v) => {
+                    field.onChange(v);
+                    const u = users.find((usr) => usr.id === v);
+                    if (u) {
+                      setValue("assigned_to_name", u.name);
+                    }
+                  }}
+                  value={field.value || ""}
+                >
+                  <FormControl>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select employee" />
+                    </SelectTrigger>
+                  </FormControl>
+                  <SelectContent>
+                    {users.map((u) => (
+                      <SelectItem key={u.id} value={u.id}>
+                        {u.name} ({u.role})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        )}
       </div>
 
       {/* Remark */}

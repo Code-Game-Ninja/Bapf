@@ -34,6 +34,68 @@ const MAX_BASE64_BYTES = 19 * 1024 * 1024;
 /** Sleep helper for retry backoff */
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/**
+ * Attempt to repair truncated JSON from Gemini.
+ * Handles: unterminated strings, missing closing braces/brackets,
+ * trailing commas, and partial key-value pairs.
+ */
+function repairJSON(raw: string): string {
+  let s = raw.trim();
+
+  // Strip markdown code fences
+  s = s.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+
+  if (!s) return "{}";
+
+  // Track if we're inside a string
+  let inString = false;
+  let escaped = false;
+  const stack: string[] = [];
+
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (inString) {
+      if (escaped) {
+        escaped = false;
+        continue;
+      }
+      if (ch === "\\") {
+        escaped = true;
+        continue;
+      }
+      if (ch === '"') {
+        inString = false;
+      }
+    } else {
+      if (ch === '"') {
+        inString = true;
+      } else if (ch === "{" || ch === "[") {
+        stack.push(ch);
+      } else if (ch === "}" || ch === "]") {
+        stack.pop();
+      }
+    }
+  }
+
+  // If we're still inside a string, close it
+  if (inString) {
+    s += '"';
+  }
+
+  // Remove trailing commas before we close brackets
+  s = s.replace(/,\s*$/, "");
+
+  // Close any remaining open braces/brackets
+  while (stack.length > 0) {
+    const open = stack.pop();
+    // Remove trailing comma/colon right before the closing bracket
+    s = s.replace(/[,:]\s*$/, "");
+    s += open === "{" ? "}" : "]";
+  }
+
+  return s;
+}
+
 /** Returns true when the error looks like a transient quota / rate-limit */
 function isQuotaError(status: number, body: string): boolean {
   return (
@@ -216,7 +278,7 @@ export async function POST(req: NextRequest) {
     ],
     generationConfig: {
       temperature: 0,
-      maxOutputTokens: 8192,
+      maxOutputTokens: 65536,
       ...(extractionMode === "structured" ? { responseMimeType: "application/json" } : {}),
     },
   };
@@ -283,14 +345,22 @@ export async function POST(req: NextRequest) {
 
   // In structured mode, parse the JSON and return structured + raw text
   if (extractionMode === "structured") {
+    // 1st attempt — clean & parse directly
+    const cleaned = text.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
     try {
-      // Clean potential markdown code fences Gemini may still include
-      const cleaned = text.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
       const structured = JSON.parse(cleaned);
       return NextResponse.json({ text: structured.rawText || text, structured });
-    } catch (parseErr) {
-      console.warn("[Gemini] Failed to parse structured JSON, returning raw text", parseErr);
-      return NextResponse.json({ text });
+    } catch {
+      // 2nd attempt — repair truncated JSON and retry
+      try {
+        const repaired = repairJSON(text);
+        const structured = JSON.parse(repaired);
+        console.warn("[Gemini] Parsed structured JSON after repair (response was truncated)");
+        return NextResponse.json({ text: structured.rawText || text, structured });
+      } catch (repairErr) {
+        console.warn("[Gemini] Failed to parse structured JSON even after repair, returning raw text", repairErr);
+        return NextResponse.json({ text });
+      }
     }
   }
 
