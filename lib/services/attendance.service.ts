@@ -7,7 +7,7 @@ import {
   query, where, orderBy, getDocs, getDoc, setDoc, serverTimestamp, Timestamp,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
-import { Attendance, Holiday } from "@/lib/types";
+import { Attendance, AttendanceStatus, Holiday } from "@/lib/types";
 import { stripUndefined } from "@/lib/utils/firestore-helpers";
 
 // ── Attendance ───────────────────────────────────────────────────
@@ -56,14 +56,57 @@ export const attendanceService = {
   },
   checkIn: async (userId: string, userName: string): Promise<Attendance> => {
     const today = new Date().toISOString().split("T")[0];
-    return createAttendance({ user_id: userId, user_name: userName, date: today, status: "present", check_in: Timestamp.now() });
+    // Prevent duplicate check-ins: look for an existing record today
+    const existing = await getDocs(
+      query(collection(db, "attendance"), where("user_id", "==", userId), where("date", "==", today))
+    );
+    if (!existing.empty) {
+      // Already checked in today — return the existing record
+      const d = existing.docs[0];
+      return { id: d.id, ...d.data() } as Attendance;
+    }
+
+    // Determine late status from admin settings
+    let status: AttendanceStatus = "present";
+    try {
+      const [startSnap, thresholdSnap] = await Promise.all([
+        getDoc(doc(db, "system_config", "office_start_time")),
+        getDoc(doc(db, "system_config", "late_threshold_minutes")),
+      ]);
+      const officeStart = startSnap.exists() ? String(startSnap.data().value) : "09:00";
+      const thresholdMin = thresholdSnap.exists() ? parseInt(String(thresholdSnap.data().value), 10) : 15;
+
+      // Parse office start time and add threshold
+      const [startH, startM] = officeStart.split(":").map(Number);
+      const now = new Date();
+      const cutoff = new Date(now.getFullYear(), now.getMonth(), now.getDate(), startH, startM + thresholdMin);
+
+      if (now > cutoff) {
+        status = "late";
+      }
+    } catch (err) {
+      console.warn("[attendance] Could not read late settings, defaulting to present:", err);
+    }
+
+    return createAttendance({ user_id: userId, user_name: userName, date: today, status, check_in: Timestamp.now() });
   },
   checkOut: async (userId: string, checkOutTime?: string): Promise<void> => {
     const today = new Date().toISOString().split("T")[0];
     const snap = await getDocs(query(collection(db, "attendance"), where("user_id", "==", userId), where("date", "==", today)));
     if (snap.empty) return;
+    const record = snap.docs[0];
     const checkOutTs = checkOutTime ? Timestamp.fromDate(new Date(checkOutTime)) : Timestamp.now();
-    await updateDoc(doc(db, "attendance", snap.docs[0].id), { check_out: checkOutTs, updatedAt: serverTimestamp() });
+    // Calculate worked hours
+    const checkInData = record.data().check_in;
+    let worked_hours: number | undefined;
+    if (checkInData) {
+      const inMs = checkInData.toDate().getTime();
+      const outMs = checkOutTs.toDate().getTime();
+      worked_hours = Math.round(((outMs - inMs) / 3_600_000) * 10) / 10;
+    }
+    const update: Record<string, unknown> = { check_out: checkOutTs, updatedAt: serverTimestamp() };
+    if (worked_hours !== undefined) update.worked_hours = worked_hours;
+    await updateDoc(doc(db, "attendance", record.id), update);
   },
   overrideStatus: async (id: string, status: string, _overrideBy?: string, _reason?: string): Promise<void> => {
     const update: Record<string, unknown> = { status, updatedAt: serverTimestamp() };
@@ -72,10 +115,16 @@ export const attendanceService = {
     await updateDoc(doc(db, "attendance", id), update);
   },
   setLateThreshold: async (_threshold: string | number): Promise<void> => {
-    await import("@/lib/services/settings.service").then(m => m.setValue("late_threshold_minutes", _threshold));
+    await import("@/lib/services/settings.service").then(m => m.setValue("late_threshold_minutes", String(_threshold)));
   },
   getUserMonthlyStats: async (userId: string, year: number, month: number) => {
-    const records = await getUserAttendanceByMonth(userId, year, month);
+    let records: Attendance[] = [];
+    try {
+      records = await getUserAttendanceByMonth(userId, year, month);
+    } catch (err) {
+      console.warn("[attendance] getUserMonthlyStats failed:", err);
+      return { present: 0, absent: 0, late: 0, halfDay: 0, leave: 0, totalWorkedHours: 0, avgWorkedHours: 0, total: 0 };
+    }
     const present = records.filter((r) => r.status === "present").length;
     const absent = records.filter((r) => r.status === "absent").length;
     const late = records.filter((r) => r.status === "late").length;
@@ -86,20 +135,31 @@ export const attendanceService = {
     return { present, absent, late, halfDay, leave, totalWorkedHours, avgWorkedHours, total: records.length };
   },
   getUserCalendar: async (userId: string, year: number, month: number): Promise<Record<string, Attendance>> => {
-    const records = await getUserAttendanceByMonth(userId, year, month);
+    let records: Attendance[] = [];
+    try {
+      records = await getUserAttendanceByMonth(userId, year, month);
+    } catch (err) {
+      console.warn("[attendance] getUserCalendar failed:", err);
+      return {};
+    }
     const map: Record<string, Attendance> = {};
     records.forEach((r) => { map[r.date] = r; });
     return map;
   },
   getTodayStats: async () => {
     const today = new Date().toISOString().split("T")[0];
-    const records = await getAttendanceByDate(today);
-    const present = records.filter((r) => r.status === "present").length;
-    const absent = records.filter((r) => r.status === "absent").length;
-    const late = records.filter((r) => r.status === "late").length;
-    const halfDay = records.filter((r) => r.status === "half-day").length;
-    const leave = records.filter((r) => r.status === "leave").length;
-    return { present, absent, late, halfDay, leave, total: records.length, date: today };
+    try {
+      const records = await getAttendanceByDate(today);
+      const present = records.filter((r) => r.status === "present").length;
+      const absent = records.filter((r) => r.status === "absent").length;
+      const late = records.filter((r) => r.status === "late").length;
+      const halfDay = records.filter((r) => r.status === "half-day").length;
+      const leave = records.filter((r) => r.status === "leave").length;
+      return { present, absent, late, halfDay, leave, total: records.length, date: today };
+    } catch (err) {
+      console.warn("[attendance] getTodayStats failed:", err);
+      return { present: 0, absent: 0, late: 0, halfDay: 0, leave: 0, total: 0, date: today };
+    }
   },
 };
 

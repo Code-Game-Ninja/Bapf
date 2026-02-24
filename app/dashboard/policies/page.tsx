@@ -19,6 +19,7 @@ import {
   AlertCircle,
   Trash2,
   Loader2,
+  Mail,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -87,6 +88,7 @@ export default function PoliciesPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const [deletingPolicyId, setDeletingPolicyId] = useState<string | null>(null);
   const [deleteTargetPolicy, setDeleteTargetPolicy] = useState<Policy | null>(null);
+  const [sendingReminderId, setSendingReminderId] = useState<string | null>(null);
 
   // Fetch
   const { data: allPolicies, isLoading, error, mutate } = usePolicies();
@@ -162,6 +164,62 @@ export default function PoliciesPage() {
       return daysLeft > 0 && daysLeft <= 30;
     } catch {
       return false;
+    }
+  }
+
+  // Check if policy is eligible for email reminder (expiring soon or expired)
+  function canSendReminder(policy: Policy): boolean {
+    if (!policy.end_date) return false;
+    try {
+      const endMs = policy.end_date.seconds
+        ? policy.end_date.seconds * 1000
+        : new Date(policy.end_date as any).getTime();
+      const daysLeft = (endMs - Date.now()) / (1000 * 60 * 60 * 24);
+      // Show reminder for policies expiring within 30 days or already expired
+      return daysLeft <= 30;
+    } catch {
+      return false;
+    }
+  }
+
+  // Send email reminder for a policy
+  async function handleSendEmailReminder(policy: Policy) {
+    if (!user) return;
+    // Employee can only remind for assigned policies
+    if (isEmployee && policy.assigned_to !== user.uid) return;
+
+    setSendingReminderId(policy.id);
+    try {
+      const { auth } = await import("@/lib/firebase/client");
+      const token = await auth.currentUser?.getIdToken(true);
+      if (!token) {
+        toast.error("Not authenticated");
+        return;
+      }
+
+      const res = await fetch("/api/email/send-reminder", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          policy_id: policy.id,
+          type: "policy_expiry",
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error || "Failed to send reminder");
+        return;
+      }
+
+      toast.success(`Reminder email sent to ${data.sentTo}`);
+    } catch (err: any) {
+      toast.error("Failed to send reminder email");
+    } finally {
+      setSendingReminderId(null);
     }
   }
 
@@ -374,6 +432,25 @@ export default function PoliciesPage() {
                         </TableCell>
                         <TableCell>
                           <div className="flex items-center justify-end gap-1">
+                            {canSendReminder(policy) && (
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8 text-amber-500 hover:text-amber-400 hover:bg-amber-500/10"
+                                title="Send Email Reminder"
+                                disabled={sendingReminderId === policy.id}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleSendEmailReminder(policy);
+                                }}
+                              >
+                                {sendingReminderId === policy.id ? (
+                                  <Loader2 className="h-4 w-4 animate-spin" />
+                                ) : (
+                                  <Mail className="h-4 w-4" />
+                                )}
+                              </Button>
+                            )}
                             <Button
                               variant="ghost"
                               size="icon"
@@ -478,6 +555,28 @@ export default function PoliciesPage() {
                           </span>
                         )}
                       </div>
+
+                      {canSendReminder(policy) && (
+                        <div className="mt-2 border-t border-muted-foreground/10 pt-2">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-7 text-xs text-amber-500 hover:text-amber-400 hover:bg-amber-500/10"
+                            disabled={sendingReminderId === policy.id}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleSendEmailReminder(policy);
+                            }}
+                          >
+                            {sendingReminderId === policy.id ? (
+                              <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+                            ) : (
+                              <Mail className="mr-1 h-3 w-3" />
+                            )}
+                            Send Reminder
+                          </Button>
+                        </div>
+                      )}
                     </CardContent>
                   </Card>
                 </motion.div>

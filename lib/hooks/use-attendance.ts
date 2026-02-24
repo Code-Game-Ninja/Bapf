@@ -1,11 +1,19 @@
 import useSWR, { mutate } from "swr";
 import { useState, useEffect } from "react";
+import {
+  collection,
+  query,
+  where,
+  orderBy,
+  getDocs,
+} from "firebase/firestore";
+import { db } from "@/lib/firebase/client";
 import { attendanceService, holidayService, earlyCheckoutService } from "@/lib/services";
 import { Attendance, Holiday, EarlyCheckoutRequest } from "@/lib/types";
 import { useAuth } from "@/lib/context/auth-context";
 import { useFirestoreCollection } from "./use-firestore";
 
-// ─── Real-time hooks ───────────────────────────────────────────────
+// ─── SWR-based today hooks (compatible with invalidateAttendance) ──
 
 export function useTodayAttendance(userId: string | null) {
   const [today, setToday] = useState(() => new Date().toISOString().split("T")[0]);
@@ -22,15 +30,19 @@ export function useTodayAttendance(userId: string | null) {
     return () => clearTimeout(timer);
   }, [today]);
 
-  return useFirestoreCollection<Attendance>(
+  return useSWR<Attendance[]>(
     userId ? `attendance-today-${userId}-${today}` : null,
-    "attendance",
-    userId
-      ? [
-          { field: "user_id", operator: "==", value: userId },
-          { field: "date", operator: "==", value: today },
-        ]
-      : undefined
+    async () => {
+      const snap = await getDocs(
+        query(
+          collection(db, "attendance"),
+          where("user_id", "==", userId!),
+          where("date", "==", today)
+        )
+      );
+      return snap.docs.map((d) => ({ id: d.id, ...d.data() } as Attendance));
+    },
+    { revalidateOnFocus: false, refreshInterval: 10_000 }
   );
 }
 
@@ -116,10 +128,10 @@ export function useHolidays(year: number) {
 }
 
 export function invalidateAttendance() {
+  // Revalidate all SWR keys starting with "attendance"
+  // Don't pass data arg — just trigger revalidation
   mutate(
-    (key: string) => typeof key === "string" && key.startsWith("attendance"),
-    undefined,
-    { revalidate: true }
+    (key: unknown) => typeof key === "string" && key.startsWith("attendance")
   );
 }
 
@@ -139,17 +151,20 @@ export function usePendingEarlyCheckouts() {
 export function useMyTodayEarlyCheckout(userId: string | null) {
   const [today] = useState(() => new Date().toISOString().split("T")[0]);
 
-  return useFirestoreCollection<EarlyCheckoutRequest>(
+  return useSWR<EarlyCheckoutRequest[]>(
     userId ? `early-checkout-mine-${userId}-${today}` : null,
-    "early_checkout_requests",
-    userId
-      ? [
-          { field: "user_id", operator: "==", value: userId },
-          { field: "date", operator: "==", value: today },
-        ]
-      : undefined,
-    "createdAt",
-    "desc"
+    async () => {
+      const snap = await getDocs(
+        query(
+          collection(db, "early_checkout_requests"),
+          where("user_id", "==", userId!),
+          where("date", "==", today),
+          orderBy("createdAt", "desc")
+        )
+      );
+      return snap.docs.map((d) => ({ id: d.id, ...d.data() } as EarlyCheckoutRequest));
+    },
+    { revalidateOnFocus: false, refreshInterval: 15_000 }
   );
 }
 
@@ -163,8 +178,6 @@ export function useEarlyCheckoutsByDate(dateStr: string | null) {
 
 export function invalidateEarlyCheckouts() {
   mutate(
-    (key: string) => typeof key === "string" && key.startsWith("early-checkout"),
-    undefined,
-    { revalidate: true }
+    (key: unknown) => typeof key === "string" && key.startsWith("early-checkout")
   );
 }

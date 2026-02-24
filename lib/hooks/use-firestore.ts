@@ -12,7 +12,17 @@ import {
   type QueryConstraint,
   type DocumentData,
 } from "firebase/firestore";
-import { db } from "@/lib/firebase/client";
+import { onAuthStateChanged, type User as FbUser } from "firebase/auth";
+import { auth, db } from "@/lib/firebase/client";
+
+// Track Firebase auth user reactively so hooks re-run when auth state changes
+function useFirebaseUser() {
+  const [fbUser, setFbUser] = useState<FbUser | null>(auth.currentUser);
+  useEffect(() => {
+    return onAuthStateChanged(auth, (u) => setFbUser(u));
+  }, []);
+  return fbUser;
+}
 
 // Types
 
@@ -84,14 +94,16 @@ export function useFirestoreCollection<T extends { id: string }>(
   sortDir?: "asc" | "desc",
   maxResults?: number
 ): FirestoreCollectionResult<T> {
+  const fbUser = useFirebaseUser();
   const [data, setData] = useState<T[] | undefined>(undefined);
   const [error, setError] = useState<Error | undefined>(undefined);
   const [isLoading, setIsLoading] = useState(key !== null);
+  const [version, setVersion] = useState(0);
 
   const filtersKey = useMemo(() => JSON.stringify(filters), [filters]);
 
   useEffect(() => {
-    if (!key) {
+    if (!key || !fbUser) {
       setData(undefined);
       setIsLoading(false);
       return;
@@ -116,9 +128,9 @@ export function useFirestoreCollection<T extends { id: string }>(
     );
     return () => unsubscribe();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, collectionName, filtersKey, sortField, sortDir, maxResults]);
+  }, [key, collectionName, filtersKey, sortField, sortDir, maxResults, version, fbUser]);
 
-  const mutate = useCallback(() => {}, []);
+  const mutate = useCallback(() => setVersion((v) => v + 1), []);
   return { data, error, isLoading, mutate };
 }
 
@@ -129,12 +141,14 @@ export function useFirestoreDoc<T extends { id: string }>(
   collectionName: string,
   docId: string | null
 ): FirestoreDocResult<T> {
+  const fbUser = useFirebaseUser();
   const [data, setData] = useState<T | null | undefined>(undefined);
   const [error, setError] = useState<Error | undefined>(undefined);
   const [isLoading, setIsLoading] = useState(key !== null);
+  const [version, setVersion] = useState(0);
 
   useEffect(() => {
-    if (!key || !docId) {
+    if (!key || !docId || !fbUser) {
       setData(undefined);
       setIsLoading(false);
       return;
@@ -155,8 +169,8 @@ export function useFirestoreDoc<T extends { id: string }>(
       }
     );
     return () => unsubscribe();
-  }, [key, collectionName, docId]);
+  }, [key, collectionName, docId, version, fbUser]);
 
-  const mutate = useCallback(() => {}, []);
+  const mutate = useCallback(() => setVersion((v) => v + 1), []);
   return { data, error, isLoading, mutate };
 }

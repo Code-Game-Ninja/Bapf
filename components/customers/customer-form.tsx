@@ -41,10 +41,15 @@ export function CustomerForm({
   editData,
   onSuccess,
 }: CustomerFormProps) {
-  const { user } = useAuth();
+  const { user, firebaseUser } = useAuth();
   const [saving, setSaving] = useState(false);
   const [createdUID, setCreatedUID] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [portalCredentials, setPortalCredentials] = useState<{
+    email: string;
+    password: string;
+    emailSent: boolean;
+  } | null>(null);
 
   const isEdit = !!editData;
 
@@ -149,6 +154,44 @@ export function CustomerForm({
         toast.success(`Customer created — UID: ${result.uid}`);
         invalidateCustomers();
         onSuccess?.(result);
+
+        // Auto-create customer portal account & send credentials via email
+        try {
+          const token = await firebaseUser?.getIdToken(true);
+          console.log("[customer-form] Portal account: token present?", !!token, "token length:", token?.length);
+          if (!token) throw new Error("No auth token available");
+          const portalRes = await fetch("/api/customers/create-portal-account", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            },
+            body: JSON.stringify({
+              customerId: result.id,
+              name: data.name,
+              email: data.email,
+              phone: data.phone,
+            }),
+          });
+          const portalData = await portalRes.json();
+          if (portalRes.ok && portalData.success) {
+            setPortalCredentials({
+              email: portalData.portal_email,
+              password: portalData.portal_password,
+              emailSent: portalData.email_sent,
+            });
+            if (portalData.email_sent) {
+              toast.success("Portal login sent to customer's email");
+            } else {
+              toast.info("Portal account created (email not sent — check SMTP)");
+            }
+          } else if (portalRes.ok && portalData.existing) {
+            toast.info("Portal account already exists for this customer");
+          }
+        } catch {
+          // Non-critical — customer was still created in Firestore
+          console.warn("[customer-form] Portal account creation failed");
+        }
       }
     } catch (error: unknown) {
       toast.error(friendlyError(error, "Failed to save customer"));
@@ -169,6 +212,7 @@ export function CustomerForm({
     form.reset();
     setCreatedUID(null);
     setCopied(false);
+    setPortalCredentials(null);
     onOpenChange(false);
   };
 
@@ -186,13 +230,14 @@ export function CustomerForm({
           </DialogDescription>
         </DialogHeader>
 
-        {/* Success state — show UID */}
+        {/* Success state — show UID + portal credentials */}
         {createdUID && !isEdit ? (
           <CustomerCreatedSuccess
             uid={createdUID}
             copied={copied}
             onCopy={handleCopyUID}
             onClose={handleClose}
+            portalCredentials={portalCredentials}
           />
         ) : (
           <Form {...form}>

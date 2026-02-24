@@ -16,6 +16,21 @@ import { db } from "@/lib/firebase/client";
 import { Renewal, Premium } from "@/lib/types";
 
 export async function getDashboardStats(role?: string | null) {
+  try {
+    return await _getDashboardStatsInner(role);
+  } catch (err) {
+    console.warn("[dashboard] getStats failed:", err);
+    return {
+      totalPolicies: 0, activePolicies: 0, totalCustomers: 0, totalPremiums: 0,
+      collectedPremiums: 0, pendingRenewals: 0, totalCommissions: 0,
+      expiringThisWeek: 0, presentToday: 0, onLeaveToday: 0,
+      totalCommissionEarned: 0, premiumOverdue: 0, amountCollected: 0,
+      amountPending: 0, overdueRenewals: 0,
+    };
+  }
+}
+
+async function _getDashboardStatsInner(role?: string | null) {
   const now = Timestamp.now();
   const today = new Date().toISOString().split("T")[0];
   const weekAhead = Timestamp.fromDate(new Date(Date.now() + 7 * 86400000));
@@ -101,80 +116,95 @@ export async function getRecentActivity(maxResults = 10, role?: string | null) {
   // Employees cannot read audit_logs (admin/manager only)
   if (role !== "admin" && role !== "manager") return [];
 
-  const snap = await getDocs(
-    query(
-      collection(db, "audit_logs"),
-      orderBy("createdAt", "desc"),
-      limit(maxResults)
-    )
-  );
-  return snap.docs.map((d) => {
-    const data = d.data();
-    const ts = data.createdAt as Timestamp;
-    return {
-      id: d.id,
-      icon:
-        data.action === "create"
-          ? "plus"
-          : data.action === "update"
-          ? "edit"
-          : data.action === "delete"
-          ? "trash"
-          : "info",
-      title: `${data.user_name} ${data.action}d ${data.module}`,
-      description: data.details,
-      timestamp: ts?.toDate?.() ?? new Date(),
-    };
-  });
+  try {
+    const snap = await getDocs(
+      query(
+        collection(db, "audit_logs"),
+        orderBy("createdAt", "desc"),
+        limit(maxResults)
+      )
+    );
+    return snap.docs.map((d) => {
+      const data = d.data();
+      const ts = data.createdAt as Timestamp;
+      return {
+        id: d.id,
+        icon:
+          data.action === "create"
+            ? "plus"
+            : data.action === "update"
+            ? "edit"
+            : data.action === "delete"
+            ? "trash"
+            : "info",
+        title: `${data.user_name} ${data.action}d ${data.module}`,
+        description: data.details,
+        timestamp: ts?.toDate?.() ?? new Date(),
+      };
+    });
+  } catch (err) {
+    console.warn("[dashboard] getRecentActivity failed:", err);
+    return [];
+  }
 }
 
 export async function getUpcomingRenewals(): Promise<Renewal[]> {
-  const now = Timestamp.now();
-  const snap = await getDocs(
-    query(
-      collection(db, "renewals"),
-      where("due_date", ">=", now),
-      where("status", "!=", "renewed"),
-      orderBy("due_date", "asc"),
-      limit(10)
-    )
-  );
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() } as Renewal));
+  try {
+    const now = Timestamp.now();
+    const snap = await getDocs(
+      query(
+        collection(db, "renewals"),
+        where("status", "in", ["due", "contacted", "lost"]),
+        where("due_date", ">=", now),
+        orderBy("due_date", "asc"),
+        limit(10)
+      )
+    );
+    return snap.docs.map((d) => ({ id: d.id, ...d.data() } as Renewal));
+  } catch (err) {
+    console.warn("[dashboard] getUpcomingRenewals failed:", err);
+    return [];
+  }
 }
 
 export async function getOverdueItems(role?: string | null) {
-  const now = Timestamp.now();
-  const isPrivileged = role === "admin" || role === "manager";
+  try {
+    const now = Timestamp.now();
+    const isPrivileged = role === "admin" || role === "manager";
 
-  const [overdueRens] = await Promise.all([
-    getDocs(
-      query(
-        collection(db, "renewals"),
-        where("due_date", "<=", now),
-        where("status", "!=", "renewed"),
-        orderBy("due_date", "asc"),
-        limit(5)
-      )
-    ),
-  ]);
+    const [overdueRens] = await Promise.all([
+      getDocs(
+        query(
+          collection(db, "renewals"),
+          where("status", "in", ["due", "contacted", "lost"]),
+          where("due_date", "<=", now),
+          orderBy("due_date", "asc"),
+          limit(5)
+        )
+      ),
+    ]);
 
-  const renewals = overdueRens.docs.map((d) => ({ id: d.id, ...d.data() } as Renewal));
+    const renewals = overdueRens.docs.map((d) => ({ id: d.id, ...d.data() } as Renewal));
 
-  // Only admin/manager can read all premiums
-  let premiums: Premium[] = [];
-  if (isPrivileged) {
-    const overduePrems = await getDocs(
-      query(collection(db, "premiums"), where("status", "==", "overdue"), limit(5))
-    );
-    premiums = overduePrems.docs.map((d) => ({ id: d.id, ...d.data() } as Premium));
+    // Only admin/manager can read all premiums
+    let premiums: Premium[] = [];
+    if (isPrivileged) {
+      const overduePrems = await getDocs(
+        query(collection(db, "premiums"), where("status", "==", "overdue"), limit(5))
+      );
+      premiums = overduePrems.docs.map((d) => ({ id: d.id, ...d.data() } as Premium));
+    }
+
+    return {
+      premiums,
+      renewals,
+      overdueRenewals: renewals,
+      overduePremiums: premiums,
+    };
+  } catch (err) {
+    console.warn("[dashboard] getOverdueItems failed:", err);
+    return { premiums: [], renewals: [], overdueRenewals: [], overduePremiums: [] };
   }
-
-  return {
-    premiums,
-    renewals,
-    overdueRenewals: renewals,
-    overduePremiums: premiums,
-  };
 }
 
 // Backward-compatible service wrapper

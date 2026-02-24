@@ -10,6 +10,7 @@ import { Navbar } from "@/components/global/navbar";
 import { GlobalSearch } from "@/components/global/search";
 import { Breadcrumbs } from "@/components/global/breadcrumbs";
 import { DailyReminderPopup } from "@/components/global/daily-reminder-popup";
+import { EarlyCheckoutAutoLogout } from "@/components/attendance/early-checkout-auto-logout";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { useIsMobile } from "@/lib/hooks/use-media-query";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -129,6 +130,9 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
 
       {/* Daily reminder popup (employees/managers only) */}
       <DailyReminderPopup />
+
+      {/* Auto-logout when early checkout is approved */}
+      <EarlyCheckoutAutoLogout />
     </div>
     </AppSettingsProvider>
   );

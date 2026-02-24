@@ -23,6 +23,7 @@ import {
   Calendar,
   List,
   Trash2,
+  Mail,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -124,6 +125,7 @@ export default function RenewalsPage() {
   const [showStatusDialog, setShowStatusDialog] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Renewal | null>(null);
+  const [sendingReminderId, setSendingReminderId] = useState<string | null>(null);
 
   // Data
   const { data: allRenewals, isLoading } = useRenewals();
@@ -238,6 +240,62 @@ export default function RenewalsPage() {
       setShowStatusDialog(true);
     }
   }
+
+  // Send email reminder for a renewal
+  const handleEmailReminder = useCallback(
+    async (renewal: Renewal) => {
+      if (!user) return;
+      setSendingReminderId(renewal.id);
+      try {
+        const { auth } = await import("@/lib/firebase/client");
+        const token = await auth.currentUser?.getIdToken(true);
+        if (!token) {
+          toast.error("Not authenticated");
+          return;
+        }
+
+        const res = await fetch("/api/email/send-reminder", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            policy_id: renewal.policy_id,
+            renewal_id: renewal.id,
+            type: "payment_due",
+          }),
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          toast.error(data.error || "Failed to send reminder");
+          return;
+        }
+
+        toast.success(`Payment reminder sent to ${data.sentTo}`);
+
+        // Auto-mark as contacted if currently "due"
+        if (renewal.status === "due" && isAdminOrManager) {
+          await renewalService.markContacted(
+            renewal.id,
+            user.uid,
+            "Email payment reminder sent"
+          );
+          invalidateRenewals();
+          auditLogService.logAction(
+            user.uid, user.name || "", "update", "renewals",
+            `Sent email reminder & marked renewal ${renewal.id} as contacted`
+          ).catch(() => {});
+        }
+      } catch (err: any) {
+        toast.error("Failed to send reminder email");
+      } finally {
+        setSendingReminderId(null);
+      }
+    },
+    [user]
+  );
 
   function handleCalendarRenewalClick(renewal: Renewal) {
     setSelectedRenewal(renewal);
@@ -515,6 +573,23 @@ export default function RenewalsPage() {
                               </TableCell>
                               <TableCell>
                                 <div className="flex items-center justify-end gap-1">
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-7 w-7 text-amber-500 hover:text-amber-400 hover:bg-amber-500/10"
+                                    title="Send Email Reminder"
+                                    disabled={sendingReminderId === renewal.id}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleEmailReminder(renewal);
+                                    }}
+                                  >
+                                    {sendingReminderId === renewal.id ? (
+                                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                    ) : (
+                                      <Mail className="h-3.5 w-3.5" />
+                                    )}
+                                  </Button>
                                   {isAdminOrManager && (
                                     <Button
                                       variant="ghost"
@@ -624,6 +699,20 @@ export default function RenewalsPage() {
                           <div className="mt-2 flex items-center justify-between border-t border-muted-foreground/10 pt-2">
                             <RenewalQuickActions renewal={renewal} />
                             <div className="flex items-center gap-1">
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-7 w-7 text-amber-500 hover:text-amber-400 hover:bg-amber-500/10"
+                                title="Send Email Reminder"
+                                disabled={sendingReminderId === renewal.id}
+                                onClick={() => handleEmailReminder(renewal)}
+                              >
+                                {sendingReminderId === renewal.id ? (
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                ) : (
+                                  <Mail className="h-3.5 w-3.5" />
+                                )}
+                              </Button>
                               {isAdminOrManager && (
                                 <Button
                                   variant="ghost"

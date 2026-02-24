@@ -1,6 +1,7 @@
 "use client";
 
 import { useAuth } from "@/lib/context/auth-context";
+import { useAppSettings } from "@/lib/context/app-settings-context";
 import {
   useDashboardStats,
   useRecentActivity,
@@ -15,9 +16,11 @@ import { QuickActionsBar } from "@/components/dashboard/quick-actions-bar";
 import { UpcomingRenewalsWidget } from "@/components/dashboard/upcoming-renewals-widget";
 import { OverdueAlerts } from "@/components/dashboard/overdue-alerts";
 import { MiniStat } from "@/components/dashboard/mini-stat";
+import { AttendanceWidget } from "@/components/dashboard/attendance-widget";
 
 export default function DashboardPage() {
   const { user: dbUser, role } = useAuth();
+  const { settings } = useAppSettings();
   const { data: stats, isLoading: statsLoading } = useDashboardStats();
   const { data: activity, isLoading: activityLoading } = useRecentActivity(8);
   const { data: upcoming } = useUpcomingRenewals();
@@ -34,11 +37,15 @@ export default function DashboardPage() {
             Dashboard
           </h1>
           <p className="text-muted-foreground text-sm mt-1">
-            Welcome back,{" "}
-            <span className="text-primary font-semibold">
-              {dbUser?.name}
-            </span>{" "}
-            &#x2014; {role?.toUpperCase()}
+            {settings.welcome_message || (
+              <>
+                Welcome back,{" "}
+                <span className="text-primary font-semibold">
+                  {dbUser?.name}
+                </span>{" "}
+                &#x2014; {role?.toUpperCase()}
+              </>
+            )}
           </p>
         </div>
         {stats && (
@@ -67,6 +74,7 @@ export default function DashboardPage() {
         <RecentActivityFeed activity={activity} loading={activityLoading} />
 
         <div className="space-y-4">
+          <AttendanceWidget />
           <QuickActionsBar isAdmin={isAdminOrManager} />
           <UpcomingRenewalsWidget upcoming={upcoming} />
           <OverdueAlerts overdue={overdue} />

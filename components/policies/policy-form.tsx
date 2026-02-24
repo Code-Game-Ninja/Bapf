@@ -36,6 +36,7 @@ import {
 import { policyService, customerService, auditLogService } from "@/lib/services";
 import { extractPolicyDataFromFile, isSupportedFileType, type ExtractedPolicyData } from "@/lib/utils/pdf-extractor";
 import { uploadPolicyDocument, getMaxFileSize } from "@/lib/utils/storage";
+import { auth } from "@/lib/firebase/client";
 import { useAuth } from "@/lib/context/auth-context";
 import { invalidatePolicies } from "@/lib/hooks/use-policies";
 import { invalidateCustomers } from "@/lib/hooks/use-customers";
@@ -367,35 +368,38 @@ export function PolicyForm({
           `Updated policy ${editPolicy.id} (${data.policy_type}) for ${data.customer_name}`
         ).catch(() => {});
       } else {
-        // Create new policy
-        await policyService.createPolicy({
-          policy_number: data.policy_number || undefined,
-          policy_type: data.policy_type,
-          customer_id: data.customer_id,
-          customer_name: data.customer_name,
-          start_date: new Date(data.start_date),
-          end_date: new Date(data.end_date),
-          premium_amount: data.premium_amount,
-          sum_insured: data.sum_insured || undefined,
-          insurer_name: data.insurer_name || undefined,
-          payment_frequency: data.payment_frequency || undefined,
-          status: "active",
-          assigned_to: data.assigned_to || user.uid,
-          assigned_to_name: data.assigned_to_name || user.name || "",
-          pdf_url: pdfUrl,
-          lockedForEmployee: false,
-          verification_confirmed: isEmployee,
-          remark: data.remark || undefined,
-          branch_id: data.branch_id || user.branch_id || "",
-          created_by: user.uid,
-        } as any);
-        toast.success("Policy created successfully");
-
-        // Audit log: policy create
-        auditLogService.logAction(
-          user.uid, user.name || "", "create", "policies",
-          `Created policy (${data.policy_type}) for ${data.customer_name}`
-        ).catch(() => {});
+        // Create new policy via server API (auto-generates policy_number if blank)
+        const idToken = await auth.currentUser?.getIdToken(true);
+        const apiRes = await fetch("/api/policies", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${idToken}`,
+          },
+          body: JSON.stringify({
+            policy_number: data.policy_number || "",
+            policy_type: data.policy_type,
+            customer_id: data.customer_id,
+            customer_name: data.customer_name,
+            start_date: data.start_date,
+            end_date: data.end_date,
+            premium_amount: data.premium_amount,
+            sum_insured: data.sum_insured || undefined,
+            insurer_name: data.insurer_name || undefined,
+            payment_frequency: data.payment_frequency || undefined,
+            assigned_to: data.assigned_to || user.uid,
+            assigned_to_name: data.assigned_to_name || user.name || "",
+            pdf_url: pdfUrl,
+            remark: data.remark || undefined,
+            branch_id: data.branch_id || user.branch_id || "",
+          }),
+        });
+        if (!apiRes.ok) {
+          const errBody = await apiRes.json().catch(() => null);
+          throw new Error(errBody?.error || "Failed to create policy");
+        }
+        const created = await apiRes.json();
+        toast.success(`Policy ${created.policy_number} created successfully`);
 
         // Track employee daily policy count (mock — no-op)
         if (isEmployee) {

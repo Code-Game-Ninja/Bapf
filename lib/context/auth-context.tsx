@@ -154,19 +154,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // ---- Firebase Auth state listener (replaces sessionStorage restore) ----
 
   useEffect(() => {
+    // During HMR / remount, reset auth state so downstream hooks
+    // (which depend on `user`) deactivate until the token is confirmed.
+    // This prevents Firestore listeners from racing ahead with a stale token.
+    setUser(null);
+    setFirebaseUser(null);
+    setLoading(true);
+
     const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
-      setFirebaseUser(fbUser);
-      if (fbUser) {
-        const profile = await loadUserProfile(fbUser);
-        if (profile && profile.status === "active") {
-          setUser(profile);
-          startSessionTimer();
+      try {
+        if (fbUser) {
+          // Force-refresh the ID token so custom claims (role, branch_id) are
+          // present BEFORE any Firestore queries fire.
+          await fbUser.getIdToken(/* forceRefresh */ true);
+
+          const profile = await loadUserProfile(fbUser);
+          if (profile && profile.status === "active") {
+            setFirebaseUser(fbUser);
+            setUser(profile);
+            startSessionTimer();
+          } else {
+            await fbSignOut(auth);
+            setFirebaseUser(null);
+            setUser(null);
+          }
         } else {
-          await fbSignOut(auth);
+          clearTimers();
+          setFirebaseUser(null);
           setUser(null);
         }
-      } else {
-        clearTimers();
+      } catch (err) {
+        console.warn("[auth] onAuthStateChanged error:", err);
+        setFirebaseUser(null);
         setUser(null);
       }
       setLoading(false);
@@ -179,6 +198,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = useCallback(
     async (email: string, password: string) => {
       const credential = await signInWithEmailAndPassword(auth, email, password);
+
+      // Force-refresh the ID token so custom claims (role, branch_id) are
+      // included. Without this, Firestore security rules reject queries
+      // because request.auth.token.role is undefined on a stale token.
+      await credential.user.getIdToken(/* forceRefresh */ true);
+
       const profile = await loadUserProfile(credential.user);
 
       if (!profile) {

@@ -61,6 +61,24 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // ── Server-side password length enforcement from admin settings ──
+  let minPasswordLength = 6; // default fallback
+  try {
+    const snap = await adminDb.collection("system_config").doc("password_min_length").get();
+    if (snap.exists) {
+      minPasswordLength = parseInt(String(snap.data()!.value), 10) || 6;
+    }
+  } catch {
+    // If settings can't be read, use default
+  }
+
+  if (password.length < minPasswordLength) {
+    return NextResponse.json(
+      { error: `Password must be at least ${minPasswordLength} characters` },
+      { status: 422 }
+    );
+  }
+
   try {
     // 1. Create the Firebase Auth user
     const userRecord = await adminAuth.createUser({

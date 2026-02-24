@@ -83,17 +83,51 @@ export function CheckInOutButton({
     try {
       setLoading(true);
       if (!isCheckedIn) {
-        await attendanceService.checkIn(userId, userName);
-        toast.success("Checked in successfully");
+        const result = await attendanceService.checkIn(userId, userName);
+        // If the record already had check_in, user was already checked in
+        if (result.check_in && todayRecord) {
+          toast.info("Already checked in today");
+        } else {
+          toast.success("Checked in successfully");
+          auditLogService.logAction(
+            userId, userName, "create", "attendance",
+            `Checked in for ${userName}`
+          ).catch(() => {});
+
+          // Auto-send late check-in notification email if status is "late"
+          if (result.status === "late") {
+            toast.warning("You checked in late — a notification has been sent.");
+            try {
+              const { auth } = await import("@/lib/firebase/client");
+              const token = await auth.currentUser?.getIdToken(true);
+              if (token) {
+                fetch("/api/attendance/send-notification", {
+                  method: "POST",
+                  headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${token}`,
+                  },
+                  body: JSON.stringify({
+                    type: "late_checkin",
+                    user_id: userId,
+                    attendance_id: result.id,
+                  }),
+                }).catch(() => {}); // fire-and-forget
+              }
+            } catch {
+              // Non-critical — email send failure shouldn't block check-in
+            }
+          }
+        }
       } else if (!isCheckedOut) {
         await attendanceService.checkOut(userId);
         toast.success("Checked out successfully");
+        auditLogService.logAction(
+          userId, userName, "update", "attendance",
+          `Checked out for ${userName}`
+        ).catch(() => {});
       }
       invalidateAttendance();
-      auditLogService.logAction(
-        userId, userName, !isCheckedIn ? "create" : "update", "attendance",
-        `${!isCheckedIn ? "Checked in" : "Checked out"} for ${userName}`
-      ).catch(() => {});
       onSuccess?.();
     } catch (err) {
       toast.error(

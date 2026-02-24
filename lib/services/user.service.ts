@@ -74,6 +74,41 @@ export const userService = {
   getById: getUserById,
   getByUid: getUserById, // uid == doc id in Firebase
   update: updateUser,
+  /**
+   * Update a user via the Admin SDK API route (PUT /api/users/[id]).
+   * This updates both Firebase Auth (password, displayName, email, disabled)
+   * and the Firestore profile in a single call.
+   */
+  updateViaApi: async (
+    userId: string,
+    data: Partial<{
+      name: string;
+      role: "admin" | "manager" | "employee";
+      phone: string;
+      password: string;
+      status: "active" | "inactive";
+      email: string;
+      branch_id: string;
+      bio: string;
+    }>
+  ): Promise<void> => {
+    const { getIdToken } = await import("firebase/auth");
+    const { auth } = await import("@/lib/firebase/client");
+    const currentUser = auth.currentUser;
+    if (!currentUser) throw new Error("Not authenticated");
+    const token = await getIdToken(currentUser);
+
+    const res = await fetch(`/api/users/${userId}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify(data),
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: "Request failed" }));
+      throw new Error(err.error ?? "Failed to update user");
+    }
+  },
   delete: async (id: string) => { await deleteDoc(doc(db, COL, id)); },
   count: getUserCount,
   getByRole: getUsersByRole,

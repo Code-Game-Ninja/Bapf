@@ -510,9 +510,9 @@ function BroadcastNotificationDialog({
 
     setSending(true);
     try {
-      // Get all user IDs except the sender
+      // Get all active user IDs (including the sender so admin sees their own broadcast)
       const recipientIds = (allUsers || [])
-        .filter((u) => u.id !== senderId && u.status === "active")
+        .filter((u) => u.status === "active")
         .map((u) => u.id);
 
       if (recipientIds.length === 0) {

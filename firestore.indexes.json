@@ -10,6 +10,7 @@
     { "collectionGroup": "renewals", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "due_date", "order": "ASCENDING" }] },
     { "collectionGroup": "renewals", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "assigned_to", "order": "ASCENDING" }, { "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "due_date", "order": "ASCENDING" }] },
     { "collectionGroup": "renewals", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "customer_id", "order": "ASCENDING" }, { "fieldPath": "status", "order": "ASCENDING" }] },
+    { "collectionGroup": "renewals", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "customer_id", "order": "ASCENDING" }, { "fieldPath": "due_date", "order": "ASCENDING" }] },
     { "collectionGroup": "renewals", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "policy_id", "order": "ASCENDING" }, { "fieldPath": "status", "order": "ASCENDING" }] },
     { "collectionGroup": "renewals", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" }] },
     { "collectionGroup": "premiums", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "policy_id", "order": "ASCENDING" }, { "fieldPath": "due_date", "order": "ASCENDING" }] },

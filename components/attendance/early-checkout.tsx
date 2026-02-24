@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 
 import { earlyCheckoutService } from "@/lib/services";
+import { attendanceService } from "@/lib/services";
 import { notificationService } from "@/lib/services";
 import { auditLogService } from "@/lib/services";
 import { userService } from "@/lib/services";
@@ -219,7 +220,55 @@ export function EarlyCheckoutRequestsPanel({
   const handleApprove = async (request: EarlyCheckoutRequest) => {
     setProcessing(request.id);
     try {
+      // 1. Approve the request
       await earlyCheckoutService.approve(request.id, adminName);
+
+      // 2. Auto-checkout the requestor
+      try {
+        await attendanceService.checkOut(request.user_id);
+      } catch {
+        // If checkout fails (e.g. already checked out), continue
+      }
+
+      // 3. Notify the requestor so their dashboard auto-logs out
+      try {
+        await notificationService.broadcast([request.user_id], {
+          title: "Early Checkout Approved",
+          message: `Your early checkout request for ${request.date} has been approved. You are now checked out and will be logged out shortly.`,
+          type: "attendance",
+          link: "/dashboard/attendance",
+        });
+      } catch {
+        // Non-critical
+      }
+
+      // 4. Send email notification for early checkout approval
+      try {
+        const { auth } = await import("@/lib/firebase/client");
+        const token = await auth.currentUser?.getIdToken(true);
+        if (token) {
+          fetch("/api/attendance/send-notification", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({
+              type: "early_checkout",
+              user_id: request.user_id,
+              checkout_time: new Date().toLocaleTimeString("en-IN", {
+                hour: "2-digit",
+                minute: "2-digit",
+                hour12: true,
+              }),
+              reason: request.reason || "No reason provided",
+            }),
+          }).catch(() => {}); // fire-and-forget
+        }
+      } catch {
+        // Non-critical — email send failure shouldn't block approval
+      }
+
       toast.success(`Early checkout approved for ${request.user_name}`);
       invalidateEarlyCheckouts();
       invalidateAttendance();

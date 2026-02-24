@@ -2,6 +2,7 @@
 
 import { useState, useMemo } from "react";
 import { useAuth } from "@/lib/context/auth-context";
+import { useAppSettings } from "@/lib/context/app-settings-context";
 import { useRouter } from "next/navigation";
 import { format } from "date-fns";
 import { toast } from "sonner";
@@ -78,10 +79,13 @@ import {
   Palmtree,
   Eye,
   Trash2,
+  Mail,
+  Loader2 as MailLoader,
 } from "lucide-react";
 
 export default function AttendancePage() {
   const { user: dbUser } = useAuth();
+  const { settings } = useAppSettings();
   const router = useRouter();
   const isAdminOrManager = dbUser?.role === "admin" || dbUser?.role === "manager";
 
@@ -94,7 +98,7 @@ export default function AttendancePage() {
   );
 
   // Data hooks
-  const { data: todayRecords, isLoading: todayLoading } = useTodayAttendance(
+  const { data: todayRecords, isLoading: todayLoading, mutate: revalidateToday } = useTodayAttendance(
     dbUser?.id || null
   );
   const todayRecord = todayRecords?.[0] ?? null;
@@ -118,6 +122,48 @@ export default function AttendancePage() {
   const { data: myEarlyCheckouts } = useMyTodayEarlyCheckout(dbUser?.id || null);
   const hasPendingRequest = (myEarlyCheckouts || []).some((r) => r.status === "pending");
   const [deleteAttendanceTarget, setDeleteAttendanceTarget] = useState<{ id: string; name: string } | null>(null);
+  const [sendingNotificationId, setSendingNotificationId] = useState<string | null>(null);
+
+  // Send attendance email reminder (late or absent)
+  const handleSendAttendanceReminder = async (
+    record: { id: string; user_id: string; user_name?: string; status: string },
+    type: "late_checkin" | "absent_reminder"
+  ) => {
+    setSendingNotificationId(record.id);
+    try {
+      const { auth } = await import("@/lib/firebase/client");
+      const token = await auth.currentUser?.getIdToken(true);
+      if (!token) { toast.error("Not authenticated"); return; }
+
+      const res = await fetch("/api/attendance/send-notification", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          type,
+          user_id: record.user_id,
+          attendance_id: record.id,
+        }),
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ error: "Unknown error" }));
+        toast.error(err.error || "Failed to send notification");
+        return;
+      }
+
+      const data = await res.json();
+      toast.success(
+        type === "late_checkin"
+          ? `Late check-in notice sent to ${record.user_name || "employee"}`
+          : `Absent reminder sent to ${record.user_name || "employee"}`,
+        { description: `Email sent to ${data.sentTo}` }
+      );
+    } catch {
+      toast.error("Failed to send notification");
+    } finally {
+      setSendingNotificationId(null);
+    }
+  };
 
   // Navigation
   const goMonth = (dir: number) => {
@@ -169,10 +215,11 @@ export default function AttendancePage() {
               userId={dbUser.id}
               userName={dbUser.name || dbUser.email}
               todayRecord={todayRecord}
+              onSuccess={() => revalidateToday()}
             />
           )}
-          {/* Early checkout request button — show when checked in but not out */}
-          {todayRecord?.check_in && !todayRecord?.check_out && (
+          {/* Early checkout request button — show when checked in but not out and setting enabled */}
+          {settings.early_checkout_enabled && todayRecord?.check_in && !todayRecord?.check_out && (
             <EarlyCheckoutDialog
               userId={dbUser.id}
               userName={dbUser.name || dbUser.email}
@@ -483,6 +530,28 @@ export default function AttendancePage() {
                                     dbUser?.name || dbUser?.email || ""
                                   }
                                 />
+                                {/* Send email reminder for late or absent */}
+                                {(record.status === "late" || record.status === "absent") && (
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-8 w-8 text-amber-400 hover:text-amber-300 hover:bg-amber-500/10"
+                                    title={record.status === "late" ? "Send Late Notice" : "Send Absent Reminder"}
+                                    disabled={sendingNotificationId === record.id}
+                                    onClick={() =>
+                                      handleSendAttendanceReminder(
+                                        record,
+                                        record.status === "late" ? "late_checkin" : "absent_reminder"
+                                      )
+                                    }
+                                  >
+                                    {sendingNotificationId === record.id ? (
+                                      <MailLoader className="h-4 w-4 animate-spin" />
+                                    ) : (
+                                      <Mail className="h-4 w-4" />
+                                    )}
+                                  </Button>
+                                )}
                                 <Button
                                   variant="ghost"
                                   size="icon"

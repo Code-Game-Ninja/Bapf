@@ -2,14 +2,25 @@ import { z } from "zod";
 
 // ---- User Validations ----
 
-export const createUserSchema = z.object({
-  name: z.string().min(2, "Name must be at least 2 characters"),
-  email: z.string().email("Invalid email address"),
-  password: z.string().min(6, "Password must be at least 6 characters"),
-  role: z.enum(["admin", "manager", "employee"]),
-  phone: z.string().optional(),
-  branch_id: z.string().optional(),
-});
+/**
+ * Factory: creates a Zod schema whose password min-length matches the admin
+ * setting (password_min_length). Falls back to 6 if no value is provided.
+ */
+export function buildCreateUserSchema(passwordMinLength = 6) {
+  return z.object({
+    name: z.string().min(2, "Name must be at least 2 characters"),
+    email: z.string().email("Invalid email address"),
+    password: z
+      .string()
+      .min(passwordMinLength, `Password must be at least ${passwordMinLength} characters`),
+    role: z.enum(["admin", "manager", "employee"]),
+    phone: z.string().optional(),
+    branch_id: z.string().optional(),
+  });
+}
+
+/** Default schema (min 6) — kept for backward-compat with imports */
+export const createUserSchema = buildCreateUserSchema(6);
 
 export type CreateUserFormData = z.infer<typeof createUserSchema>;
 
@@ -24,6 +35,26 @@ export const updateUserSchema = z.object({
 });
 
 export type UpdateUserFormData = z.infer<typeof updateUserSchema>;
+
+/**
+ * Factory: creates a Zod schema for editing a user.
+ * Password is optional — only validated when provided.
+ */
+export function buildEditUserSchema(passwordMinLength = 6) {
+  return z.object({
+    name: z.string().min(2, "Name must be at least 2 characters"),
+    role: z.enum(["admin", "manager", "employee"]),
+    phone: z.string().optional(),
+    password: z
+      .string()
+      .refine(
+        (val) => val === "" || val.length >= passwordMinLength,
+        { message: `Password must be at least ${passwordMinLength} characters` }
+      ),
+  });
+}
+
+export type EditUserFormData = z.infer<ReturnType<typeof buildEditUserSchema>>;
 
 // ---- Notification Validations ----
 

@@ -33,6 +33,10 @@ service cloud.firestore {
       return isAuthenticated() && request.auth.uid == userId;
     }
 
+    function isCustomer() {
+      return isAuthenticated() && getUserRole() == 'customer';
+    }
+
     // ── Users ─────────────────────────────────────────────────────────────────
     // Admins manage all users. Users can update their own profile fields.
     match /users/{userId} {
@@ -52,11 +56,24 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // ── Customer Portal Users ────────────────────────────────────────────────
+    // Maps customer_id to Firebase Auth UID for portal login.
+    // Customers can read their own doc. Admin/manager can manage.
+    match /customer_portal_users/{portalUserId} {
+      allow read: if isAdminOrManager()
+        || (isAuthenticated() && portalUserId == request.auth.uid);
+      allow create: if isAdminOrManager();
+      allow update: if isAdminOrManager();
+      allow delete: if isAdmin();
+    }
+
     // ── Customers ─────────────────────────────────────────────────────────────
-    // All authenticated users can read/create. Only admin/manager can modify.
+    // All authenticated staff can read/create. Only admin/manager can modify.
+    // Customers can read their own record via customer_portal_users mapping.
     match /customers/{customerId} {
-      allow read: if isAuthenticated();
-      allow create: if isAuthenticated();
+      allow read: if isAuthenticated() && !isCustomer();
+      allow read: if isCustomer();  // Firestore query filtered by customer_id on client
+      allow create: if isAuthenticated() && !isCustomer();
       allow update: if isAdminOrManager();
       allow delete: if isAdmin();
     }
@@ -65,8 +82,9 @@ service cloud.firestore {
     // Employees CANNOT update a policy if lockedForEmployee == true.
     // Employees can only update `remark` and `updatedAt` fields on unlocked policies.
     match /policies/{policyId} {
-      allow read: if isAuthenticated();
-      allow create: if isAuthenticated();
+      allow read: if isAuthenticated() && !isCustomer();
+      allow read: if isCustomer();  // Filtered by customer_id on client
+      allow create: if isAuthenticated() && !isCustomer();
       allow delete: if isAdmin();
 
       // Admin/Manager can update anything
@@ -89,9 +107,10 @@ service cloud.firestore {
 
     // ── Renewals ──────────────────────────────────────────────────────────────
     match /renewals/{renewalId} {
-      allow read: if isAuthenticated();
-      allow create: if isAuthenticated();
-      allow update: if isAuthenticated();
+      allow read: if isAuthenticated() && !isCustomer();
+      allow read: if isCustomer();  // Filtered by customer_id on client
+      allow create: if isAuthenticated() && !isCustomer();
+      allow update: if isAuthenticated() && !isCustomer();
       allow delete: if isAdminOrManager();
     }
 

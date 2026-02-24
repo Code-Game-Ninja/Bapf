@@ -149,6 +149,78 @@ const TEMPLATES = {
   }),
 
   /**
+   * Payment due / renewal reminder email
+   */
+  paymentReminder: (data: {
+    customerName: string;
+    policyNumber: string;
+    policyType: string;
+    premiumAmount: string;
+    dueDate: string;
+    daysOverdue: number;
+    agentName: string;
+    agentPhone?: string;
+  }) => ({
+    subject: `Payment Reminder — Policy ${esc(data.policyNumber)}${data.daysOverdue > 0 ? " (Overdue)" : ""}`,
+    html: `
+      <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e5e5e5; border-radius: 8px; overflow: hidden;">
+        <div style="background: #161616; padding: 24px 32px;">
+          <h1 style="color: #EEAE9D; margin: 0; font-size: 24px;">BP & AF Insurance</h1>
+        </div>
+        <div style="padding: 32px;">
+          <h2 style="color: ${data.daysOverdue > 0 ? "#ef4444" : "#f59e0b"}; margin: 0 0 16px;">
+            ${data.daysOverdue > 0 ? "&#9888; Payment Overdue" : "&#128276; Payment Reminder"}
+          </h2>
+          <p style="color: #5D5D5D; line-height: 1.6;">
+            Dear <strong>${esc(data.customerName)}</strong>,
+          </p>
+          <p style="color: #5D5D5D; line-height: 1.6;">
+            ${data.daysOverdue > 0
+              ? `Your payment for policy <strong>${esc(data.policyNumber)}</strong> is <strong style="color:#ef4444;">${esc(data.daysOverdue)} days overdue</strong>. Please make the payment immediately to avoid a lapse in coverage.`
+              : `This is a friendly reminder that your payment for policy <strong>${esc(data.policyNumber)}</strong> is due soon. Please arrange payment to ensure uninterrupted coverage.`
+            }
+          </p>
+          <table style="width: 100%; border-collapse: collapse; margin: 16px 0;">
+            <tr>
+              <td style="padding: 8px 12px; background: #f9f9f9; color: #5D5D5D; border: 1px solid #e5e5e5; width: 40%;">Policy Number</td>
+              <td style="padding: 8px 12px; border: 1px solid #e5e5e5; font-weight: 600;">${esc(data.policyNumber)}</td>
+            </tr>
+            <tr>
+              <td style="padding: 8px 12px; background: #f9f9f9; color: #5D5D5D; border: 1px solid #e5e5e5;">Policy Type</td>
+              <td style="padding: 8px 12px; border: 1px solid #e5e5e5;">${esc(data.policyType)}</td>
+            </tr>
+            <tr>
+              <td style="padding: 8px 12px; background: #f9f9f9; color: #5D5D5D; border: 1px solid #e5e5e5;">Amount Due</td>
+              <td style="padding: 8px 12px; border: 1px solid #e5e5e5; font-weight: 600; color: #161616;">&#8377;${esc(data.premiumAmount)}</td>
+            </tr>
+            <tr>
+              <td style="padding: 8px 12px; background: #f9f9f9; color: #5D5D5D; border: 1px solid #e5e5e5;">Due Date</td>
+              <td style="padding: 8px 12px; border: 1px solid #e5e5e5; color: ${data.daysOverdue > 0 ? "#ef4444" : "#f59e0b"}; font-weight: 600;">${esc(data.dueDate)}</td>
+            </tr>
+          </table>
+          <p style="color: #5D5D5D; line-height: 1.6;">
+            For any queries or to make a payment, please contact your agent:
+          </p>
+          <p style="color: #161616; font-weight: 600;">
+            ${esc(data.agentName)}${data.agentPhone ? ` &#8212; ${esc(data.agentPhone)}` : ""}
+          </p>
+          ${data.daysOverdue > 0 ? `
+          <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 6px; padding: 12px 16px; margin-top: 16px;">
+            <p style="color: #991b1b; margin: 0; font-size: 13px;">
+              <strong>Important:</strong> Failure to pay on time may result in policy cancellation and loss of coverage. Please act immediately.
+            </p>
+          </div>` : ""}
+        </div>
+        <div style="background: #f9f9f9; padding: 16px 32px; border-top: 1px solid #e5e5e5;">
+          <p style="color: #9ca3af; font-size: 12px; margin: 0;">
+            &copy; ${new Date().getFullYear()} BP & AF Insurance Broker Pvt. Ltd. | This is an automated payment reminder.
+          </p>
+        </div>
+      </div>
+    `,
+  }),
+
+  /**
    * Renewal confirmation email
    */
   renewalConfirmation: (data: {
@@ -263,6 +335,158 @@ const TEMPLATES = {
           <p style="color: #5D5D5D; line-height: 1.6;">
             Your password has been successfully reset. If you did not initiate this change, please contact your administrator immediately.
           </p>
+        </div>
+        <div style="background: #f9f9f9; padding: 16px 32px; border-top: 1px solid #e5e5e5;">
+          <p style="color: #9ca3af; font-size: 12px; margin: 0;">
+            &copy; ${new Date().getFullYear()} BP & AF Insurance Broker Pvt. Ltd.
+          </p>
+        </div>
+      </div>
+    `,
+  }),
+
+  /**
+   * Late check-in notification email (sent to the employee)
+   */
+  lateCheckIn: (data: {
+    employeeName: string;
+    date: string;
+    checkInTime: string;
+    officeStartTime: string;
+    lateByMinutes: number;
+  }) => ({
+    subject: `Late Check-In Notice — ${esc(data.date)}`,
+    html: `
+      <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e5e5e5; border-radius: 8px; overflow: hidden;">
+        <div style="background: #161616; padding: 24px 32px;">
+          <h1 style="color: #EEAE9D; margin: 0; font-size: 24px;">BP & AF Insurance</h1>
+        </div>
+        <div style="padding: 32px;">
+          <h2 style="color: #f59e0b; margin: 0 0 16px;">&#9200; Late Check-In Notice</h2>
+          <p style="color: #5D5D5D; line-height: 1.6;">
+            Dear <strong>${esc(data.employeeName)}</strong>,
+          </p>
+          <p style="color: #5D5D5D; line-height: 1.6;">
+            This is to inform you that your check-in today was recorded as <strong style="color: #f59e0b;">late</strong>.
+          </p>
+          <table style="width: 100%; border-collapse: collapse; margin: 16px 0;">
+            <tr>
+              <td style="padding: 8px 12px; background: #f9f9f9; color: #5D5D5D; border: 1px solid #e5e5e5; width: 40%;">Date</td>
+              <td style="padding: 8px 12px; border: 1px solid #e5e5e5; font-weight: 600;">${esc(data.date)}</td>
+            </tr>
+            <tr>
+              <td style="padding: 8px 12px; background: #f9f9f9; color: #5D5D5D; border: 1px solid #e5e5e5;">Office Start Time</td>
+              <td style="padding: 8px 12px; border: 1px solid #e5e5e5;">${esc(data.officeStartTime)}</td>
+            </tr>
+            <tr>
+              <td style="padding: 8px 12px; background: #f9f9f9; color: #5D5D5D; border: 1px solid #e5e5e5;">Your Check-In</td>
+              <td style="padding: 8px 12px; border: 1px solid #e5e5e5; color: #f59e0b; font-weight: 600;">${esc(data.checkInTime)}</td>
+            </tr>
+            <tr>
+              <td style="padding: 8px 12px; background: #f9f9f9; color: #5D5D5D; border: 1px solid #e5e5e5;">Late By</td>
+              <td style="padding: 8px 12px; border: 1px solid #e5e5e5; color: #ef4444; font-weight: 600;">${esc(data.lateByMinutes)} minutes</td>
+            </tr>
+          </table>
+          <p style="color: #5D5D5D; line-height: 1.6;">
+            Please ensure you arrive on time. Repeated late arrivals may be flagged in your attendance record.
+          </p>
+        </div>
+        <div style="background: #f9f9f9; padding: 16px 32px; border-top: 1px solid #e5e5e5;">
+          <p style="color: #9ca3af; font-size: 12px; margin: 0;">
+            &copy; ${new Date().getFullYear()} BP & AF Insurance Broker Pvt. Ltd. | Automated attendance notification.
+          </p>
+        </div>
+      </div>
+    `,
+  }),
+
+  /**
+   * Absent employee reminder email (sent by admin/manager to absent employee)
+   */
+  absentReminder: (data: {
+    employeeName: string;
+    date: string;
+    senderName: string;
+    message?: string;
+  }) => ({
+    subject: `Attendance Reminder — ${esc(data.date)}`,
+    html: `
+      <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e5e5e5; border-radius: 8px; overflow: hidden;">
+        <div style="background: #161616; padding: 24px 32px;">
+          <h1 style="color: #EEAE9D; margin: 0; font-size: 24px;">BP & AF Insurance</h1>
+        </div>
+        <div style="padding: 32px;">
+          <h2 style="color: #ef4444; margin: 0 0 16px;">&#128276; Attendance Reminder</h2>
+          <p style="color: #5D5D5D; line-height: 1.6;">
+            Dear <strong>${esc(data.employeeName)}</strong>,
+          </p>
+          <p style="color: #5D5D5D; line-height: 1.6;">
+            We noticed that you have <strong style="color: #ef4444;">not checked in</strong> today (<strong>${esc(data.date)}</strong>).
+          </p>
+          ${data.message ? `
+          <div style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 6px; padding: 12px 16px; margin: 16px 0;">
+            <p style="color: #1e40af; margin: 0; font-size: 13px;">
+              <strong>Message from ${esc(data.senderName)}:</strong> ${esc(data.message)}
+            </p>
+          </div>` : ""}
+          <p style="color: #5D5D5D; line-height: 1.6;">
+            If you are on leave, please inform your manager. Otherwise, please check in as soon as possible.
+          </p>
+          <p style="color: #161616; font-weight: 600; margin-top: 20px;">
+            — ${esc(data.senderName)}
+          </p>
+        </div>
+        <div style="background: #f9f9f9; padding: 16px 32px; border-top: 1px solid #e5e5e5;">
+          <p style="color: #9ca3af; font-size: 12px; margin: 0;">
+            &copy; ${new Date().getFullYear()} BP & AF Insurance Broker Pvt. Ltd.
+          </p>
+        </div>
+      </div>
+    `,
+  }),
+
+  /**
+   * Early checkout notification email (sent to employee when approved)
+   */
+  earlyCheckoutNotice: (data: {
+    employeeName: string;
+    date: string;
+    checkOutTime: string;
+    approvedBy: string;
+    reason: string;
+  }) => ({
+    subject: `Early Checkout Approved — ${esc(data.date)}`,
+    html: `
+      <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e5e5e5; border-radius: 8px; overflow: hidden;">
+        <div style="background: #161616; padding: 24px 32px;">
+          <h1 style="color: #EEAE9D; margin: 0; font-size: 24px;">BP & AF Insurance</h1>
+        </div>
+        <div style="padding: 32px;">
+          <h2 style="color: #22c55e; margin: 0 0 16px;">&#10003; Early Checkout Approved</h2>
+          <p style="color: #5D5D5D; line-height: 1.6;">
+            Dear <strong>${esc(data.employeeName)}</strong>,
+          </p>
+          <p style="color: #5D5D5D; line-height: 1.6;">
+            Your early checkout request has been <strong style="color: #22c55e;">approved</strong>.
+          </p>
+          <table style="width: 100%; border-collapse: collapse; margin: 16px 0;">
+            <tr>
+              <td style="padding: 8px 12px; background: #f9f9f9; color: #5D5D5D; border: 1px solid #e5e5e5; width: 40%;">Date</td>
+              <td style="padding: 8px 12px; border: 1px solid #e5e5e5; font-weight: 600;">${esc(data.date)}</td>
+            </tr>
+            <tr>
+              <td style="padding: 8px 12px; background: #f9f9f9; color: #5D5D5D; border: 1px solid #e5e5e5;">Checkout Time</td>
+              <td style="padding: 8px 12px; border: 1px solid #e5e5e5;">${esc(data.checkOutTime)}</td>
+            </tr>
+            <tr>
+              <td style="padding: 8px 12px; background: #f9f9f9; color: #5D5D5D; border: 1px solid #e5e5e5;">Reason</td>
+              <td style="padding: 8px 12px; border: 1px solid #e5e5e5;">${esc(data.reason)}</td>
+            </tr>
+            <tr>
+              <td style="padding: 8px 12px; background: #f9f9f9; color: #5D5D5D; border: 1px solid #e5e5e5;">Approved By</td>
+              <td style="padding: 8px 12px; border: 1px solid #e5e5e5; font-weight: 600;">${esc(data.approvedBy)}</td>
+            </tr>
+          </table>
         </div>
         <div style="background: #f9f9f9; padding: 16px 32px; border-top: 1px solid #e5e5e5;">
           <p style="color: #9ca3af; font-size: 12px; margin: 0;">
@@ -407,6 +631,11 @@ class EmailService {
     return this.send({ to, subject, html });
   }
 
+  async sendPaymentReminder(to: string, data: Parameters<typeof TEMPLATES.paymentReminder>[0]) {
+    const { subject, html } = TEMPLATES.paymentReminder(data);
+    return this.send({ to, subject, html });
+  }
+
   async sendRenewalConfirmation(to: string, data: Parameters<typeof TEMPLATES.renewalConfirmation>[0]) {
     const { subject, html } = TEMPLATES.renewalConfirmation(data);
     return this.send({ to, subject, html });
@@ -424,6 +653,21 @@ class EmailService {
 
   async sendGeneric(to: string | string[], data: Parameters<typeof TEMPLATES.generic>[0]) {
     const { subject, html } = TEMPLATES.generic(data);
+    return this.send({ to, subject, html });
+  }
+
+  async sendLateCheckIn(to: string, data: Parameters<typeof TEMPLATES.lateCheckIn>[0]) {
+    const { subject, html } = TEMPLATES.lateCheckIn(data);
+    return this.send({ to, subject, html });
+  }
+
+  async sendAbsentReminder(to: string, data: Parameters<typeof TEMPLATES.absentReminder>[0]) {
+    const { subject, html } = TEMPLATES.absentReminder(data);
+    return this.send({ to, subject, html });
+  }
+
+  async sendEarlyCheckoutNotice(to: string, data: Parameters<typeof TEMPLATES.earlyCheckoutNotice>[0]) {
+    const { subject, html } = TEMPLATES.earlyCheckoutNotice(data);
     return this.send({ to, subject, html });
   }
 

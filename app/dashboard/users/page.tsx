@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useAuth } from "@/lib/context/auth-context";
+import { useAppSettings } from "@/lib/context/app-settings-context";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
@@ -47,8 +48,10 @@ import { userService } from "@/lib/services";
 import { auditLogService } from "@/lib/services";
 import { friendlyError } from "@/lib/utils/friendly-error";
 import {
-  createUserSchema,
+  buildCreateUserSchema,
+  buildEditUserSchema,
   type CreateUserFormData,
+  type EditUserFormData,
   ROLE_CONFIG,
   STATUS_CONFIG,
 } from "@/lib/validations/settings";
@@ -63,16 +66,34 @@ import {
   UserX,
   ToggleLeft,
   ToggleRight,
+  Pencil,
+  Save,
+  KeyRound,
 } from "lucide-react";
 
 export default function UserManagementPage() {
   const { user: dbUser } = useAuth();
+  const { settings } = useAppSettings();
   const { data: users, isLoading } = useUsers();
 
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
   const [createOpen, setCreateOpen] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [editingUser, setEditingUser] = useState<{ id: string; name: string; email: string; role: string; phone?: string } | null>(null);
+
+  // Build Zod schema dynamically from admin-configured password_min_length
+  const dynamicSchema = useMemo(
+    () => buildCreateUserSchema(settings.password_min_length),
+    [settings.password_min_length]
+  );
+
+  const editSchema = useMemo(
+    () => buildEditUserSchema(settings.password_min_length),
+    [settings.password_min_length]
+  );
 
   const {
     register,
@@ -82,7 +103,7 @@ export default function UserManagementPage() {
     reset,
     formState: { errors },
   } = useForm<CreateUserFormData>({
-    resolver: zodResolver(createUserSchema),
+    resolver: zodResolver(dynamicSchema),
     defaultValues: {
       name: "",
       email: "",
@@ -93,6 +114,20 @@ export default function UserManagementPage() {
   });
 
   const selectedRole = watch("role");
+
+  // Edit form
+  const {
+    register: editRegister,
+    handleSubmit: handleEditSubmit,
+    setValue: setEditValue,
+    watch: watchEdit,
+    reset: resetEdit,
+    formState: { errors: editErrors },
+  } = useForm<EditUserFormData>({
+    resolver: zodResolver(editSchema),
+  });
+
+  const editSelectedRole = watchEdit("role");
 
   if (!dbUser || dbUser.role !== "admin") {
     return (
@@ -147,6 +182,53 @@ export default function UserManagementPage() {
       toast.error(friendlyError(err, "Failed to create user"));
     } finally {
       setCreating(false);
+    }
+  };
+
+  const openEditDialog = (u: { id: string; name: string; email: string; role: string; phone?: string }) => {
+    setEditingUser(u);
+    resetEdit({
+      name: u.name,
+      role: u.role as EditUserFormData["role"],
+      phone: u.phone || "",
+      password: "",
+    });
+    setEditOpen(true);
+  };
+
+  const onEditUser = async (data: EditUserFormData) => {
+    if (!editingUser) return;
+    try {
+      setEditing(true);
+      const payload: Record<string, string> = {
+        name: data.name,
+        role: data.role,
+      };
+      if (data.phone) payload.phone = data.phone;
+      if (data.password) payload.password = data.password;
+
+      await userService.updateViaApi(editingUser.id, payload);
+
+      const changes: string[] = [];
+      if (data.name !== editingUser.name) changes.push(`name → ${data.name}`);
+      if (data.role !== editingUser.role) changes.push(`role → ${data.role}`);
+      if (data.password) changes.push("password reset");
+      if (data.phone !== (editingUser.phone || "")) changes.push(`phone → ${data.phone}`);
+
+      toast.success(`User "${data.name}" updated successfully`);
+      invalidateUsers();
+      if (dbUser) {
+        auditLogService.logAction(
+          dbUser.uid || dbUser.id, dbUser.name || "", "update", "users",
+          `Edited user ${editingUser.email}: ${changes.join(", ") || "no changes"}`
+        ).catch(() => {});
+      }
+      setEditOpen(false);
+      setEditingUser(null);
+    } catch (err) {
+      toast.error(friendlyError(err, "Failed to update user"));
+    } finally {
+      setEditing(false);
     }
   };
 
@@ -474,25 +556,38 @@ export default function UserManagementPage() {
                             : "Never"}
                         </TableCell>
                         <TableCell>
-                          {u.id !== dbUser.id && (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="text-muted-foreground hover:text-foreground"
-                              onClick={() =>
-                                toggleStatus(u.id, u.status)
-                              }
-                            >
-                              {u.status === "active" ? (
-                                <ToggleRight className="h-4 w-4 mr-1 text-green-400" />
-                              ) : (
-                                <ToggleLeft className="h-4 w-4 mr-1 text-muted-foreground" />
-                              )}
-                              {u.status === "active"
-                                ? "Deactivate"
-                                : "Activate"}
-                            </Button>
-                          )}
+                          <div className="flex items-center gap-1">
+                            {u.id !== dbUser.id && (
+                              <>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="text-muted-foreground hover:text-foreground"
+                                  onClick={() => openEditDialog(u)}
+                                >
+                                  <Pencil className="h-4 w-4 mr-1" />
+                                  Edit
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="text-muted-foreground hover:text-foreground"
+                                  onClick={() =>
+                                    toggleStatus(u.id, u.status)
+                                  }
+                                >
+                                  {u.status === "active" ? (
+                                    <ToggleRight className="h-4 w-4 mr-1 text-green-400" />
+                                  ) : (
+                                    <ToggleLeft className="h-4 w-4 mr-1 text-muted-foreground" />
+                                  )}
+                                  {u.status === "active"
+                                    ? "Deactivate"
+                                    : "Activate"}
+                                </Button>
+                              </>
+                            )}
+                          </div>
                         </TableCell>
                       </TableRow>
                     );
@@ -503,6 +598,118 @@ export default function UserManagementPage() {
           )}
         </CardContent>
       </Card>
+
+      {/* Edit User Dialog */}
+      <Dialog open={editOpen} onOpenChange={(open) => { setEditOpen(open); if (!open) setEditingUser(null); }}>
+        <DialogContent className="bg-card-elevated border-border-strong">
+          <DialogHeader>
+            <DialogTitle className="text-foreground">
+              Edit User
+            </DialogTitle>
+            <DialogDescription className="text-muted-foreground">
+              {editingUser ? `Editing ${editingUser.email}` : "Update user details"}
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            onSubmit={handleEditSubmit(onEditUser)}
+            className="space-y-4"
+          >
+            <div>
+              <Label className="text-foreground">Name</Label>
+              <Input
+                {...editRegister("name")}
+                placeholder="Full name"
+                className="bg-background border-border-strong text-foreground"
+              />
+              {editErrors.name && (
+                <p className="text-red-400 text-sm mt-1">
+                  {editErrors.name.message}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <Label className="text-foreground">Role</Label>
+              <Select
+                value={editSelectedRole}
+                onValueChange={(v) =>
+                  setEditValue("role", v as EditUserFormData["role"])
+                }
+              >
+                <SelectTrigger className="bg-background border-border-strong text-foreground">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="bg-card-elevated border-border-strong">
+                  {Object.entries(ROLE_CONFIG).map(([key, cfg]) => (
+                    <SelectItem
+                      key={key}
+                      value={key}
+                      className="text-foreground"
+                    >
+                      {cfg.label} — {cfg.description}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div>
+              <Label className="text-foreground">
+                Phone{" "}
+                <span className="text-muted-foreground text-xs">(optional)</span>
+              </Label>
+              <Input
+                {...editRegister("phone")}
+                placeholder="+91 XXXXX XXXXX"
+                className="bg-background border-border-strong text-foreground"
+              />
+            </div>
+
+            <div>
+              <Label className="text-foreground flex items-center gap-1.5">
+                <KeyRound className="h-3.5 w-3.5" />
+                Reset Password
+                <span className="text-muted-foreground text-xs">(leave blank to keep current)</span>
+              </Label>
+              <Input
+                {...editRegister("password")}
+                type="password"
+                placeholder={`Min ${settings.password_min_length} characters`}
+                className="bg-background border-border-strong text-foreground"
+              />
+              {editErrors.password && (
+                <p className="text-red-400 text-sm mt-1">
+                  {editErrors.password.message}
+                </p>
+              )}
+            </div>
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="ghost"
+                className="text-muted-foreground"
+                onClick={() => { setEditOpen(false); setEditingUser(null); }}
+                disabled={editing}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={editing}
+                className="bg-primary hover:bg-primary/90 text-primary-foreground"
+              >
+                {editing ? (
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                ) : (
+                  <Save className="h-4 w-4 mr-2" />
+                )}
+                Save Changes
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

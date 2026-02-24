@@ -25,10 +25,11 @@ import { ForgotPasswordDialog } from "@/components/auth/forgot-password-dialog";
 import { DemoCredentialsPicker } from "@/components/auth/demo-credentials-picker";
 
 // ---- Schema ----
-
+// Login should NOT enforce password_min_length — the admin may have set a shorter password.
+// Only check that the field is not empty.
 const loginSchema = z.object({
   email: z.string().email("Enter a valid email address"),
-  password: z.string().min(8, "Password must be at least 8 characters"),
+  password: z.string().min(1, "Password is required"),
 });
 
 type LoginForm = z.infer<typeof loginSchema>;

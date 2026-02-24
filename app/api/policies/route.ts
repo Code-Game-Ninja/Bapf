@@ -61,7 +61,10 @@ export async function POST(req: NextRequest) {
   }
 
   const policyType = body.policy_type as string;
-  const policyNumber = await nextPolicyNumber(policyType);
+  // Use user-supplied policy number if provided, otherwise auto-generate
+  const policyNumber = (typeof body.policy_number === "string" && body.policy_number.trim())
+    ? body.policy_number.trim()
+    : await nextPolicyNumber(policyType);
 
   const isEmployee = caller.role === "employee";
 

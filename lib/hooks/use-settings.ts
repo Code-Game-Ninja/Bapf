@@ -44,9 +44,7 @@ export function useUnreadCount() {
 
 export function invalidateNotifications() {
   mutate(
-    (key: string) => typeof key === "string" && key.startsWith("notification"),
-    undefined,
-    { revalidate: true }
+    (key: unknown) => typeof key === "string" && key.startsWith("notification")
   );
 }
 
@@ -79,9 +77,7 @@ export function useSettingValue<T = string>(key: string | null) {
 
 export function invalidateSettings() {
   mutate(
-    (key: string) => typeof key === "string" && key.startsWith("setting"),
-    undefined,
-    { revalidate: true }
+    (key: unknown) => typeof key === "string" && key.startsWith("setting")
   );
 }
 
@@ -129,8 +125,6 @@ export function useUser(id: string | null) {
 
 export function invalidateUsers() {
   mutate(
-    (key: string) => typeof key === "string" && key.startsWith("user"),
-    undefined,
-    { revalidate: true }
+    (key: unknown) => typeof key === "string" && key.startsWith("user")
   );
 }

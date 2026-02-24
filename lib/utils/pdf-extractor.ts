@@ -222,6 +222,18 @@ async function fileToBase64(file: File): Promise<string> {
  * For Images: uses DOCUMENT_TEXT_DETECTION with image content
  */
 export async function extractTextFromFile(file: File): Promise<string> {
+  const { text } = await callVisionApi(file, "text");
+  return text;
+}
+
+/**
+ * Call the /api/vision endpoint with the given mode.
+ * Returns { text, structured? } depending on mode.
+ */
+async function callVisionApi(
+  file: File,
+  mode: "text" | "structured"
+): Promise<{ text: string; structured?: Record<string, unknown> }> {
   if (!isSupportedFileType(file.type)) {
     throw new Error(`Unsupported file type: ${file.type}. Supported: PDF, JPEG, PNG, WEBP, BMP, TIFF, GIF`);
   }
@@ -244,6 +256,7 @@ export async function extractTextFromFile(file: File): Promise<string> {
     body: JSON.stringify({
       base64: base64Content,
       mimeType: file.type,
+      mode,
     }),
   });
 
@@ -256,12 +269,16 @@ export async function extractTextFromFile(file: File): Promise<string> {
   }
 
   const data = await response.json();
-  return data.text || "";
+  return { text: data.text || "", structured: data.structured };
 }
 
 /**
  * Extract structured policy data from ANY supported file.
  * Main exported function — replaces extractPolicyDataFromPdf.
+ *
+ * Strategy:
+ * 1. Ask Gemini for structured JSON extraction (high accuracy)
+ * 2. Fall back to raw-text + regex if structured extraction fails
  *
  * @param file - PDF or image file
  * @returns Structured policy data with confidence score
@@ -269,7 +286,142 @@ export async function extractTextFromFile(file: File): Promise<string> {
 export async function extractPolicyDataFromFile(
   file: File
 ): Promise<ExtractedPolicyData> {
-  const rawText = await extractTextFromFile(file);
+  // ── Try structured (AI JSON) extraction first ──
+  try {
+    const { text: rawText, structured } = await callVisionApi(file, "structured");
+
+    if (structured) {
+      const s = structured as Record<string, unknown>;
+      const result = buildFromStructured(s, rawText);
+      // If AI got at least 4 fields, trust it and return directly
+      const filledFields = Object.entries(result)
+        .filter(([k, v]) => k !== "confidence" && k !== "rawText" && v !== null && v !== 0)
+        .length;
+      if (filledFields >= 4) {
+        return result;
+      }
+      // Otherwise, enhance with regex fallback on the raw text
+      return enhanceWithRegex(result, rawText);
+    }
+
+    // structured was null — API returned text only, run full regex pipeline
+    return regexExtract(rawText);
+  } catch {
+    // If structured call fails entirely, try text-only mode + regex
+    const rawText = await extractTextFromFile(file);
+    return regexExtract(rawText);
+  }
+}
+
+/**
+ * Build ExtractedPolicyData from Gemini's structured JSON output.
+ */
+function buildFromStructured(
+  s: Record<string, unknown>,
+  rawText: string
+): ExtractedPolicyData {
+  const str = (v: unknown): string | null =>
+    typeof v === "string" && v.trim() ? v.trim() : null;
+  const num = (v: unknown): number | null => {
+    if (typeof v === "number" && v > 0) return v;
+    if (typeof v === "string") return parseIndianNumber(v);
+    return null;
+  };
+
+  // Normalize policyType to our allowed values
+  const rawType = str(s.policyType)?.toLowerCase() || null;
+  const validTypes = ["motor", "health", "life", "fire", "marine", "liability", "travel"];
+  const policyType = rawType && validTypes.includes(rawType) ? rawType : null;
+
+  // Normalize paymentFrequency
+  const rawFreq = str(s.paymentFrequency)?.toLowerCase() || null;
+  const validFreqs = ["annual", "semi-annual", "quarterly", "monthly", "single"];
+  const paymentFrequency = rawFreq && validFreqs.includes(rawFreq) ? rawFreq : null;
+
+  // Count non-null fields for confidence
+  const fields = [
+    str(s.policyNumber), policyType, num(s.premium), str(s.startDate),
+    str(s.endDate), str(s.insurerName), num(s.sumInsured), str(s.customerName),
+  ];
+  const filled = fields.filter(Boolean).length;
+  const confidence = Math.min(Math.round((filled / fields.length) * 100) / 100, 1);
+
+  return {
+    policyNumber: str(s.policyNumber),
+    policyType,
+    premium: num(s.premium),
+    startDate: str(s.startDate),
+    endDate: str(s.endDate),
+    insurerName: str(s.insurerName),
+    sumInsured: num(s.sumInsured),
+    customerName: str(s.customerName),
+    customerPhone: str(s.customerPhone),
+    customerEmail: str(s.customerEmail) ? str(s.customerEmail)!.toLowerCase() : null,
+    customerAddress: str(s.customerAddress),
+    customerCity: str(s.customerCity),
+    customerState: str(s.customerState),
+    customerPincode: str(s.customerPincode),
+    paymentFrequency,
+    confidence,
+    rawText: typeof s.rawText === "string" ? s.rawText : rawText,
+  };
+}
+
+/**
+ * Fill in missing fields in a partially-populated result using regex on rawText.
+ */
+function enhanceWithRegex(
+  partial: ExtractedPolicyData,
+  rawText: string
+): ExtractedPolicyData {
+  const regexResult = regexExtract(rawText);
+
+  // For each field, keep the AI value if available, otherwise use regex
+  return {
+    policyNumber: partial.policyNumber || regexResult.policyNumber,
+    policyType: partial.policyType || regexResult.policyType,
+    premium: partial.premium || regexResult.premium,
+    startDate: partial.startDate || regexResult.startDate,
+    endDate: partial.endDate || regexResult.endDate,
+    insurerName: partial.insurerName || regexResult.insurerName,
+    sumInsured: partial.sumInsured || regexResult.sumInsured,
+    customerName: partial.customerName || regexResult.customerName,
+    customerPhone: partial.customerPhone || regexResult.customerPhone,
+    customerEmail: partial.customerEmail || regexResult.customerEmail,
+    customerAddress: partial.customerAddress || regexResult.customerAddress,
+    customerCity: partial.customerCity || regexResult.customerCity,
+    customerState: partial.customerState || regexResult.customerState,
+    customerPincode: partial.customerPincode || regexResult.customerPincode,
+    paymentFrequency: partial.paymentFrequency || regexResult.paymentFrequency,
+    // Recalculate confidence based on how many fields are filled
+    confidence: calcConfidence({
+      ...partial,
+      policyNumber: partial.policyNumber || regexResult.policyNumber,
+      policyType: partial.policyType || regexResult.policyType,
+      premium: partial.premium || regexResult.premium,
+      startDate: partial.startDate || regexResult.startDate,
+      endDate: partial.endDate || regexResult.endDate,
+      insurerName: partial.insurerName || regexResult.insurerName,
+      customerName: partial.customerName || regexResult.customerName,
+    }),
+    rawText: partial.rawText || rawText,
+  };
+}
+
+/** Calculate confidence from how many key fields are filled */
+function calcConfidence(d: Partial<ExtractedPolicyData>): number {
+  const keyFields = [
+    d.policyNumber, d.policyType, d.premium, d.startDate,
+    d.endDate, d.insurerName, d.sumInsured, d.customerName,
+  ];
+  const filled = keyFields.filter(v => v !== null && v !== undefined && v !== 0).length;
+  return Math.round((filled / keyFields.length) * 100) / 100;
+}
+
+/**
+ * Original regex-based extraction from raw text (fallback).
+ */
+function regexExtract(rawText: string): ExtractedPolicyData {
   const text = rawText;
   let confidence = 0;
   let confidenceFactors = 0;

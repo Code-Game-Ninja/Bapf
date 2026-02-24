@@ -52,6 +52,24 @@ export async function PUT(
   }
 
   try {
+    // ── Server-side password length enforcement from admin settings ──
+    if (body.password) {
+      let minPasswordLength = 6;
+      try {
+        const snap = await adminDb.collection("system_config").doc("password_min_length").get();
+        if (snap.exists) {
+          minPasswordLength = parseInt(String(snap.data()!.value), 10) || 6;
+        }
+      } catch { /* use default */ }
+
+      if (body.password.length < minPasswordLength) {
+        return NextResponse.json(
+          { error: `Password must be at least ${minPasswordLength} characters` },
+          { status: 422 }
+        );
+      }
+    }
+
     const authUpdates: Record<string, unknown> = {};
     if (body.name) authUpdates.displayName = body.name;
     if (body.email) authUpdates.email = body.email;
