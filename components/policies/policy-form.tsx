@@ -33,13 +33,14 @@ import {
   POLICY_TYPES,
   type PolicyFormData,
 } from "@/lib/validations/policy";
-import { policyService, customerService, auditLogService } from "@/lib/services";
+import { policyService, customerService, auditLogService, documentService } from "@/lib/services";
 import { extractPolicyDataFromFile, isSupportedFileType, type ExtractedPolicyData } from "@/lib/utils/pdf-extractor";
 import { uploadPolicyDocument, getMaxFileSize } from "@/lib/utils/storage";
 import { auth } from "@/lib/firebase/client";
 import { useAuth } from "@/lib/context/auth-context";
 import { invalidatePolicies } from "@/lib/hooks/use-policies";
 import { invalidateCustomers } from "@/lib/hooks/use-customers";
+import { invalidateDocuments } from "@/lib/hooks/use-documents";
 import { friendlyError } from "@/lib/utils/friendly-error";
 import type { Policy, Customer, UserRole } from "@/lib/types";
 
@@ -399,12 +400,27 @@ export function PolicyForm({
           throw new Error(errBody?.error || "Failed to create policy");
         }
         const created = await apiRes.json();
-        toast.success(`Policy ${created.policy_number} created successfully`);
 
-        // Track employee daily policy count (mock — no-op)
-        if (isEmployee) {
-          // In mock mode, this is a no-op
+        // Create a document record so the file appears in the Documents tab
+        if (pdfUrl && uploadedFile) {
+          try {
+            await documentService.create({
+              file_path: `policies/${created.id}/${uploadedFile.name}`,
+              file_url: pdfUrl,
+              file_name: uploadedFile.name,
+              file_size: uploadedFile.size,
+              uploaded_by: user.uid,
+              document_type: "policy",
+              policy_id: created.id,
+              customer_id: data.customer_id,
+            });
+            invalidateDocuments();
+          } catch (docErr) {
+            console.warn("[policy-form] Failed to create document record:", docErr);
+          }
         }
+
+        toast.success(`Policy ${created.policy_number} created successfully`);
       }
 
       invalidatePolicies();

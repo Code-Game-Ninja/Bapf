@@ -344,6 +344,26 @@ export function BulkPdfImport({ open, onOpenChange, onSuccess }: BulkPdfImportPr
         }
 
         const created = await res.json();
+
+        // Create a document record so the file appears in the Documents tab
+        if (pdfUrl && entry.file) {
+          try {
+            const { documentService } = await import("@/lib/services");
+            await documentService.create({
+              file_path: `policies/${created.id}/${entry.file.name}`,
+              file_url: pdfUrl,
+              file_name: entry.file.name,
+              file_size: entry.file.size,
+              uploaded_by: user.uid,
+              document_type: "policy",
+              policy_id: created.id,
+              customer_id: customerId,
+            });
+          } catch (docErr) {
+            console.warn("[bulk-import] Failed to create document record:", docErr);
+          }
+        }
+
         entry.status = "imported";
         entry.policyId = created.id;
         entry.policyNumber = created.policy_number;
@@ -363,6 +383,8 @@ export function BulkPdfImport({ open, onOpenChange, onSuccess }: BulkPdfImportPr
 
     invalidatePolicies();
     invalidateCustomers();
+    const { invalidateDocuments } = await import("@/lib/hooks/use-documents");
+    invalidateDocuments();
 
     if (success > 0) {
       auditLogService.logAction(

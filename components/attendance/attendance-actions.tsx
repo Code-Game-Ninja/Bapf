@@ -84,8 +84,8 @@ export function CheckInOutButton({
       setLoading(true);
       if (!isCheckedIn) {
         const result = await attendanceService.checkIn(userId, userName);
-        // If the record already had check_in, user was already checked in
-        if (result.check_in && todayRecord) {
+        // If the record already had check_in AND we already knew about it, user was already checked in
+        if (result.check_in && todayRecord?.check_in) {
           toast.info("Already checked in today");
         } else {
           toast.success("Checked in successfully");

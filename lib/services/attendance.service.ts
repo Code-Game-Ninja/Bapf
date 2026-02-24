@@ -56,15 +56,10 @@ export const attendanceService = {
   },
   checkIn: async (userId: string, userName: string): Promise<Attendance> => {
     const today = new Date().toISOString().split("T")[0];
-    // Prevent duplicate check-ins: look for an existing record today
+    // Check for an existing record today
     const existing = await getDocs(
       query(collection(db, "attendance"), where("user_id", "==", userId), where("date", "==", today))
     );
-    if (!existing.empty) {
-      // Already checked in today — return the existing record
-      const d = existing.docs[0];
-      return { id: d.id, ...d.data() } as Attendance;
-    }
 
     // Determine late status from admin settings
     let status: AttendanceStatus = "present";
@@ -86,6 +81,31 @@ export const attendanceService = {
       }
     } catch (err) {
       console.warn("[attendance] Could not read late settings, defaulting to present:", err);
+    }
+
+    if (!existing.empty) {
+      const d = existing.docs[0];
+      const data = d.data();
+
+      // If user already has a real check_in, they're already checked in — return as-is
+      if (data.check_in) {
+        return { id: d.id, ...data } as Attendance;
+      }
+
+      // Existing record has no check_in (e.g. auto-marked absent by system) — update it
+      const updateData: Record<string, unknown> = {
+        check_in: Timestamp.now(),
+        status,
+        updatedAt: serverTimestamp(),
+      };
+      // Clear system auto-mark fields if present
+      if (data.source === "auto_system") {
+        updateData.source = "manual";
+        updateData.marked_by = userName;
+      }
+      await updateDoc(doc(db, "attendance", d.id), updateData);
+
+      return { id: d.id, ...data, ...updateData, check_in: Timestamp.now() } as Attendance;
     }
 
     return createAttendance({ user_id: userId, user_name: userName, date: today, status, check_in: Timestamp.now() });

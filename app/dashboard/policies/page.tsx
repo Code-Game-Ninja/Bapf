@@ -170,19 +170,10 @@ export default function PoliciesPage() {
     }
   }
 
-  // Check if policy is eligible for email reminder (expiring soon or expired)
+  // Check if policy is eligible for email reminder
   function canSendReminder(policy: Policy): boolean {
-    if (!policy.end_date) return false;
-    try {
-      const endMs = policy.end_date.seconds
-        ? policy.end_date.seconds * 1000
-        : new Date(policy.end_date as any).getTime();
-      const daysLeft = (endMs - Date.now()) / (1000 * 60 * 60 * 24);
-      // Show reminder for policies expiring within 30 days or already expired
-      return daysLeft <= 30;
-    } catch {
-      return false;
-    }
+    // Allow sending email for any policy that has an end_date
+    return !!policy.end_date;
   }
 
   // Send email reminder for a policy
