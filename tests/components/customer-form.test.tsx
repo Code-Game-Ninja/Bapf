@@ -16,16 +16,21 @@ const mockUpdate = vi.fn().mockResolvedValue(undefined);
 const mockEmailExists = vi.fn().mockResolvedValue(false);
 const mockPhoneExists = vi.fn().mockResolvedValue(false);
 
-vi.mock("@/lib/firebase/services/customer.service", () => ({
+// Mock the Firebase client to prevent initialization errors
+vi.mock("@/lib/firebase/client", () => ({
+  db: {},
+  auth: {},
+  storage: {},
+  app: {},
+}));
+
+vi.mock("@/lib/services", () => ({
   customerService: {
     createCustomer: (...args: any[]) => mockCreateCustomer(...args),
     update: (...args: any[]) => mockUpdate(...args),
     emailExists: (...args: any[]) => mockEmailExists(...args),
     phoneExists: (...args: any[]) => mockPhoneExists(...args),
   },
-}));
-
-vi.mock("@/lib/firebase/services/audit-log.service", () => ({
   auditLogService: { logAction: vi.fn().mockResolvedValue(undefined) },
 }));
 

@@ -35,7 +35,10 @@ export async function getPolicyCount(assignedTo?: string): Promise<number> {
   return snap.data().count;
 }
 
-// ── Next policy number ────────────────────────────────────────────
+// ── Next policy number (PREVIEW ONLY — not atomic) ───────────────
+// The authoritative policy number is assigned server-side in POST /api/policies
+// using a Firestore transaction with an atomic counter. This client-side version
+// is used only for UI preview/suggestion and may not reflect the final number.
 
 export async function getNextPolicyNumber(type: string): Promise<string> {
   const prefix = type.toUpperCase().slice(0, 3);

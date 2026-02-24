@@ -6,6 +6,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { adminAuth, adminDb } from "@/lib/firebase/admin";
 import { FieldValue } from "firebase-admin/firestore";
+import { protect } from "@/lib/api/protect";
+import { buildCreateUserSchema } from "@/lib/validations/settings";
 
 // ── Auth helper ──────────────────────────────────────────────────────────────
 
@@ -31,34 +33,20 @@ async function requireAdmin(req: NextRequest) {
 // ── POST /api/users ──────────────────────────────────────────────────────────
 
 export async function POST(req: NextRequest) {
+  const blocked = protect(req, { maxRequests: 5, windowMs: 60_000 });
+  if (blocked) return blocked;
+
   const auth = await requireAdmin(req);
   if ("error" in auth) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
-  let body: {
-    name: string;
-    email: string;
-    password: string;
-    role: "admin" | "manager" | "employee";
-    phone?: string;
-    branch_id?: string;
-    bio?: string;
-  };
+  let body: Record<string, unknown>;
 
   try {
     body = await req.json();
   } catch {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
-  }
-
-  const { name, email, password, role, phone, branch_id, bio } = body;
-
-  if (!name || !email || !password || !role) {
-    return NextResponse.json(
-      { error: "Missing required fields: name, email, password, role" },
-      { status: 400 }
-    );
   }
 
   // ── Server-side password length enforcement from admin settings ──
@@ -72,12 +60,19 @@ export async function POST(req: NextRequest) {
     // If settings can't be read, use default
   }
 
-  if (password.length < minPasswordLength) {
+  // ── Zod schema validation (runtime-safe role enum + all fields) ──
+  const schema = buildCreateUserSchema(minPasswordLength);
+  const parsed = schema.safeParse(body);
+  if (!parsed.success) {
+    const firstError = parsed.error.issues[0];
     return NextResponse.json(
-      { error: `Password must be at least ${minPasswordLength} characters` },
+      { error: firstError?.message ?? "Validation failed" },
       { status: 422 }
     );
   }
+
+  const { name, email, password, role, phone, branch_id } = parsed.data;
+  const bio = typeof body.bio === "string" ? body.bio : undefined;
 
   try {
     // 1. Create the Firebase Auth user
@@ -114,7 +109,6 @@ export async function POST(req: NextRequest) {
       { status: 201 }
     );
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : "Internal server error";
     // Firebase Auth already-exists error
     if (typeof err === "object" && err !== null && "code" in err) {
       const code = (err as { code: string }).code;
@@ -122,6 +116,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "Email already in use" }, { status: 409 });
       }
     }
-    return NextResponse.json({ error: msg }, { status: 500 });
+    console.error("[users POST]", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

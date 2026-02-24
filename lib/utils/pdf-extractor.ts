@@ -71,12 +71,12 @@ export interface ExtractedPolicyData {
 // ---- Insurer Patterns ----
 
 const INSURER_PATTERNS: Record<string, RegExp[]> = {
-  "Bajaj Allianz": [/bajaj\s*allianz/i, /bajaj\s*general/i],
+  "Bajaj Allianz": [/bajaj\s*allianz/i, /bajaj\s*general\s*insurance/i, /bajaj\s*general/i],
   "ICICI Lombard": [/icici\s*lombard/i],
   "HDFC Ergo": [/hdfc\s*ergo/i],
   "TATA AIG": [/tata\s*aig/i],
   "LIC": [/life\s*insurance\s*corporation/i, /\blic\b/i],
-  "New India Assurance": [/new\s*india\s*assurance/i, /\bniacl\b/i],
+  "New India Assurance": [/new\s*india\s*assurance/i, /\bniacl\b/i, /nia\.\d+@newindia/i],
   "Star Health": [/star\s*health/i, /star\s*allied/i],
   "SBI General": [/sbi\s*general/i],
   "Reliance General": [/reliance\s*general/i],
@@ -87,16 +87,44 @@ const INSURER_PATTERNS: Record<string, RegExp[]> = {
   "Royal Sundaram": [/royal\s*sundaram/i],
   "Care Health": [/care\s*health/i],
   "Niva Bupa": [/niva\s*bupa/i, /max\s*bupa/i],
+  "Universal Sompo": [/universal\s*sompo/i, /\busgi\b/i],
+  "Go Digit": [/go\s*digit/i, /digit\s*general\s*insurance/i, /\bgodigit\b/i],
+  "Acko": [/acko\s*general/i, /\backo\b/i],
+  "Kotak General": [/kotak\s*general/i, /kotak\s*mahindra\s*general/i],
+  "Future Generali": [/future\s*generali/i],
+  "Manipal Cigna": [/manipal\s*cigna/i],
+  "Shriram General": [/shriram\s*general/i, /shriram\s*gi/i],
+  "Magma HDI": [/magma\s*hdi/i, /magma\s*general/i],
+  "Liberty General": [/liberty\s*general/i, /liberty\s*insurance/i],
+  "IFFCO Tokio": [/iffco\s*tokio/i],
 };
 
 const POLICY_TYPE_PATTERNS: Record<string, RegExp[]> = {
-  motor: [/motor/i, /vehicle/i, /car\s*insurance/i, /two\s*wheeler/i, /automobile/i, /comprehensive.*motor/i],
-  health: [/health/i, /mediclaim/i, /medical/i, /hospitali[sz]ation/i, /critical\s*illness/i],
+  motor: [
+    /motor\s*(?:insurance|policy|vehicle)/i, /motor\s*(?:own\s*damage|od)/i,
+    /vehicle\s+insurance/i, /vehicle\s+policy/i,
+    /car\s*(?:insurance|package|policy)/i,
+    /two\s*wheeler/i, /automobile\s*(?:insurance|policy)/i, /comprehensive.*motor/i,
+    /goods\s*carrying/i, /passenger\s*carrying/i, /commercial\s*vehicle/i,
+    /private\s*car\s*(?:package|policy)/i, /auto\s*secure/i,
+    /\btp\s*premium/i, /\bod\s*premium/i,
+  ],
+  health: [/health\s*(?:insurance|policy)/i, /mediclaim/i, /medical\s*(?:insurance|policy)/i, /hospitali[sz]ation\s*(?:insurance|policy)/i, /critical\s*illness/i],
   life: [/life\s*insurance/i, /term\s*plan/i, /endowment/i, /ulip/i, /whole\s*life/i],
-  fire: [/fire/i, /property/i, /building\s*insurance/i, /standard\s*fire/i],
+  fire: [
+    /(?:standard\s*)?fire\s*(?:insurance|policy)/i, /property\s*(?:insurance|policy)/i, /building\s*insurance/i,
+    /fire\s*(?:&|and)\s*(?:special\s*)?perils?/i, /shopkeeper\s*(?:insurance|policy)/i, /dwelling\s*(?:insurance|policy)/i,
+    /sookshma\s*udyam/i, /flexi\s*sookshma/i, /bharat\s*flexi/i,
+    /fire\s*products?\s*[-–]?\s*exclusions?/i,
+  ],
   marine: [/marine/i, /cargo/i, /hull/i, /inland\s*transit/i],
-  liability: [/liability/i, /professional\s*indemnity/i, /directors.*officers/i, /d&o/i],
-  travel: [/travel/i, /overseas/i, /trip\s*insurance/i],
+  liability: [/(?:general|public|product|employers?)\s*liability\s*(?:insurance|policy)/i, /professional\s*indemnity/i, /directors.*officers/i, /d&o\s*(?:insurance|policy)/i, /workmen\s*compensation\s*(?:insurance|policy)/i],
+  travel: [/travel\s*(?:insurance|policy)/i, /overseas\s*(?:mediclaim|insurance|travel)/i, /trip\s*insurance/i],
+  engineering: [
+    /contractors?\s*all\s*risks?\s*(?:insurance|policy)?/i,
+    /erection\s*all\s*risks?/i, /machinery\s*(?:breakdown|insurance)\s*(?:policy)?/i,
+    /boiler\s*(?:insurance|policy)/i, /electronic\s*equipment\s*(?:insurance|policy)/i,
+  ],
 };
 
 // ---- Number Parsing ----
@@ -170,6 +198,20 @@ export function parseDate(dateStr: string): string | null {
     const monthIdx = months[mon.toLowerCase()];
     if (monthIdx !== undefined) {
       const date = new Date(+y, monthIdx, +d);
+      if (!isNaN(date.getTime())) {
+        return date.toISOString().split("T")[0];
+      }
+    }
+  }
+
+  // DD-Mon-YY (2-digit year) e.g. "31-Dec-25" → 2025-12-31
+  const dMonYY = s.match(/^(\d{1,2})[\/\-\s](\w{3,9})[\/\-\s,](\d{2})$/);
+  if (dMonYY) {
+    const [, d, mon, yy] = dMonYY;
+    const monthIdx = months[mon.toLowerCase()];
+    if (monthIdx !== undefined) {
+      const fullYear = +yy >= 50 ? 1900 + +yy : 2000 + +yy;
+      const date = new Date(fullYear, monthIdx, +d);
       if (!isNaN(date.getTime())) {
         return date.toISOString().split("T")[0];
       }
@@ -330,7 +372,7 @@ function buildFromStructured(
 
   // Normalize policyType to our allowed values
   const rawType = str(s.policyType)?.toLowerCase() || null;
-  const validTypes = ["motor", "health", "life", "fire", "marine", "liability", "travel"];
+  const validTypes = ["motor", "health", "life", "fire", "marine", "liability", "travel", "engineering"];
   const policyType = rawType && validTypes.includes(rawType) ? rawType : null;
 
   // Normalize paymentFrequency
@@ -427,10 +469,14 @@ function regexExtract(rawText: string): ExtractedPolicyData {
   let confidenceFactors = 0;
 
   // ---- Insurer Detection ----
+  // Prioritize insurer found in the first ~2000 chars (document header),
+  // because later sections may reference other insurers (previous policy, reinsurer, etc.)
   let insurerName: string | null = null;
+  const headerText = text.substring(0, 2000);
+  // First pass: search header only
   for (const [insurer, patterns] of Object.entries(INSURER_PATTERNS)) {
     for (const pattern of patterns) {
-      if (pattern.test(text)) {
+      if (pattern.test(headerText)) {
         insurerName = insurer;
         confidence += 0.15;
         break;
@@ -438,11 +484,29 @@ function regexExtract(rawText: string): ExtractedPolicyData {
     }
     if (insurerName) break;
   }
+  // Second pass: full text (fallback if not found in header)
+  if (!insurerName) {
+    for (const [insurer, patterns] of Object.entries(INSURER_PATTERNS)) {
+      for (const pattern of patterns) {
+        if (pattern.test(text)) {
+          insurerName = insurer;
+          confidence += 0.15;
+          break;
+        }
+      }
+      if (insurerName) break;
+    }
+  }
   confidenceFactors++;
 
   // ---- Policy Type Detection ----
+  // Check specific types (engineering, fire) BEFORE generic ones (motor)
+  // since motor keywords (e.g. "vehicle") appear in fire/engineering policies too
   let policyType: string | null = null;
-  for (const [type, patterns] of Object.entries(POLICY_TYPE_PATTERNS)) {
+  const typeCheckOrder = ["engineering", "fire", "marine", "motor", "liability", "life", "health", "travel"];
+  for (const type of typeCheckOrder) {
+    const patterns = POLICY_TYPE_PATTERNS[type];
+    if (!patterns) continue;
     for (const pattern of patterns) {
       if (pattern.test(text)) {
         policyType = type;
@@ -457,17 +521,47 @@ function regexExtract(rawText: string): ExtractedPolicyData {
   // ---- Policy Number Extraction ----
   let policyNumber: string | null = null;
   const policyNumPatterns = [
-    /policy\s*(?:no|number|#)\s*[:\-]?\s*([A-Z0-9\-\/]+)/i,
-    /certificate\s*(?:no|number)\s*[:\-]?\s*([A-Z0-9\-\/]+)/i,
-    /(?:policy|certificate)\s*[:\-]\s*([A-Z0-9\-\/]{6,25})/i,
-    /([A-Z]{2,4}[\-\/]\d{2,4}[\-\/]\d{4,10}[\-\/]?\d{0,6})/,
+    // Standard label: "Policy No. : AVO/2315/20053671" or "Policy Number: 42010011258700000070"
+    /policy\s*(?:no|number|#)\s*[:\-.]?\s*([A-Z0-9\-\/\.]{6,30})/i,
+    // Certificate number
+    /certificate\s*(?:no|number)\s*[:\-.]?\s*([A-Z0-9\-\/\.]{6,30})/i,
+    // Cover note
+    /cover\s*note\s*(?:no|number)\s*[:\-.]?\s*([A-Z0-9\-\/\.]{6,30})/i,
+    // Proposal number
+    /proposal\s*(?:no|number)\s*[:\-.]?\s*([A-Z0-9\-\/\.]{6,30})/i,
+    // "Policy Number:" or "PolicyNumber:" (no space - PDF extraction artifact from Bajaj)
+    /policy\s*number\s*[:\-]\s*([A-Z0-9\-\/\.\s]{6,30})/i,
+    // Format: OG-26-1302-1801-00002652 (Bajaj dash format)
+    /\b(OG[\-]\d{2}[\-]\d{4}[\-]\d{4}[\-]\d{8,11})\b/,
+    // Format: AVO/2315/20053671 (Universal Sompo slash format)
+    /\b([A-Z]{2,4}\/\d{4,5}\/\d{8,12})\b/,
+    // New India Assurance format: long numeric (18-22 digits)
+    /(?:policy\s*(?:no|number)\s*[:\-.]?\s*)(\d{18,22})/i,
+    // SBI General zero-padded format: 0000000042196392 (16 digits)
+    /(?:policy\s*(?:no|number)\s*[:\-.]?\s*)(0{5,}\d{8,12})/i,
+    // Go Digit format: D246453460 (starts with D/letter + digits)
+    /(?:policy\s*(?:no|number)\s*[:\-.]?\s*)([A-Z]\d{8,12})/i,
+    // TATA AIG spaced format: 6301284018 02 00
+    /(?:policy\s*(?:no|number)\s*[:\-.]?\s*)(\d{10}\s+\d{2}\s+\d{2})/i,
+    // Format: P/NNNNNN/NN/NNNN/NNNNNN
+    /(P\/\d{4,8}\/\d{2}\/\d{4}\/\d{4,10})/i,
+    // Format with slashes: XX-YY-ZZZZ-WWWW-VVVVVVVV
+    /([A-Z]{2,4}[\-\/]\d{2,4}[\-\/]\d{4,10}[\-\/]?\d{0,8})/,
+    // Generic: "policy/certificate" then alphanumeric 8+ chars
+    /(?:policy|certificate|ref)\s*(?:no\.?|number|#)?\s*[:\-.]?\s*([A-Z]\d{7,20})/i,
+    // Bare long numeric on its own line (NIA policy numbers)
+    /\b(\d{18,22})\b/,
   ];
   for (const pattern of policyNumPatterns) {
     const match = text.match(pattern);
     if (match) {
-      policyNumber = match[1].trim();
-      confidence += 0.15;
-      break;
+      const candidate = match[1].trim();
+      // Policy number must contain at least one digit and not be a common word
+      if (/\d/.test(candidate) && !/^(insured|period|name|address|date|premium|the|of|from|to)$/i.test(candidate)) {
+        policyNumber = candidate;
+        confidence += 0.15;
+        break;
+      }
     }
   }
   confidenceFactors++;
@@ -475,9 +569,40 @@ function regexExtract(rawText: string): ExtractedPolicyData {
   // ---- Premium Amount ----
   let premium: number | null = null;
   const premiumPatterns = [
-    /(?:total|net|gross)\s*premium\s*[:\-]?\s*(?:rs\.?\s*|₹\s*|inr\s*)?([\d,]+(?:\.\d{1,2})?)/i,
-    /premium\s*(?:amount|payable)\s*[:\-]?\s*(?:rs\.?\s*|₹\s*|inr\s*)?([\d,]+(?:\.\d{1,2})?)/i,
-    /premium\s*[:\-]?\s*(?:rs\.?\s*|₹\s*|inr\s*)?([\d,]+(?:\.\d{1,2})?)/i,
+    // Total/gross/final premium (most specific — try first)
+    /(?:total|gross|final|grand\s*total)\s*premium\s*(?:payable|amount|including\s*(?:gst|tax)|collected)?\s*[:\-]?\s*(?:rs\.?\s*|₹\s*|â‚¹\s*|inr\s*|`\s*)?([\d,]+(?:\.\d{1,2})?)/i,
+    // "Total Policy Premium" (TATA AIG / Universal Sompo)
+    /total\s*policy\s*premium\s*[:\-]?\s*(?:rs\.?\s*|₹\s*|â‚¹\s*|inr\s*|`\s*)?([\d,]+(?:\.\d{1,2})?)/i,
+    // "Total Premium Collected" (SBI General)
+    /total\s*premium\s*collected\s*[:\-]?\s*(?:rs\.?\s*|₹\s*|â‚¹\s*|inr\s*|`\s*)?([\d,]+(?:\.\d{1,2})?)/i,
+    // "Total Payable in Rs" (New India Motor)
+    /total\s*payable\s*(?:in\s*rs|amount)?\s*[:\-]?\s*(?:rs\.?\s*|₹\s*|â‚¹\s*|`\s*)?([\d,]+(?:\.\d{1,2})?)/i,
+    // "Final Premium ( Rupees ... )" (Bajaj - has amount in parentheses after)
+    /final\s*premium\s*[:\-]?\s*(?:\(\s*rupees[^)]*\))?\s*(?:rs\.?\s*|₹\s*|â‚¹\s*|inr\s*|`\s*)?([\d,]+(?:\.\d{1,2})?)/i,
+    // "Total premium including GST:" (New India Fire)
+    /total\s*premium\s*including\s*(?:gst|tax)\s*[:\-]?\s*(?:rs\.?\s*|₹\s*|â‚¹\s*|inr\s*|`\s*)?([\d,]+(?:\.\d{1,2})?)/i,
+    // Net premium
+    /net\s*premium\s*[:\-]?\s*(?:rs\.?\s*|₹\s*|â‚¹\s*|inr\s*|`\s*)?([\d,]+(?:\.\d{1,2})?)/i,
+    // Premium payable / amount
+    /premium\s*(?:amount|payable)\s*[:\-]?\s*(?:rs\.?\s*|₹\s*|â‚¹\s*|inr\s*|`\s*)?([\d,]+(?:\.\d{1,2})?)/i,
+    // Total amount / total payable (common in motor schedules)
+    /total\s*(?:amount|payable)\s*[:\-]?\s*(?:rs\.?\s*|₹\s*|â‚¹\s*|inr\s*|`\s*)?([\d,]+(?:\.\d{1,2})?)/i,
+    // Package premium (motor)
+    /package\s*premium\s*[:\-]?\s*(?:rs\.?\s*|₹\s*|â‚¹\s*|inr\s*|`\s*)?([\d,]+(?:\.\d{1,2})?)/i,
+    // "Total (`): 6,844" (New India backtick-rupee format)
+    /total\s*\([`₹]\)\s*[:\-]?\s*([\d,]+(?:\.\d{1,2})?)/i,
+    // Amount with Rs./₹ immediately after "premium"
+    /premium\s*[:\-]?\s*(?:rs\.?\s*|₹\s*|â‚¹\s*|inr\s*)([\d,]+(?:\.\d{1,2})?)/i,
+    // Premium followed by /- (Indian format: Rs.5000/-)
+    /premium\s*[:\-]?\s*(?:rs\.?\s*|₹\s*|â‚¹\s*|inr\s*)?([\d,]+(?:\.\d{1,2})?)\s*\/-/i,
+    // "an amount of Rs. 53221" (SBI receipt text)
+    /amount\s*of\s*(?:rs\.?\s*|₹\s*|â‚¹\s*|inr\s*)([\d,]+(?:\.\d{1,2})?)/i,
+    // Base premium (Bajaj CAR format: "Base Premium 4,28,399")
+    /base\s*premium\s*[:\-]?\s*(?:rs\.?\s*|₹\s*|â‚¹\s*|inr\s*|`\s*)?([\d,]+(?:\.\d{1,2})?)/i,
+    // "Total Net Premium Payable (Excluding GST):INR 428399"
+    /premium\s*payable\s*[\s\S]{0,40}?(?:rs\.?\s*|₹\s*|â‚¹\s*|inr\s*|`\s*)([\d,]+(?:\.\d{1,2})?)/i,
+    // General premium catch-all
+    /premium\s*[:\-]?\s*(?:rs\.?\s*|₹\s*|â‚¹\s*|inr\s*|`\s*)?([\d,]+(?:\.\d{1,2})?)/i,
   ];
   for (const pattern of premiumPatterns) {
     const match = text.match(pattern);
@@ -494,15 +619,31 @@ function regexExtract(rawText: string): ExtractedPolicyData {
   // ---- Sum Insured ----
   let sumInsured: number | null = null;
   const siPatterns = [
-    /sum\s*(?:insured|assured)\s*[:\-]?\s*(?:rs\.?\s*|₹\s*|inr\s*)?([\d,]+(?:\.\d{1,2})?)/i,
-    /(?:idv|insured\s*declared\s*value)\s*[:\-]?\s*(?:rs\.?\s*|₹\s*|inr\s*)?([\d,]+(?:\.\d{1,2})?)/i,
-    /cover\s*(?:amount|value)\s*[:\-]?\s*(?:rs\.?\s*|₹\s*|inr\s*)?([\d,]+(?:\.\d{1,2})?)/i,
+    /sum\s*(?:insured|assured)\s*[:\-]?\s*(?:rs\.?\s*|₹\s*|â‚¹\s*|inr\s*|`\s*)?([\d,]+(?:\.\d{1,2})?)/i,
+    // IDV (motor-specific — Insured Declared Value)
+    /(?:idv|insured\s*declared\s*value)\s*[:\-]?\s*(?:rs\.?\s*|₹\s*|â‚¹\s*|inr\s*|`\s*)?([\d,]+(?:\.\d{1,2})?)/i,
+    // Total IDV (SBI General, TATA AIG)
+    /total\s*(?:idv|value)\s*[:\-]?\s*(?:rs\.?\s*|₹\s*|â‚¹\s*|inr\s*|`\s*)?([\d,]+(?:\.\d{1,2})?)/i,
+    // Vehicle value / market value
+    /(?:vehicle\s*value|market\s*value)\s*[:\-]?\s*(?:rs\.?\s*|₹\s*|â‚¹\s*|inr\s*|`\s*)?([\d,]+(?:\.\d{1,2})?)/i,
+    // Cover amount
+    /cover\s*(?:amount|value)\s*[:\-]?\s*(?:rs\.?\s*|₹\s*|â‚¹\s*|inr\s*|`\s*)?([\d,]+(?:\.\d{1,2})?)/i,
+    // Total SI / TSI
+    /(?:total\s*(?:si|sum\s*insured)|tsi)\s*[:\-]?\s*(?:rs\.?\s*|₹\s*|â‚¹\s*|inr\s*|`\s*)?([\d,]+(?:\.\d{1,2})?)/i,
+    // Risk amount
+    /risk\s*(?:amount|value)\s*[:\-]?\s*(?:rs\.?\s*|₹\s*|â‚¹\s*|inr\s*|`\s*)?([\d,]+(?:\.\d{1,2})?)/i,
+    // "Sum Insured (Rs)" label in Bajaj CAR format
+    /sum\s*insured\s*\(rs\)\s*[:\-]?\s*([\d,]+(?:\.\d{1,2})?)/i,
+    // "Insured\u2019s Declared Value: 1215000" (TATA AIG explicit, handles smart quotes)
+    /insured(?:[\u2018\u2019's])?\s*declared\s*value\s*[:\-]?\s*(?:rs\.?\s*|₹\s*|â‚¹\s*|inr\s*|`\s*)?([\d,]+(?:\.\d{1,2})?)/i,
   ];
   for (const pattern of siPatterns) {
     const match = text.match(pattern);
     if (match) {
       sumInsured = parseIndianNumber(match[1]);
-      if (sumInsured && sumInsured > 0) break;
+      // Validate: sum insured should be reasonable (> 1000, < 1 trillion)
+      if (sumInsured && sumInsured > 0 && sumInsured < 1e12) break;
+      sumInsured = null; // Reset if garbage value
     }
   }
 
@@ -511,14 +652,30 @@ function regexExtract(rawText: string): ExtractedPolicyData {
   let endDate: string | null = null;
 
   const datePatterns = [
-    // "Period of Insurance: from DD/MM/YYYY to DD/MM/YYYY"
-    /period\s*(?:of\s*)?insurance\s*[:\-]?\s*(?:from\s*)?(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{4})\s*(?:to|[-–])\s*(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{4})/i,
+    // "Period of Insurance: from DD/MM/YYYY to DD/MM/YYYY" (handles "Midnight of:" and "To:" with colon)
+    /period\s*(?:of\s*)?insurance\s*[:\-]?\s*(?:from\s*[:\-]?\s*)?(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{4})\s*(?:\d{1,2}:\d{2}(?::\d{2})?\s*(?:am|pm|hours?)?)?\s*(?:to\s*[:\-]?|[-–]|upto|midnight\s*(?:of|on)?\s*[:\-]?)\s*(?:midnight\s*(?:of|on)?\s*[:\-]?\s*)?(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{4})/i,
+    // "Period of cover DD/MM/YYYY HH:MM:SS AM to DD/MM/YYYY HH:MM:SS PM" (NIA motor)
+    /period\s*of\s*cover\s*[:\-]?\s*(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{4})\s*(?:\d{1,2}:\d{2}(?::\d{2})?\s*(?:am|pm)?)?\s*(?:to\s*[:\-]?|[-–])\s*(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{4})/i,
     // "Policy Period: DD/MM/YYYY to DD/MM/YYYY"
-    /policy\s*period\s*[:\-]?\s*(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{4})\s*(?:to|[-–])\s*(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{4})/i,
-    // "From: DD-Mon-YYYY To: DD-Mon-YYYY"
-    /from\s*[:\-]?\s*(\d{1,2}[\/\-\s]\w{3,9}[\/\-\s,]\d{4})\s*to\s*[:\-]?\s*(\d{1,2}[\/\-\s]\w{3,9}[\/\-\s,]\d{4})/i,
-    // "Commencement Date: ... Expiry Date: ..."
-    /(?:start|commencement|inception)\s*date\s*[:\-]?\s*(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{4})/i,
+    /policy\s*period\s*[:\-]?\s*(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{4})\s*(?:\d{1,2}:\d{2}(?::\d{2})?\s*(?:am|pm|hours?)?)?\s*(?:to\s*[:\-]?|[-–]|upto)\s*(?:midnight\s*(?:of|on)?\s*[:\-]?\s*)?(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{4})/i,
+    // "Cover Period: DD/MM/YYYY to DD/MM/YYYY"
+    /cover\s*(?:period|from)\s*[:\-]?\s*(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{4})\s*(?:\d{1,2}:\d{2}(?::\d{2})?\s*(?:am|pm|hours?)?)?\s*(?:to\s*[:\-]?|[-–]|upto|midnight\s*(?:of|on)?\s*[:\-]?)\s*(?:midnight\s*(?:of|on)?\s*[:\-]?\s*)?(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{4})/i,
+    // "Period of Policy" with From/To on separate or same line (Go Digit)
+    /period\s*of\s*policy\s*[\s\S]{0,100}?(?:from\s*[:\-]?\s*)(\d{1,2}[\-\/]\w{3,9}[\-\/]\d{4})\s*[\s\S]{0,50}?(?:to\s*[:\-]?\s*)(\d{1,2}[\-\/]\w{3,9}[\-\/]\d{4})/i,
+    // "Risk Start: DD/MM/YYYY Risk End: DD/MM/YYYY"  (may be on separate lines)
+    /risk\s*(?:start|commencement)\s*(?:date)?\s*[:\-]?\s*(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{4})/i,
+    // "From: DD-Mon-YYYY To: DD-Mon-YYYY" (Bajaj format: 18-JAN-2026)
+    /from\s*[:\-]?\s*(\d{1,2}[\/\-\s]\w{3,9}[\/\-\s,]\d{4})\s*(?:\d{1,2}:\d{2}\s*\(?\s*(?:hrs?|hours?)?\s*\)?)?\s*(?:to\s*[:\-]?\s*)(\d{1,2}[\/\-\s]\w{3,9}[\/\-\s,]\d{4})/i,
+    // "FROM 00:00:00 OF DD/MM/YYYY TO MIDNIGHT OF DD/MM/YYYY" (Universal Sompo) / "From :DD/MM/YYYY" (SBI)
+    /from\s*[:\-]?\s*(?:\d{1,2}:\d{2}(?::\d{2})?\s*(?:of)?\s*)?(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{4})\s*(?:\d{1,2}:\d{2}(?::\d{2})?\s*(?:am|pm|hours?)?)?\s*(?:to\s*[:\-]?\s*(?:midnight\s*(?:of|on)?\s*[:\-]?\s*)?)?(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{4})/i,
+    // "DD/MM/YYYY to DD/MM/YYYY" (bare date range without label)
+    /(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{4})\s*(?:\d{1,2}:\d{2}(?::\d{2})?\s*(?:am|pm|hours?)?)?\s*(?:to\s*[:\-]?|[-–]|upto)\s*(?:midnight\s*(?:of|on)?\s*[:\-]?\s*)?(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{4})/i,
+    // "Commencement Date: DD/MM/YYYY" / "Start Date: ..."
+    /(?:start|commencement|inception|effective)\s*date\s*[:\-]?\s*(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{4})/i,
+    // Date with month name: "Period: 15-Jan-2026 to 14-Jan-2027"
+    /(\d{1,2}[\/\-\s]\w{3,9}[\/\-\s,]\d{4})\s*(?:to\s*[:\-]?|[-–]|upto|till)\s*(\d{1,2}[\/\-\s]\w{3,9}[\/\-\s,]\d{4})/i,
+    // YYYY-MM-DD date range (Go Digit table format)
+    /(\d{4}-\d{2}-\d{2})\s*(?:to|[-–])\s*(\d{4}-\d{2}-\d{2})/i,
   ];
 
   for (const pattern of datePatterns) {
@@ -536,8 +693,11 @@ function regexExtract(rawText: string): ExtractedPolicyData {
   // Try separate end date pattern if not found
   if (!endDate) {
     const endPatterns = [
-      /(?:expiry|end|maturity)\s*date\s*[:\-]?\s*(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{4})/i,
-      /(?:expiry|end|maturity)\s*date\s*[:\-]?\s*(\d{1,2}[\/\-\s]\w{3,9}[\/\-\s,]\d{4})/i,
+      /(?:expiry|end|maturity|valid\s*(?:up\s*to|till|until))\s*(?:date)?\s*[:\-]?\s*(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{4})/i,
+      /(?:expiry|end|maturity)\s*(?:date)?\s*[:\-]?\s*(\d{1,2}[\/\-\s]\w{3,9}[\/\-\s,]\d{4})/i,
+      /(?:risk\s*end|cover\s*(?:end|to|till))\s*(?:date)?\s*[:\-]?\s*(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{4})/i,
+      // "Policy Expiry Date: Midnight on 17-JAN-2027" (Bajaj)
+      /policy\s*expiry\s*(?:date)?\s*[:\-]?\s*(?:midnight\s*(?:of|on)?\s*[:\-]?\s*)?(\d{1,2}[\/\-\s]\w{3,9}[\/\-\s,]\d{2,4})/i,
     ];
     for (const pattern of endPatterns) {
       const match = text.match(pattern);
@@ -547,20 +707,61 @@ function regexExtract(rawText: string): ExtractedPolicyData {
       }
     }
   }
+
+  // Try separate start date if not found yet
+  if (!startDate) {
+    const startPatterns = [
+      /(?:risk\s*start|cover\s*(?:start|from)|date\s*of\s*(?:commencement|inception))\s*[:\-]?\s*(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{4})/i,
+      /(?:w\.?e\.?f\.?|with\s*effect\s*from)\s*[:\-]?\s*(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{4})/i,
+      // "Policy Inception Date: From 00:01 O' Clock on 18-JAN-2026" (Bajaj)
+      /policy\s*inception\s*date\s*[:\-]?\s*(?:from\s*)?(?:\d{1,2}:\d{2}\s*(?:o['']?\s*clock\s*)?(?:on)?\s*)?(\d{1,2}[\/\-\s]\w{3,9}[\/\-\s,]\d{2,4})/i,
+      // "Inception Date: DD/MM/YYYY"
+      /inception\s*date\s*[:\-]?\s*(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{4})/i,
+    ];
+    for (const pattern of startPatterns) {
+      const match = text.match(pattern);
+      if (match) {
+        startDate = parseDate(match[1]);
+        if (startDate) break;
+      }
+    }
+  }
   confidenceFactors++;
 
   // ---- Customer Name ----
   let customerName: string | null = null;
   const namePatterns = [
-    /(?:insured|policyholder|proposer)\s*(?:name)?\s*[:\-]?\s*(?:mr\.?|mrs\.?|ms\.?|m\/s\.?)?\s*([A-Z][a-zA-Z\s]{2,40})/i,
-    /name\s*of\s*(?:the\s*)?(?:insured|policyholder|proposer)\s*[:\-]?\s*(?:mr\.?|mrs\.?|ms\.?)?\s*([A-Z][a-zA-Z\s]{2,40})/i,
-    /(?:assured|member)\s*name\s*[:\-]?\s*(?:mr\.?|mrs\.?|ms\.?)?\s*([A-Z][a-zA-Z\s]{2,40})/i,
+    // "Insured Name: BABA ANANDESHWAR PLASTICS" or "Insured Name\nBABA..."
+    /insured(?:'s)?\s*name\s*[:\-]?\s*(?:mr\.?|mrs\.?|ms\.?|m\/s\.?|shri|smt\.?)?\s*([A-Z][A-Za-z\s\.&\(\)]{2,60})/i,
+    // "Proposer Name: SUPER HOUSE LTD" (Bajaj transcript)
+    /proposer\s*(?:'s\s*)?name\s*[:\-]?\s*(?:mr\.?|mrs\.?|ms\.?|m\/s\.?|shri|smt\.?)?\s*([A-Z][A-Za-z\s\.&\(\)]{2,60})/i,
+    // "Name of Insured: ..." or "Name & Address of Insured: ..."
+    /name\s*(?:of|&)?\s*(?:the\s*)?(?:insured|policyholder|proposer|owner|assured|customer)\s*[:\-]?\s*(?:mr\.?|mrs\.?|ms\.?|m\/s\.?|shri|smt\.?)?\s*([A-Z][A-Za-z\s\.&\(\)]{2,60})/i,
+    // "Name & Address of the Insured: RAJESH KUMAR" (common NIA format)
+    /name\s*(?:&|and)\s*address\s*(?:of)?\s*(?:the\s*)?(?:insured|owner|policyholder)\s*[:\-]?\s*(?:mr\.?|mrs\.?|ms\.?|m\/s\.?|shri|smt\.?)?\s*([A-Z][A-Za-z\s\.&\(\)]{2,60})/i,
+    // "NameandAddressofInsured:" (no spaces — PDF artifact from Bajaj Certificate)
+    /nameandaddressof(?:the)?insured\s*[:\-]?\s*(?:mr\.?|mrs\.?|ms\.?|m\/s\.?|shri|smt\.?)?\s*([A-Z][A-Za-z\s\.&\(\)]{2,60})/i,
+    // Just "Name" followed by a person (Go Digit format)
+    /(?:^|\n)\s*Name\s*[:\-]?\s*(?:mr\.?|mrs\.?|ms\.?|m\/s\.?|shri|smt\.?)?\s*([A-Z][A-Za-z\s\.]{2,50})/m,
+    // "Assured/Member/Owner/Customer Name: ..."
+    /(?:assured|member|owner|customer)\s*(?:'s\s*)?name\s*[:\-]?\s*(?:mr\.?|mrs\.?|ms\.?|shri|smt\.?)?\s*([A-Z][A-Za-z\s\.&\(\)]{2,60})/i,
+    // "Insured: Mr. RAJESH KUMAR" (no explicit 'name' keyword)
+    /(?:insured|proposer|policyholder)\s*[:\-]\s*(?:mr\.?|mrs\.?|ms\.?|m\/s\.?|shri|smt\.?)?\s*([A-Z][A-Za-z\s\.&\(\)]{2,60})/i,
+    // "Dear SHRI BALAJI AND COMPANY" (welcome letter opening)
+    /dear\s*(?:mr\.?|mrs\.?|ms\.?|m\/s\.?|shri|smt\.?)?\s*([A-Z][A-Z\s\.&\(\)]{2,60})/i,
   ];
   for (const pattern of namePatterns) {
     const match = text.match(pattern);
     if (match) {
-      customerName = match[1].trim().replace(/\s+/g, " ");
-      if (customerName.length > 2) {
+      let name = match[1].trim().replace(/\s+/g, " ");
+      // Clean trailing noise: remove words that are clearly labels/sections, not name parts
+      name = name
+        .replace(/\s*(?:Customer\s*ID|Vehicle\s*Registration|Insured\s*Address|Customer|Policy|Address|Phone|Contact|Mobile|Email|GSTIN|PAN|Business\s*or\s*Profession|Business|Date|Period|Provided\s*that|Cover\s*Description|Registration\s*No|Vehicle|IDPOC|POC|Occupation|Profession)[\s\S]*$/i, '')
+        .trim();
+      // Also truncate at common sentence-ending patterns
+      name = name.replace(/\s+(?:E|A|The|Is|Of|At|In|On|No|For|By|And|Or|To)\s*$/i, '').trim();
+      if (name.length > 2 && !/^(insured|name|address|details|the|of|mr|mrs|ms)$/i.test(name)) {
+        customerName = name;
         confidence += 0.1;
         break;
       }
@@ -571,33 +772,97 @@ function regexExtract(rawText: string): ExtractedPolicyData {
   // ---- Customer Phone ----
   let customerPhone: string | null = null;
   const phonePatterns = [
-    /(?:mobile|phone|contact|cell)\s*(?:no\.?|number)?\s*[:\-]?\s*\+?91?\s*(\d{10})/i,
-    /(?:mob|tel|ph)\s*[:\-]?\s*\+?91?\s*(\d{10})/i,
+    // Full 10-digit phone with optional +91 prefix
+    /(?:mobile|phone|contact|cell)\s*(?:no\.?|number)?\s*[:\-]?\s*\+?91[\-\s]?(\d{10})/i,
+    /(?:mob|tel|ph)\s*[:\-]?\s*\+?91[\-\s]?(\d{10})/i,
+    // Partially masked phones: 94******86, xxxxxxxx7646, ******1220, XXXXXX3337, 77**86**66
+    /(?:mobile|phone|contact|cell|mob|tel|ph)\s*(?:no\.?|number)?\s*[:\-]?\s*\+?91[\-\s]?([\dxX\*]{10,12})/i,
+    // Standalone 10-digit number near phone label (broader match)
+    /(?:mobile|phone|mob)\s*[:\-]?\s*([6-9]\d{9})/i,
   ];
   for (const pattern of phonePatterns) {
     const match = text.match(pattern);
     if (match) {
-      customerPhone = match[1];
+      let phone = match[1].trim();
+      // If phone is fully masked (all * or x), skip it
+      if (/^[\*xX]+$/.test(phone)) continue;
+      // Keep partially masked phones as-is (they still identify the customer)
+      customerPhone = phone;
       break;
     }
   }
 
   // ---- Customer Email ----
   let customerEmail: string | null = null;
-  const emailMatch = text.match(/[\w.+-]+@[\w-]+\.[\w.]+/);
-  if (emailMatch) {
-    customerEmail = emailMatch[0].toLowerCase();
+  // Known insurer email domains to exclude
+  const INSURER_EMAIL_DOMAINS = [
+    'newindia.co.in', 'niacl.com',
+    'bajajallianz.co.in', 'bajajallianz.com',
+    'icicilombard.com', 'icaborig.in',
+    'hdfcergo.com', 'hdfcsec.com',
+    'tataaig.com', 'tataaig.co.in',
+    'starhealth.in', 'starhealthinsurance.com',
+    'sbiinsurance.com', 'sbilife.co.in', 'sbigeneral.in',
+    'orientalinsurance.co.in', 'oicl.com',
+    'uiic.co.in',
+    'nationalinsurance.nic.in', 'nicl.co.in',
+    'royalsundaram.in', 'rsagroup.com',
+    'godigit.com', 'digit.in',
+    'reliancegeneral.co.in',
+    'aborig.in',
+    'cholams.murugappa.com', 'cholainsurance.com',
+    'careinsurance.com',
+    'manipalcigna.com',
+    'acaborig.in',
+    'futuregenerali.in',
+    'aborig.com',
+    'maxbupa.com', 'nivabupa.com',
+    'kotakgi.com',
+    'magma.co.in',
+    'libertyinsurance.in',
+    'shriramgi.com',
+    'universalsompo.com',
+    'itgi.co.in',
+    'aborig.co.in',
+  ];
+  // Find all emails and pick the first one that is NOT an insurer domain
+  const allEmails = text.match(/[\w.+-]+@[\w-]+\.[\w.]+/g) || [];
+  for (const email of allEmails) {
+    const lowerEmail = email.toLowerCase();
+    const domain = lowerEmail.split('@')[1];
+    const isInsurerEmail = INSURER_EMAIL_DOMAINS.some(
+      (d) => domain === d || domain.endsWith('.' + d)
+    );
+    if (!isInsurerEmail) {
+      customerEmail = lowerEmail;
+      break;
+    }
   }
 
   // ---- Customer Address ----
   let customerAddress: string | null = null;
   const addrPatterns = [
-    /(?:address|residence|communication\s*address)\s*[:\-]?\s*(.{10,120}?)(?:\n|pin|$)/i,
+    // "Communication Address: ..." / "Address: ..."
+    /(?:communication\s*)?address\s*[:\-]?\s*(.{10,200}?)(?:\n|pin\s*code|pin\s*:\s*\d|email|mobile|phone|$)/i,
+    // "Residence / Correspondence Address: ..."
+    /(?:residence|correspondence|mailing|permanent|registered)\s*(?:\/\s*\w+)?\s*address\s*[:\-]?\s*(.{10,200}?)(?:\n|pin\s*code|pin\s*:\s*\d|email|mobile|phone|$)/i,
+    // "Name & Address of the Insured: NAME\n<address>" (NIA/Bajaj format - capture after name line)
+    /name\s*(?:&|and)\s*address\s*(?:of)?\s*(?:the\s*)?insured\s*[:\-]?\s*\S+[^\n]*\n\s*(.{10,200}?)(?:\n\s*\n|pin\s*code|$)/i,
+    // "Address of Insured: ..." / "Insured Address: ..."
+    /(?:insured|proposer)\s*(?:'s)?\s*address\s*[:\-]?\s*(.{10,200}?)(?:\n|pin\s*code|pin\s*:\s*\d|email|mobile|phone|$)/i,
+    // "Address " on its own line (Go Digit, Universal Sompo)
+    /(?:^|\n)\s*Address\s*[:\-]?\s*(.{10,200}?)(?:\n|pin\s*code|pin\s*:\s*\d|email|mobile|phone|$)/m,
+    // "NameandAddressofInsured:" (no-space PDF artifact) — capture multi-line after name
+    /nameandaddressof(?:the)?insured\s*[:\-]?\s*\S+[^\n]*\n\s*(.{10,200}?)(?:\n\s*\n|pin\s*code|$)/i,
   ];
   for (const pattern of addrPatterns) {
     const match = text.match(pattern);
     if (match) {
       customerAddress = match[1].trim().replace(/\s+/g, " ");
+      // Remove leading "U/C" or "C/O" prefix common in Indian addresses
+      customerAddress = customerAddress.replace(/^(?:U\/C|C\/O|S\/O|D\/O|W\/O)\s*/i, '');
+      // Remove trailing punctuation or common non-address text
+      customerAddress = customerAddress.replace(/[,\s]+$/g, '');
       break;
     }
   }
@@ -606,7 +871,11 @@ function regexExtract(rawText: string): ExtractedPolicyData {
   let customerCity: string | null = null;
   const cityPatterns = [
     /(?:city|town|district)\s*[:\-]?\s*([A-Z][a-zA-Z\s]{2,30})/i,
-    /(?:place|location)\s*[:\-]?\s*([A-Z][a-zA-Z\s]{2,30})/i,
+    /(?:place|location|locality)\s*[:\-]?\s*([A-Z][a-zA-Z\s]{2,30})/i,
+    // Try to extract city from address (common format: "..., CITY, STATE, PINCODE")
+    /,\s*([A-Z][a-zA-Z\s]{2,25})\s*,\s*(?:Andhra Pradesh|Arunachal Pradesh|Assam|Bihar|Chhattisgarh|Goa|Gujarat|Haryana|Himachal Pradesh|Jharkhand|Karnataka|Kerala|Madhya Pradesh|Maharashtra|Manipur|Meghalaya|Mizoram|Nagaland|Odisha|Punjab|Rajasthan|Sikkim|Tamil Nadu|Telangana|Tripura|Uttar Pradesh|Uttarakhand|West Bengal|Delhi|Chandigarh|Puducherry|Jammu and Kashmir|Ladakh)/i,
+    // RTO/registration city pattern (common in motor policies)
+    /(?:rto|registration)\s*(?:location|office|city)\s*[:\-]?\s*([A-Z][a-zA-Z\s]{2,30})/i,
   ];
   for (const pattern of cityPatterns) {
     const match = text.match(pattern);

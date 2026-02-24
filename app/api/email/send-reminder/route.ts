@@ -17,8 +17,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAuth, isAuthError, authError } from "@/lib/api/auth-middleware";
 import { adminDb } from "@/lib/firebase/admin";
 import { emailService } from "@/lib/services/email.service";
+import { protect } from "@/lib/api/protect";
 
 export async function POST(req: NextRequest) {
+  const blocked = protect(req, { maxRequests: 10, windowMs: 60_000 });
+  if (blocked) return blocked;
+
   // Allow admin, manager, AND employee
   const caller = await requireAuth(req, ["admin", "manager", "employee"]);
   if (isAuthError(caller)) return authError(caller);

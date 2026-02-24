@@ -65,6 +65,13 @@ vi.mock("@/lib/firebase/admin", () => ({
         }),
       }),
     }),
+    runTransaction: vi.fn(async (cb: (tx: any) => Promise<any>) => {
+      const tx = {
+        get: vi.fn().mockResolvedValue({ exists: false, data: () => null }),
+        set: vi.fn(),
+      };
+      return cb(tx);
+    }),
   },
 }));
 
@@ -75,6 +82,11 @@ vi.mock("firebase-admin/firestore", () => ({
   Timestamp: {
     fromDate: (d: Date) => ({ toDate: () => d, _seconds: d.getTime() / 1000 }),
   },
+}));
+
+// Mock protect (rate limit + CSRF) so tests aren't blocked
+vi.mock("@/lib/api/protect", () => ({
+  protect: () => null,
 }));
 
 // ── Helpers ───────────────────────────────────────────────────────────────────

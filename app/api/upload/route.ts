@@ -31,6 +31,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth, isAuthError, authError } from "@/lib/api/auth-middleware";
 import { adminStorage } from "@/lib/firebase/admin";
+import { protect } from "@/lib/api/protect";
 
 // ── Config ────────────────────────────────────────────────────────────────────
 
@@ -58,6 +59,9 @@ const ALLOWED_PATH_PREFIXES = [
 // ── POST ──────────────────────────────────────────────────────────────────────
 
 export async function POST(req: NextRequest) {
+  const blocked = protect(req, { maxRequests: 30, windowMs: 60_000 });
+  if (blocked) return blocked;
+
   const caller = await requireAuth(req);
   if (isAuthError(caller)) return authError(caller);
 

@@ -17,6 +17,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth, isAuthError, authError } from "@/lib/api/auth-middleware";
+import { protect } from "@/lib/api/protect";
 
 // Model fallback chain — tried in order until one succeeds
 const GEMINI_MODELS = [
@@ -46,7 +47,11 @@ function isQuotaError(status: number, body: string): boolean {
 // ── POST ──────────────────────────────────────────────────────────────────────
 
 export async function POST(req: NextRequest) {
-  const caller = await requireAuth(req);
+  // Rate limit: 5 req/min — this proxies to a paid Gemini API
+  const blocked = protect(req, { maxRequests: 5, windowMs: 60_000 });
+  if (blocked) return blocked;
+
+  const caller = await requireAuth(req, ["admin", "manager", "employee"]);
   if (isAuthError(caller)) return authError(caller);
 
   const geminiKey = process.env.GEMINI_API_KEY;
@@ -86,6 +91,44 @@ export async function POST(req: NextRequest) {
   let filePart: Record<string, unknown>;
 
   if (body.imageUrl) {
+    // ── SSRF protection: validate URL before fetching ──
+    try {
+      const parsed = new URL(body.imageUrl);
+      if (parsed.protocol !== "https:") {
+        return NextResponse.json(
+          { error: "Only HTTPS URLs are allowed for imageUrl." },
+          { status: 400 }
+        );
+      }
+      // Block private/reserved IPs
+      const host = parsed.hostname;
+      if (
+        host === "localhost" ||
+        host === "127.0.0.1" ||
+        host === "0.0.0.0" ||
+        host.startsWith("10.") ||
+        host.startsWith("192.168.") ||
+        host.startsWith("169.254.") ||
+        host.startsWith("172.") && (() => {
+          const second = parseInt(host.split(".")[1], 10);
+          return second >= 16 && second <= 31;
+        })() ||
+        host === "[::1]" ||
+        host.endsWith(".local") ||
+        host.endsWith(".internal")
+      ) {
+        return NextResponse.json(
+          { error: "Private/internal URLs are not allowed." },
+          { status: 400 }
+        );
+      }
+    } catch {
+      return NextResponse.json(
+        { error: "Invalid imageUrl — must be a valid HTTPS URL." },
+        { status: 400 }
+      );
+    }
+
     // Fetch the remote URL and encode as base64
     const imgRes = await fetch(body.imageUrl);
     if (!imgRes.ok) {
@@ -107,36 +150,43 @@ export async function POST(req: NextRequest) {
   // ── Build prompt based on extraction mode ──────────────────────────────────
 
   const structuredPrompt = [
-    "You are an expert Indian insurance document parser. Extract ALL data from this insurance policy document and return it as a JSON object.",
+    "You are an expert Indian insurance document parser specializing in ALL Indian insurers including New India Assurance, Bajaj Allianz, ICICI Lombard, HDFC Ergo, TATA AIG, LIC, Star Health, SBI General, United India, Oriental, National, Cholamandalam, Royal Sundaram, Care Health, Niva Bupa, Reliance General, Universal Sompo, Go Digit, Acko, Kotak General, Future Generali, Manipal Cigna, Shriram General, Magma HDI, Liberty General, IFFCO Tokio, etc.",
+    "",
+    "Extract ALL data from this insurance policy/certificate document and return it as a JSON object.",
     "Return ONLY a valid JSON object with no markdown, no code fences, no commentary.",
     "",
-    "Required JSON schema (use null for any field you cannot find):",
+    "Required JSON schema (use null for any field you truly cannot find):",
     "{",
-    '  "policyNumber": "string — policy/certificate number exactly as printed",',
-    '  "policyType": "string — one of: motor, health, life, fire, marine, liability, travel",',
-    '  "premium": number — total/gross/net premium amount as a plain number (no commas),',
-    '  "startDate": "YYYY-MM-DD — policy start/inception/commencement date",',
-    '  "endDate": "YYYY-MM-DD — policy end/expiry/maturity date",',
-    '  "insurerName": "string — full insurance company name",',
-    '  "sumInsured": number — sum insured / IDV / cover amount as plain number (no commas),',
-    '  "customerName": "string — insured/policyholder/proposer full name (without Mr/Mrs/Ms prefix)",',
-    '  "customerPhone": "string — 10-digit mobile number",',
-    '  "customerEmail": "string — email address",',
-    '  "customerAddress": "string — full street address",',
-    '  "customerCity": "string — city/town/district",',
-    '  "customerState": "string — Indian state name",',
-    '  "customerPincode": "string — 6-digit pincode",',
-    '  "paymentFrequency": "string — one of: annual, semi-annual, quarterly, monthly, single",',
-    '  "rawText": "string — complete extracted raw text from the document preserving layout"',
+    '  "policyNumber": "string — the policy number, certificate number, cover note number, or proposal number EXACTLY as printed. Look for labels like: Policy No, Certificate No, Cover Note No, Policy Schedule No, Reference No, Certificate of Insurance No, Policy Ref No. Common formats: long numeric strings (42020031230100000123), OG-dash format (OG-24-2201-1834-00000123), slash-separated (P/141100/01/2024/000123, AVO/M/GCV/1234), D-prefix (D-12345-12345-1234567), zero-padded 16-digit (0000123456789012), spaced groups (1601 1234 1234 0000 1234)",',
+    '  "policyType": "string — one of: motor, health, life, fire, marine, liability, travel, engineering. Detect from context: Motor/Vehicle/Car/Bike/Two Wheeler/Commercial Vehicle/Goods Carrying/Passenger Carrying/Private Car/Auto Secure→motor, Health/Mediclaim/Medical/Hospitalisation→health, Life/Term/Endowment/ULIP→life, Fire/Property/Dwelling/Building/Shopkeeper/Sookshma Udyam/Bharat Flexi→fire, Marine/Cargo/Hull/Transit→marine, Liability/PI/D&O/WC/Workmen→liability, Travel/Overseas→travel, Contractors All Risks/CAR/Erection All Risks/Machinery Breakdown→engineering",',
+    '  "premium": "number — the TOTAL/GROSS/FINAL premium amount as a plain number (no commas). For motor policies look for: Total Premium, Gross Premium, Final Premium, Net Premium, Total Amount, Total Policy Premium, Total Premium Collected, Total Payable (in Rs), or the sum that includes OD+TP+PA+taxes. Do NOT return OD premium or TP premium alone — return the TOTAL. For other policies: Total Premium Payable, Premium Amount, Total premium (including GST). If multiple premium values exist, pick the LARGEST one (which is usually the total inclusive of GST/taxes). NOTE: The ₹ symbol may appear corrupted as â‚¹ in text extraction — treat both as rupee indicator",',
+    '  "startDate": "YYYY-MM-DD — policy start/inception/commencement/risk commencement date. Look for: Period of Insurance FROM, Risk Start Date, Date of Commencement, Policy Start Date, Cover From, Effective Date, Period of cover From, FROM 00:00:00 OF. Convert ANY format (DD/MM/YYYY, DD-MM-YYYY, DD.MM.YYYY, DD-Mon-YYYY, DD-Mon-YY, YYYY-MM-DD, DD Month YYYY) to YYYY-MM-DD",',
+    '  "endDate": "YYYY-MM-DD — policy end/expiry/maturity date. Look for: Period of Insurance TO, Risk End Date, Expiry Date, Policy End Date, Cover To, Valid Until, Policy expires on, midnight of. For motor policies also check: Cover Note valid till. Convert ANY format to YYYY-MM-DD",',
+    '  "insurerName": "string — full insurance company name (e.g. The New India Assurance Co. Ltd., Bajaj Allianz General Insurance Co. Ltd., Universal Sompo General Insurance Co. Ltd., Go Digit General Insurance Ltd., TATA AIG General Insurance Company Limited, SBI General Insurance Company Limited)",',
+    '  "sumInsured": "number — the sum insured, IDV (Insured Declared Value), total cover amount, or sum assured as a plain number (no commas). For MOTOR policies: look for IDV, Insured Declared Value, Vehicle IDV, Total IDV, or Vehicle Value. For HEALTH: Sum Insured, Cover Amount. For FIRE/PROPERTY: Total Sum Insured. For ENGINEERING: Sum Insured, Contract Value. Pick the MAIN cover amount, not sub-limits. NOTE: Indian number format uses commas differently (e.g. 12,50,000 = 1250000)",',
+    '  "customerName": "string — the insured person/company/proposer FULL NAME. Remove prefixes like Mr./Mrs./Ms./M/s./Shri/Smt. Look for: Name of Insured, Policyholder Name, Proposer Name, Insured Name, Insured\'s Name, Name & Address of Insured, just \'Name\' label. IMPORTANT: Return the ACTUAL NAME value, NOT the label/heading. If the document shows \'Name: John Doe\', return \'John Doe\' NOT \'Name\'. For company policies look for M/s prefix names",',
+    '  "customerPhone": "string — 10-digit Indian mobile number of the CUSTOMER (not the agent/broker/insurer). Look for: Mobile, Phone, Contact No, Cell. NOTE: Phone numbers may be partially masked (e.g. 94******86, xxxxxxxx7646, XXXXXX3337, 77**86**66) — return the masked number as-is if no unmasked version exists. If the number is fully masked (all stars/x), return null",',
+    '  "customerEmail": "string — email address of the CUSTOMER/INSURED person. IMPORTANT: Do NOT return the insurer/company email (e.g. @newindia.co.in, @bajajallianz.co.in, @icicilombard.com, @hdfcergo.com, @tataaig.com, @tataaig.co.in, @starhealth.in, @sbiinsurance.com, @sbigeneral.in, @universalsompo.com, @godigit.com, @digit.in, @aborig.in). Only return the customer\'s personal/business email. If only the insurer email is visible, return null. NOTE: Email may be partially masked (e.g. sup***@gmail.com) — return masked version as-is",',
+    '  "customerAddress": "string — full street/postal address of the insured. Look for: Address, Communication Address, Correspondence Address, Registered Address, Address of Insured. Remove prefixes like U/C (Under Care of). May include pincode embedded with city (e.g. DEHRADUN-248001)",',
+    '  "customerCity": "string — city/town/district name. Extract from address if not a separate field. Common in format: CITY, STATE, PINCODE or CITY-PINCODE",',
+    '  "customerState": "string — Indian state/UT name (full name, e.g. Uttar Pradesh, not UP; Maharashtra, not MH; Uttarakhand, not UK)",',
+    '  "customerPincode": "string — 6-digit Indian pincode. May be embedded in city/address (e.g. DEHRADUN-248001). Extract just the 6-digit code",',
+    '  "paymentFrequency": "string — one of: annual, semi-annual, quarterly, monthly, single. Default to \'annual\' for motor (usually 1-year policies). Look for: Mode of Payment, Premium Frequency, Payment Mode",',
+    '  "rawText": "string — complete extracted raw text from ALL pages of the document preserving layout and structure. Include EVERY word, number, date, and reference visible in the document"',
     "}",
     "",
-    "IMPORTANT RULES:",
-    "- For dates: Convert ANY format (DD/MM/YYYY, DD-Mon-YYYY, DD Month YYYY) to YYYY-MM-DD",
-    "- For amounts: Convert Indian number format (e.g. 52,72,60,899 or Rs. 1,00,000.50) to plain numbers",
-    "- For policyType: Detect from context — motor/vehicle/car→motor, health/mediclaim→health, etc.",
-    "- For paymentFrequency: Default to 'annual' if the document mentions yearly/annual or if not specified",
-    "- Extract the FULL raw text in the rawText field — every word, number, and detail from the document",
-    "- Be thorough — look through ALL pages of the document",
+    "CRITICAL RULES:",
+    "- Read EVERY PAGE of the document thoroughly before responding",
+    "- For dates: Convert ANY format (DD/MM/YYYY, DD-MM-YYYY, DD.MM.YYYY, DD/Mon/YYYY, DD-Mon-YYYY, DD-Mon-YY, DD Month YYYY, YYYY-MM-DD) to YYYY-MM-DD. For 2-digit years: assume 2000s (e.g. 31-Dec-25 → 2025-12-31)",
+    "- For amounts: Convert Indian number format (e.g. 52,72,60,899 or ₹1,00,000.50 or â‚¹50,000 or Rs.50000/- or `50,000) to plain numbers without commas. The â‚¹ character is a corrupted ₹ (rupee sign)",
+    "- Return the ACTUAL VALUES from the document, never return field labels/headings as values",
+    "- If the document is a motor policy, the IDV is the sum insured",
+    "- If premium has multiple components (OD Premium + TP Premium + PA Cover + GST/Tax), return the GRAND TOTAL",
+    "- For period of insurance shown as a range (e.g. '15/01/2026 to 14/01/2027' or 'FROM 00:00:00 OF 15/01/2026 TO midnight of 14/01/2027'), split into startDate and endDate",
+    "- Look in policy schedules, cover note tables, and ALL sections of the document",
+    "- If a field appears in a table/grid layout, read the corresponding VALUE cell not the HEADER cell",
+    "- For IDV/sum insured in motor policies: if there is a table with vehicle-wise IDV values plus a Total IDV row, use the Total IDV",
+    "- The rawText field MUST contain the full OCR text — every character from the document",
   ].join("\n");
 
   const textOnlyPrompt = [

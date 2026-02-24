@@ -1,9 +1,10 @@
+"use client";
+
 /**
  * Reusable Export Button Component
  * Supports CSV, Excel, and JSON export with role-based data visibility.
  * Respects current filters/search state via the `data` prop.
  */
-"use client";
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";

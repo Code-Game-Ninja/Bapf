@@ -25,6 +25,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAuth, isAuthError, authError } from "@/lib/api/auth-middleware";
 import { adminDb } from "@/lib/firebase/admin";
 import { FieldValue } from "firebase-admin/firestore";
+import { protect } from "@/lib/api/protect";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -36,8 +37,11 @@ interface VerificationChecks {
 }
 
 export async function POST(req: NextRequest, { params }: Params) {
+  const blocked = protect(req, { maxRequests: 20, windowMs: 60_000 });
+  if (blocked) return blocked;
+
   const { id } = await params;
-  const caller = await requireAuth(req);
+  const caller = await requireAuth(req, ["admin", "manager", "employee"]);
   if (isAuthError(caller)) return authError(caller);
 
   let body: { checks: VerificationChecks };

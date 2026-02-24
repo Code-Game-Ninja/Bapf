@@ -24,6 +24,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth, isAuthError, authError } from "@/lib/api/auth-middleware";
+import { protect } from "@/lib/api/protect";
 import nodemailer from "nodemailer";
 
 // ── Template library ─────────────────────────────────────────────────────────
@@ -37,35 +38,44 @@ interface EmailTemplate {
 }
 
 function renderTemplate(name: string, vars: TemplateVars): EmailTemplate | null {
-  const get = (k: string) => vars[k] ?? `{${k}}`;
+  /** HTML-escape a template variable to prevent XSS/injection */
+  const esc = (k: string): string => {
+    const raw = vars[k] ?? `{${k}}`;
+    return raw
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  };
 
   switch (name) {
     case "welcome":
       return {
-        subject: `Welcome to BPAF Insurance, ${get("name")}!`,
-        html: `<p>Dear ${get("name")},</p><p>Welcome to BPAF Insurance. Your account has been created successfully.</p><p>Email: <strong>${get("email")}</strong><br>Temporary password: <strong>${get("password")}</strong></p><p>Please change your password upon first login.</p>`,
-        text: `Welcome ${get("name")}. Your BPAF Insurance account is ready.\nEmail: ${get("email")}\nTemporary password: ${get("password")}`,
+        subject: `Welcome to BPAF Insurance, ${esc("name")}!`,
+        html: `<p>Dear ${esc("name")},</p><p>Welcome to BPAF Insurance. Your account has been created successfully.</p><p>Email: <strong>${esc("email")}</strong><br>Temporary password: <strong>${esc("password")}</strong></p><p>Please change your password upon first login.</p>`,
+        text: `Welcome ${esc("name")}. Your BPAF Insurance account is ready.\nEmail: ${esc("email")}\nTemporary password: ${esc("password")}`,
       };
 
     case "password_reset":
       return {
         subject: "BPAF Insurance – Password Reset",
-        html: `<p>Dear ${get("name")},</p><p>A password reset was requested for your account.</p><p>Click the link below to reset your password (valid for 1 hour):</p><p><a href="${get("reset_link")}">${get("reset_link")}</a></p><p>If you didn't request this, please ignore this email.</p>`,
-        text: `Password reset link (valid 1 hour):\n${get("reset_link")}`,
+        html: `<p>Dear ${esc("name")},</p><p>A password reset was requested for your account.</p><p>Click the link below to reset your password (valid for 1 hour):</p><p><a href="${esc("reset_link")}">${esc("reset_link")}</a></p><p>If you didn't request this, please ignore this email.</p>`,
+        text: `Password reset link (valid 1 hour):\n${esc("reset_link")}`,
       };
 
     case "policy_expiry":
       return {
-        subject: `BPAF – Policy ${get("policy_number")} Expiring Soon`,
-        html: `<p>Dear ${get("customer_name")},</p><p>Your insurance policy <strong>${get("policy_number")}</strong> (${get("policy_type")}) is expiring on <strong>${get("expiry_date")}</strong>.</p><p>Please contact us to renew before the expiry date to avoid a lapse in coverage.</p>`,
-        text: `Your policy ${get("policy_number")} expires on ${get("expiry_date")}. Please contact us to renew.`,
+        subject: `BPAF – Policy ${esc("policy_number")} Expiring Soon`,
+        html: `<p>Dear ${esc("customer_name")},</p><p>Your insurance policy <strong>${esc("policy_number")}</strong> (${esc("policy_type")}) is expiring on <strong>${esc("expiry_date")}</strong>.</p><p>Please contact us to renew before the expiry date to avoid a lapse in coverage.</p>`,
+        text: `Your policy ${esc("policy_number")} expires on ${esc("expiry_date")}. Please contact us to renew.`,
       };
 
     case "renewal_reminder":
       return {
-        subject: `BPAF – Renewal Reminder for Policy ${get("policy_number")}`,
-        html: `<p>Dear ${get("customer_name")},</p><p>This is a reminder that your policy <strong>${get("policy_number")}</strong> is due for renewal.</p><p>Next due date: <strong>${get("due_date")}</strong></p><p>Amount due: <strong>₹${get("amount")}</strong></p><p>Please arrange payment at your earliest convenience.</p>`,
-        text: `Renewal reminder: Policy ${get("policy_number")} is due on ${get("due_date")} for ₹${get("amount")}.`,
+        subject: `BPAF – Renewal Reminder for Policy ${esc("policy_number")}`,
+        html: `<p>Dear ${esc("customer_name")},</p><p>This is a reminder that your policy <strong>${esc("policy_number")}</strong> is due for renewal.</p><p>Next due date: <strong>${esc("due_date")}</strong></p><p>Amount due: <strong>₹${esc("amount")}</strong></p><p>Please arrange payment at your earliest convenience.</p>`,
+        text: `Renewal reminder: Policy ${esc("policy_number")} is due on ${esc("due_date")} for ₹${esc("amount")}.`,
       };
 
     default:
@@ -94,6 +104,9 @@ function getTransporter() {
 // ── POST ──────────────────────────────────────────────────────────────────────
 
 export async function POST(req: NextRequest) {
+  const blocked = protect(req, { maxRequests: 10, windowMs: 60_000 });
+  if (blocked) return blocked;
+
   const caller = await requireAuth(req, ["admin", "manager"]);
   if (isAuthError(caller)) return authError(caller);
 

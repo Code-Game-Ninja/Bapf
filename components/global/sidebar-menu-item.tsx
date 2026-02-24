@@ -69,6 +69,7 @@ export function SidebarMenuItem({
             collapsed && "justify-center px-2"
           )}
           title={collapsed ? item.label : undefined}
+          aria-current={active ? "page" : undefined}
         >
           <Icon className="w-4 h-4 shrink-0" />
           {!collapsed && (
@@ -100,6 +101,7 @@ export function SidebarMenuItem({
                         ? "text-sidebar-primary bg-sidebar-accent/50"
                         : "text-sidebar-foreground/50 hover:text-sidebar-foreground hover:bg-sidebar-accent/30"
                     )}
+                    aria-current={pathname === child.href ? "page" : undefined}
                   >
                     {child.label}
                   </Link>

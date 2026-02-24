@@ -1,22 +1,24 @@
 import * as Sentry from "@sentry/nextjs";
 
+const isDev = process.env.NODE_ENV === "development";
+
 Sentry.init({
   dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
 
-  // Performance monitoring — sample 10% in production
-  tracesSampleRate: process.env.NODE_ENV === "production" ? 0.1 : 1.0,
+  // Disable entirely in dev — Sentry client SDK adds significant memory overhead
+  enabled: !isDev && !!process.env.NEXT_PUBLIC_SENTRY_DSN,
 
-  // Session replay — capture 1% normally, 100% on error
-  replaysSessionSampleRate: 0.01,
-  replaysOnErrorSampleRate: 1.0,
+  // Performance monitoring — sample 10% in production, 0% in dev
+  tracesSampleRate: isDev ? 0 : 0.1,
 
-  integrations: [
-    Sentry.replayIntegration(),
-    Sentry.browserTracingIntegration(),
-  ],
+  // Session replay — skip in dev to save memory
+  replaysSessionSampleRate: isDev ? 0 : 0.01,
+  replaysOnErrorSampleRate: isDev ? 0 : 1.0,
 
-  // Only send events when DSN is configured
-  enabled: !!process.env.NEXT_PUBLIC_SENTRY_DSN,
+  // Only load heavy integrations in production
+  integrations: isDev
+    ? []
+    : [Sentry.replayIntegration(), Sentry.browserTracingIntegration()],
 
   // Environment tag
   environment: process.env.NODE_ENV,

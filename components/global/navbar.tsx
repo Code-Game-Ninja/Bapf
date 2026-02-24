@@ -97,6 +97,7 @@ export function Navbar({ onMenuClick, onSearchOpen }: NavbarProps) {
         size="icon"
         className="sm:hidden text-foreground/70 hover:text-foreground"
         onClick={onSearchOpen}
+        aria-label="Search"
       >
         <Search className="w-5 h-5" />
       </Button>
@@ -130,6 +131,7 @@ export function Navbar({ onMenuClick, onSearchOpen }: NavbarProps) {
           size="icon"
           onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
           className="text-foreground/70 hover:text-foreground"
+          aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
         >
           {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
         </Button>

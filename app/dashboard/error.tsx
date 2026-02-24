@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { AlertTriangle, RefreshCw, ArrowLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import * as Sentry from "@sentry/nextjs";
 
 export default function DashboardError({
   error,
@@ -16,6 +17,7 @@ export default function DashboardError({
 
   useEffect(() => {
     console.error("[DashboardError]", error);
+    Sentry.captureException(error);
   }, [error]);
 
   return (

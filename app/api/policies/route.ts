@@ -16,24 +16,35 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAuth, isAuthError, authError } from "@/lib/api/auth-middleware";
 import { adminDb } from "@/lib/firebase/admin";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
+import { protect } from "@/lib/api/protect";
 
-// ── Auto policy number ────────────────────────────────────────────────────────
+// ── Auto policy number (atomic — uses a counter document in a transaction) ──
 
 async function nextPolicyNumber(type: string): Promise<string> {
   const prefix = type.toUpperCase().slice(0, 3);
   const year = new Date().getFullYear();
-  const snap = await adminDb
-    .collection("policies")
-    .where("policy_type", "==", type)
-    .count()
-    .get();
-  const n = snap.data().count + 1;
-  return `${prefix}-${year}-${String(n).padStart(4, "0")}`;
+  const counterRef = adminDb.collection("system_config").doc(`policy_counter_${type}_${year}`);
+
+  const newNumber = await adminDb.runTransaction(async (tx) => {
+    const counterSnap = await tx.get(counterRef);
+    let current = 0;
+    if (counterSnap.exists) {
+      current = (counterSnap.data()?.count as number) || 0;
+    }
+    const next = current + 1;
+    tx.set(counterRef, { count: next, type, year, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    return next;
+  });
+
+  return `${prefix}-${year}-${String(newNumber).padStart(4, "0")}`;
 }
 
 // ── POST ──────────────────────────────────────────────────────────────────────
 
 export async function POST(req: NextRequest) {
+  const blocked = protect(req, { maxRequests: 30, windowMs: 60_000 });
+  if (blocked) return blocked;
+
   const caller = await requireAuth(req, ["admin", "manager", "employee"]);
   if (isAuthError(caller)) return authError(caller);
 

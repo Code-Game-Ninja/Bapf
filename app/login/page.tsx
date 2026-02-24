@@ -55,11 +55,18 @@ function LoginContent() {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
+  /** Sanitize redirect param — only allow relative paths starting with "/" */
+  const getSafeRedirect = (): string => {
+    const raw = searchParams?.get("redirect") || "/dashboard";
+    // Block protocol-relative URLs (//evil.com), external URLs, and javascript: URIs
+    if (!raw.startsWith("/") || raw.startsWith("//")) return "/dashboard";
+    return raw;
+  };
+
   // If already authenticated (e.g. page reload while logged in), redirect
   useEffect(() => {
     if (!authLoading && user) {
-      const redirectTo = searchParams?.get("redirect") || "/dashboard";
-      window.location.href = redirectTo;
+      window.location.href = getSafeRedirect();
     }
   }, [authLoading, user, searchParams]);
 
@@ -78,8 +85,7 @@ function LoginContent() {
       await login(data.email, data.password);
       toast.success("Welcome back!", { description: "Redirecting to dashboard..." });
       // Hard navigation to ensure __session cookie is sent with the request
-      const redirectTo = searchParams?.get("redirect") || "/dashboard";
-      window.location.href = redirectTo;
+      window.location.href = getSafeRedirect();
     } catch (error: unknown) {
       const message =
         error instanceof Error ? error.message : "Login failed. Check your credentials.";

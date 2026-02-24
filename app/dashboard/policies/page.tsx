@@ -8,6 +8,7 @@ import {
   Plus,
   Search,
   FileSpreadsheet,
+  FileUp,
   Filter,
   Shield,
   ChevronLeft,
@@ -55,6 +56,7 @@ import {
 
 import { PolicyForm } from "@/components/policies/policy-form";
 import { BulkImport } from "@/components/policies/bulk-import";
+import { BulkPdfImport } from "@/components/policies/bulk-pdf-import";
 import { usePolicies, usePolicyCount, invalidatePolicies } from "@/lib/hooks/use-policies";
 import { policyService } from "@/lib/services";
 import { auditLogService } from "@/lib/services";
@@ -82,6 +84,7 @@ export default function PoliciesPage() {
   // State
   const [showAddForm, setShowAddForm] = useState(false);
   const [showBulkImport, setShowBulkImport] = useState(false);
+  const [showBulkPdfImport, setShowBulkPdfImport] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
@@ -248,15 +251,26 @@ export default function PoliciesPage() {
 
         <div className="flex items-center gap-2">
           {isAdminOrManager && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setShowBulkImport(true)}
-              className="flex items-center gap-2"
-            >
-              <FileSpreadsheet className="h-4 w-4" />
-              <span className="hidden sm:inline">CSV Import</span>
-            </Button>
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setShowBulkPdfImport(true)}
+                className="flex items-center gap-2"
+              >
+                <FileUp className="h-4 w-4" />
+                <span className="hidden sm:inline">Bulk PDF</span>
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setShowBulkImport(true)}
+                className="flex items-center gap-2"
+              >
+                <FileSpreadsheet className="h-4 w-4" />
+                <span className="hidden sm:inline">CSV Import</span>
+              </Button>
+            </>
           )}
           <Button
             size="sm"
@@ -630,11 +644,18 @@ export default function PoliciesPage() {
         onSuccess={() => mutate()}
       />
       {isAdminOrManager && (
-        <BulkImport
-          open={showBulkImport}
-          onOpenChange={setShowBulkImport}
-          onSuccess={() => mutate()}
-        />
+        <>
+          <BulkImport
+            open={showBulkImport}
+            onOpenChange={setShowBulkImport}
+            onSuccess={() => mutate()}
+          />
+          <BulkPdfImport
+            open={showBulkPdfImport}
+            onOpenChange={setShowBulkPdfImport}
+            onSuccess={() => mutate()}
+          />
+        </>
       )}
 
       {/* Delete Policy Confirmation */}

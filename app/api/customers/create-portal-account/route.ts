@@ -14,6 +14,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAuth, isAuthError, authError } from "@/lib/api/auth-middleware";
 import { adminAuth, adminDb } from "@/lib/firebase/admin";
 import { FieldValue } from "firebase-admin/firestore";
+import { protect } from "@/lib/api/protect";
 import nodemailer from "nodemailer";
 import crypto from "crypto";
 
@@ -55,10 +56,7 @@ async function sendCredentialEmail(
   const smtpPass = process.env.SMTP_PASS;
 
   if (!smtpHost || !smtpUser || !smtpPass) {
-    console.warn("[create-portal] SMTP not configured, skipping email. Credentials:", {
-      email: toEmail,
-      password,
-    });
+    console.warn("[create-portal] SMTP not configured — cannot deliver credentials via email.");
     return null;
   }
 
@@ -134,16 +132,13 @@ async function sendCredentialEmail(
 // ── Route Handler ─────────────────────────────────────────────────────────────
 
 export async function POST(req: NextRequest) {
-  // Debug: check if token is present
-  const authHeader = req.headers.get("authorization") ?? "";
-  console.log("[create-portal-account] Auth header present:", !!authHeader, "starts with Bearer:", authHeader.startsWith("Bearer "), "token length:", authHeader.slice(7).length);
+  const blocked = protect(req, { maxRequests: 5, windowMs: 60_000 });
+  if (blocked) return blocked;
 
   const caller = await requireAuth(req, ["admin", "manager"]);
   if (isAuthError(caller)) {
-    console.log("[create-portal-account] Auth failed:", caller);
     return authError(caller);
   }
-  console.log("[create-portal-account] Auth success — uid:", caller.uid, "role:", caller.role);
 
   let body: Record<string, unknown>;
   try {
@@ -243,11 +238,10 @@ export async function POST(req: NextRequest) {
       firebase_uid: firebaseUid,
       email_sent: emailSent,
       portal_email: email,
-      portal_password: plainPassword,
       portal_url: portalUrl,
       message: emailSent
         ? `Portal account created & credentials sent to ${email}`
-        : `Portal account created but email failed — password: ${plainPassword}`,
+        : "Portal account created but email delivery failed. Please configure SMTP and retry, or reset the password manually.",
     });
   } catch (err) {
     console.error("[create-portal-account] Error:", err);

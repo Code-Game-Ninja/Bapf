@@ -10,6 +10,7 @@ import {
   orderBy,
   limit,
   getDocs,
+  getCountFromServer,
   serverTimestamp,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
@@ -85,21 +86,30 @@ export const auditLogService = {
   },
   getByUser: getAuditLogsByUser,
   getStats: async () => {
-    const snap = await getDocs(collection(db, COL));
-    const logs = snap.docs.map((d) => d.data());
-    const today = new Date().toISOString().split("T")[0];
-    const todayCount = logs.filter((l) => {
-      const ts = l.createdAt;
-      if (!ts) return false;
-      const d = ts.toDate ? ts.toDate() : new Date(ts);
-      return d.toISOString().split("T")[0] === today;
-    }).length;
+    // Use countFromServer for total (avoids fetching all docs)
+    const totalSnap = await getCountFromServer(collection(db, COL));
+    const total = totalSnap.data().count;
+
+    // Only fetch today's logs and the most recent 500 for breakdown
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const todaySnap = await getDocs(
+      query(collection(db, COL), where("createdAt", ">=", today), orderBy("createdAt", "desc"))
+    );
+    const todayCount = todaySnap.size;
+
+    // Fetch recent 500 for module/action breakdown (capped for performance)
+    const recentSnap = await getDocs(
+      query(collection(db, COL), orderBy("createdAt", "desc"), limit(500))
+    );
     const byModule: Record<string, number> = {};
     const byAction: Record<string, number> = {};
-    logs.forEach((l) => {
-      if (l.module) byModule[l.module as string] = (byModule[l.module as string] || 0) + 1;
-      if (l.action) byAction[l.action as string] = (byAction[l.action as string] || 0) + 1;
+    recentSnap.docs.forEach((d) => {
+      const data = d.data();
+      if (data.module) byModule[data.module as string] = (byModule[data.module as string] || 0) + 1;
+      if (data.action) byAction[data.action as string] = (byAction[data.action as string] || 0) + 1;
     });
-    return { total: logs.length, todayCount, byModule, byAction };
+    return { total, todayCount, byModule, byAction };
   },
 };

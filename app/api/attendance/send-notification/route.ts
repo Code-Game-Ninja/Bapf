@@ -22,6 +22,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAuth, isAuthError, authError } from "@/lib/api/auth-middleware";
 import { adminDb } from "@/lib/firebase/admin";
 import { emailService } from "@/lib/services/email.service";
+import { protect } from "@/lib/api/protect";
 
 const NOTIFICATION_TYPES = ["late_checkin", "absent_reminder", "early_checkout"] as const;
 type NotificationType = (typeof NOTIFICATION_TYPES)[number];
@@ -36,6 +37,9 @@ interface RequestBody {
 }
 
 export async function POST(req: NextRequest) {
+  const blocked = protect(req, { maxRequests: 20, windowMs: 60_000 });
+  if (blocked) return blocked;
+
   // ── Auth: admin, manager, or employee (employee can only self-notify for late_checkin) ──
   const caller = await requireAuth(req, ["admin", "manager", "employee"]);
   if (isAuthError(caller)) return authError(caller);

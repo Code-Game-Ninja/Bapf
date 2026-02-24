@@ -126,6 +126,7 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onMobileClose
                   size="icon"
                   onClick={onMobileClose}
                   className="text-sidebar-foreground/50 hover:text-sidebar-foreground"
+                  aria-label="Close navigation"
                 >
                   <X className="w-4 h-4" />
                 </Button>

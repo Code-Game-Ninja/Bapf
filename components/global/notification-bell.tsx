@@ -22,6 +22,7 @@ export function NotificationBell() {
       size="icon"
       className="relative text-muted-foreground hover:text-foreground"
       onClick={() => router.push("/dashboard/notifications")}
+      aria-label={count > 0 ? `Notifications (${count} unread)` : "Notifications"}
     >
       <Bell className="h-5 w-5" />
       {!!count && count > 0 && (

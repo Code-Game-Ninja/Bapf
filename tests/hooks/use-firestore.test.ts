@@ -29,8 +29,13 @@ vi.mock("firebase/firestore", () => ({
   }),
 }));
 
-vi.mock("@/lib/firebase/config", () => ({
+vi.mock("firebase/auth", () => ({
+  onAuthStateChanged: vi.fn(() => vi.fn()), // returns unsubscribe noop
+}));
+
+vi.mock("@/lib/firebase/client", () => ({
   db: {},
+  auth: { currentUser: { uid: "test-uid", email: "test@test.com" } },
 }));
 
 import { useFirestoreCollection, useFirestoreDoc } from "@/lib/hooks/use-firestore";

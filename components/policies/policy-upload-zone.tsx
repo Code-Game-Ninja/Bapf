@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Upload,
@@ -10,6 +11,10 @@ import {
   User,
   UserPlus,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  FileCheck,
+  AlertTriangle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -33,6 +38,37 @@ interface PolicyUploadZoneProps {
   onAutoCreateCustomer?: () => void;
 }
 
+/** Confidence color based on percentage */
+function confidenceColor(confidence: number): string {
+  if (confidence >= 0.75) return "text-green-600 dark:text-green-400";
+  if (confidence >= 0.5) return "text-amber-600 dark:text-amber-400";
+  return "text-red-600 dark:text-red-400";
+}
+
+function confidenceBg(confidence: number): string {
+  if (confidence >= 0.75) return "bg-green-500/20 text-green-600 dark:text-green-400";
+  if (confidence >= 0.5) return "bg-amber-500/20 text-amber-600 dark:text-amber-400";
+  return "bg-red-500/20 text-red-600 dark:text-red-400";
+}
+
+/** Labeled extraction field for the summary panel */
+function ExtractionField({ label, value }: { label: string; value: string | number | null }) {
+  const filled = value !== null && value !== undefined && value !== "" && value !== 0;
+  return (
+    <div className="flex items-center gap-2 text-xs">
+      {filled ? (
+        <FileCheck className="h-3 w-3 shrink-0 text-green-500" />
+      ) : (
+        <AlertTriangle className="h-3 w-3 shrink-0 text-muted-foreground/50" />
+      )}
+      <span className="w-24 shrink-0 font-medium text-muted-foreground">{label}</span>
+      <span className={filled ? "text-foreground" : "italic text-muted-foreground/50"}>
+        {filled ? String(value) : "Not found"}
+      </span>
+    </div>
+  );
+}
+
 export function PolicyUploadZone({
   uploadedFile,
   extractedData,
@@ -47,6 +83,8 @@ export function PolicyUploadZone({
   onSelectCustomer,
   onAutoCreateCustomer,
 }: PolicyUploadZoneProps) {
+  const [showDetails, setShowDetails] = useState(false);
+
   function handleDrop(e: React.DragEvent) {
     e.preventDefault();
     const file = e.dataTransfer.files[0];
@@ -131,6 +169,90 @@ export function PolicyUploadZone({
           </div>
         )}
       </motion.div>
+
+      {/* Extraction Details — expandable summary */}
+      <AnimatePresence>
+        {extractedData && !isExtracting && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            className="rounded-lg border border-border bg-card p-3"
+          >
+            <button
+              type="button"
+              className="flex w-full items-center justify-between text-left"
+              onClick={() => setShowDetails((v) => !v)}
+            >
+              <div className="flex items-center gap-2">
+                <Sparkles className="h-4 w-4 text-primary" />
+                <span className="text-sm font-medium text-foreground">
+                  Extraction Summary
+                </span>
+                <Badge className={`gap-1 ${confidenceBg(extractedData.confidence)}`}>
+                  {Math.round(extractedData.confidence * 100)}% confidence
+                </Badge>
+              </div>
+              {showDetails ? (
+                <ChevronUp className="h-4 w-4 text-muted-foreground" />
+              ) : (
+                <ChevronDown className="h-4 w-4 text-muted-foreground" />
+              )}
+            </button>
+
+            <AnimatePresence>
+              {showDetails && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  exit={{ opacity: 0, height: 0 }}
+                  className="mt-3 space-y-3"
+                >
+                  {/* Policy Fields */}
+                  <div>
+                    <p className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                      Policy Details
+                    </p>
+                    <div className="space-y-1">
+                      <ExtractionField label="Policy No." value={extractedData.policyNumber} />
+                      <ExtractionField label="Type" value={extractedData.policyType} />
+                      <ExtractionField label="Insurer" value={extractedData.insurerName} />
+                      <ExtractionField label="Premium" value={extractedData.premium ? `₹${extractedData.premium.toLocaleString("en-IN")}` : null} />
+                      <ExtractionField label="Sum Insured" value={extractedData.sumInsured ? `₹${extractedData.sumInsured.toLocaleString("en-IN")}` : null} />
+                      <ExtractionField label="Start Date" value={extractedData.startDate} />
+                      <ExtractionField label="End Date" value={extractedData.endDate} />
+                      <ExtractionField label="Frequency" value={extractedData.paymentFrequency} />
+                    </div>
+                  </div>
+
+                  {/* Customer Fields */}
+                  <div>
+                    <p className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                      Customer Details
+                    </p>
+                    <div className="space-y-1">
+                      <ExtractionField label="Name" value={extractedData.customerName} />
+                      <ExtractionField label="Phone" value={extractedData.customerPhone} />
+                      <ExtractionField label="Email" value={extractedData.customerEmail} />
+                      <ExtractionField label="Address" value={extractedData.customerAddress} />
+                      <ExtractionField label="City" value={extractedData.customerCity} />
+                      <ExtractionField label="State" value={extractedData.customerState} />
+                      <ExtractionField label="Pincode" value={extractedData.customerPincode} />
+                    </div>
+                  </div>
+
+                  {extractedData.confidence < 0.5 && (
+                    <p className="flex items-center gap-1.5 text-xs text-amber-600 dark:text-amber-400">
+                      <AlertTriangle className="h-3 w-3" />
+                      Low confidence — please verify all fields before saving.
+                    </p>
+                  )}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Fuzzy Customer Matches */}
       <AnimatePresence>

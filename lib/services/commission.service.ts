@@ -28,7 +28,12 @@ export async function deleteCommission(id: string): Promise<void> {
   await deleteDoc(doc(db, COMM_COL, id));
 }
 
+const VALID_STATUSES: CommissionStatus[] = ["pending", "approved", "paid", "rejected"];
+
 export async function updateCommissionStatus(id: string, status: CommissionStatus): Promise<void> {
+  if (!VALID_STATUSES.includes(status)) {
+    throw new Error(`Invalid commission status: ${status}`);
+  }
   await updateDoc(doc(db, COMM_COL, id), { status, updatedAt: serverTimestamp() });
 }
 

@@ -17,6 +17,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 
+import dynamic from "next/dynamic";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -45,16 +46,39 @@ import { staggerContainer, staggerItem } from "@/lib/utils/animations";
 import { EmptyState } from "@/components/global/empty-state";
 import { chartTheme, chartStatusColors } from "@/lib/utils/chart-theme";
 
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  Legend,
-} from "recharts";
+// Dynamically import recharts (heavy chart library — code-split + SSR-disabled)
+const RechartsBarChart = dynamic(
+  () => import("recharts").then((mod) => mod.BarChart),
+  { ssr: false }
+);
+const RechartsBar = dynamic(
+  () => import("recharts").then((mod) => mod.Bar),
+  { ssr: false }
+);
+const RechartsXAxis = dynamic(
+  () => import("recharts").then((mod) => mod.XAxis),
+  { ssr: false }
+);
+const RechartsYAxis = dynamic(
+  () => import("recharts").then((mod) => mod.YAxis),
+  { ssr: false }
+);
+const RechartsCartesianGrid = dynamic(
+  () => import("recharts").then((mod) => mod.CartesianGrid),
+  { ssr: false }
+);
+const RechartsTooltip = dynamic(
+  () => import("recharts").then((mod) => mod.Tooltip),
+  { ssr: false }
+);
+const RechartsResponsiveContainer = dynamic(
+  () => import("recharts").then((mod) => mod.ResponsiveContainer),
+  { ssr: false }
+);
+const RechartsLegend = dynamic(
+  () => import("recharts").then((mod) => mod.Legend),
+  { ssr: false }
+);
 
 export default function PolicyWeeklyPage() {
   const router = useRouter();
@@ -304,13 +328,13 @@ export default function PolicyWeeklyPage() {
             </CardHeader>
             <CardContent>
               <div className="h-64">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={chartData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke={`${chartTheme.axis}20`} />
-                    <XAxis dataKey="day" stroke={chartTheme.axis} fontSize={12} />
-                    <YAxis yAxisId="left" stroke={chartTheme.axis} fontSize={12} />
-                    <YAxis yAxisId="right" orientation="right" stroke={chartTheme.axis} fontSize={12} />
-                    <Tooltip
+                <RechartsResponsiveContainer width="100%" height="100%">
+                  <RechartsBarChart data={chartData}>
+                    <RechartsCartesianGrid strokeDasharray="3 3" stroke={`${chartTheme.axis}20`} />
+                    <RechartsXAxis dataKey="day" stroke={chartTheme.axis} fontSize={12} />
+                    <RechartsYAxis yAxisId="left" stroke={chartTheme.axis} fontSize={12} />
+                    <RechartsYAxis yAxisId="right" orientation="right" stroke={chartTheme.axis} fontSize={12} />
+                    <RechartsTooltip
                       contentStyle={{
                         backgroundColor: "var(--background)",
                         border: "1px solid var(--muted-foreground, #5D5D5D)30",
@@ -323,25 +347,25 @@ export default function PolicyWeeklyPage() {
                         name === "premium" ? "Premium" : "Policies",
                       ]}
                     />
-                    <Legend
+                    <RechartsLegend
                       wrapperStyle={{ fontSize: "12px", color: "var(--muted-foreground)" }}
                     />
-                    <Bar
+                    <RechartsBar
                       yAxisId="left"
                       dataKey="policies"
                       fill={chartTheme.primary}
                       radius={[4, 4, 0, 0]}
                       name="Policies"
                     />
-                    <Bar
+                    <RechartsBar
                       yAxisId="right"
                       dataKey="premium"
                       fill={chartStatusColors.blue}
                       radius={[4, 4, 0, 0]}
                       name="Premium (₹)"
                     />
-                  </BarChart>
-                </ResponsiveContainer>
+                  </RechartsBarChart>
+                </RechartsResponsiveContainer>
               </div>
             </CardContent>
           </Card>

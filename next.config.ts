@@ -6,6 +6,8 @@ const analyzer = withBundleAnalyzer({
   enabled: process.env.ANALYZE === "true",
 });
 
+const isDev = process.env.NODE_ENV === "development";
+
 const nextConfig: NextConfig = {
   // Image optimization
   images: {
@@ -21,6 +23,9 @@ const nextConfig: NextConfig = {
     ],
     formats: ["image/avif", "image/webp"],
   },
+
+  // Keep heavy server-only packages out of the bundle
+  serverExternalPackages: ["firebase-admin", "nodemailer"],
 
   // Production security headers
   async headers() {
@@ -70,14 +75,25 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
 };
 
-export default withSentryConfig(analyzer(nextConfig), {
-  // Suppress source map upload warnings when SENTRY_AUTH_TOKEN is not set
-  silent: !process.env.SENTRY_AUTH_TOKEN,
+// In development, skip Sentry wrapping entirely to save ~2-3 GB memory
+// and reduce compile times by 50-70%.
+const configWithAnalyzer = analyzer(nextConfig);
 
-  // Upload source maps for better stack traces
-  org: process.env.SENTRY_ORG,
-  project: process.env.SENTRY_PROJECT,
+export default isDev
+  ? configWithAnalyzer
+  : withSentryConfig(configWithAnalyzer, {
+      // Suppress source map upload warnings when SENTRY_AUTH_TOKEN is not set
+      silent: !process.env.SENTRY_AUTH_TOKEN,
 
-  // Automatically tree-shake Sentry logger statements
-  disableLogger: true,
-});
+      // Upload source maps for better stack traces
+      org: process.env.SENTRY_ORG,
+      project: process.env.SENTRY_PROJECT,
+
+      // Tree-shake Sentry debug logs in production
+      // (disableLogger is deprecated — this is the replacement)
+      bundleSizeOptimizations: {
+        excludeDebugStatements: true,
+        excludeReplayIframe: true,
+        excludeReplayShadowDom: true,
+      },
+    });

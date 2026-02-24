@@ -7,6 +7,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAuth, isAuthError, authError } from "@/lib/api/auth-middleware";
 import { adminDb } from "@/lib/firebase/admin";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
+import { protect } from "@/lib/api/protect";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -21,6 +22,9 @@ async function getPolicy(id: string) {
 // ── PUT ───────────────────────────────────────────────────────────────────────
 
 export async function PUT(req: NextRequest, { params }: Params) {
+  const blocked = protect(req, { maxRequests: 30, windowMs: 60_000 });
+  if (blocked) return blocked;
+
   const { id } = await params;
   const caller = await requireAuth(req, ["admin", "manager", "employee"]);
   if (isAuthError(caller)) return authError(caller);
@@ -61,19 +65,29 @@ export async function PUT(req: NextRequest, { params }: Params) {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
 
-  // Strip fields that must not be updated directly
-  const { id: _id, createdAt: _ca, created_by: _cb, created_by_role: _cbr, policy_number: _pn, ...safe } = body;
-  void _id; void _ca; void _cb; void _cbr; void _pn;
+  // Allowlist of fields that can be updated on a policy
+  const ALLOWED_FIELDS = new Set([
+    "policy_type", "customer_id", "customer_name",
+    "start_date", "end_date", "premium_amount", "sum_insured",
+    "insurer_name", "payment_frequency", "assigned_to", "assigned_to_name",
+    "remark", "branch_id", "status",
+    "verification_confirmed", "lockedForEmployee",
+  ]);
+
+  const update: Record<string, unknown> = {};
+  for (const key of Object.keys(body)) {
+    if (ALLOWED_FIELDS.has(key)) update[key] = body[key];
+  }
 
   // Convert date strings to Timestamps
   const toTs = (v: unknown): Timestamp | unknown =>
     typeof v === "string" || typeof v === "number" ? Timestamp.fromDate(new Date(v as string)) : v;
 
-  if (safe.start_date) safe.start_date = toTs(safe.start_date);
-  if (safe.end_date)   safe.end_date   = toTs(safe.end_date);
+  if (update.start_date) update.start_date = toTs(update.start_date);
+  if (update.end_date)   update.end_date   = toTs(update.end_date);
 
   await adminDb.collection("policies").doc(id).update({
-    ...safe,
+    ...update,
     updatedAt: FieldValue.serverTimestamp(),
   });
 
@@ -84,7 +98,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     description: `Updated policy ${policy.policy_number}`,
     user_id: caller.uid,
     user_name: caller.email,
-    metadata: { policy_id: id, policy_number: policy.policy_number, changed_fields: Object.keys(safe) },
+    metadata: { policy_id: id, policy_number: policy.policy_number, changed_fields: Object.keys(update) },
     createdAt: FieldValue.serverTimestamp(),
   });
 
@@ -94,6 +108,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
 // ── DELETE ────────────────────────────────────────────────────────────────────
 
 export async function DELETE(req: NextRequest, { params }: Params) {
+  const blocked = protect(req, { maxRequests: 10, windowMs: 60_000 });
+  if (blocked) return blocked;
+
   const { id } = await params;
   const caller = await requireAuth(req, ["admin"]);
   if (isAuthError(caller)) return authError(caller);

@@ -5,6 +5,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { adminAuth, adminDb } from "@/lib/firebase/admin";
 import { FieldValue } from "firebase-admin/firestore";
+import { protect } from "@/lib/api/protect";
 
 // ── Auth helper ──────────────────────────────────────────────────────────────
 
@@ -27,6 +28,9 @@ export async function PUT(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const blocked = protect(req, { maxRequests: 10, windowMs: 60_000 });
+  if (blocked) return blocked;
+
   const auth = await requireAdmin(req);
   if ("error" in auth) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
@@ -106,8 +110,8 @@ export async function PUT(
 
     return NextResponse.json({ success: true, userId });
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : "Internal server error";
-    return NextResponse.json({ error: msg }, { status: 500 });
+    console.error("[users PUT]", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
 
@@ -117,6 +121,9 @@ export async function DELETE(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const blocked = protect(req, { maxRequests: 5, windowMs: 60_000 });
+  if (blocked) return blocked;
+
   const auth = await requireAdmin(req);
   if ("error" in auth) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
@@ -137,7 +144,7 @@ export async function DELETE(
 
     return NextResponse.json({ success: true, userId });
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : "Internal server error";
-    return NextResponse.json({ error: msg }, { status: 500 });
+    console.error("[users DELETE]", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

@@ -19,7 +19,7 @@ export type RenewalStatus = "due" | "contacted" | "renewed" | "lost";
 
 export type PremiumStatus = "pending" | "collected" | "overdue";
 
-export type CommissionStatus = "pending" | "approved" | "paid";
+export type CommissionStatus = "pending" | "approved" | "paid" | "rejected";
 export type CommissionType = "percentage" | "flat";
 
 export type AttendanceStatus = "present" | "absent" | "half-day" | "late" | "leave";

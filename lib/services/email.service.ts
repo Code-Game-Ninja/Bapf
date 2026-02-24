@@ -572,8 +572,12 @@ class EmailService {
     }
   }
 
+  /** Maximum retry attempts for transient SMTP failures. */
+  private static MAX_RETRIES = 3;
+
   /**
-   * Send an email. Falls back to console logging if SMTP is not configured.
+   * Send an email with automatic retry (exponential backoff).
+   * Falls back to console logging if SMTP is not configured.
    */
   async send(options: EmailOptions): Promise<{ success: boolean; messageId?: string; error?: string }> {
     const from = process.env.SMTP_FROM || process.env.SMTP_USER || "noreply@bpaf.in";
@@ -585,25 +589,39 @@ class EmailService {
       return { success: true, messageId: "console-fallback" };
     }
 
-    try {
-      const info = await this.transporter.sendMail({
-        from,
-        to,
-        cc: options.cc,
-        bcc: options.bcc,
-        replyTo: options.replyTo,
-        subject: options.subject,
-        html: options.html,
-        text: options.text || options.subject,
-        attachments: options.attachments,
-      });
+    let lastError = "";
 
-      return { success: true, messageId: info.messageId };
-    } catch (err) {
-      const message = err instanceof Error ? err.message : "Unknown error";
-      console.error(`[EmailService] Failed → ${to} | ${options.subject} | Error: ${message}`);
-      return { success: false, error: message };
+    for (let attempt = 1; attempt <= EmailService.MAX_RETRIES; attempt++) {
+      try {
+        const info = await this.transporter.sendMail({
+          from,
+          to,
+          cc: options.cc,
+          bcc: options.bcc,
+          replyTo: options.replyTo,
+          subject: options.subject,
+          html: options.html,
+          text: options.text || options.subject,
+          attachments: options.attachments,
+        });
+
+        return { success: true, messageId: info.messageId };
+      } catch (err) {
+        lastError = err instanceof Error ? err.message : "Unknown error";
+        console.warn(
+          `[EmailService] Attempt ${attempt}/${EmailService.MAX_RETRIES} failed → ${to} | ${options.subject} | ${lastError}`
+        );
+
+        // Don't retry on the last attempt
+        if (attempt < EmailService.MAX_RETRIES) {
+          // Exponential backoff: 1s, 2s
+          await new Promise((r) => setTimeout(r, 1000 * Math.pow(2, attempt - 1)));
+        }
+      }
     }
+
+    console.error(`[EmailService] All ${EmailService.MAX_RETRIES} attempts failed → ${to} | ${options.subject}`);
+    return { success: false, error: lastError };
   }
 
   /**

@@ -25,7 +25,7 @@ const SECURITY_HEADERS: Record<string, string> = {
   "Content-Security-Policy":
     [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://apis.google.com",
+      "script-src 'self' 'unsafe-inline' https://apis.google.com",
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "font-src 'self' data: https://fonts.gstatic.com",
       "img-src 'self' data: blob: https://firebasestorage.googleapis.com https://*.firebasestorage.app",
@@ -43,12 +43,13 @@ const SECURITY_HEADERS: Record<string, string> = {
 /** Public paths that don't require authentication */
 const PUBLIC_PATHS = ["/login", "/api/health"];
 
-/** API paths that handle their own auth via verifyIdToken() */
-const SELF_AUTH_API_PATHS = [
-  "/api/users/create",
-  "/api/search",
-  "/api/vision",
-];
+/** API paths that handle their own auth via verifyIdToken() — kept for reference.
+ *  All /api/* routes now require a Bearer token at the proxy level. */
+// const SELF_AUTH_API_PATHS = [
+//   "/api/users/create",
+//   "/api/search",
+//   "/api/vision",
+// ];
 
 // ---- Helpers ----
 
@@ -107,8 +108,8 @@ export default function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // ---- API routes that handle their own auth ----
-  if (SELF_AUTH_API_PATHS.some((p) => pathname.startsWith(p))) {
+  // ---- All API routes require a Bearer token (catch-all) ----
+  if (pathname.startsWith("/api/")) {
     const token = getToken(request);
     if (!token) {
       return applySecurityHeaders(
