@@ -4,10 +4,10 @@
  * After creating a customer in Firestore, call this to:
  * 1. Create a Firebase Auth user (role=customer)
  * 2. Store mapping in `customer_portal_users`
- * 3. Send login credentials via email (Nodemailer)
+ * 3. Return credentials to admin/manager (no email sent)
  *
  * Body: { customerId, name, email, phone? }
- * Auth: Admin or Manager only
+ * Auth: Admin only
  */
 
 import { NextRequest, NextResponse } from "next/server";
@@ -15,7 +15,6 @@ import { requireAuth, isAuthError, authError } from "@/lib/api/auth-middleware";
 import { adminAuth, adminDb } from "@/lib/firebase/admin";
 import { FieldValue } from "firebase-admin/firestore";
 import { protect } from "@/lib/api/protect";
-import nodemailer from "nodemailer";
 import crypto from "crypto";
 
 // ── Password generator ────────────────────────────────────────────────────────
@@ -43,99 +42,13 @@ function generatePassword(length = 10): string {
     .join("");
 }
 
-// ── Email sender ──────────────────────────────────────────────────────────────
-
-async function sendCredentialEmail(
-  toEmail: string,
-  customerName: string,
-  password: string,
-  portalUrl: string
-) {
-  const smtpHost = process.env.SMTP_HOST;
-  const smtpUser = process.env.SMTP_USER;
-  const smtpPass = process.env.SMTP_PASS;
-
-  if (!smtpHost || !smtpUser || !smtpPass) {
-    console.warn("[create-portal] SMTP not configured — cannot deliver credentials via email.");
-    return null;
-  }
-
-  const transporter = nodemailer.createTransport({
-    host: smtpHost,
-    port: parseInt(process.env.SMTP_PORT || "587", 10),
-    secure: false,
-    auth: { user: smtpUser, pass: smtpPass },
-  });
-
-  const from = process.env.SMTP_FROM || "BP & AF Insurance <noreply@bpaf.in>";
-
-  const html = `
-<!DOCTYPE html>
-<html>
-<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /></head>
-<body style="margin:0;padding:0;background:#f4f4f5;font-family:Arial,Helvetica,sans-serif;">
-  <table width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;margin:40px auto;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.08);">
-    <tr>
-      <td style="background:linear-gradient(135deg,#1e3a5f,#2563eb);padding:32px 24px;text-align:center;">
-        <h1 style="margin:0;color:#fff;font-size:22px;letter-spacing:1px;">BP & AF Insurance</h1>
-        <p style="margin:6px 0 0;color:#93c5fd;font-size:13px;">Customer Portal</p>
-      </td>
-    </tr>
-    <tr>
-      <td style="padding:32px 24px;">
-        <h2 style="margin:0 0 16px;color:#1e293b;font-size:18px;">Welcome, ${customerName}!</h2>
-        <p style="color:#475569;font-size:14px;line-height:1.6;">
-          Your customer portal account has been created. You can now view your policies, track renewals, and download documents online.
-        </p>
-        <table width="100%" cellpadding="0" cellspacing="0" style="margin:24px 0;background:#f0f9ff;border:1px solid #bae6fd;border-radius:8px;">
-          <tr><td style="padding:20px;">
-            <p style="margin:0 0 12px;font-size:13px;color:#64748b;text-transform:uppercase;letter-spacing:0.5px;font-weight:600;">Your Login Credentials</p>
-            <table cellpadding="0" cellspacing="0">
-              <tr>
-                <td style="padding:4px 0;color:#64748b;font-size:14px;width:80px;">Email:</td>
-                <td style="padding:4px 0;color:#0f172a;font-size:14px;font-weight:600;">${toEmail}</td>
-              </tr>
-              <tr>
-                <td style="padding:4px 0;color:#64748b;font-size:14px;">Password:</td>
-                <td style="padding:4px 0;color:#0f172a;font-size:14px;font-weight:600;font-family:monospace;letter-spacing:1px;">${password}</td>
-              </tr>
-            </table>
-          </td></tr>
-        </table>
-        <table width="100%" cellpadding="0" cellspacing="0">
-          <tr><td style="text-align:center;padding:8px 0 24px;">
-            <a href="${portalUrl}" style="display:inline-block;background:#2563eb;color:#fff;text-decoration:none;padding:12px 32px;border-radius:8px;font-size:14px;font-weight:600;">Log In to Your Portal</a>
-          </td></tr>
-        </table>
-        <p style="color:#94a3b8;font-size:12px;line-height:1.5;margin:0;">
-          For security, please change your password after first login.
-        </p>
-      </td>
-    </tr>
-    <tr>
-      <td style="background:#f8fafc;padding:16px 24px;text-align:center;border-top:1px solid #e2e8f0;">
-        <p style="margin:0;color:#94a3b8;font-size:11px;">&copy; ${new Date().getFullYear()} BP & AF Insurance Broker Pvt. Ltd.</p>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>`;
-
-  return transporter.sendMail({
-    from,
-    to: toEmail,
-    subject: "Your BP & AF Insurance Customer Portal Login",
-    html,
-  });
-}
-
 // ── Route Handler ─────────────────────────────────────────────────────────────
 
 export async function POST(req: NextRequest) {
   const blocked = protect(req, { maxRequests: 5, windowMs: 60_000 });
   if (blocked) return blocked;
 
-  const caller = await requireAuth(req, ["admin", "manager"]);
+  const caller = await requireAuth(req, ["admin"]);
   if (isAuthError(caller)) {
     return authError(caller);
   }
@@ -198,6 +111,14 @@ export async function POST(req: NextRequest) {
         (authErr as { code: string }).code === "auth/email-already-exists"
       ) {
         const existing = await adminAuth.getUserByEmail(email as string);
+        // Safety check: never hijack an internal staff account
+        const existingClaims = existing.customClaims;
+        if (existingClaims?.role && existingClaims.role !== "customer") {
+          return NextResponse.json(
+            { error: "This email belongs to a staff account and cannot be used for a customer portal" },
+            { status: 409 }
+          );
+        }
         firebaseUid = existing.uid;
         await adminAuth.updateUser(firebaseUid, { password: plainPassword });
         await adminAuth.setCustomUserClaims(firebaseUid, { role: "customer" });
@@ -206,7 +127,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Store in Firestore
+    // Store in Firestore (including password for admin/manager viewing in credentials page)
     await adminDb
       .collection("customer_portal_users")
       .doc(firebaseUid)
@@ -216,6 +137,7 @@ export async function POST(req: NextRequest) {
         name,
         email,
         phone: phone || "",
+        portal_password: plainPassword,
         is_active: true,
         first_login: false,
         created_at: FieldValue.serverTimestamp(),
@@ -223,25 +145,11 @@ export async function POST(req: NextRequest) {
         created_by: caller.uid,
       });
 
-    // Send email
-    const portalUrl = process.env.CUSTOMER_PORTAL_URL || "http://localhost:3001";
-    let emailSent = false;
-    try {
-      await sendCredentialEmail(email as string, name as string, plainPassword, portalUrl);
-      emailSent = true;
-    } catch (emailErr) {
-      console.error("[create-portal-account] Email failed:", emailErr);
-    }
-
     return NextResponse.json({
       success: true,
       firebase_uid: firebaseUid,
-      email_sent: emailSent,
       portal_email: email,
-      portal_url: portalUrl,
-      message: emailSent
-        ? `Portal account created & credentials sent to ${email}`
-        : "Portal account created but email delivery failed. Please configure SMTP and retry, or reset the password manually.",
+      message: "Portal account created successfully.",
     });
   } catch (err) {
     console.error("[create-portal-account] Error:", err);

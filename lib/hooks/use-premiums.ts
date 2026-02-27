@@ -1,5 +1,5 @@
 import useSWR, { mutate } from "swr";
-import { premiumService } from "@/lib/services";
+import { premiumService } from "@/lib/services/premium.service";
 import { Premium, PremiumStatus } from "@/lib/types";
 import { useAuth } from "@/lib/context/auth-context";
 import { useFirestoreCollection, useFirestoreDoc } from "./use-firestore";

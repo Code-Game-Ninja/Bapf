@@ -44,8 +44,9 @@ import {
   useUsers,
   invalidateUsers,
 } from "@/lib/hooks/use-settings";
-import { userService } from "@/lib/services";
-import { auditLogService } from "@/lib/services";
+import { userService } from "@/lib/services/user.service";
+import { auditLogService } from "@/lib/services/audit-log.service";
+
 import { friendlyError } from "@/lib/utils/friendly-error";
 import {
   buildCreateUserSchema,
@@ -72,7 +73,7 @@ import {
 } from "lucide-react";
 
 export default function UserManagementPage() {
-  const { user: dbUser } = useAuth();
+  const { user: dbUser, loading: authLoading } = useAuth();
   const { settings } = useAppSettings();
   const { data: users, isLoading } = useUsers();
 
@@ -128,6 +129,14 @@ export default function UserManagementPage() {
   });
 
   const editSelectedRole = watchEdit("role");
+
+  if (authLoading) {
+    return (
+      <div className="flex items-center justify-center py-20">
+        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
 
   if (!dbUser || dbUser.role !== "admin") {
     return (

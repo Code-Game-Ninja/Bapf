@@ -22,7 +22,7 @@ export interface MenuItem {
   href: string;
   icon: React.ElementType;
   roles: UserRole[];
-  children?: { label: string; href: string }[];
+  children?: { label: string; href: string; roles?: UserRole[] }[];
 }
 
 export const menuItems: MenuItem[] = [
@@ -37,6 +37,10 @@ export const menuItems: MenuItem[] = [
     href: "/dashboard/customers",
     icon: Users,
     roles: ["admin", "manager", "employee"],
+    children: [
+      { label: "All Customers", href: "/dashboard/customers" },
+      { label: "Portal Credentials", href: "/dashboard/customers/credentials", roles: ["admin"] },
+    ],
   },
   {
     label: "Policies",

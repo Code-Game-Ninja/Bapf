@@ -19,8 +19,9 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Holiday } from "@/lib/types";
-import { holidayService } from "@/lib/services";
-import { auditLogService } from "@/lib/services";
+import { holidayService } from "@/lib/services/attendance.service";
+import { auditLogService } from "@/lib/services/audit-log.service";
+
 import { useAuth } from "@/lib/context/auth-context";
 import { useHolidays } from "@/lib/hooks/use-attendance";
 import { friendlyError } from "@/lib/utils/friendly-error";

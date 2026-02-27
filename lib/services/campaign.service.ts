@@ -34,7 +34,7 @@ export async function getCampaignStats() {
   const snap = await getDocs(collection(db, "campaigns"));
   const campaigns = snap.docs.map((d) => d.data());
   const totalBudget = campaigns.reduce((s, c) => s + ((c.budget as number) || 0), 0);
-  const totalPremiumGenerated = campaigns.reduce((s, c) => s + ((c.premium_generated as number) || 0), 0);
+  const totalPremiumGenerated = campaigns.reduce((s, c) => s + ((c.total_premium_generated as number) || 0), 0);
   return {
     total: campaigns.length,
     active: campaigns.filter((c) => c.status === "active").length,

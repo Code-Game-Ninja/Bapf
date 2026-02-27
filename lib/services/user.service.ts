@@ -19,6 +19,7 @@ import {
 } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
 import { User, UserRole } from "@/lib/types";
+import { stripUndefined } from "@/lib/utils/firestore-helpers";
 
 const COL = "users";
 
@@ -45,10 +46,10 @@ export async function getUsersByRole(role: UserRole): Promise<User[]> {
 }
 
 export async function updateUser(id: string, data: Partial<User>): Promise<void> {
-  await updateDoc(doc(db, COL, id), {
+  await updateDoc(doc(db, COL, id), stripUndefined({
     ...data,
     updatedAt: serverTimestamp(),
-  });
+  }));
 }
 
 export async function setUserStatus(

@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/context/auth-context";
-import { policyService } from "@/lib/services";
+import { policyService } from "@/lib/services/policy.service";
 import {
   Dialog,
   DialogContent,

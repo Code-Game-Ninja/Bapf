@@ -22,8 +22,9 @@ import { useRouter } from "next/navigation";
 
 import { useAuth } from "@/lib/context/auth-context";
 import { useCustomers, invalidateCustomers } from "@/lib/hooks/use-customers";
-import { customerService } from "@/lib/services";
-import { auditLogService } from "@/lib/services";
+import { customerService } from "@/lib/services/customer.service";
+import { auditLogService } from "@/lib/services/audit-log.service";
+
 import { Customer, UserRole } from "@/lib/types";
 import { staggerContainer, staggerItem } from "@/lib/utils/animations";
 import { useIsMobile } from "@/lib/hooks/use-media-query";
@@ -122,18 +123,47 @@ function CustomerListView() {
     if (!deleteCustomer || !user) return;
     setDeleting(true);
     try {
-      await customerService.delete(deleteCustomer.id);
+      // 1. Deactivate portal account via API (disables Firebase Auth login)
+      try {
+        const { getIdToken } = await import("firebase/auth");
+        const { auth } = await import("@/lib/firebase/client");
+        const currentUser = auth.currentUser;
+        if (currentUser) {
+          const token = await getIdToken(currentUser);
+          await fetch(`/api/customers/${deleteCustomer.id}/deactivate`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+            },
+          });
+        }
+      } catch {
+        // API deactivation is best-effort; soft delete below still happens
+        console.warn("Portal deactivation API failed");
+      }
+
+      // 2. Soft delete with cascade: deactivate customer + cancel policies/premiums/commissions/renewals
+      const cascade = await customerService.deleteWithCascade(deleteCustomer.id, user.id);
+      const parts = [
+        cascade.cancelledPolicies && `${cascade.cancelledPolicies} policy(ies)`,
+        cascade.cancelledPremiums && `${cascade.cancelledPremiums} premium(s)`,
+        cascade.rejectedCommissions && `${cascade.rejectedCommissions} commission(s)`,
+        cascade.lostRenewals && `${cascade.lostRenewals} renewal(s)`,
+        cascade.deletedDocuments && `${cascade.deletedDocuments} document(s)`,
+      ].filter(Boolean);
+      const cascadeMsg = parts.length ? ` — also affected ${parts.join(", ")}` : "";
       await auditLogService.logAction(
         user.id,
         user.name,
-        "delete",
+        "deactivate",
         "customer",
-        `Deleted customer: ${deleteCustomer.name} (${deleteCustomer.uid})`
+        `Deactivated customer: ${deleteCustomer.name} (${deleteCustomer.uid})${cascadeMsg}`
       );
-      toast.success("Customer deleted");
+      toast.success(`Customer deactivated${cascadeMsg}`);
       invalidateCustomers();
     } catch {
-      toast.error("Failed to delete customer");
+      toast.error("Failed to deactivate customer");
     } finally {
       setDeleting(false);
       setDeleteCustomer(null);
@@ -274,7 +304,7 @@ function CustomerListView() {
                           onClick={() => setDeleteCustomer(customer)}
                           className="text-red-400 focus:text-red-400"
                         >
-                          <Trash2 className="w-4 h-4 mr-2" /> Delete
+                          <Trash2 className="w-4 h-4 mr-2" /> Deactivate
                         </DropdownMenuItem>
                       </>
                     )}
@@ -409,7 +439,7 @@ function CustomerListView() {
                               }}
                               className="text-red-400 focus:text-red-400"
                             >
-                              <Trash2 className="w-4 h-4 mr-2" /> Delete
+                              <Trash2 className="w-4 h-4 mr-2" /> Deactivate
                             </DropdownMenuItem>
                           </>
                         )}
@@ -465,13 +495,14 @@ function CustomerListView() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle className="font-cabin uppercase tracking-wider">
-              Delete Customer
+              Deactivate Customer
             </AlertDialogTitle>
             <AlertDialogDescription>
-              Are you sure you want to delete{" "}
+              Are you sure you want to deactivate{" "}
               <strong>{deleteCustomer?.name}</strong> ({deleteCustomer?.uid})?
-              This action cannot be undone. All linked policies will be
-              orphaned.
+              This will also cancel their active policies, pending premiums,
+              pending commissions, and due renewals. Their portal login will be
+              disabled.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -484,7 +515,7 @@ function CustomerListView() {
               {deleting ? (
                 <Loader2 className="w-4 h-4 animate-spin mr-2" />
               ) : null}
-              Delete
+              Deactivate
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

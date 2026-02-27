@@ -26,8 +26,9 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { userService } from "@/lib/services";
-import { auditLogService } from "@/lib/services";
+import { userService } from "@/lib/services/user.service";
+import { auditLogService } from "@/lib/services/audit-log.service";
+
 import { AuditLog } from "@/lib/types";
 import {
   UserCircle,

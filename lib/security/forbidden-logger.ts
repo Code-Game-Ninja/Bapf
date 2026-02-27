@@ -5,7 +5,7 @@
  * Call from API routes or client-side guards when access is denied.
  */
 
-import { auditLogService } from "@/lib/services";
+import { auditLogService } from "@/lib/services/audit-log.service";
 import type { AuditAction } from "@/lib/types";
 
 interface ForbiddenAttemptParams {

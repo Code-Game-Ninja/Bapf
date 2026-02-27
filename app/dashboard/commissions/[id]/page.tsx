@@ -34,9 +34,11 @@ import {
   useCommission,
   invalidateCommissions,
 } from "@/lib/hooks/use-commissions";
-import { commissionService } from "@/lib/services";
-import { policyService } from "@/lib/services";
-import { auditLogService } from "@/lib/services";
+import { commissionService } from "@/lib/services/commission.service";
+import { policyService } from "@/lib/services/policy.service";
+import { auditLogService } from "@/lib/services/audit-log.service";
+
+
 import { useAuth } from "@/lib/context/auth-context";
 import { COMMISSION_STATUSES } from "@/lib/validations/commission";
 import { staggerContainer, staggerItem } from "@/lib/utils/animations";
@@ -52,7 +54,20 @@ export default function CommissionDetailPage({
   const router = useRouter();
   const { user, role } = useAuth();
 
-  // Role guard — commissions are admin/manager only
+  // Hooks must all be called before any conditional return (Rules of Hooks)
+  const { data: commission, isLoading } = useCommission(id);
+  const [policy, setPolicy] = useState<Policy | null>(null);
+  const [status, setStatus] = useState<CommissionStatus>("pending");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (commission?.policy_id) {
+      policyService.getById(commission.policy_id).then(setPolicy).catch(() => {});
+      setStatus(commission.status);
+    }
+  }, [commission]);
+
+  // Role guard — after all hooks
   if (role === "employee") {
     return (
       <div className="flex flex-col items-center justify-center py-20 text-center">
@@ -68,18 +83,6 @@ export default function CommissionDetailPage({
       </div>
     );
   }
-
-  const { data: commission, isLoading } = useCommission(id);
-  const [policy, setPolicy] = useState<Policy | null>(null);
-  const [status, setStatus] = useState<CommissionStatus>("pending");
-  const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    if (commission?.policy_id) {
-      policyService.getById(commission.policy_id).then(setPolicy).catch(() => {});
-      setStatus(commission.status);
-    }
-  }, [commission]);
 
   const handleSave = async () => {
     if (!commission) return;
@@ -303,7 +306,9 @@ export default function CommissionDetailPage({
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent className="bg-card-elevated border-secondary">
-                      {COMMISSION_STATUSES.map((s) => (
+                      {COMMISSION_STATUSES.filter((s) =>
+                        ["approved", "paid"].includes(s.value)
+                      ).map((s) => (
                         <SelectItem key={s.value} value={s.value}>
                           <span style={{ color: s.color }}>{s.label}</span>
                         </SelectItem>

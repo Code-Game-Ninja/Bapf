@@ -3,7 +3,6 @@
 import { useState, useMemo, useCallback } from "react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
-import { useRouter } from "next/navigation";
 import {
   Wallet,
   Search,
@@ -14,7 +13,6 @@ import {
   ChevronRight,
   Eye,
   Loader2,
-  RefreshCw,
   Calculator,
   Settings,
   DollarSign,
@@ -44,7 +42,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
-import { Label } from "@/components/ui/label";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -70,11 +67,9 @@ import {
   useCommissionRules,
   invalidateCommissions,
 } from "@/lib/hooks/use-commissions";
-import {
-  commissionService,
-  commissionRuleService,
-} from "@/lib/services";
-import { auditLogService } from "@/lib/services";
+import { commissionService, commissionRuleService } from "@/lib/services/commission.service";
+import { auditLogService } from "@/lib/services/audit-log.service";
+
 import { useAuth } from "@/lib/context/auth-context";
 import { COMMISSION_STATUSES } from "@/lib/validations/commission";
 import { staggerContainer, staggerItem } from "@/lib/utils/animations";
@@ -83,7 +78,6 @@ import type { Commission, CommissionRule, CommissionStatus } from "@/lib/types";
 const PAGE_SIZE = 20;
 
 export default function CommissionsPage() {
-  const router = useRouter();
   const { user: dbUser } = useAuth();
   const isAdminOrManager =
     dbUser?.role === "admin" || dbUser?.role === "manager";

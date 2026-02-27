@@ -8,7 +8,7 @@ import {
   getDocs,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
-import { attendanceService, holidayService, earlyCheckoutService } from "@/lib/services";
+import { attendanceService, holidayService, earlyCheckoutService } from "@/lib/services/attendance.service";
 import { Attendance, Holiday, EarlyCheckoutRequest } from "@/lib/types";
 import { useAuth } from "@/lib/context/auth-context";
 import { useFirestoreCollection } from "./use-firestore";

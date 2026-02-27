@@ -50,8 +50,9 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { ExportButton } from "@/components/global";
-import { campaignService } from "@/lib/services";
-import { auditLogService } from "@/lib/services";
+import { campaignService } from "@/lib/services/campaign.service";
+import { auditLogService } from "@/lib/services/audit-log.service";
+
 import {
   useCampaigns,
   useCampaignStats,

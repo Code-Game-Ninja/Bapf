@@ -96,6 +96,7 @@ export async function POST(req: NextRequest) {
     city:          body.city?.trim() ?? null,
     state:         body.state?.trim() ?? null,
     pincode:       body.pincode?.trim() ?? null,
+    status:        "active",
     source:        "auto_ocr",       // distinguish from manually-entered customers
     created_by:    caller.uid,
     branch_id:     caller.branch_id ?? null,

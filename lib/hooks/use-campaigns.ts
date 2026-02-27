@@ -1,5 +1,5 @@
 import useSWR, { mutate } from "swr";
-import { campaignService, archiveService } from "@/lib/services";
+import { campaignService, archiveService } from "@/lib/services/campaign.service";
 import { Campaign, Policy } from "@/lib/types";
 import { useAuth } from "@/lib/context/auth-context";
 import { useFirestoreCollection } from "./use-firestore";
@@ -18,8 +18,9 @@ export function useCampaigns() {
 }
 
 export function useCampaignsByStatus(status: string | null) {
+  const { user } = useAuth();
   return useFirestoreCollection<Campaign>(
-    status ? `campaigns-status-${status}` : null,
+    user && status ? `campaigns-status-${status}` : null,
     "campaigns",
     status ? [{ field: "status", operator: "==", value: status }] : undefined,
     "createdAt",
@@ -28,8 +29,9 @@ export function useCampaignsByStatus(status: string | null) {
 }
 
 export function useCampaign(id: string | null) {
+  const { user } = useAuth();
   return useSWR<Campaign | null>(
-    id ? `campaign-${id}` : null,
+    user && id ? `campaign-${id}` : null,
     () => (id ? campaignService.getById(id) : null),
     { revalidateOnFocus: false }
   );
@@ -64,24 +66,27 @@ export function useArchives() {
 }
 
 export function useArchivedPolicies() {
+  const { user } = useAuth();
   return useSWR<Policy[]>(
-    "archives-archived",
+    user ? "archives-archived" : null,
     () => archiveService.getByStatus("archived"),
     { revalidateOnFocus: false }
   );
 }
 
 export function useCancelledPolicies() {
+  const { user } = useAuth();
   return useSWR<Policy[]>(
-    "archives-cancelled",
+    user ? "archives-cancelled" : null,
     () => archiveService.getByStatus("cancelled"),
     { revalidateOnFocus: false }
   );
 }
 
 export function useExpiredPolicies() {
+  const { user } = useAuth();
   return useSWR<Policy[]>(
-    "archives-expired",
+    user ? "archives-expired" : null,
     () => archiveService.getByStatus("expired"),
     { revalidateOnFocus: false }
   );

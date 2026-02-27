@@ -11,7 +11,6 @@ import {
   addDoc,
   setDoc,
   updateDoc,
-  deleteDoc,
   query,
   where,
   orderBy,
@@ -19,6 +18,8 @@ import {
   getCountFromServer,
   serverTimestamp,
   Timestamp,
+  runTransaction,
+  writeBatch,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
 import { Customer } from "@/lib/types";
@@ -33,9 +34,30 @@ function padded(n: number) {
   return String(n).padStart(4, "0");
 }
 
+/** Counter doc for atomic UID generation */
+const COUNTER_DOC = doc(db, "counters", "customers");
+
+/**
+ * Atomically increments the customer counter and returns the next UID.
+ * Uses a Firestore transaction to prevent duplicate UIDs under concurrent creates.
+ * On first use (no counter doc), initialises from actual customer count.
+ */
 async function nextCustomerUID(): Promise<string> {
-  const snap = await getCountFromServer(collection(db, COL));
-  return `C-${padded(snap.data().count + 1)}`;
+  const newCount = await runTransaction(db, async (txn) => {
+    const counterSnap = await txn.get(COUNTER_DOC);
+    let current: number;
+    if (counterSnap.exists()) {
+      current = counterSnap.data().count as number;
+    } else {
+      // First run: seed counter from existing collection size
+      const countSnap = await getCountFromServer(collection(db, COL));
+      current = countSnap.data().count;
+    }
+    const next = current + 1;
+    txn.set(COUNTER_DOC, { count: next }, { merge: true });
+    return next;
+  });
+  return `C-${padded(newCount)}`;
 }
 
 // ── CRUD ─────────────────────────────────────────────────────────
@@ -54,6 +76,7 @@ export async function createCustomer(
   const payload = stripUndefined({
     ...data,
     uid,
+    status: "active",
     created_by: createdBy,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
@@ -72,8 +95,150 @@ export async function updateCustomer(
   }));
 }
 
-export async function deleteCustomer(id: string): Promise<void> {
-  await deleteDoc(doc(db, COL, id));
+export async function deleteCustomer(id: string, deletedBy?: string): Promise<void> {
+  // Soft delete: mark as inactive, keep data
+  await updateDoc(doc(db, COL, id), stripUndefined({
+    status: "inactive",
+    deletedAt: serverTimestamp(),
+    deleted_by: deletedBy || "",
+    updatedAt: serverTimestamp(),
+  }));
+}
+
+/**
+ * Soft-delete a customer AND cascade to all related data:
+ * - Cancel all active policies belonging to this customer
+ * - Soft-cancel related premiums (mark as "cancelled")
+ * - Mark related commissions as "rejected"
+ * - Mark related renewals as "lost"
+ * - Delete related documents (with Storage cleanup)
+ */
+export async function deleteCustomerWithCascade(
+  id: string,
+  deletedBy?: string
+): Promise<{
+  cancelledPolicies: number;
+  cancelledPremiums: number;
+  rejectedCommissions: number;
+  lostRenewals: number;
+  deletedDocuments: number;
+}> {
+  const counts = {
+    cancelledPolicies: 0,
+    cancelledPremiums: 0,
+    rejectedCommissions: 0,
+    lostRenewals: 0,
+    deletedDocuments: 0,
+  };
+
+  // 1. Find all policies for this customer
+  const policySnap = await getDocs(
+    query(collection(db, "policies"), where("customer_id", "==", id))
+  );
+  const policyIds = policySnap.docs.map((d) => d.id);
+
+  // 2. Cancel all policies (set status to "cancelled")
+  if (policySnap.docs.length > 0) {
+    for (let i = 0; i < policySnap.docs.length; i += 500) {
+      const chunk = policySnap.docs.slice(i, i + 500);
+      const batch = writeBatch(db);
+      chunk.forEach((d) => {
+        batch.update(d.ref, {
+          status: "cancelled",
+          cancelled_reason: "Customer deactivated",
+          updatedAt: serverTimestamp(),
+        });
+      });
+      await batch.commit();
+    }
+    counts.cancelledPolicies = policySnap.docs.length;
+  }
+
+  // 3. For each policy, cascade to premiums, commissions, renewals
+  for (const policyId of policyIds) {
+    // Cancel pending premiums
+    const premiumSnap = await getDocs(
+      query(collection(db, "premiums"), where("policy_id", "==", policyId), where("status", "==", "pending"))
+    );
+    if (!premiumSnap.empty) {
+      for (let i = 0; i < premiumSnap.docs.length; i += 500) {
+        const chunk = premiumSnap.docs.slice(i, i + 500);
+        const batch = writeBatch(db);
+        chunk.forEach((d) => batch.update(d.ref, { status: "cancelled", updatedAt: serverTimestamp() }));
+        await batch.commit();
+      }
+      counts.cancelledPremiums += premiumSnap.docs.length;
+    }
+
+    // Reject pending commissions
+    const commSnap = await getDocs(
+      query(collection(db, "commissions"), where("policy_id", "==", policyId), where("status", "==", "pending"))
+    );
+    if (!commSnap.empty) {
+      for (let i = 0; i < commSnap.docs.length; i += 500) {
+        const chunk = commSnap.docs.slice(i, i + 500);
+        const batch = writeBatch(db);
+        chunk.forEach((d) => batch.update(d.ref, { status: "rejected", updatedAt: serverTimestamp() }));
+        await batch.commit();
+      }
+      counts.rejectedCommissions += commSnap.docs.length;
+    }
+
+    // Mark due/contacted renewals as lost
+    const renewalSnap = await getDocs(
+      query(collection(db, "renewals"), where("policy_id", "==", policyId), where("status", "in", ["due", "contacted"]))
+    );
+    if (!renewalSnap.empty) {
+      for (let i = 0; i < renewalSnap.docs.length; i += 500) {
+        const chunk = renewalSnap.docs.slice(i, i + 500);
+        const batch = writeBatch(db);
+        chunk.forEach((d) => batch.update(d.ref, { status: "lost", updatedAt: serverTimestamp() }));
+        await batch.commit();
+      }
+      counts.lostRenewals += renewalSnap.docs.length;
+    }
+  }
+
+  // 4. Delete documents linked to this customer (with Storage cleanup)
+  const docSnap = await getDocs(
+    query(collection(db, "documents"), where("customer_id", "==", id))
+  );
+  if (!docSnap.empty) {
+    for (const d of docSnap.docs) {
+      const fileUrl = d.data().file_url as string | undefined;
+      if (fileUrl) {
+        try {
+          const { getStorage, ref, deleteObject } = await import("firebase/storage");
+          const storage = getStorage();
+          let storagePath = fileUrl;
+          if (fileUrl.includes("firebasestorage.googleapis.com") || fileUrl.includes("/o/")) {
+            const match = fileUrl.match(/\/o\/([^?]+)/);
+            if (match) storagePath = decodeURIComponent(match[1]);
+          }
+          await deleteObject(ref(storage, storagePath));
+        } catch {
+          // best-effort
+        }
+      }
+    }
+    for (let i = 0; i < docSnap.docs.length; i += 500) {
+      const chunk = docSnap.docs.slice(i, i + 500);
+      const batch = writeBatch(db);
+      chunk.forEach((d) => batch.delete(d.ref));
+      await batch.commit();
+    }
+    counts.deletedDocuments = docSnap.docs.length;
+  }
+
+  // 5. Finally soft-delete the customer itself
+  await updateDoc(doc(db, COL, id), stripUndefined({
+    status: "inactive",
+    deletedAt: serverTimestamp(),
+    deleted_by: deletedBy || "",
+    updatedAt: serverTimestamp(),
+  }));
+
+  return counts;
 }
 
 // ── Search ────────────────────────────────────────────────────────
@@ -84,19 +249,27 @@ export async function deleteCustomer(id: string): Promise<void> {
  */
 export async function searchCustomers(queryStr: string): Promise<Customer[]> {
   const results: Customer[] = [];
-  const seen = new Set<string>();
+  const seenDocIds = new Set<string>();
+  const seenUIDs = new Set<string>();
+
+  const addIfUnique = (d: { id: string; data: () => Record<string, unknown> }) => {
+    if (seenDocIds.has(d.id)) return;
+    const customer = { id: d.id, ...d.data() } as Customer;
+    // Skip inactive (soft-deleted) customers
+    if (customer.status === "inactive") return;
+    // Deduplicate by UID — keep the first occurrence
+    if (customer.uid && seenUIDs.has(customer.uid)) return;
+    seenDocIds.add(d.id);
+    if (customer.uid) seenUIDs.add(customer.uid);
+    results.push(customer);
+  };
 
   // Exact phone match
   if (/^\d{7,10}$/.test(queryStr)) {
     const phoneSnap = await getDocs(
       query(collection(db, COL), where("phone", "==", queryStr), limit(10))
     );
-    phoneSnap.docs.forEach((d) => {
-      if (!seen.has(d.id)) {
-        results.push({ id: d.id, ...d.data() } as Customer);
-        seen.add(d.id);
-      }
-    });
+    phoneSnap.docs.forEach(addIfUnique);
   }
 
   // Prefix name search (case-sensitive)
@@ -110,12 +283,7 @@ export async function searchCustomers(queryStr: string): Promise<Customer[]> {
       limit(20)
     )
   );
-  nameSnap.docs.forEach((d) => {
-    if (!seen.has(d.id)) {
-      results.push({ id: d.id, ...d.data() } as Customer);
-      seen.add(d.id);
-    }
-  });
+  nameSnap.docs.forEach(addIfUnique);
 
   return results;
 }
@@ -180,6 +348,7 @@ export async function createCustomerFromExtraction(
     city: data.customerCity || "",
     state: data.customerState || "",
     pincode: data.customerPincode || "",
+    status: "active",
     created_by: createdBy,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
@@ -200,14 +369,19 @@ export const customerService = {
     _sortField?: string,
     _sortDir?: string
   ): Promise<Customer[]> => {
-    const snap = await getDocs(collection(db, COL));
-    return snap.docs.map((d) => ({ id: d.id, ...d.data() } as Customer));
+    // Fetch all customers and filter client-side to include legacy docs with no status field
+    const allSnap = await getDocs(collection(db, COL));
+    const results = allSnap.docs
+      .map((d) => ({ id: d.id, ...d.data() } as Customer))
+      .filter((c) => !c.status || c.status === "active");
+    return results;
   },
   getById: (id: string) => getCustomer(id),
   create: (data: Omit<Customer, "id" | "uid" | "createdAt" | "updatedAt"> & { created_by?: string }, createdBy?: string) =>
     createCustomer(data, createdBy ?? data.created_by ?? ""),
   update: (id: string, data: Partial<Customer>) => updateCustomer(id, data),
-  delete: (id: string) => deleteCustomer(id),
+  delete: (id: string, deletedBy?: string) => deleteCustomer(id, deletedBy),
+  deleteWithCascade: (id: string, deletedBy?: string) => deleteCustomerWithCascade(id, deletedBy),
   searchByNameOrPhone: (q: string) => searchCustomers(q),
   count: () => getCustomerCount(),
   getNextUid: () => nextCustomerUID(),

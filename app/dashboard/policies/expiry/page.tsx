@@ -38,8 +38,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 import { usePolicies } from "@/lib/hooks/use-policies";
 import { useAuth } from "@/lib/context/auth-context";
-import { renewalService } from "@/lib/services";
-import { auditLogService } from "@/lib/services";
+import { renewalService } from "@/lib/services/renewal.service";
+import { auditLogService } from "@/lib/services/audit-log.service";
+
 import {
   ExpiryBucket,
   EXPIRY_BUCKETS,

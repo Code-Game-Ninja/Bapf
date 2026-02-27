@@ -51,7 +51,8 @@ import {
   type ExtractedPolicyData,
 } from "@/lib/utils/pdf-extractor";
 import { uploadPolicyDocument } from "@/lib/utils/storage";
-import { customerService, auditLogService } from "@/lib/services";
+import { customerService } from "@/lib/services/customer.service";
+import { auditLogService } from "@/lib/services/audit-log.service";
 import { useAuth } from "@/lib/context/auth-context";
 import { invalidatePolicies } from "@/lib/hooks/use-policies";
 import { invalidateCustomers } from "@/lib/hooks/use-customers";

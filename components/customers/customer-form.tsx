@@ -6,8 +6,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, UserPlus, Save } from "lucide-react";
 import { toast } from "sonner";
 
-import { customerService } from "@/lib/services";
-import { auditLogService } from "@/lib/services";
+import { customerService } from "@/lib/services/customer.service";
+import { auditLogService } from "@/lib/services/audit-log.service";
+
 import { useAuth } from "@/lib/context/auth-context";
 import { invalidateCustomers } from "@/lib/hooks/use-customers";
 import { friendlyError } from "@/lib/utils/friendly-error";
@@ -45,11 +46,7 @@ export function CustomerForm({
   const [saving, setSaving] = useState(false);
   const [createdUID, setCreatedUID] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const [portalCredentials, setPortalCredentials] = useState<{
-    email: string;
-    password: string;
-    emailSent: boolean;
-  } | null>(null);
+  const [portalCreated, setPortalCreated] = useState(false);
 
   const isEdit = !!editData;
 
@@ -155,7 +152,7 @@ export function CustomerForm({
         invalidateCustomers();
         onSuccess?.(result);
 
-        // Auto-create customer portal account & send credentials via email
+        // Auto-create customer portal account
         try {
           const token = await firebaseUser?.getIdToken(true);
           console.log("[customer-form] Portal account: token present?", !!token, "token length:", token?.length);
@@ -175,17 +172,10 @@ export function CustomerForm({
           });
           const portalData = await portalRes.json();
           if (portalRes.ok && portalData.success) {
-            setPortalCredentials({
-              email: portalData.portal_email,
-              password: portalData.portal_password,
-              emailSent: portalData.email_sent,
-            });
-            if (portalData.email_sent) {
-              toast.success("Portal login sent to customer's email");
-            } else {
-              toast.info("Portal account created (email not sent — check SMTP)");
-            }
+            setPortalCreated(true);
+            toast.success("Portal account created — view credentials in Portal Credentials page");
           } else if (portalRes.ok && portalData.existing) {
+            setPortalCreated(true);
             toast.info("Portal account already exists for this customer");
           }
         } catch {
@@ -212,7 +202,7 @@ export function CustomerForm({
     form.reset();
     setCreatedUID(null);
     setCopied(false);
-    setPortalCredentials(null);
+    setPortalCreated(false);
     onOpenChange(false);
   };
 
@@ -237,7 +227,7 @@ export function CustomerForm({
             copied={copied}
             onCopy={handleCopyUID}
             onClose={handleClose}
-            portalCredentials={portalCredentials}
+            portalCreated={portalCreated}
           />
         ) : (
           <Form {...form}>

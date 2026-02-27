@@ -24,10 +24,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-import {
-  commissionRuleService,
-} from "@/lib/services";
-import { auditLogService } from "@/lib/services";
+import { commissionRuleService } from "@/lib/services/commission.service";
+import { auditLogService } from "@/lib/services/audit-log.service";
+
 import { useAuth } from "@/lib/context/auth-context";
 import { invalidateCommissions } from "@/lib/hooks/use-commissions";
 import {
@@ -95,7 +94,14 @@ export function CommissionRuleFormDialog({
           ...data,
           isActive: true,
         } as Partial<CommissionRule>);
-        toast.success("Rule updated");
+
+        // Recalculate all pending commissions linked to this rule
+        const recalcResult = await commissionRuleService.recalculatePendingByRule(rule.id);
+        if (recalcResult.updated > 0) {
+          toast.success(`Rule updated — ${recalcResult.updated} pending commission(s) recalculated`);
+        } else {
+          toast.success("Rule updated");
+        }
       } else {
         await commissionRuleService.createRule({
           policy_type: data.policy_type as PolicyType,

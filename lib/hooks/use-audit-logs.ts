@@ -1,5 +1,5 @@
 import useSWR, { mutate } from "swr";
-import { auditLogService } from "@/lib/services";
+import { auditLogService } from "@/lib/services/audit-log.service";
 import { AuditLog } from "@/lib/types";
 import { useAuth } from "@/lib/context/auth-context";
 import { useFirestoreCollection } from "./use-firestore";

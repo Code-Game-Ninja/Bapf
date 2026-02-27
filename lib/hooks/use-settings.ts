@@ -1,5 +1,7 @@
 import useSWR, { mutate } from "swr";
-import { notificationService, settingsService, userService } from "@/lib/services";
+import { notificationService } from "@/lib/services/notification.service";
+import { settingsService } from "@/lib/services/settings.service";
+import { userService } from "@/lib/services/user.service";
 import { Notification, SystemConfig, User } from "@/lib/types";
 import { useAuth } from "@/lib/context/auth-context";
 import { useFirestoreCollection } from "./use-firestore";

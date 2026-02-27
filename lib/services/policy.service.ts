@@ -17,6 +17,7 @@ import {
   getCountFromServer,
   serverTimestamp,
   Timestamp,
+  writeBatch,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
 import { Policy, ExpiryBucket } from "@/lib/types";
@@ -78,7 +79,6 @@ export async function getExpiryBuckets(
     { label: "This Week", count: 0, policies: [] },
     { label: "This Month", count: 0, policies: [] },
     { label: "Next 3 Months", count: 0, policies: [] },
-    { label: "Later", count: 0, policies: [] },
   ];
 
   for (const p of policies) {
@@ -148,6 +148,74 @@ export async function updatePolicy(
 
 export async function deletePolicy(id: string): Promise<void> {
   await deleteDoc(doc(db, COL, id));
+}
+
+/**
+ * Delete a policy AND all its related data (premiums, commissions, renewals, documents).
+ * Uses batched writes (max 500 per batch) for efficiency.
+ */
+export async function deletePolicyWithCascade(id: string): Promise<{
+  deletedPremiums: number;
+  deletedCommissions: number;
+  deletedRenewals: number;
+  deletedDocuments: number;
+}> {
+  const counts = { deletedPremiums: 0, deletedCommissions: 0, deletedRenewals: 0, deletedDocuments: 0 };
+
+  // Helper: batch-delete all docs matching a query
+  async function batchDeleteCollection(colName: string, field: string, value: string): Promise<number> {
+    const snap = await getDocs(query(collection(db, colName), where(field, "==", value)));
+    if (snap.empty) return 0;
+
+    // Delete Storage files for documents (best-effort)
+    if (colName === "documents") {
+      for (const d of snap.docs) {
+        const fileUrl = d.data().file_url as string | undefined;
+        if (fileUrl) {
+          try {
+            const { getStorage, ref, deleteObject } = await import("firebase/storage");
+            const storage = getStorage();
+            let storagePath = fileUrl;
+            if (fileUrl.includes("firebasestorage.googleapis.com") || fileUrl.includes("/o/")) {
+              const match = fileUrl.match(/\/o\/([^?]+)/);
+              if (match) storagePath = decodeURIComponent(match[1]);
+            }
+            await deleteObject(ref(storage, storagePath));
+          } catch {
+            // best-effort
+          }
+        }
+      }
+    }
+
+    // Batch delete Firestore docs (chunks of 500)
+    const docs = snap.docs;
+    for (let i = 0; i < docs.length; i += 500) {
+      const chunk = docs.slice(i, i + 500);
+      const batch = writeBatch(db);
+      chunk.forEach((d) => batch.delete(d.ref));
+      await batch.commit();
+    }
+    return docs.length;
+  }
+
+  // Delete related records in parallel
+  const [premiums, commissions, renewals, documents] = await Promise.all([
+    batchDeleteCollection("premiums", "policy_id", id),
+    batchDeleteCollection("commissions", "policy_id", id),
+    batchDeleteCollection("renewals", "policy_id", id),
+    batchDeleteCollection("documents", "policy_id", id),
+  ]);
+
+  counts.deletedPremiums = premiums;
+  counts.deletedCommissions = commissions;
+  counts.deletedRenewals = renewals;
+  counts.deletedDocuments = documents;
+
+  // Finally delete the policy itself
+  await deleteDoc(doc(db, COL, id));
+
+  return counts;
 }
 
 // ── Lock / Unlock ─────────────────────────────────────────────────
@@ -230,6 +298,7 @@ export const policyService = {
   create: (data: Omit<Policy, "id" | "createdAt" | "updatedAt">) => createPolicy(data),
   update: (id: string, data: Partial<Policy>) => updatePolicy(id, data),
   delete: (id: string) => deletePolicy(id),
+  deleteWithCascade: (id: string) => deletePolicyWithCascade(id),
   createPolicy: (data: Omit<Policy, "id" | "createdAt" | "updatedAt">) => createPolicy(data),
   count: (filters?: Array<{ field: string; operator: string; value: unknown }>) =>
     getPolicyCount(filters?.find((f) => f.field === "assigned_to")?.value as string | undefined),

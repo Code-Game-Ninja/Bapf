@@ -39,7 +39,8 @@ export type AuditAction =
   | "forbidden_access"
   | "ip_blocked"
   | "role_denied"
-  | "rate_limited";
+  | "rate_limited"
+  | "deactivate";
 
 // ---- Base Interface ----
 
@@ -78,6 +79,8 @@ export interface Branch extends BaseDocument {
 
 // ---- 3. CUSTOMER ----
 
+export type CustomerStatus = "active" | "inactive";
+
 export interface Customer extends BaseDocument {
   uid: string; // 4-digit unique ID (e.g., "C-1234")
   name: string;
@@ -87,6 +90,9 @@ export interface Customer extends BaseDocument {
   city?: string;
   state?: string;
   pincode?: string;
+  status?: CustomerStatus; // Defaults to "active"; "inactive" = soft-deleted
+  deletedAt?: Timestamp;
+  deleted_by?: string;
   created_by: string; // FK → User.id
 }
 

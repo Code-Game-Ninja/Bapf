@@ -58,8 +58,9 @@ import { PolicyForm } from "@/components/policies/policy-form";
 import { BulkImport } from "@/components/policies/bulk-import";
 import { BulkPdfImport } from "@/components/policies/bulk-pdf-import";
 import { usePolicies, usePolicyCount, invalidatePolicies } from "@/lib/hooks/use-policies";
-import { policyService } from "@/lib/services";
-import { auditLogService } from "@/lib/services";
+import { policyService } from "@/lib/services/policy.service";
+import { auditLogService } from "@/lib/services/audit-log.service";
+
 import { useAuth } from "@/lib/context/auth-context";
 import { POLICY_TYPES } from "@/lib/validations/policy";
 import { staggerContainer, staggerItem } from "@/lib/utils/animations";
@@ -655,7 +656,7 @@ export default function PoliciesPage() {
           <AlertDialogHeader>
             <AlertDialogTitle className="text-foreground">Delete Policy</AlertDialogTitle>
             <AlertDialogDescription className="text-muted-foreground">
-              Are you sure you want to delete policy <strong className="text-foreground">{deleteTargetPolicy?.policy_number}</strong>? This action cannot be undone.
+              Are you sure you want to delete policy <strong className="text-foreground">{deleteTargetPolicy?.policy_number}</strong>? This will also remove all related premiums, commissions, renewals, and documents. This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -667,13 +668,20 @@ export default function PoliciesPage() {
                 if (!deleteTargetPolicy || !user) return;
                 setDeletingPolicyId(deleteTargetPolicy.id);
                 try {
-                  await policyService.delete(deleteTargetPolicy.id);
-                  toast.success("Policy deleted");
+                  const cascade = await policyService.deleteWithCascade(deleteTargetPolicy.id);
+                  const parts = [
+                    cascade.deletedPremiums && `${cascade.deletedPremiums} premium(s)`,
+                    cascade.deletedCommissions && `${cascade.deletedCommissions} commission(s)`,
+                    cascade.deletedRenewals && `${cascade.deletedRenewals} renewal(s)`,
+                    cascade.deletedDocuments && `${cascade.deletedDocuments} document(s)`,
+                  ].filter(Boolean);
+                  const cascadeMsg = parts.length ? ` — also removed ${parts.join(", ")}` : "";
+                  toast.success(`Policy deleted${cascadeMsg}`);
                   invalidatePolicies();
                   mutate();
                   auditLogService.logAction(
                     user.uid, user.name || "", "delete", "policies",
-                    `Deleted policy ${deleteTargetPolicy.id} (${deleteTargetPolicy.policy_number})`
+                    `Deleted policy ${deleteTargetPolicy.id} (${deleteTargetPolicy.policy_number})${cascadeMsg}`
                   ).catch(() => {});
                 } catch {
                   toast.error("Failed to delete policy");

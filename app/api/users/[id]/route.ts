@@ -6,6 +6,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { adminAuth, adminDb } from "@/lib/firebase/admin";
 import { FieldValue } from "firebase-admin/firestore";
 import { protect } from "@/lib/api/protect";
+import { z } from "zod";
 
 // ── Auth helper ──────────────────────────────────────────────────────────────
 
@@ -38,41 +39,44 @@ export async function PUT(
 
   const { id: userId } = await params;
 
-  let body: Partial<{
-    name: string;
-    role: "admin" | "manager" | "employee";
-    status: "active" | "inactive";
-    phone: string;
-    branch_id: string;
-    bio: string;
-    email: string;
-    password: string;
-  }>;
+  // ── Fetch admin-configured password min-length ──
+  let minPasswordLength = 6;
+  try {
+    const snap = await adminDb.collection("system_config").doc("password_min_length").get();
+    if (snap.exists) {
+      minPasswordLength = parseInt(String(snap.data()!.value), 10) || 6;
+    }
+  } catch { /* use default */ }
+
+  // ── Build Zod schema dynamically (all fields optional for PATCH-style PUT) ──
+  const updateUserSchema = z.object({
+    name: z.string().min(1).max(100).optional(),
+    email: z.string().email().optional(),
+    password: z.string().min(minPasswordLength, `Password must be at least ${minPasswordLength} characters`).optional(),
+    role: z.enum(["admin", "manager", "employee"]).optional(),
+    status: z.enum(["active", "inactive"]).optional(),
+    phone: z.string().max(20).optional(),
+    branch_id: z.string().optional(),
+    bio: z.string().max(500).optional(),
+  }).strict();
+
+  let body: z.infer<typeof updateUserSchema>;
 
   try {
-    body = await req.json();
+    const raw = await req.json();
+    const result = updateUserSchema.safeParse(raw);
+    if (!result.success) {
+      return NextResponse.json(
+        { error: "Validation failed", details: result.error.flatten().fieldErrors },
+        { status: 422 }
+      );
+    }
+    body = result.data;
   } catch {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
 
   try {
-    // ── Server-side password length enforcement from admin settings ──
-    if (body.password) {
-      let minPasswordLength = 6;
-      try {
-        const snap = await adminDb.collection("system_config").doc("password_min_length").get();
-        if (snap.exists) {
-          minPasswordLength = parseInt(String(snap.data()!.value), 10) || 6;
-        }
-      } catch { /* use default */ }
-
-      if (body.password.length < minPasswordLength) {
-        return NextResponse.json(
-          { error: `Password must be at least ${minPasswordLength} characters` },
-          { status: 422 }
-        );
-      }
-    }
 
     const authUpdates: Record<string, unknown> = {};
     if (body.name) authUpdates.displayName = body.name;

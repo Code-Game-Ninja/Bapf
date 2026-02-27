@@ -16,6 +16,7 @@ import {
 } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
 import { SystemConfig } from "@/lib/types";
+import { stripUndefined } from "@/lib/utils/firestore-helpers";
 
 const COL = "system_config";
 
@@ -51,25 +52,28 @@ export async function upsertSetting(
   category: string,
   description?: string
 ): Promise<void> {
-  await setDoc(
-    doc(db, COL, key),
-    {
-      key,
-      value,
-      category,
-      description,
-      updatedAt: serverTimestamp(),
-      createdAt: serverTimestamp(),
-    },
-    { merge: true }
-  );
+  // Check if the doc already exists to avoid overwriting createdAt
+  const { getDoc } = await import("firebase/firestore");
+  const existing = await getDoc(doc(db, COL, key));
+  const payload: Record<string, unknown> = {
+    key,
+    value,
+    category,
+    description,
+    updatedAt: serverTimestamp(),
+  };
+  // Only set createdAt on brand-new documents
+  if (!existing.exists()) {
+    payload.createdAt = serverTimestamp();
+  }
+  await setDoc(doc(db, COL, key), payload, { merge: true });
 }
 
 export async function updateSetting(id: string, data: Partial<SystemConfig>): Promise<void> {
-  await updateDoc(doc(db, COL, id), {
+  await updateDoc(doc(db, COL, id), stripUndefined({
     ...data,
     updatedAt: serverTimestamp(),
-  });
+  }));
 }
 
 export async function deleteSetting(id: string): Promise<void> {

@@ -68,6 +68,11 @@ const nextConfig: NextConfig = {
   // Turbopack config (required for Next.js 16)
   turbopack: {},
 
+  experimental: {
+    // Let Turbopack infer side-effect-free modules for better tree-shaking
+    turbopackInferModuleSideEffects: true,
+  },
+
   // Powered-by header disabled
   poweredByHeader: false,
 

@@ -59,6 +59,7 @@ service cloud.firestore {
     // ── Customer Portal Users ────────────────────────────────────────────────
     // Maps customer_id to Firebase Auth UID for portal login.
     // Customers can read their own doc. Admin/manager can manage.
+    // Deactivation sets is_active=false (soft-disable, preserves data).
     match /customer_portal_users/{portalUserId} {
       allow read: if isAdminOrManager()
         || (isAuthenticated() && portalUserId == request.auth.uid);
@@ -70,6 +71,8 @@ service cloud.firestore {
     // ── Customers ─────────────────────────────────────────────────────────────
     // All authenticated staff can read/create. Only admin/manager can modify.
     // Customers can read their own record via customer_portal_users mapping.
+    // Deletion is a SOFT DELETE: status is set to "inactive" (data preserved).
+    // Admin can still hard-delete if needed (e.g. GDPR).
     match /customers/{customerId} {
       allow read: if isAuthenticated() && !isCustomer();
       allow read: if isCustomer();  // Firestore query filtered by customer_id on client

@@ -6,7 +6,7 @@ import useSWR from "swr";
 import { format } from "date-fns";
 import { Timestamp } from "firebase/firestore";
 import { useAuth } from "@/lib/context/auth-context";
-import { attendanceService } from "@/lib/services";
+import { attendanceService } from "@/lib/services/attendance.service";
 import { Attendance } from "@/lib/types";
 import {
   Card,

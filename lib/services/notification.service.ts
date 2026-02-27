@@ -22,12 +22,18 @@ export async function markNotificationRead(id: string): Promise<void> {
 }
 
 export async function markAllRead(userId: string): Promise<void> {
-  const snap = await getDocs(
-    query(collection(db, COL), where("user_id", "==", userId), where("read", "==", false), limit(100))
-  );
-  const batch = writeBatch(db);
-  snap.docs.forEach((d) => batch.update(d.ref, { read: true, updatedAt: serverTimestamp() }));
-  await batch.commit();
+  const MAX_BATCH = 500;
+  // eslint-disable-next-line no-constant-condition
+  while (true) {
+    const snap = await getDocs(
+      query(collection(db, COL), where("user_id", "==", userId), where("read", "==", false), limit(MAX_BATCH))
+    );
+    if (snap.empty) break;
+    const batch = writeBatch(db);
+    snap.docs.forEach((d) => batch.update(d.ref, { read: true, updatedAt: serverTimestamp() }));
+    await batch.commit();
+    if (snap.size < MAX_BATCH) break;
+  }
 }
 
 export async function getUnreadCount(userId: string): Promise<number> {
@@ -56,20 +62,34 @@ export const notificationService = {
     await deleteDoc(doc(db, COL, id));
   },
   clearAll: async (userId: string): Promise<void> => {
-    const snap = await getDocs(query(collection(db, COL), where("user_id", "==", userId), limit(200)));
-    const batch = writeBatch(db);
-    snap.docs.forEach((d) => batch.delete(d.ref));
-    await batch.commit();
+    // Loop to clear all notifications (Firestore batch limit = 500)
+    let cleared = 0;
+    const MAX_BATCH = 500;
+    // eslint-disable-next-line no-constant-condition
+    while (true) {
+      const snap = await getDocs(query(collection(db, COL), where("user_id", "==", userId), limit(MAX_BATCH)));
+      if (snap.empty) break;
+      const batch = writeBatch(db);
+      snap.docs.forEach((d) => batch.delete(d.ref));
+      await batch.commit();
+      cleared += snap.size;
+      if (snap.size < MAX_BATCH) break;
+    }
   },
   broadcast: async (
     recipientIds: string[],
     data: Omit<Notification, "id" | "user_id" | "read" | "createdAt" | "updatedAt">
   ): Promise<void> => {
-    const batch = writeBatch(db);
-    recipientIds.forEach((uid) => {
-      const ref = doc(collection(db, COL));
-      batch.set(ref, { ...data, user_id: uid, read: false, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
-    });
-    await batch.commit();
+    // Chunk into batches of 500 (Firestore writeBatch limit)
+    const CHUNK_SIZE = 500;
+    for (let i = 0; i < recipientIds.length; i += CHUNK_SIZE) {
+      const chunk = recipientIds.slice(i, i + CHUNK_SIZE);
+      const batch = writeBatch(db);
+      chunk.forEach((uid) => {
+        const ref = doc(collection(db, COL));
+        batch.set(ref, { ...data, user_id: uid, read: false, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+      });
+      await batch.commit();
+    }
   },
 };

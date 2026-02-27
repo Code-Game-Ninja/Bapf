@@ -42,8 +42,9 @@ import {
   EarlyCheckoutDialog,
   EarlyCheckoutRequestsPanel,
 } from "@/components/attendance/early-checkout";
-import { attendanceService } from "@/lib/services";
-import { auditLogService } from "@/lib/services";
+import { attendanceService } from "@/lib/services/attendance.service";
+import { auditLogService } from "@/lib/services/audit-log.service";
+
 import {
   AlertDialog,
   AlertDialogAction,

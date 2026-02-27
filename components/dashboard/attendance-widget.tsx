@@ -13,8 +13,9 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/lib/context/auth-context";
 import { useAppSettings } from "@/lib/context/app-settings-context";
-import { attendanceService } from "@/lib/services";
-import { auditLogService } from "@/lib/services";
+import { attendanceService } from "@/lib/services/attendance.service";
+import { auditLogService } from "@/lib/services/audit-log.service";
+
 import {
   useTodayAttendance,
   invalidateAttendance,

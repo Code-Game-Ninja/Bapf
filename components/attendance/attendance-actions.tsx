@@ -25,8 +25,9 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Attendance, AttendanceStatus } from "@/lib/types";
-import { attendanceService } from "@/lib/services";
-import { auditLogService } from "@/lib/services";
+import { attendanceService } from "@/lib/services/attendance.service";
+import { auditLogService } from "@/lib/services/audit-log.service";
+
 import { invalidateAttendance } from "@/lib/hooks/use-attendance";
 import { friendlyError } from "@/lib/utils/friendly-error";
 import {

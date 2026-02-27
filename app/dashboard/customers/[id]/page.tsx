@@ -22,8 +22,9 @@ import { format } from "date-fns";
 
 import { useCustomer, invalidateCustomers } from "@/lib/hooks/use-customers";
 import { usePoliciesByCustomer } from "@/lib/hooks/use-policies";
-import { customerService } from "@/lib/services";
-import { auditLogService } from "@/lib/services";
+import { customerService } from "@/lib/services/customer.service";
+import { auditLogService } from "@/lib/services/audit-log.service";
+
 import { useAuth } from "@/lib/context/auth-context";
 import { pageTransition } from "@/lib/utils/animations";
 
@@ -71,19 +72,47 @@ export default function CustomerDetailPage() {
     if (!customer || !user) return;
     setDeleting(true);
     try {
-      await customerService.delete(customer.id);
+      // 1. Deactivate portal account via API (disables Firebase Auth login)
+      try {
+        const { getIdToken } = await import("firebase/auth");
+        const { auth } = await import("@/lib/firebase/client");
+        const currentUser = auth.currentUser;
+        if (currentUser) {
+          const token = await getIdToken(currentUser);
+          await fetch(`/api/customers/${customer.id}/deactivate`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+            },
+          });
+        }
+      } catch {
+        console.warn("Portal deactivation API failed");
+      }
+
+      // 2. Soft delete with cascade: deactivate customer + cancel related data
+      const cascade = await customerService.deleteWithCascade(customer.id, user.id);
+      const parts = [
+        cascade.cancelledPolicies && `${cascade.cancelledPolicies} policy(ies)`,
+        cascade.cancelledPremiums && `${cascade.cancelledPremiums} premium(s)`,
+        cascade.rejectedCommissions && `${cascade.rejectedCommissions} commission(s)`,
+        cascade.lostRenewals && `${cascade.lostRenewals} renewal(s)`,
+        cascade.deletedDocuments && `${cascade.deletedDocuments} document(s)`,
+      ].filter(Boolean);
+      const cascadeMsg = parts.length ? ` — also affected ${parts.join(", ")}` : "";
       await auditLogService.logAction(
         user.id,
         user.name,
-        "delete",
+        "deactivate",
         "customer",
-        `Deleted customer: ${customer.name} (${customer.uid})`
+        `Deactivated customer: ${customer.name} (${customer.uid})${cascadeMsg}`
       );
-      toast.success("Customer deleted");
+      toast.success(`Customer deactivated${cascadeMsg}`);
       invalidateCustomers();
       router.push("/dashboard/customers");
     } catch {
-      toast.error("Failed to delete");
+      toast.error("Failed to deactivate");
     } finally {
       setDeleting(false);
     }
@@ -146,7 +175,7 @@ export default function CustomerDetailPage() {
               onClick={() => setDeleteOpen(true)}
               className="gap-2 text-red-400 hover:text-red-400 border-red-400/30"
             >
-              <Trash2 className="w-4 h-4" /> Delete
+              <Trash2 className="w-4 h-4" /> Deactivate
             </Button>
           )}
         </div>
@@ -275,11 +304,13 @@ export default function CustomerDetailPage() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle className="font-cabin uppercase tracking-wider">
-              Delete Customer
+              Deactivate Customer
             </AlertDialogTitle>
             <AlertDialogDescription>
-              Are you sure you want to delete <strong>{customer.name}</strong> (
-              {customer.uid})? This action cannot be undone.
+              Are you sure you want to deactivate <strong>{customer.name}</strong> (
+              {customer.uid})? This will also cancel their active policies,
+              pending premiums, pending commissions, and due renewals. Their
+              portal login will be disabled.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -290,7 +321,7 @@ export default function CustomerDetailPage() {
               className="bg-red-600 hover:bg-red-700"
             >
               {deleting && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
-              Delete
+              Deactivate
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

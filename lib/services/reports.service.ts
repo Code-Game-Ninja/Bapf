@@ -169,7 +169,7 @@ export const reportsService = {
       if (!months[key]) months[key] = { due: 0, renewed: 0, lost: 0 };
       months[key].due++;
       if (data.status === "renewed") months[key].renewed++;
-      else if (data.status === "lapsed" || data.status === "cancelled") months[key].lost++;
+      else if (data.status === "lost") months[key].lost++;
     });
     return Object.entries(months).sort().map(([month, v]) => ({ month, due: v.due, renewed: v.renewed, lost: v.lost }));
   },

@@ -85,8 +85,97 @@ export const commissionService = {
   getUserSummary: getUserCommissionSummary,
   approve: (id: string) => updateCommissionStatus(id, "approved" as CommissionStatus),
   markPaid: (id: string) => updateCommissionStatus(id, "paid" as CommissionStatus),
-  bulkCalculate: async (..._args: unknown[]): Promise<{ created: number; skipped: number; noRule: number }> => {
-    return { created: 0, skipped: 0, noRule: 0 };
+  bulkCalculate: async (
+    actorId: string,
+    actorName: string
+  ): Promise<{ created: number; skipped: number; noRule: number }> => {
+    // 1. Fetch all active policies
+    const policiesSnap = await getDocs(
+      query(collection(db, "policies"), where("status", "==", "active"))
+    );
+    const policies = policiesSnap.docs.map((d) => ({ id: d.id, ...d.data() })) as Array<{
+      id: string;
+      policy_number?: string;
+      policy_type?: string;
+      premium_amount?: number;
+      insurer_name?: string;
+      assigned_to?: string;
+      assigned_to_name?: string;
+    }>;
+
+    // 2. Fetch all active commission rules
+    const rulesSnap = await getDocs(
+      query(collection(db, RULE_COL), where("isActive", "==", true))
+    );
+    const rules = rulesSnap.docs.map((d) => ({ id: d.id, ...d.data() })) as Array<{
+      id: string;
+      policy_type?: string;
+      commission_type?: string;
+      value?: number;
+      min_premium?: number;
+      max_premium?: number;
+      insurer_name?: string;
+    }>;
+
+    // 3. Get existing policy_ids that already have a commission (to skip)
+    const existingSnap = await getDocs(query(collection(db, COMM_COL)));
+    const existingPolicyIds = new Set(
+      existingSnap.docs.map((d) => d.data().policy_id as string).filter(Boolean)
+    );
+
+    let created = 0;
+    let skipped = 0;
+    let noRule = 0;
+
+    for (const policy of policies) {
+      // Skip if commission already exists for this policy
+      if (existingPolicyIds.has(policy.id)) {
+        skipped++;
+        continue;
+      }
+
+      // Find best matching rule (insurer-specific rules take priority over general ones)
+      const matchingRule = [
+        // Try insurer-specific first
+        ...rules.filter((r) => r.insurer_name && r.insurer_name === policy.insurer_name),
+        // Then general rules (no insurer restriction)
+        ...rules.filter((r) => !r.insurer_name),
+      ].find((r) => {
+        if (r.policy_type !== policy.policy_type) return false;
+        const premium = policy.premium_amount ?? 0;
+        if (r.min_premium !== undefined && r.min_premium !== null && premium < r.min_premium) return false;
+        if (r.max_premium !== undefined && r.max_premium !== null && premium > r.max_premium) return false;
+        return true;
+      });
+
+      if (!matchingRule) {
+        noRule++;
+        continue;
+      }
+
+      // Calculate amount
+      const premium = policy.premium_amount ?? 0;
+      const amount =
+        matchingRule.commission_type === "percentage"
+          ? Math.round((premium * (matchingRule.value ?? 0)) / 100 * 100) / 100
+          : (matchingRule.value ?? 0);
+
+      // Create commission record
+      await addDoc(collection(db, COMM_COL), stripUndefined({
+        policy_id: policy.id,
+        policy_number: policy.policy_number,
+        user_id: policy.assigned_to || actorId,
+        user_name: policy.assigned_to_name || actorName,
+        amount,
+        status: "pending" as CommissionStatus,
+        rule_id: matchingRule.id,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }));
+      created++;
+    }
+
+    return { created, skipped, noRule };
   },
 };
 
@@ -103,7 +192,7 @@ export async function createCommissionRule(data: Omit<CommissionRule, "id" | "cr
 }
 
 export async function updateCommissionRule(id: string, data: Partial<CommissionRule>): Promise<void> {
-  await updateDoc(doc(db, RULE_COL, id), { ...data, updatedAt: serverTimestamp() });
+  await updateDoc(doc(db, RULE_COL, id), stripUndefined({ ...data, updatedAt: serverTimestamp() }));
 }
 
 export async function deleteCommissionRule(id: string): Promise<void> {
@@ -112,7 +201,7 @@ export async function deleteCommissionRule(id: string): Promise<void> {
 
 export async function getActiveCommissionRulesGrouped(): Promise<Record<string, CommissionRule[]>> {
   const snap = await getDocs(
-    query(collection(db, RULE_COL), where("status", "==", "active"), orderBy("policy_type", "asc"))
+    query(collection(db, RULE_COL), where("isActive", "==", true), orderBy("policy_type", "asc"))
   );
   const grouped: Record<string, CommissionRule[]> = {};
   snap.docs.forEach((d) => {
@@ -139,5 +228,60 @@ export const commissionRuleService = {
     const current = snap.docs[0].data().isActive as boolean ?? (snap.docs[0].data().status === "active");
     const newActive = forceState !== undefined ? forceState : !current;
     await updateDoc(doc(db, RULE_COL, id), { isActive: newActive, status: newActive ? "active" : "inactive", updatedAt: serverTimestamp() });
+  },
+
+  /**
+   * Recalculate amounts of all PENDING commissions that were generated by a specific rule.
+   * Called after a rule is updated to keep amounts in sync.
+   * Only touches "pending" commissions — approved/paid are locked and won't change.
+   */
+  recalculatePendingByRule: async (ruleId: string): Promise<{ updated: number; skipped: number }> => {
+    // Fetch the updated rule
+    const ruleSnap = await getDocs(query(collection(db, RULE_COL), where("__name__", "==", ruleId)));
+    if (ruleSnap.empty) return { updated: 0, skipped: 0 };
+    const rule = { id: ruleSnap.docs[0].id, ...ruleSnap.docs[0].data() } as CommissionRule;
+
+    // Fetch all pending commissions linked to this rule
+    const commSnap = await getDocs(
+      query(collection(db, COMM_COL), where("rule_id", "==", ruleId), where("status", "==", "pending"))
+    );
+    if (commSnap.empty) return { updated: 0, skipped: 0 };
+
+    let updated = 0;
+    let skipped = 0;
+
+    const { getDoc, doc: _doc } = await import("firebase/firestore");
+
+    for (const commDoc of commSnap.docs) {
+      const comm = commDoc.data();
+      const policyId = comm.policy_id as string;
+      if (!policyId) { skipped++; continue; }
+
+      // Fetch the linked policy to get the current premium
+      const policySnap = await getDoc(_doc(db, "policies", policyId));
+      if (!policySnap.exists()) { skipped++; continue; }
+
+      const policy = policySnap.data();
+      const premium = (policy.premium_amount as number) ?? 0;
+
+      // Recalculate using updated rule
+      const newAmount =
+        rule.commission_type === "percentage"
+          ? Math.round((premium * (rule.value ?? 0)) / 100 * 100) / 100
+          : (rule.value ?? 0);
+
+      const oldAmount = (comm.amount as number) ?? 0;
+      if (newAmount !== oldAmount) {
+        await updateDoc(doc(db, COMM_COL, commDoc.id), {
+          amount: newAmount,
+          updatedAt: serverTimestamp(),
+        });
+        updated++;
+      } else {
+        skipped++;
+      }
+    }
+
+    return { updated, skipped };
   },
 };

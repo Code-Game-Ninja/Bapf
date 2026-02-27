@@ -66,9 +66,11 @@ import {
   usePremiumStats,
   invalidatePremiums,
 } from "@/lib/hooks/use-premiums";
-import { premiumService } from "@/lib/services";
-import { policyService } from "@/lib/services";
-import { auditLogService } from "@/lib/services";
+import { premiumService } from "@/lib/services/premium.service";
+import { policyService } from "@/lib/services/policy.service";
+import { auditLogService } from "@/lib/services/audit-log.service";
+
+
 import { useAuth } from "@/lib/context/auth-context";
 import { PREMIUM_STATUSES } from "@/lib/validations/premium";
 import { staggerContainer, staggerItem } from "@/lib/utils/animations";

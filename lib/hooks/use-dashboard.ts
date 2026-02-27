@@ -1,5 +1,5 @@
 import useSWR from "swr";
-import { dashboardService } from "@/lib/services";
+import { dashboardService } from "@/lib/services/dashboard.service";
 import { useAuth } from "@/lib/context/auth-context";
 
 export function useDashboardStats() {

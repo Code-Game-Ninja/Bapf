@@ -44,9 +44,11 @@ import {
 } from "@/components/ui/table";
 
 import { csvPolicyRowSchema, type CSVPolicyRow } from "@/lib/validations/policy";
-import { policyService } from "@/lib/services";
-import { customerService } from "@/lib/services";
-import { auditLogService } from "@/lib/services";
+import { policyService } from "@/lib/services/policy.service";
+import { customerService } from "@/lib/services/customer.service";
+import { auditLogService } from "@/lib/services/audit-log.service";
+
+
 import { useAuth } from "@/lib/context/auth-context";
 import { invalidatePolicies } from "@/lib/hooks/use-policies";
 

@@ -64,6 +64,7 @@ async function _getDashboardStatsInner(role?: string | null) {
   let onLeaveToday = 0;
   let totalCommissions = 0;
   let totalCommissionEarned = 0;
+  let overdueRenewalCount = 0;
 
   if (isPrivileged) {
     const [
@@ -74,6 +75,7 @@ async function _getDashboardStatsInner(role?: string | null) {
       leaveSnap,
       paidCommSnap,
       allCommSnap,
+      overdueRenSnap,
     ] = await Promise.all([
       getDocs(query(collection(db, "premiums"), where("status", "==", "collected"), limit(1000))),
       getDocs(query(collection(db, "premiums"), where("status", "==", "pending"), limit(1000))),
@@ -82,6 +84,7 @@ async function _getDashboardStatsInner(role?: string | null) {
       getDocs(query(collection(db, "attendance"), where("date", "==", today), where("status", "==", "leave"))),
       getDocs(query(collection(db, "commissions"), where("status", "==", "paid"), limit(1000))),
       getDocs(query(collection(db, "commissions"), limit(1000))),
+      getCountFromServer(query(collection(db, "renewals"), where("status", "in", ["due", "contacted"]), where("due_date", "<=", now))),
     ]);
 
     collectedAmount = collectedSnap.docs.reduce((s, d) => s + ((d.data().amount as number) || 0), 0);
@@ -91,6 +94,7 @@ async function _getDashboardStatsInner(role?: string | null) {
     onLeaveToday    = leaveSnap.size;
     totalCommissions      = allCommSnap.docs.reduce((s, d) => s + ((d.data().amount as number) || 0), 0);
     totalCommissionEarned = paidCommSnap.docs.reduce((s, d) => s + ((d.data().amount as number) || 0), 0);
+    overdueRenewalCount   = overdueRenSnap.data().count;
   }
 
   return {
@@ -108,7 +112,7 @@ async function _getDashboardStatsInner(role?: string | null) {
     premiumOverdue: premiumOverdueCount,
     amountCollected: collectedAmount,
     amountPending: pendingAmount,
-    overdueRenewals: 0,
+    overdueRenewals: overdueRenewalCount,
   };
 }
 
@@ -154,7 +158,7 @@ export async function getUpcomingRenewals(): Promise<Renewal[]> {
     const snap = await getDocs(
       query(
         collection(db, "renewals"),
-        where("status", "in", ["due", "contacted", "lost"]),
+        where("status", "in", ["due", "contacted"]),
         where("due_date", ">=", now),
         orderBy("due_date", "asc"),
         limit(10)
@@ -176,7 +180,7 @@ export async function getOverdueItems(role?: string | null) {
       getDocs(
         query(
           collection(db, "renewals"),
-          where("status", "in", ["due", "contacted", "lost"]),
+          where("status", "in", ["due", "contacted"]),
           where("due_date", "<=", now),
           orderBy("due_date", "asc"),
           limit(5)

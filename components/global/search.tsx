@@ -32,8 +32,9 @@ import {
   CommandList,
   CommandSeparator,
 } from "@/components/ui/command";
-import { customerService } from "@/lib/services";
-import { policyService } from "@/lib/services";
+import { customerService } from "@/lib/services/customer.service";
+import { policyService } from "@/lib/services/policy.service";
+
 import { useAuth } from "@/lib/context/auth-context";
 
 interface SearchItem {
@@ -116,8 +117,16 @@ export function GlobalSearch({ open, onOpenChange }: GlobalSearchProps) {
 
         const results: SearchItem[] = [];
 
-        // Search customers
-        const matchedCustomers = customers
+        // Search customers (deduplicate by UID first)
+        const seenUIDs = new Set<string>();
+        const uniqueCustomers = customers.filter((c) => {
+          if (c.status === "inactive") return false;
+          if (!c.uid) return true;
+          if (seenUIDs.has(c.uid)) return false;
+          seenUIDs.add(c.uid);
+          return true;
+        });
+        const matchedCustomers = uniqueCustomers
           .filter(
             (c) =>
               c.name.toLowerCase().includes(q) ||

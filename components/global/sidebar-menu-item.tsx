@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
+import type { UserRole } from "@/lib/types";
 import type { MenuItem } from "./sidebar-config";
 
 interface SidebarMenuItemProps {
@@ -13,6 +14,7 @@ interface SidebarMenuItemProps {
   isExpanded: boolean;
   onToggleSubmenu: (label: string) => void;
   onMobileClose: () => void;
+  role?: UserRole | null;
 }
 
 export function SidebarMenuItem({
@@ -21,10 +23,16 @@ export function SidebarMenuItem({
   isExpanded,
   onToggleSubmenu,
   onMobileClose,
+  role,
 }: SidebarMenuItemProps) {
   const pathname = usePathname();
   const Icon = item.icon;
-  const hasChildren = item.children && item.children.length > 0;
+
+  // Filter children by role
+  const visibleChildren = item.children?.filter(
+    (child) => !child.roles || (role && child.roles.includes(role))
+  );
+  const hasChildren = visibleChildren && visibleChildren.length > 0;
 
   const isActive = (href: string) => {
     if (href === "/dashboard") return pathname === "/dashboard";
@@ -90,7 +98,7 @@ export function SidebarMenuItem({
               className="overflow-hidden"
             >
               <div className="ml-7 mt-1 space-y-0.5 border-l border-sidebar-border pl-3">
-                {item.children!.map((child) => (
+                {visibleChildren!.map((child) => (
                   <Link
                     key={child.href}
                     href={child.href}

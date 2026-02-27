@@ -27,8 +27,9 @@ import {
 } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 
-import { commissionService } from "@/lib/services";
-import { auditLogService } from "@/lib/services";
+import { commissionService } from "@/lib/services/commission.service";
+import { auditLogService } from "@/lib/services/audit-log.service";
+
 import { useAuth } from "@/lib/context/auth-context";
 import { invalidateCommissions } from "@/lib/hooks/use-commissions";
 import { COMMISSION_STATUSES } from "@/lib/validations/commission";
@@ -92,6 +93,14 @@ export function CommissionStatusDialog({
   }, [commission, open]);
 
   const canUpdate = user?.role === "admin" || user?.role === "manager";
+  const isTerminal = commission?.status === "paid";
+
+  // Only show statuses that are valid forward moves from the current status
+  const statusOrder: CommissionStatus[] = ["pending", "approved", "paid"];
+  const currentIndex = statusOrder.indexOf(commission?.status ?? "pending");
+  const availableStatuses = COMMISSION_STATUSES.filter(
+    (s) => statusOrder.indexOf(s.value as CommissionStatus) >= currentIndex
+  );
 
   const handleSave = async () => {
     if (!commission || !canUpdate) return;
@@ -152,7 +161,7 @@ export function CommissionStatusDialog({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="bg-card-elevated border-secondary">
-                {COMMISSION_STATUSES.map((s) => (
+                {availableStatuses.map((s) => (
                   <SelectItem key={s.value} value={s.value}>
                     <span style={{ color: s.color }}>{s.label}</span>
                   </SelectItem>
@@ -171,11 +180,12 @@ export function CommissionStatusDialog({
             </Button>
             <Button
               onClick={handleSave}
-              disabled={saving || !canUpdate}
+              disabled={saving || !canUpdate || isTerminal}
               className="bg-primary text-primary-foreground hover:bg-primary/90"
+              title={isTerminal ? "Commission is already paid and cannot be changed" : undefined}
             >
               {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Save
+              {isTerminal ? "Paid (locked)" : "Save"}
             </Button>
           </div>
         </div>

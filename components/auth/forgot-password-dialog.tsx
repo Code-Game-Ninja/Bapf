@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Loader2, Mail } from "lucide-react";
 import { toast } from "sonner";
 
-import { authService } from "@/lib/services";
+import { authService } from "@/lib/services/auth.service";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";

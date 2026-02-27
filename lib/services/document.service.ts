@@ -184,7 +184,25 @@ export const documentService = {
     return createDocument(docData);
   },
   deleteWithFile: async (id: string, _fileUrl?: string): Promise<void> => {
-    // Firebase Storage deletion would go here for _fileUrl
+    // Delete the Storage file if a URL or path is available
+    if (_fileUrl) {
+      try {
+        const { getStorage, ref, deleteObject } = await import("firebase/storage");
+        const storage = getStorage();
+        // If it's a full URL, extract the storage path; otherwise treat as a path
+        let storagePath = _fileUrl;
+        if (_fileUrl.includes("firebasestorage.googleapis.com") || _fileUrl.includes("/o/")) {
+          // Extract path from download URL: decode the path between "/o/" and "?"
+          const match = _fileUrl.match(/\/o\/([^?]+)/);
+          if (match) storagePath = decodeURIComponent(match[1]);
+        }
+        const fileRef = ref(storage, storagePath);
+        await deleteObject(fileRef);
+      } catch (storageErr) {
+        // Storage deletion is best-effort — don't block document deletion
+        console.warn("Failed to delete storage file:", storageErr);
+      }
+    }
     await deleteDocument(id);
   },
 };

@@ -80,6 +80,14 @@ export async function PUT(req: NextRequest, { params }: Params) {
     if (ALLOWED_FIELDS.has(key)) update[key] = body[key];
   }
 
+  // Employees cannot modify admin-only fields even on unlocked policies
+  if (caller.role === "employee") {
+    const ADMIN_ONLY = ["lockedForEmployee", "verification_confirmed", "status", "assigned_to", "assigned_to_name"];
+    for (const field of ADMIN_ONLY) {
+      delete update[field];
+    }
+  }
+
   // Convert date strings to Timestamps
   const toTs = (v: unknown): Timestamp | unknown =>
     typeof v === "string" || typeof v === "number" ? Timestamp.fromDate(new Date(v as string)) : v;

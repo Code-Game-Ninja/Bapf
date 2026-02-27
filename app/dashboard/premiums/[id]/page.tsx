@@ -32,9 +32,11 @@ import {
   PremiumStatusBadge,
 } from "@/components/premiums/premium-actions";
 import { usePremium, invalidatePremiums } from "@/lib/hooks/use-premiums";
-import { premiumService } from "@/lib/services";
-import { policyService } from "@/lib/services";
-import { auditLogService } from "@/lib/services";
+import { premiumService } from "@/lib/services/premium.service";
+import { policyService } from "@/lib/services/policy.service";
+import { auditLogService } from "@/lib/services/audit-log.service";
+
+
 import { useAuth } from "@/lib/context/auth-context";
 import { friendlyError } from "@/lib/utils/friendly-error";
 import { PREMIUM_STATUSES } from "@/lib/validations/premium";
@@ -51,7 +53,23 @@ export default function PremiumDetailPage({
   const router = useRouter();
   const { user, role } = useAuth();
 
-  // Role guard — premiums are admin/manager only
+  // All hooks must be before any conditional return (Rules of Hooks)
+  const { data: premium, isLoading } = usePremium(id);
+  const [policy, setPolicy] = useState<Policy | null>(null);
+  const [status, setStatus] = useState<PremiumStatus>("pending");
+  const [notes, setNotes] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  // Load linked policy
+  useEffect(() => {
+    if (premium?.policy_id) {
+      policyService.getById(premium.policy_id).then(setPolicy).catch(() => {});
+      setStatus(premium.status);
+      setNotes(premium.notes || "");
+    }
+  }, [premium]);
+
+  // Role guard — after all hooks
   if (role === "employee") {
     return (
       <div className="flex flex-col items-center justify-center py-20 text-center">
@@ -67,21 +85,6 @@ export default function PremiumDetailPage({
       </div>
     );
   }
-
-  const { data: premium, isLoading } = usePremium(id);
-  const [policy, setPolicy] = useState<Policy | null>(null);
-  const [status, setStatus] = useState<PremiumStatus>("pending");
-  const [notes, setNotes] = useState("");
-  const [saving, setSaving] = useState(false);
-
-  // Load linked policy
-  useEffect(() => {
-    if (premium?.policy_id) {
-      policyService.getById(premium.policy_id).then(setPolicy).catch(() => {});
-      setStatus(premium.status);
-      setNotes(premium.notes || "");
-    }
-  }, [premium]);
 
   const handleSave = async () => {
     if (!premium) return;

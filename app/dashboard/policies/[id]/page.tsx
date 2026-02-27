@@ -55,8 +55,9 @@ import {
 import { PolicyForm } from "@/components/policies/policy-form";
 import { usePolicy } from "@/lib/hooks/use-policies";
 import { useCustomer } from "@/lib/hooks/use-customers";
-import { policyService } from "@/lib/services";
-import { auditLogService } from "@/lib/services";
+import { policyService } from "@/lib/services/policy.service";
+import { auditLogService } from "@/lib/services/audit-log.service";
+
 import { invalidateArchives } from "@/lib/hooks/use-campaigns";
 import { friendlyError } from "@/lib/utils/friendly-error";
 import { formatCurrency, formatCurrencyLabel } from "@/lib/utils";

@@ -19,13 +19,30 @@ export function useCustomers(filters?: RTFilter[]) {
     ? `customers-${JSON.stringify(filters)}`
     : "customers-all";
 
-  return useFirestoreCollection<Customer>(
+  const result = useFirestoreCollection<Customer>(
     user ? key : null,
     "customers",
     filters,
     "name",
     "asc"
   );
+
+  // Filter out soft-deleted (inactive) customers on the client side
+  // This handles both new documents with status="inactive" and legacy docs without status field
+  const activeData = result.data
+    ?.filter((c) => !c.status || c.status === "active")
+    // Deduplicate by UID — if two docs share the same UID keep the first
+    .filter(((seenUIDs: Set<string>) => (c: Customer) => {
+      if (!c.uid) return true;
+      if (seenUIDs.has(c.uid)) return false;
+      seenUIDs.add(c.uid);
+      return true;
+    })(new Set<string>()));
+
+  return {
+    ...result,
+    data: activeData,
+  };
 }
 
 export function useCustomer(id: string | null) {

@@ -1,5 +1,5 @@
 import useSWR, { mutate } from "swr";
-import { renewalService } from "@/lib/services";
+import { renewalService } from "@/lib/services/renewal.service";
 import { Renewal, RenewalStatus } from "@/lib/types";
 import { useAuth } from "@/lib/context/auth-context";
 import { useFirestoreCollection, useFirestoreDoc } from "./use-firestore";

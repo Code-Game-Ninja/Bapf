@@ -33,7 +33,10 @@ import {
   POLICY_TYPES,
   type PolicyFormData,
 } from "@/lib/validations/policy";
-import { policyService, customerService, auditLogService, documentService } from "@/lib/services";
+import { policyService } from "@/lib/services/policy.service";
+import { customerService } from "@/lib/services/customer.service";
+import { auditLogService } from "@/lib/services/audit-log.service";
+import { documentService } from "@/lib/services/document.service";
 import { extractPolicyDataFromFile, isSupportedFileType, type ExtractedPolicyData } from "@/lib/utils/pdf-extractor";
 import { uploadPolicyDocument, getMaxFileSize } from "@/lib/utils/storage";
 import { auth } from "@/lib/firebase/client";

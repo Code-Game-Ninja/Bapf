@@ -26,8 +26,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { settingsService } from "@/lib/services";
-import { auditLogService } from "@/lib/services";
+import { settingsService } from "@/lib/services/settings.service";
+import { auditLogService } from "@/lib/services/audit-log.service";
+
 import { friendlyError } from "@/lib/utils/friendly-error";
 import {
   useSettings,
@@ -464,7 +465,7 @@ function FieldRenderer({
 // ─── Main page ─────────────────────────────────────────────────────
 
 export default function SettingsPage() {
-  const { user: dbUser } = useAuth();
+  const { user: dbUser, loading: authLoading } = useAuth();
   const { data: settings, isLoading } = useSettings();
 
   const [tab, setTab] = useState("general");
@@ -478,6 +479,14 @@ export default function SettingsPage() {
     }
     return m;
   }, [settings]);
+
+  if (authLoading) {
+    return (
+      <div className="flex items-center justify-center py-20">
+        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
 
   if (!dbUser || dbUser.role !== "admin") {
     return (

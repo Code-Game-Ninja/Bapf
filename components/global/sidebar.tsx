@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { ChevronLeft, X } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -26,6 +27,24 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onMobileClose
   const [expandedMenus, setExpandedMenus] = useState<string[]>([]);
 
   const filteredItems = menuItems.filter((item) => role && item.roles.includes(role));
+
+  // Auto-expand submenus whose children match the current path
+  const pathname = usePathname();
+
+  useEffect(() => {
+    const toExpand: string[] = [];
+    for (const item of filteredItems) {
+      if (item.children?.some((child) => pathname === child.href || pathname.startsWith(child.href + "/"))) {
+        toExpand.push(item.label);
+      }
+    }
+    if (toExpand.length > 0) {
+      setExpandedMenus((prev) => {
+        const merged = new Set([...prev, ...toExpand]);
+        return Array.from(merged);
+      });
+    }
+  }, [pathname]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const toggleSubmenu = (label: string) => {
     setExpandedMenus((prev) =>
@@ -69,6 +88,7 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onMobileClose
               isExpanded={expandedMenus.includes(item.label)}
               onToggleSubmenu={toggleSubmenu}
               onMobileClose={onMobileClose}
+              role={role}
             />
           ))}
         </nav>
