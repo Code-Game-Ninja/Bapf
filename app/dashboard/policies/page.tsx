@@ -62,7 +62,8 @@ import { policyService } from "@/lib/services/policy.service";
 import { auditLogService } from "@/lib/services/audit-log.service";
 
 import { useAuth } from "@/lib/context/auth-context";
-import { POLICY_TYPES } from "@/lib/validations/policy";
+import { useAppSettings } from "@/lib/context/app-settings-context";
+import { POLICY_TYPES, parsePolicyTypes } from "@/lib/validations/policy";
 import { staggerContainer, staggerItem } from "@/lib/utils/animations";
 import { formatCurrency, formatCurrencyLabel } from "@/lib/utils";
 import type { Policy, PolicyType } from "@/lib/types";
@@ -78,9 +79,11 @@ const STATUS_COLORS: Record<string, string> = {
 
 export default function PoliciesPage() {
   const { user } = useAuth();
+  const { settings } = useAppSettings();
   const router = useRouter();
   const isEmployee = user?.role === "employee";
   const isAdminOrManager = user?.role === "admin" || user?.role === "manager";
+  const policyTypes = parsePolicyTypes(settings.policy_types);
 
   // State
   const [showAddForm, setShowAddForm] = useState(false);
@@ -157,7 +160,7 @@ export default function PoliciesPage() {
     }
   }
 
-  // Check if policy is expiring soon (within 30 days)
+  // Check if policy is expiring soon (within admin-configured days)
   function isExpiringSoon(policy: Policy): boolean {
     if (!policy.end_date) return false;
     try {
@@ -165,7 +168,7 @@ export default function PoliciesPage() {
         ? policy.end_date.seconds * 1000
         : new Date(policy.end_date as any).getTime();
       const daysLeft = (endMs - Date.now()) / (1000 * 60 * 60 * 24);
-      return daysLeft > 0 && daysLeft <= 30;
+      return daysLeft > 0 && daysLeft <= settings.policy_expiry_warning_days;
     } catch {
       return false;
     }
@@ -307,7 +310,7 @@ export default function PoliciesPage() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Types</SelectItem>
-              {POLICY_TYPES.map((t) => (
+              {policyTypes.map((t) => (
                 <SelectItem key={t.value} value={t.value}>
                   {t.label}
                 </SelectItem>

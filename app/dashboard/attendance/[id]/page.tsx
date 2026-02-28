@@ -6,6 +6,7 @@ import useSWR from "swr";
 import { format } from "date-fns";
 import { Timestamp } from "firebase/firestore";
 import { useAuth } from "@/lib/context/auth-context";
+import { useAppSettings } from "@/lib/context/app-settings-context";
 import { attendanceService } from "@/lib/services/attendance.service";
 import { Attendance } from "@/lib/types";
 import {
@@ -37,6 +38,7 @@ export default function AttendanceDetailPage({
 }) {
   const { id } = use(params);
   const { user: dbUser } = useAuth();
+  const { settings } = useAppSettings();
   const router = useRouter();
   const isAdminOrManager = dbUser?.role === "admin" || dbUser?.role === "manager";
 
@@ -126,7 +128,7 @@ export default function AttendanceDetailPage({
           <CardContent className="space-y-3">
             <InfoRow label="Name" value={record.user_name || "Unknown"} />
             <InfoRow label="User ID" value={record.user_id} />
-            {record.branch_id && (
+            {settings.multi_branch_enabled && record.branch_id && (
               <InfoRow
                 label="Branch"
                 value={record.branch_id}

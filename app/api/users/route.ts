@@ -74,6 +74,18 @@ export async function POST(req: NextRequest) {
   const { name, email, password, role, phone, branch_id } = parsed.data;
   const bio = typeof body.bio === "string" ? body.bio : undefined;
 
+  // Read default_branch from settings as fallback when no branch_id provided
+  let effectiveBranchId = branch_id ?? null;
+  if (!effectiveBranchId) {
+    try {
+      const branchSnap = await adminDb.collection("system_config").doc("default_branch").get();
+      if (branchSnap.exists) {
+        const val = String(branchSnap.data()!.value || "").trim();
+        if (val) effectiveBranchId = val;
+      }
+    } catch { /* ignore */ }
+  }
+
   try {
     // 1. Create the Firebase Auth user
     const userRecord = await adminAuth.createUser({
@@ -85,7 +97,7 @@ export async function POST(req: NextRequest) {
     // 2. Set custom claims (role available in client-side ID token)
     await adminAuth.setCustomUserClaims(userRecord.uid, {
       role,
-      ...(branch_id ? { branch_id } : {}),
+      ...(effectiveBranchId ? { branch_id: effectiveBranchId } : {}),
     });
 
     // 3. Write Firestore profile (doc ID = Auth UID)
@@ -97,7 +109,7 @@ export async function POST(req: NextRequest) {
       role,
       status: "active",
       phone: phone ?? null,
-      branch_id: branch_id ?? null,
+      branch_id: effectiveBranchId,
       bio: bio ?? null,
       createdAt: now,
       updatedAt: now,

@@ -71,6 +71,7 @@ import { commissionService, commissionRuleService } from "@/lib/services/commiss
 import { auditLogService } from "@/lib/services/audit-log.service";
 
 import { useAuth } from "@/lib/context/auth-context";
+import { useAppSettings } from "@/lib/context/app-settings-context";
 import { COMMISSION_STATUSES } from "@/lib/validations/commission";
 import { staggerContainer, staggerItem } from "@/lib/utils/animations";
 import type { Commission, CommissionRule, CommissionStatus } from "@/lib/types";
@@ -79,6 +80,7 @@ const PAGE_SIZE = 20;
 
 export default function CommissionsPage() {
   const { user: dbUser } = useAuth();
+  const { settings } = useAppSettings();
   const isAdminOrManager =
     dbUser?.role === "admin" || dbUser?.role === "manager";
 
@@ -208,6 +210,11 @@ export default function CommissionsPage() {
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
             Manage commissions and commission rules
+            {settings.commission_payout_day > 0 && (
+              <span className="ml-2 text-xs text-muted-foreground/70">
+                · Payout: {settings.commission_payout_day}{settings.commission_payout_day === 1 ? "st" : settings.commission_payout_day === 2 ? "nd" : settings.commission_payout_day === 3 ? "rd" : "th"} of each month
+              </span>
+            )}
           </p>
         </div>
 

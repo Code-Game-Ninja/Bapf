@@ -47,6 +47,7 @@ import { RENEWAL_STATUSES } from "@/lib/validations/renewal";
 import { sendWhatsAppReminder } from "@/lib/utils/whatsapp";
 import { fadeIn } from "@/lib/utils/animations";
 import { friendlyError } from "@/lib/utils/friendly-error";
+import { formatCurrency, formatDate } from "@/lib/utils";
 import type { RenewalStatus } from "@/lib/types";
 
 function getStatusColor(status: RenewalStatus): string {
@@ -420,11 +421,7 @@ export default function RenewalDetailPage({
                   <div>
                     <Label className="text-xs text-muted-foreground">Premium</Label>
                     <p className="text-sm text-foreground">
-                      {new Intl.NumberFormat("en-IN", {
-                        style: "currency",
-                        currency: "INR",
-                        maximumFractionDigits: 0,
-                      }).format(policy.premium_amount)}
+                      {formatCurrency(policy.premium_amount)}
                     </p>
                   </div>
                   <div>
@@ -436,21 +433,13 @@ export default function RenewalDetailPage({
                   <div>
                     <Label className="text-xs text-muted-foreground">Start</Label>
                     <p className="text-sm text-muted-foreground">
-                      {policy.start_date?.toDate().toLocaleDateString("en-IN", {
-                        day: "2-digit",
-                        month: "short",
-                        year: "numeric",
-                      })}
+                      {formatDate(policy.start_date?.toDate())}
                     </p>
                   </div>
                   <div>
                     <Label className="text-xs text-muted-foreground">End</Label>
                     <p className="text-sm text-muted-foreground">
-                      {policy.end_date?.toDate().toLocaleDateString("en-IN", {
-                        day: "2-digit",
-                        month: "short",
-                        year: "numeric",
-                      })}
+                      {formatDate(policy.end_date?.toDate())}
                     </p>
                   </div>
                 </div>

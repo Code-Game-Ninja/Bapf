@@ -16,7 +16,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth, isAuthError, authError } from "@/lib/api/auth-middleware";
 import { adminDb } from "@/lib/firebase/admin";
-import { emailService } from "@/lib/services/email.service";
+import { emailService, setEmailCompanyName, setEmailCompanyEmail, setEmailCompanyPhone, setPolicyEmailTemplate, setRenewalEmailTemplate } from "@/lib/services/email.service";
 import { protect } from "@/lib/api/protect";
 
 export async function POST(req: NextRequest) {
@@ -47,6 +47,25 @@ export async function POST(req: NextRequest) {
   }
 
   try {
+    // ── Read email settings ──
+    const [companySnap, emailEnabledSnap, companyEmailSnap, companyPhoneSnap, policyTplSnap, renewalTplSnap] = await Promise.all([
+      adminDb.collection("system_config").doc("company_name").get(),
+      adminDb.collection("system_config").doc("email_notifications_enabled").get(),
+      adminDb.collection("system_config").doc("company_email").get(),
+      adminDb.collection("system_config").doc("company_phone").get(),
+      adminDb.collection("system_config").doc("policy_email_template").get(),
+      adminDb.collection("system_config").doc("renewal_email_template").get(),
+    ]);
+    if (companySnap.exists) setEmailCompanyName(String(companySnap.data()!.value));
+    if (companyEmailSnap.exists) setEmailCompanyEmail(String(companyEmailSnap.data()!.value));
+    if (companyPhoneSnap.exists) setEmailCompanyPhone(String(companyPhoneSnap.data()!.value));
+    if (policyTplSnap.exists) setPolicyEmailTemplate(String(policyTplSnap.data()!.value || ""));
+    if (renewalTplSnap.exists) setRenewalEmailTemplate(String(renewalTplSnap.data()!.value || ""));
+    const emailEnabled = emailEnabledSnap.exists ? emailEnabledSnap.data()!.value !== false : true;
+    if (!emailEnabled) {
+      return NextResponse.json({ error: "Email notifications are disabled in settings" }, { status: 403 });
+    }
+
     // ── Fetch policy ──
     const policySnap = await adminDb.collection("policies").doc(body.policy_id).get();
     if (!policySnap.exists) {

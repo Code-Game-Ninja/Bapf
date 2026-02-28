@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useAuth } from "@/lib/context/auth-context";
+import { useAppSettings } from "@/lib/context/app-settings-context";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -60,6 +61,7 @@ type ProfileFormData = z.infer<typeof profileSchema>;
 
 export default function ProfilePage() {
   const { user: dbUser, refreshUser } = useAuth();
+  const { settings } = useAppSettings();
   const [editOpen, setEditOpen] = useState(false);
   const [activityLogs, setActivityLogs] = useState<AuditLog[]>([]);
   const [logsLoading, setLogsLoading] = useState(true);
@@ -199,11 +201,13 @@ export default function ProfilePage() {
               label="Role"
               value={dbUser.role.charAt(0).toUpperCase() + dbUser.role.slice(1)}
             />
-            <DetailRow
-              icon={Building2}
-              label="Branch"
-              value={dbUser.branch_id || "Not assigned"}
-            />
+            {settings.multi_branch_enabled && (
+              <DetailRow
+                icon={Building2}
+                label="Branch"
+                value={dbUser.branch_id || "Not assigned"}
+              />
+            )}
             <DetailRow
               icon={Clock}
               label="Last Login"

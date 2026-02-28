@@ -9,6 +9,7 @@ import {
   useOverdueItems,
 } from "@/lib/hooks/use-dashboard";
 import { Activity, UserCheck, UserX, Briefcase, AlertTriangle } from "lucide-react";
+import { formatCurrency } from "@/lib/utils";
 
 import { StatCardGrid } from "@/components/dashboard/stat-card-grid";
 import { RecentActivityFeed } from "@/components/dashboard/recent-activity-feed";
@@ -64,7 +65,7 @@ export default function DashboardPage() {
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <MiniStat icon={UserCheck} label="Present Today" value={stats.presentToday} color="text-green-400" />
           <MiniStat icon={UserX} label="On Leave" value={stats.onLeaveToday} color="text-amber-400" />
-          <MiniStat icon={Briefcase} label="Commission Earned" value={`\u20B9${stats.totalCommissionEarned.toLocaleString()}`} color="text-blue-400" />
+          <MiniStat icon={Briefcase} label="Commission Earned" value={formatCurrency(stats.totalCommissionEarned)} color="text-blue-400" />
           <MiniStat icon={AlertTriangle} label="Overdue Premiums" value={stats.premiumOverdue} color="text-red-400" />
         </div>
       )}

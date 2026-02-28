@@ -35,19 +35,29 @@ export const generateRenewalReminders = onSchedule(
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    const in30 = addDays(today, 30);
+    // Read renewal_reminder_days from settings (default 30)
+    let reminderWindow = 30;
+    try {
+      const snap = await db.collection("system_config").doc("renewal_reminder_days").get();
+      if (snap.exists) {
+        const v = parseInt(String(snap.data()?.value), 10);
+        if (!isNaN(v) && v > 0) reminderWindow = v;
+      }
+    } catch { /* use default */ }
+
+    const inWindow = addDays(today, reminderWindow);
     const in15 = addDays(today, 15);
     const in7  = addDays(today, 7);
 
-    logger.info("[generateRenewalReminders] Date:", dateString(today));
+    logger.info("[generateRenewalReminders] Date:", dateString(today), "reminderWindow:", reminderWindow);
 
-    // ── 1. Auto-create renewal records for policies expiring in 30 days ──────
+    // ── 1. Auto-create renewal records for policies expiring in reminderWindow days ──────
 
     const expiringSnap = await db
       .collection("policies")
       .where("status", "==", "active")
-      .where("end_date", ">=", Timestamp.fromDate(in30))
-      .where("end_date", "<", Timestamp.fromDate(addDays(in30, 1)))
+      .where("end_date", ">=", Timestamp.fromDate(inWindow))
+      .where("end_date", "<", Timestamp.fromDate(addDays(inWindow, 1)))
       .get();
 
     let created = 0;
@@ -90,13 +100,13 @@ export const generateRenewalReminders = onSchedule(
       logger.info(`[generateRenewalReminders] Created ${created} renewal records.`);
     }
 
-    // ── 2. Send reminder notifications for renewals due in 30 / 15 / 7 days ──
+    // ── 2. Send reminder notifications for renewals due in reminderWindow / 15 / 7 days ──
 
     const reminderDays = [
-      { days: 30, label: "30 days" },
+      { days: reminderWindow, label: `${reminderWindow} days` },
       { days: 15, label: "15 days" },
       { days: 7,  label: "7 days"  },
-    ];
+    ].filter((r, i, arr) => i === arr.findIndex((a) => a.days === r.days)); // deduplicate if window ≤ 15
 
     let notifsSent = 0;
     const notifBatch = db.batch();

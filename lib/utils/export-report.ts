@@ -1,6 +1,7 @@
 "use client";
 
 import { toast } from "sonner";
+import { formatCurrency } from "@/lib/utils";
 
 interface ExportColumn {
   header: string;
@@ -93,19 +94,19 @@ export const REPORT_EXPORTS = {
     columns: [
       { header: "Month", key: "month" },
       {
-        header: "Collected (₹)",
+        header: "Collected",
         key: "collected",
-        format: (v: unknown) => Number(v).toLocaleString("en-IN"),
+        format: (v: unknown) => formatCurrency(Number(v)),
       },
       {
-        header: "Pending (₹)",
+        header: "Pending",
         key: "pending",
-        format: (v: unknown) => Number(v).toLocaleString("en-IN"),
+        format: (v: unknown) => formatCurrency(Number(v)),
       },
       {
-        header: "Overdue (₹)",
+        header: "Overdue",
         key: "overdue",
-        format: (v: unknown) => Number(v).toLocaleString("en-IN"),
+        format: (v: unknown) => formatCurrency(Number(v)),
       },
     ],
     filename: "premium-collection-report",
@@ -114,9 +115,9 @@ export const REPORT_EXPORTS = {
     columns: [
       { header: "Month", key: "month" },
       {
-        header: "Amount (₹)",
+        header: "Amount",
         key: "amount",
-        format: (v: unknown) => Number(v).toLocaleString("en-IN"),
+        format: (v: unknown) => formatCurrency(Number(v)),
       },
     ],
     filename: "commission-report",

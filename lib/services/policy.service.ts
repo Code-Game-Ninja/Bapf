@@ -41,13 +41,13 @@ export async function getPolicyCount(assignedTo?: string): Promise<number> {
 // using a Firestore transaction with an atomic counter. This client-side version
 // is used only for UI preview/suggestion and may not reflect the final number.
 
-export async function getNextPolicyNumber(type: string): Promise<string> {
-  const prefix = type.toUpperCase().slice(0, 3);
+export async function getNextPolicyNumber(type: string, prefix?: string): Promise<string> {
+  const resolvedPrefix = prefix ? prefix.trim().toUpperCase() : type.toUpperCase().slice(0, 3);
   const year = new Date().getFullYear();
   const snap = await getCountFromServer(
     query(collection(db, COL), where("policy_type", "==", type))
   );
-  return `${prefix}-${year}-${String(snap.data().count + 1).padStart(4, "0")}`;
+  return `${resolvedPrefix}-${year}-${String(snap.data().count + 1).padStart(4, "0")}`;
 }
 
 // ── Expiry buckets (dashboard widget) ────────────────────────────
@@ -304,7 +304,7 @@ export const policyService = {
     getPolicyCount(filters?.find((f) => f.field === "assigned_to")?.value as string | undefined),
   getExpiryBuckets: (assignedTo?: string) => getExpiryBuckets(assignedTo),
   getWeeklyExpiring: (weeksAhead?: number, assignedTo?: string) => getWeeklyExpiring(weeksAhead, assignedTo),
-  getNextPolicyNumber: (type: string) => getNextPolicyNumber(type),
+  getNextPolicyNumber: (type: string, prefix?: string) => getNextPolicyNumber(type, prefix),
   getByAssignedTo: async (userId: string): Promise<Policy[]> => {
     const { getDocs: _getDocs, collection: _col, query: _q, where: _w } = await import("firebase/firestore");
     const snap = await _getDocs(_q(_col(db, COL), _w("assigned_to", "==", userId), _w("status", "==", "active")));

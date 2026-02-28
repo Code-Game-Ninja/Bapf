@@ -21,7 +21,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth, isAuthError, authError } from "@/lib/api/auth-middleware";
 import { adminDb } from "@/lib/firebase/admin";
-import { emailService } from "@/lib/services/email.service";
+import { emailService, setEmailCompanyName, setEmailCompanyEmail, setEmailCompanyPhone } from "@/lib/services/email.service";
 import { protect } from "@/lib/api/protect";
 
 const NOTIFICATION_TYPES = ["late_checkin", "absent_reminder", "early_checkout"] as const;
@@ -87,12 +87,23 @@ export async function POST(req: NextRequest) {
     const employeeName = targetUser.name || targetUser.email;
 
     // ── Fetch office settings ──
-    const [startSnap, thresholdSnap] = await Promise.all([
+    const [startSnap, thresholdSnap, companySnap, emailEnabledSnap, companyEmailSnap, companyPhoneSnap] = await Promise.all([
       adminDb.collection("system_config").doc("office_start_time").get(),
       adminDb.collection("system_config").doc("late_threshold_minutes").get(),
+      adminDb.collection("system_config").doc("company_name").get(),
+      adminDb.collection("system_config").doc("email_notifications_enabled").get(),
+      adminDb.collection("system_config").doc("company_email").get(),
+      adminDb.collection("system_config").doc("company_phone").get(),
     ]);
     const officeStartTime = startSnap.exists ? String(startSnap.data()!.value) : "09:00";
     const lateThreshold = thresholdSnap.exists ? parseInt(String(thresholdSnap.data()!.value), 10) : 15;
+    if (companySnap.exists) setEmailCompanyName(String(companySnap.data()!.value));
+    if (companyEmailSnap.exists) setEmailCompanyEmail(String(companyEmailSnap.data()!.value));
+    if (companyPhoneSnap.exists) setEmailCompanyPhone(String(companyPhoneSnap.data()!.value));
+    const emailEnabled = emailEnabledSnap.exists ? emailEnabledSnap.data()!.value !== false : true;
+    if (!emailEnabled) {
+      return NextResponse.json({ error: "Email notifications are disabled in settings" }, { status: 403 });
+    }
 
     // ── Fetch sender name ──
     const callerSnap = await adminDb.collection("users").doc(caller.uid).get();

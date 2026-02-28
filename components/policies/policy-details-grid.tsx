@@ -22,8 +22,10 @@ import {
   POLICY_TYPES,
   PAYMENT_FREQUENCIES,
   SUPPORTED_INSURERS,
+  parsePolicyTypes,
   type PolicyFormData,
 } from "@/lib/validations/policy";
+import { useAppSettings } from "@/lib/context/app-settings-context";
 import type { Campaign, User } from "@/lib/types";
 
 interface PolicyDetailsGridProps {
@@ -35,6 +37,8 @@ interface PolicyDetailsGridProps {
 
 export function PolicyDetailsGrid({ isEdit, campaigns, users, showAssignTo }: PolicyDetailsGridProps) {
   const { control, setValue } = useFormContext<PolicyFormData>();
+  const { settings } = useAppSettings();
+  const policyTypes = parsePolicyTypes(settings.policy_types);
 
   return (
     <>
@@ -72,7 +76,7 @@ export function PolicyDetailsGrid({ isEdit, campaigns, users, showAssignTo }: Po
                   </SelectTrigger>
                 </FormControl>
                 <SelectContent>
-                  {POLICY_TYPES.map((t) => (
+                  {policyTypes.map((t) => (
                     <SelectItem key={t.value} value={t.value}>
                       {t.label}
                     </SelectItem>

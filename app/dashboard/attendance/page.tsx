@@ -60,7 +60,6 @@ import {
   useTodayAllAttendance,
   useTodayStats,
   useUserMonthAttendance,
-  useUserMonthlyStats,
   useHolidays,
   useAttendanceByDate,
   usePendingEarlyCheckouts,
@@ -110,11 +109,20 @@ export default function AttendancePage() {
     calYear,
     calMonth
   );
-  const { data: myStats } = useUserMonthlyStats(
-    dbUser?.id || null,
-    calYear,
-    calMonth
-  );
+  // Derive stats directly from myMonthRecords so calendar dots and stats always match
+  const myStats = useMemo(() => {
+    const records = myMonthRecords || [];
+    if (records.length === 0) return null;
+    const present = records.filter((r) => r.status === "present").length;
+    const absent = records.filter((r) => r.status === "absent").length;
+    const late = records.filter((r) => r.status === "late").length;
+    const halfDay = records.filter((r) => r.status === "half-day").length;
+    const leave = records.filter((r) => r.status === "leave").length;
+    const totalWorkedHours = Math.round(records.reduce((s, r) => s + (r.worked_hours || 0), 0) * 10) / 10;
+    const daysWithHours = records.filter((r) => (r.worked_hours || 0) > 0).length;
+    const avgWorkedHours = daysWithHours > 0 ? Math.round((totalWorkedHours / daysWithHours) * 10) / 10 : 0;
+    return { present, absent, late, halfDay, leave, totalWorkedHours, avgWorkedHours, total: records.length };
+  }, [myMonthRecords]);
   const { data: holidays } = useHolidays(calYear);
   const { data: dateRecords } = useAttendanceByDate(
     isAdminOrManager ? selectedDate : null
@@ -216,6 +224,7 @@ export default function AttendancePage() {
               userId={dbUser.id}
               userName={dbUser.name || dbUser.email}
               todayRecord={todayRecord}
+              officeEndTime={settings.office_end_time}
               onSuccess={() => revalidateToday()}
             />
           )}
@@ -235,7 +244,7 @@ export default function AttendancePage() {
               {todayRecord.check_out &&
                 ` | Out: ${formatTime(todayRecord.check_out)}`}
               {todayRecord.worked_hours != null &&
-                ` | ${todayRecord.worked_hours}h`}
+                ` | ${Math.round(todayRecord.worked_hours * 10) / 10}h`}
             </span>
           )}
         </div>

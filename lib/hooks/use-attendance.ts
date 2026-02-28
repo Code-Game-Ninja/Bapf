@@ -1,5 +1,5 @@
 import useSWR, { mutate } from "swr";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import {
   collection,
   query,
@@ -8,12 +8,12 @@ import {
   getDocs,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
-import { attendanceService, holidayService, earlyCheckoutService } from "@/lib/services/attendance.service";
+import { holidayService, earlyCheckoutService } from "@/lib/services/attendance.service";
 import { Attendance, Holiday, EarlyCheckoutRequest } from "@/lib/types";
 import { useAuth } from "@/lib/context/auth-context";
 import { useFirestoreCollection } from "./use-firestore";
 
-// ─── SWR-based today hooks (compatible with invalidateAttendance) ──
+// ─── Real-time Firestore hooks (onSnapshot — instant sync) ──────
 
 export function useTodayAttendance(userId: string | null) {
   const [today, setToday] = useState(() => new Date().toISOString().split("T")[0]);
@@ -30,19 +30,15 @@ export function useTodayAttendance(userId: string | null) {
     return () => clearTimeout(timer);
   }, [today]);
 
-  return useSWR<Attendance[]>(
+  return useFirestoreCollection<Attendance>(
     userId ? `attendance-today-${userId}-${today}` : null,
-    async () => {
-      const snap = await getDocs(
-        query(
-          collection(db, "attendance"),
-          where("user_id", "==", userId!),
-          where("date", "==", today)
-        )
-      );
-      return snap.docs.map((d) => ({ id: d.id, ...d.data() } as Attendance));
-    },
-    { revalidateOnFocus: false, refreshInterval: 10_000 }
+    "attendance",
+    userId
+      ? [
+          { field: "user_id", operator: "==", value: userId },
+          { field: "date", operator: "==", value: today },
+        ]
+      : undefined
   );
 }
 
@@ -77,45 +73,41 @@ export function useAttendanceByDate(dateStr: string | null) {
   );
 }
 
-// ─── SWR hooks ─────────────────────────────────────────────────────
+// ─── Real-time month attendance ────────────────────────────────────
 
 export function useUserMonthAttendance(
   userId: string | null, year: number, month: number
 ) {
-  return useSWR<Attendance[]>(
+  const start = `${year}-${String(month).padStart(2, "0")}-01`;
+  const end = `${year}-${String(month).padStart(2, "0")}-31`;
+  return useFirestoreCollection<Attendance>(
     userId ? `attendance-user-${userId}-${year}-${month}` : null,
-    () => (userId ? attendanceService.getByUserMonth(userId, year, month) : []),
-    { revalidateOnFocus: false, refreshInterval: 60000 }
-  );
-}
-
-export function useUserMonthlyStats(
-  userId: string | null, year: number, month: number
-) {
-  return useSWR(
-    userId ? `attendance-stats-${userId}-${year}-${month}` : null,
-    () => (userId ? attendanceService.getUserMonthlyStats(userId, year, month) : null),
-    { revalidateOnFocus: false, refreshInterval: 60000 }
-  );
-}
-
-export function useUserCalendar(
-  userId: string | null, year: number, month: number
-) {
-  return useSWR<Record<string, Attendance>>(
-    userId ? `attendance-calendar-${userId}-${year}-${month}` : null,
-    () => (userId ? attendanceService.getUserCalendar(userId, year, month) : {}),
-    { revalidateOnFocus: false, refreshInterval: 60000 }
+    "attendance",
+    userId
+      ? [
+          { field: "user_id", operator: "==", value: userId },
+          { field: "date", operator: ">=", value: start },
+          { field: "date", operator: "<=", value: end },
+        ]
+      : undefined,
+    "date",
+    "asc"
   );
 }
 
 export function useTodayStats() {
-  const { user } = useAuth();
-  return useSWR(
-    user ? "attendance-today-stats" : null,
-    () => attendanceService.getTodayStats(),
-    { revalidateOnFocus: false, refreshInterval: 30000 }
-  );
+  const { data: todayAll, isLoading, error } = useTodayAllAttendance();
+  const data = useMemo(() => {
+    if (!todayAll) return undefined;
+    const today = new Date().toISOString().split("T")[0];
+    const present = todayAll.filter((r) => r.status === "present").length;
+    const absent = todayAll.filter((r) => r.status === "absent").length;
+    const late = todayAll.filter((r) => r.status === "late").length;
+    const halfDay = todayAll.filter((r) => r.status === "half-day").length;
+    const leave = todayAll.filter((r) => r.status === "leave").length;
+    return { present, absent, late, halfDay, leave, total: todayAll.length, date: today };
+  }, [todayAll]);
+  return { data, isLoading, error };
 }
 
 export function useHolidays(year: number) {

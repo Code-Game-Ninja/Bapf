@@ -28,24 +28,15 @@ import { commissionRuleService } from "@/lib/services/commission.service";
 import { auditLogService } from "@/lib/services/audit-log.service";
 
 import { useAuth } from "@/lib/context/auth-context";
+import { useAppSettings } from "@/lib/context/app-settings-context";
 import { invalidateCommissions } from "@/lib/hooks/use-commissions";
 import {
   commissionRuleSchema,
   CommissionRuleFormData,
   COMMISSION_TYPES,
 } from "@/lib/validations/commission";
+import { parsePolicyTypes } from "@/lib/validations/policy";
 import type { CommissionRule, PolicyType } from "@/lib/types";
-
-const POLICY_TYPES: { value: PolicyType; label: string }[] = [
-  { value: "motor", label: "Motor" },
-  { value: "health", label: "Health" },
-  { value: "life", label: "Life" },
-  { value: "fire", label: "Fire" },
-  { value: "marine", label: "Marine" },
-  { value: "liability", label: "Liability" },
-  { value: "travel", label: "Travel" },
-  { value: "other", label: "Other" },
-];
 
 interface RuleFormDialogProps {
   rule?: CommissionRule; // Edit mode if provided
@@ -57,6 +48,8 @@ export function CommissionRuleFormDialog({
   onSaved,
 }: RuleFormDialogProps) {
   const { user } = useAuth();
+  const { settings } = useAppSettings();
+  const policyTypes = parsePolicyTypes(settings.policy_types);
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const isEdit = !!rule;
@@ -171,7 +164,7 @@ export function CommissionRuleFormDialog({
                 <SelectValue placeholder="Select type..." />
               </SelectTrigger>
               <SelectContent className="bg-card-elevated border-secondary">
-                {POLICY_TYPES.map((t) => (
+                {policyTypes.map((t) => (
                   <SelectItem key={t.value} value={t.value}>
                     {t.label}
                   </SelectItem>

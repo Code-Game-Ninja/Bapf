@@ -126,6 +126,24 @@ export const attendanceService = {
     }
     const update: Record<string, unknown> = { check_out: checkOutTs, updatedAt: serverTimestamp() };
     if (worked_hours !== undefined) update.worked_hours = worked_hours;
+
+    // Auto-determine half-day status from admin settings
+    if (worked_hours !== undefined) {
+      try {
+        const [fullDaySnap, halfDaySnap] = await Promise.all([
+          getDoc(doc(db, "system_config", "full_day_hours")),
+          getDoc(doc(db, "system_config", "half_day_hours")),
+        ]);
+        const fullDayHrs = fullDaySnap.exists() ? parseFloat(String(fullDaySnap.data().value)) : 8;
+        const halfDayHrs = halfDaySnap.exists() ? parseFloat(String(halfDaySnap.data().value)) : 4;
+        const currentStatus = record.data().status;
+        // Only auto-set half-day if status is present/late and hours are below full_day_hours
+        if ((currentStatus === "present" || currentStatus === "late") && worked_hours < fullDayHrs && worked_hours >= halfDayHrs) {
+          update.status = "half-day";
+        }
+      } catch { /* ignore — keep existing status */ }
+    }
+
     await updateDoc(doc(db, "attendance", record.id), update);
   },
   overrideStatus: async (id: string, status: string, _overrideBy?: string, _reason?: string): Promise<void> => {
@@ -150,8 +168,9 @@ export const attendanceService = {
     const late = records.filter((r) => r.status === "late").length;
     const halfDay = records.filter((r) => r.status === "half-day").length;
     const leave = records.filter((r) => r.status === "leave").length;
-    const totalWorkedHours = records.reduce((s, r) => s + (r.worked_hours || 0), 0);
-    const avgWorkedHours = present > 0 ? Math.round((totalWorkedHours / present) * 10) / 10 : 0;
+    const totalWorkedHours = Math.round(records.reduce((s, r) => s + (r.worked_hours || 0), 0) * 10) / 10;
+    const daysWithHours = records.filter((r) => (r.worked_hours || 0) > 0).length;
+    const avgWorkedHours = daysWithHours > 0 ? Math.round((totalWorkedHours / daysWithHours) * 10) / 10 : 0;
     return { present, absent, late, halfDay, leave, totalWorkedHours, avgWorkedHours, total: records.length };
   },
   getUserCalendar: async (userId: string, year: number, month: number): Promise<Record<string, Attendance>> => {

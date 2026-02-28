@@ -1,5 +1,6 @@
 import { Timestamp } from "firebase/firestore";
 import { Policy } from "@/lib/types";
+import { formatCurrency } from "@/lib/utils";
 
 // ---- Expiry Bucket Types ----
 
@@ -233,8 +234,8 @@ export function formatPolicyForExport(policy: Policy): Record<string, string> {
     "Insurer": policy.insurer_name || "-",
     "Start Date": startDate.toLocaleDateString("en-IN"),
     "End Date": endDate.toLocaleDateString("en-IN"),
-    "Premium": `₹${(policy.premium_amount || 0).toLocaleString("en-IN")}`,
-    "Sum Insured": policy.sum_insured ? `₹${policy.sum_insured.toLocaleString("en-IN")}` : "-",
+    "Premium": formatCurrency(policy.premium_amount || 0),
+    "Sum Insured": policy.sum_insured ? formatCurrency(policy.sum_insured) : "-",
     "Status": policy.status,
     "Days Until Expiry": daysUntil.toString(),
     "Expiry Bucket": getPolicyExpiryBucket(policy.end_date),

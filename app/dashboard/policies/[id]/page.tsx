@@ -62,6 +62,7 @@ import { invalidateArchives } from "@/lib/hooks/use-campaigns";
 import { friendlyError } from "@/lib/utils/friendly-error";
 import { formatCurrency, formatCurrencyLabel } from "@/lib/utils";
 import { useAuth } from "@/lib/context/auth-context";
+import { useAppSettings } from "@/lib/context/app-settings-context";
 import { pageTransition, staggerContainer, staggerItem } from "@/lib/utils/animations";
 import type { Policy } from "@/lib/types";
 
@@ -76,6 +77,7 @@ export default function PolicyDetailPage() {
   const params = useParams();
   const router = useRouter();
   const { user } = useAuth();
+  const { settings } = useAppSettings();
   const policyId = params.id as string;
 
   const { data: policy, isLoading, error, mutate } = usePolicy(policyId);
@@ -270,7 +272,7 @@ export default function PolicyDetailPage() {
                   className={`text-xs ${
                     daysLeft <= 0
                       ? "text-red-400"
-                      : daysLeft <= 30
+                      : daysLeft <= settings.policy_expiry_warning_days
                       ? "text-yellow-400"
                       : "text-muted-foreground"
                   }`}

@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { ChevronLeft, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/context/auth-context";
+import { useAppSettings } from "@/lib/context/app-settings-context";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { menuItems } from "./sidebar-config";
@@ -24,7 +25,17 @@ interface SidebarProps {
 
 export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onMobileClose }: SidebarProps) {
   const { role } = useAuth();
+  const { settings } = useAppSettings();
   const [expandedMenus, setExpandedMenus] = useState<string[]>([]);
+
+  // Derive short name and subtitle from company_name setting
+  const companyName = settings.company_name || "BP & AF Insurance Broker Pvt. Ltd.";
+  const nameParts = companyName.split(" ");
+  const shortName = nameParts.length >= 2
+    ? nameParts.slice(0, 2).map((w: string) => w.charAt(0).toUpperCase()).join("")
+    : companyName.substring(0, 2).toUpperCase();
+  const brandLine1 = nameParts.length > 2 ? nameParts.slice(0, Math.min(nameParts.length, 3)).join(" ") : companyName;
+  const brandLine2 = nameParts.length > 3 ? nameParts.slice(3).join(" ") : "";
 
   const filteredItems = menuItems.filter((item) => role && item.roles.includes(role));
 
@@ -58,20 +69,22 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onMobileClose
       <div className={cn("flex items-center h-16 px-4 border-b border-sidebar-border shrink-0", collapsed && "justify-center px-2")}>
         {collapsed ? (
           <div className="w-8 h-8 rounded-lg bg-primary/20 flex items-center justify-center">
-            <span className="text-primary font-cabin font-bold text-sm">BP</span>
+            <span className="text-primary font-cabin font-bold text-sm">{shortName}</span>
           </div>
         ) : (
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-lg bg-primary/20 flex items-center justify-center shrink-0">
-              <span className="text-primary font-cabin font-bold text-sm">BP</span>
+              <span className="text-primary font-cabin font-bold text-sm">{shortName}</span>
             </div>
             <div className="min-w-0">
               <p className="text-sm font-cabin font-bold text-sidebar-foreground uppercase tracking-wider truncate">
-                BP & AF
+                {brandLine1}
               </p>
+              {brandLine2 && (
               <p className="text-[10px] text-sidebar-foreground/50 uppercase tracking-wider truncate">
-                Insurance Broker
+                {brandLine2}
               </p>
+              )}
             </div>
           </div>
         )}

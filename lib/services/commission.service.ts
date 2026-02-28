@@ -4,7 +4,7 @@
 
 import {
   collection, doc, addDoc, updateDoc, deleteDoc,
-  query, where, orderBy, getDocs, getCountFromServer, serverTimestamp,
+  query, where, orderBy, getDocs, getCountFromServer, getDoc, serverTimestamp,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
 import { Commission, CommissionRule, CommissionStatus } from "@/lib/types";
@@ -117,6 +117,24 @@ export const commissionService = {
       insurer_name?: string;
     }>;
 
+    // 2b. Read default_commission_rate and calculation_mode from settings
+    let defaultRate = 10; // safety fallback
+    let calcMode = "premium_based"; // premium_based | flat | tiered
+    try {
+      const [defSnap, modeSnap] = await Promise.all([
+        getDoc(doc(db, "system_config", "default_commission_rate")),
+        getDoc(doc(db, "system_config", "commission_calculation_mode")),
+      ]);
+      if (defSnap.exists()) {
+        const v = parseFloat(String(defSnap.data()?.value));
+        if (!isNaN(v) && v >= 0) defaultRate = v;
+      }
+      if (modeSnap.exists()) {
+        const m = String(modeSnap.data()?.value || "premium_based");
+        if (["premium_based", "flat", "tiered"].includes(m)) calcMode = m;
+      }
+    } catch { /* ignore – use hardcoded fallback */ }
+
     // 3. Get existing policy_ids that already have a commission (to skip)
     const existingSnap = await getDocs(query(collection(db, COMM_COL)));
     const existingPolicyIds = new Set(
@@ -149,7 +167,25 @@ export const commissionService = {
       });
 
       if (!matchingRule) {
-        noRule++;
+        // No explicit rule — apply default commission rate from settings using calcMode
+        if (defaultRate <= 0) { noRule++; continue; }
+        const premium = policy.premium_amount ?? 0;
+        // calcMode: premium_based = % of premium, flat = fixed amount per policy
+        const amount = calcMode === "flat"
+          ? defaultRate
+          : Math.round((premium * defaultRate) / 100 * 100) / 100;
+        await addDoc(collection(db, COMM_COL), stripUndefined({
+          policy_id: policy.id,
+          policy_number: policy.policy_number,
+          user_id: policy.assigned_to || actorId,
+          user_name: policy.assigned_to_name || actorName,
+          amount,
+          status: "pending" as CommissionStatus,
+          rule_id: "__default__",
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        }));
+        created++;
         continue;
       }
 

@@ -20,8 +20,26 @@ import { protect } from "@/lib/api/protect";
 
 // ── Auto policy number (atomic — uses a counter document in a transaction) ──
 
+async function getPolicyPrefix(): Promise<string> {
+  const snap = await adminDb.collection("system_config").doc("policy_number_prefix").get();
+  if (snap.exists) {
+    const val = snap.data()?.value;
+    if (typeof val === "string" && val.trim()) return val.trim().toUpperCase();
+  }
+  return "POL";
+}
+
+async function isAutoGenerateEnabled(): Promise<boolean> {
+  const snap = await adminDb.collection("system_config").doc("auto_generate_policy_number").get();
+  if (snap.exists) {
+    const val = snap.data()?.value;
+    if (val === false || val === "false") return false;
+  }
+  return true;
+}
+
 async function nextPolicyNumber(type: string): Promise<string> {
-  const prefix = type.toUpperCase().slice(0, 3);
+  const prefix = await getPolicyPrefix();
   const year = new Date().getFullYear();
   const counterRef = adminDb.collection("system_config").doc(`policy_counter_${type}_${year}`);
 
@@ -72,10 +90,27 @@ export async function POST(req: NextRequest) {
   }
 
   const policyType = body.policy_type as string;
-  // Use user-supplied policy number if provided, otherwise auto-generate
-  const policyNumber = (typeof body.policy_number === "string" && body.policy_number.trim())
+  // Determine policy number:
+  // - If user supplied one, use it
+  // - If auto-generate is enabled (the default), generate atomically
+  // - If auto-generate is disabled and no number provided, reject the request
+  const suppliedNumber = typeof body.policy_number === "string" && body.policy_number.trim()
     ? body.policy_number.trim()
-    : await nextPolicyNumber(policyType);
+    : null;
+
+  let policyNumber: string;
+  if (suppliedNumber) {
+    policyNumber = suppliedNumber;
+  } else {
+    const autoGen = await isAutoGenerateEnabled();
+    if (!autoGen) {
+      return NextResponse.json(
+        { error: "Auto-generate policy numbers is disabled. Please provide a policy number." },
+        { status: 400 }
+      );
+    }
+    policyNumber = await nextPolicyNumber(policyType);
+  }
 
   const isEmployee = caller.role === "employee";
 

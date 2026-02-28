@@ -9,6 +9,9 @@ import {
 } from "react";
 import { useSettings } from "@/lib/hooks/use-settings";
 import { setMaxFileSizeMB } from "@/lib/utils/storage";
+import { setCurrency, setDateFormat } from "@/lib/utils";
+import { setSessionTimeoutMinutes } from "@/lib/context/auth-context";
+import { setWhatsAppCompanyName } from "@/lib/utils/whatsapp";
 
 // ---- Types ----
 // Keys MUST match exactly what the Settings page writes to Firestore (system_config collection).
@@ -251,6 +254,10 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
   // Apply side effects when settings change
   useEffect(() => {
     setMaxFileSizeMB(settings.max_file_size_mb);
+    setCurrency(settings.currency);
+    setDateFormat(settings.date_format);
+    setSessionTimeoutMinutes(settings.session_timeout_minutes);
+    setWhatsAppCompanyName(settings.company_name);
   }, [settings]);
 
   const value = useMemo<AppSettingsContextType>(() => ({

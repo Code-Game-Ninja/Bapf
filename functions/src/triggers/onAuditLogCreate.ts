@@ -21,7 +21,7 @@ const NOTIFICATION_MAP: Record<
   string,
   {
     recipientStrategy: "assigned" | "admins" | "managers_and_admins" | "target_user";
-    titleFn:   (log: FirebaseFirestore.DocumentData) => string;
+    titleFn:   (log: FirebaseFirestore.DocumentData, companyName?: string) => string;
     messageFn: (log: FirebaseFirestore.DocumentData) => string;
     type: string;
   }
@@ -53,7 +53,7 @@ const NOTIFICATION_MAP: Record<
   "user.create": {
     recipientStrategy: "target_user",
     type: "welcome",
-    titleFn:   (l) => "Welcome to BP & AF Insurance",
+    titleFn:   (_l, companyName) => `Welcome to ${companyName}`,
     messageFn: (l) => `Your account has been created. You can now log in with your credentials.`,
   },
 };
@@ -77,13 +77,29 @@ export const onAuditLogCreate = onDocumentCreated(
     const recipients = await getRecipients(config.recipientStrategy, log);
     if (recipients.length === 0) return;
 
+    // Read company name from settings for dynamic notifications
+    let companyName = "BP & AF Insurance";
+    try {
+      const snap = await db.collection("system_config").doc("company_name").get();
+      if (snap.exists) companyName = String(snap.data()?.value || companyName);
+    } catch { /* use default */ }
+
+    // Check push_notifications_enabled setting (gates in-app notification creation)
+    try {
+      const pushSnap = await db.collection("system_config").doc("push_notifications_enabled").get();
+      if (pushSnap.exists && String(pushSnap.data()?.value) === "false") {
+        logger.info(`[onAuditLogCreate] In-app notifications disabled. Skipping action: ${action}`);
+        return;
+      }
+    } catch { /* default = enabled */ }
+
     const batch = db.batch();
     for (const uid of recipients) {
       const ref = db.collection("notifications").doc();
       batch.set(ref, {
         user_id:  uid,
         type:     config.type,
-        title:    config.titleFn(log),
+        title:    config.titleFn(log, companyName),
         message:  config.messageFn(log),
         metadata: log.metadata ?? {},
         read:     false,

@@ -193,6 +193,18 @@ export const monthlyReport = onSchedule(
       updatedAt:   serverNow,
     };
 
+    // Tag with financial year from settings
+    try {
+      const fySnap = await db.collection("system_config").doc("financial_year_start").get();
+      const fyRaw = fySnap.exists ? String(fySnap.data()?.value || "01-01") : "01-01";
+      const [fyMM] = fyRaw.split("-").map(Number);
+      const fyMonth = fyMM >= 1 && fyMM <= 12 ? fyMM : 1;
+      const reportMonth = start.getUTCMonth() + 1; // 1-indexed
+      const reportYear = start.getUTCFullYear();
+      const fyStartYear = reportMonth >= fyMonth ? reportYear : reportYear - 1;
+      (reportDoc as Record<string, unknown>).financial_year = `${fyStartYear}-${String(fyStartYear + 1).slice(2)}`;
+    } catch { /* not critical */ }
+
     await db.collection("reports").doc(label).set(reportDoc);
 
     // Audit

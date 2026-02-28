@@ -1,3 +1,9 @@
+import { formatCurrency } from "@/lib/utils";
+
+// ---- Company name (overridden at runtime by AppSettingsProvider) ----
+let _waCompanyName = "BP & AF Insurance";
+export function setWhatsAppCompanyName(name: string) { _waCompanyName = name; }
+
 /**
  * WhatsApp Reminder Utility
  *
@@ -43,14 +49,10 @@ function formatIndianPhone(phone: string): string {
 }
 
 /**
- * Format currency for display (Indian format)
+ * Format currency for display using admin-configured currency
  */
-function formatCurrency(amount: number): string {
-  return new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: 0,
-  }).format(amount);
+function formatCurrencyLocal(amount: number): string {
+  return formatCurrency(amount);
 }
 
 /**
@@ -70,13 +72,13 @@ export function generateRenewalMessage(data: WhatsAppReminderData): string {
     data.insurerName ? `Insurer: ${data.insurerName}` : null,
     `Renewal Date: ${data.dueDate}`,
     data.premiumAmount
-      ? `Premium Amount: ${formatCurrency(data.premiumAmount)}`
+      ? `Premium Amount: ${formatCurrencyLocal(data.premiumAmount)}`
       : null,
     ``,
     `Please contact us to ensure continuous coverage. We're happy to assist with the renewal process.`,
     ``,
     `Thank you,`,
-    `BP & AF Insurance`,
+    _waCompanyName,
   ];
 
   return lines.filter((l) => l !== null).join("\n");

@@ -76,6 +76,7 @@ import { auditLogService } from "@/lib/services/audit-log.service";
 
 
 import { useAuth } from "@/lib/context/auth-context";
+import { useAppSettings } from "@/lib/context/app-settings-context";
 import { RENEWAL_STATUSES } from "@/lib/validations/renewal";
 import { sendWhatsAppReminder } from "@/lib/utils/whatsapp";
 import { friendlyError } from "@/lib/utils/friendly-error";
@@ -112,6 +113,7 @@ function daysUntil(date: Date): number {
 export default function RenewalsPage() {
   const router = useRouter();
   const { user } = useAuth();
+  const { settings } = useAppSettings();
   const isAdminOrManager = user?.role === "admin" || user?.role === "manager";
 
   // View mode
@@ -170,12 +172,12 @@ export default function RenewalsPage() {
     setIsGenerating(true);
     try {
       const now = new Date();
-      const thirtyDaysOut = new Date(now);
-      thirtyDaysOut.setDate(thirtyDaysOut.getDate() + 30);
+      const reminderDaysOut = new Date(now);
+      reminderDaysOut.setDate(reminderDaysOut.getDate() + settings.renewal_reminder_days);
 
       const { created, skipped } = await renewalService.bulkCreateFromExpiring(
         now,
-        thirtyDaysOut,
+        reminderDaysOut,
         user.uid
       );
       toast.success(`Created ${created} renewal(s), skipped ${skipped} existing`);

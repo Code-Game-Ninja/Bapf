@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useAuth } from "@/lib/context/auth-context";
+import { useAppSettings } from "@/lib/context/app-settings-context";
 import { formatCurrency } from "@/lib/utils";
 import {
   Card,
@@ -68,6 +69,7 @@ import {
 
 export default function ReportsPage() {
   const { user: dbUser } = useAuth();
+  const { settings } = useAppSettings();
   const isAdminOrManager =
     dbUser?.role === "admin" || dbUser?.role === "manager";
 
@@ -119,6 +121,18 @@ export default function ReportsPage() {
 
   const inr = (n: number) => formatCurrency(n);
 
+  // Compute current financial year label from settings
+  const fyLabel = (() => {
+    const raw = settings.financial_year_start || "01-01"; // MM-DD
+    const [mm, dd] = raw.split("-").map(Number);
+    const fyMonth = (mm >= 1 && mm <= 12) ? mm : 1;
+    const today = new Date();
+    const startYear = today.getMonth() + 1 >= fyMonth ? today.getFullYear() : today.getFullYear() - 1;
+    const endYear = startYear + 1;
+    const monthName = new Date(startYear, fyMonth - 1).toLocaleString("en-US", { month: "short" });
+    return `FY ${startYear}–${String(endYear).slice(2)} (from ${monthName} ${dd || 1})`;
+  })();
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -128,7 +142,7 @@ export default function ReportsPage() {
             Reports & Analytics
           </h1>
           <p className="text-muted-foreground text-sm mt-1">
-            Business intelligence across all modules
+            Business intelligence across all modules · {fyLabel}
           </p>
         </div>
       </div>

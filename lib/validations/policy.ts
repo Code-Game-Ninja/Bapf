@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+// ── Default (hardcoded) policy types — used as fallback when settings not loaded ──
 export const POLICY_TYPES = [
   { value: "motor", label: "Motor" },
   { value: "health", label: "Health" },
@@ -10,6 +11,46 @@ export const POLICY_TYPES = [
   { value: "travel", label: "Travel" },
   { value: "other", label: "Other" },
 ] as const;
+
+/**
+ * Parse a comma-separated settings string into a {value, label}[] array.
+ * Falls back to POLICY_TYPES if the string is empty/invalid.
+ */
+export function parsePolicyTypes(csv: string | undefined): { value: string; label: string }[] {
+  if (!csv || !csv.trim()) return [...POLICY_TYPES];
+  const items = csv.split(",").map((s) => s.trim()).filter(Boolean);
+  if (items.length === 0) return [...POLICY_TYPES];
+  return items.map((label) => ({ value: label.toLowerCase().replace(/\s+/g, "_"), label }));
+}
+
+/** Parse a comma-separated settings string into a {value, label}[] array for payment modes. */
+export function parsePaymentModes(csv: string | undefined): { value: string; label: string }[] {
+  const fallback = [
+    { value: "cash", label: "Cash" },
+    { value: "cheque", label: "Cheque" },
+    { value: "bank_transfer", label: "Bank Transfer" },
+    { value: "online", label: "Online" },
+  ];
+  if (!csv || !csv.trim()) return fallback;
+  const items = csv.split(",").map((s) => s.trim()).filter(Boolean);
+  if (items.length === 0) return fallback;
+  return items.map((label) => ({ value: label.toLowerCase().replace(/\s+/g, "_"), label }));
+}
+
+/** Parse a comma-separated settings string into a {value, label}[] array for relation types. */
+export function parseRelationTypes(csv: string | undefined): { value: string; label: string }[] {
+  const fallback = [
+    { value: "self", label: "Self" },
+    { value: "spouse", label: "Spouse" },
+    { value: "child", label: "Child" },
+    { value: "parent", label: "Parent" },
+    { value: "sibling", label: "Sibling" },
+  ];
+  if (!csv || !csv.trim()) return fallback;
+  const items = csv.split(",").map((s) => s.trim()).filter(Boolean);
+  if (items.length === 0) return fallback;
+  return items.map((label) => ({ value: label.toLowerCase().replace(/\s+/g, "_"), label }));
+}
 
 export const PAYMENT_FREQUENCIES = [
   { value: "annual", label: "Annual" },

@@ -16,6 +16,30 @@
 
 import nodemailer from "nodemailer";
 
+// ---- Company info (overridden at runtime by API routes reading Firestore) ----
+
+let _companyName = "BP & AF Insurance";
+let _companyFullName = "BP & AF Insurance Broker Pvt. Ltd.";
+let _companyEmail = "";
+let _companyPhone = "";
+
+/** Set company name from Firestore settings (called by API routes) */
+export function setEmailCompanyName(name: string) {
+  _companyName = name;
+  _companyFullName = name;
+}
+
+/** Set company email for reply-to / footer (called by API routes) */
+export function setEmailCompanyEmail(email: string) { _companyEmail = email; }
+
+/** Set company phone for email footer (called by API routes) */
+export function setEmailCompanyPhone(phone: string) { _companyPhone = phone; }
+
+function co() { return _companyName; }
+function coFull() { return _companyFullName; }
+function coEmail() { return _companyEmail; }
+function coPhone() { return _companyPhone; }
+
 // ---- Types ----
 
 export interface EmailOptions {
@@ -49,23 +73,74 @@ function esc(value: string | number | undefined): string {
     .replace(/'/g, "&#39;");
 }
 
+/** Reusable email footer with dynamic company info (phone + email). */
+function emailFooter(suffix?: string): string {
+  const contactParts: string[] = [];
+  if (coPhone()) contactParts.push(`Phone: ${esc(coPhone())}`);
+  if (coEmail()) contactParts.push(`Email: ${esc(coEmail())}`);
+  const contactLine = contactParts.length > 0
+    ? `<br/>${contactParts.join(" | ")}`
+    : "";
+  const suffixLine = suffix ? ` | ${suffix}` : "";
+  return `
+    <div style="background: #f9f9f9; padding: 16px 32px; border-top: 1px solid #e5e5e5;">
+      <p style="color: #9ca3af; font-size: 12px; margin: 0;">
+        &copy; ${new Date().getFullYear()} ${coFull()}${suffixLine}${contactLine}
+      </p>
+    </div>`;
+}
 // ---- Email Templates ----
+
+// ---- Custom email templates (overridden from settings) ----
+
+let _policyEmailTemplate = "";
+let _renewalEmailTemplate = "";
+
+/** Set custom policy issuance email template from settings */
+export function setPolicyEmailTemplate(tpl: string) { _policyEmailTemplate = tpl; }
+
+/** Set custom renewal reminder email template from settings */
+export function setRenewalEmailTemplate(tpl: string) { _renewalEmailTemplate = tpl; }
+
+/**
+ * Process a custom email template by replacing placeholders like {customer_name}
+ * with actual values. Wraps result in styled email container.
+ */
+function processCustomTemplate(
+  template: string,
+  data: Record<string, string | number | undefined>
+): string {
+  let result = template;
+  for (const [key, val] of Object.entries(data)) {
+    result = result.replace(new RegExp(`\\{${key}\\}`, "g"), esc(val));
+  }
+  return `
+    <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e5e5e5; border-radius: 8px; overflow: hidden;">
+      <div style="background: #161616; padding: 24px 32px;">
+        <h1 style="color: #EEAE9D; margin: 0; font-size: 24px;">${co()}</h1>
+      </div>
+      <div style="padding: 32px;">
+        <div style="color: #5D5D5D; line-height: 1.6; white-space: pre-line;">${result}</div>
+      </div>
+      ${emailFooter()}
+    </div>`;
+}
 
 const TEMPLATES = {
   /**
    * Welcome email for new user accounts
    */
   welcome: (data: { name: string; email: string; role: string; loginUrl: string }) => ({
-    subject: "Welcome to BP & AF Insurance Portal",
+    subject: `Welcome to ${co()} Portal`,
     html: `
       <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e5e5e5; border-radius: 8px; overflow: hidden;">
         <div style="background: #161616; padding: 24px 32px;">
-          <h1 style="color: #EEAE9D; margin: 0; font-size: 24px;">BP & AF Insurance</h1>
+          <h1 style="color: #EEAE9D; margin: 0; font-size: 24px;">${co()}</h1>
         </div>
         <div style="padding: 32px;">
           <h2 style="color: #161616; margin: 0 0 16px;">Welcome, ${esc(data.name)}!</h2>
           <p style="color: #5D5D5D; line-height: 1.6;">
-            Your account has been created on the BP & AF Insurance Portal as <strong>${esc(data.role)}</strong>.
+            Your account has been created on the ${co()} Portal as <strong>${esc(data.role)}</strong>.
           </p>
           <p style="color: #5D5D5D; line-height: 1.6;">
             You can log in using your email: <strong>${esc(data.email)}</strong>
@@ -79,11 +154,7 @@ const TEMPLATES = {
             If you did not request this account, please contact your administrator.
           </p>
         </div>
-        <div style="background: #f9f9f9; padding: 16px 32px; border-top: 1px solid #e5e5e5;">
-          <p style="color: #9ca3af; font-size: 12px; margin: 0;">
-            &copy; ${new Date().getFullYear()} BP & AF Insurance Broker Pvt. Ltd.
-          </p>
-        </div>
+        ${emailFooter()}
       </div>
     `,
   }),
@@ -104,7 +175,7 @@ const TEMPLATES = {
     html: `
       <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e5e5e5; border-radius: 8px; overflow: hidden;">
         <div style="background: #161616; padding: 24px 32px;">
-          <h1 style="color: #EEAE9D; margin: 0; font-size: 24px;">BP & AF Insurance</h1>
+          <h1 style="color: #EEAE9D; margin: 0; font-size: 24px;">${co()}</h1>
         </div>
         <div style="padding: 32px;">
           <h2 style="color: #161616; margin: 0 0 16px;">Policy Expiry Reminder</h2>
@@ -139,11 +210,7 @@ const TEMPLATES = {
             ${esc(data.agentName)}${data.agentPhone ? ` — ${esc(data.agentPhone)}` : ""}
           </p>
         </div>
-        <div style="background: #f9f9f9; padding: 16px 32px; border-top: 1px solid #e5e5e5;">
-          <p style="color: #9ca3af; font-size: 12px; margin: 0;">
-            &copy; ${new Date().getFullYear()} BP & AF Insurance Broker Pvt. Ltd. | This is an automated reminder.
-          </p>
-        </div>
+        ${emailFooter("This is an automated reminder.")}
       </div>
     `,
   }),
@@ -165,7 +232,7 @@ const TEMPLATES = {
     html: `
       <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e5e5e5; border-radius: 8px; overflow: hidden;">
         <div style="background: #161616; padding: 24px 32px;">
-          <h1 style="color: #EEAE9D; margin: 0; font-size: 24px;">BP & AF Insurance</h1>
+          <h1 style="color: #EEAE9D; margin: 0; font-size: 24px;">${co()}</h1>
         </div>
         <div style="padding: 32px;">
           <h2 style="color: ${data.daysOverdue > 0 ? "#ef4444" : "#f59e0b"}; margin: 0 0 16px;">
@@ -211,11 +278,7 @@ const TEMPLATES = {
             </p>
           </div>` : ""}
         </div>
-        <div style="background: #f9f9f9; padding: 16px 32px; border-top: 1px solid #e5e5e5;">
-          <p style="color: #9ca3af; font-size: 12px; margin: 0;">
-            &copy; ${new Date().getFullYear()} BP & AF Insurance Broker Pvt. Ltd. | This is an automated payment reminder.
-          </p>
-        </div>
+        ${emailFooter("This is an automated payment reminder.")}
       </div>
     `,
   }),
@@ -235,7 +298,7 @@ const TEMPLATES = {
     html: `
       <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e5e5e5; border-radius: 8px; overflow: hidden;">
         <div style="background: #161616; padding: 24px 32px;">
-          <h1 style="color: #EEAE9D; margin: 0; font-size: 24px;">BP & AF Insurance</h1>
+          <h1 style="color: #EEAE9D; margin: 0; font-size: 24px;">${co()}</h1>
         </div>
         <div style="padding: 32px;">
           <h2 style="color: #22c55e; margin: 0 0 16px;">Renewal Confirmed &#10003;</h2>
@@ -265,14 +328,10 @@ const TEMPLATES = {
             </tr>
           </table>
           <p style="color: #9ca3af; font-size: 13px;">
-            Thank you for choosing BP & AF Insurance.
+            Thank you for choosing ${co()}.
           </p>
         </div>
-        <div style="background: #f9f9f9; padding: 16px 32px; border-top: 1px solid #e5e5e5;">
-          <p style="color: #9ca3af; font-size: 12px; margin: 0;">
-            &copy; ${new Date().getFullYear()} BP & AF Insurance Broker Pvt. Ltd.
-          </p>
-        </div>
+        ${emailFooter()}
       </div>
     `,
   }),
@@ -290,7 +349,7 @@ const TEMPLATES = {
     html: `
       <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e5e5e5; border-radius: 8px; overflow: hidden;">
         <div style="background: #161616; padding: 24px 32px;">
-          <h1 style="color: #EEAE9D; margin: 0; font-size: 24px;">BP & AF Insurance</h1>
+          <h1 style="color: #EEAE9D; margin: 0; font-size: 24px;">${co()}</h1>
         </div>
         <div style="padding: 32px;">
           <h2 style="color: #161616; margin: 0 0 16px;">Commission Payout</h2>
@@ -308,11 +367,7 @@ const TEMPLATES = {
             </p>
           </div>
         </div>
-        <div style="background: #f9f9f9; padding: 16px 32px; border-top: 1px solid #e5e5e5;">
-          <p style="color: #9ca3af; font-size: 12px; margin: 0;">
-            &copy; ${new Date().getFullYear()} BP & AF Insurance Broker Pvt. Ltd.
-          </p>
-        </div>
+        ${emailFooter()}
       </div>
     `,
   }),
@@ -321,11 +376,11 @@ const TEMPLATES = {
    * Password reset notification (post-reset confirmation)
    */
   passwordReset: (data: { name: string }) => ({
-    subject: "Password Reset — BP & AF Insurance Portal",
+    subject: `Password Reset — ${co()} Portal`,
     html: `
       <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e5e5e5; border-radius: 8px; overflow: hidden;">
         <div style="background: #161616; padding: 24px 32px;">
-          <h1 style="color: #EEAE9D; margin: 0; font-size: 24px;">BP & AF Insurance</h1>
+          <h1 style="color: #EEAE9D; margin: 0; font-size: 24px;">${co()}</h1>
         </div>
         <div style="padding: 32px;">
           <h2 style="color: #161616; margin: 0 0 16px;">Password Reset</h2>
@@ -336,11 +391,7 @@ const TEMPLATES = {
             Your password has been successfully reset. If you did not initiate this change, please contact your administrator immediately.
           </p>
         </div>
-        <div style="background: #f9f9f9; padding: 16px 32px; border-top: 1px solid #e5e5e5;">
-          <p style="color: #9ca3af; font-size: 12px; margin: 0;">
-            &copy; ${new Date().getFullYear()} BP & AF Insurance Broker Pvt. Ltd.
-          </p>
-        </div>
+        ${emailFooter()}
       </div>
     `,
   }),
@@ -359,7 +410,7 @@ const TEMPLATES = {
     html: `
       <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e5e5e5; border-radius: 8px; overflow: hidden;">
         <div style="background: #161616; padding: 24px 32px;">
-          <h1 style="color: #EEAE9D; margin: 0; font-size: 24px;">BP & AF Insurance</h1>
+          <h1 style="color: #EEAE9D; margin: 0; font-size: 24px;">${co()}</h1>
         </div>
         <div style="padding: 32px;">
           <h2 style="color: #f59e0b; margin: 0 0 16px;">&#9200; Late Check-In Notice</h2>
@@ -391,11 +442,7 @@ const TEMPLATES = {
             Please ensure you arrive on time. Repeated late arrivals may be flagged in your attendance record.
           </p>
         </div>
-        <div style="background: #f9f9f9; padding: 16px 32px; border-top: 1px solid #e5e5e5;">
-          <p style="color: #9ca3af; font-size: 12px; margin: 0;">
-            &copy; ${new Date().getFullYear()} BP & AF Insurance Broker Pvt. Ltd. | Automated attendance notification.
-          </p>
-        </div>
+        ${emailFooter("Automated attendance notification.")}
       </div>
     `,
   }),
@@ -413,7 +460,7 @@ const TEMPLATES = {
     html: `
       <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e5e5e5; border-radius: 8px; overflow: hidden;">
         <div style="background: #161616; padding: 24px 32px;">
-          <h1 style="color: #EEAE9D; margin: 0; font-size: 24px;">BP & AF Insurance</h1>
+          <h1 style="color: #EEAE9D; margin: 0; font-size: 24px;">${co()}</h1>
         </div>
         <div style="padding: 32px;">
           <h2 style="color: #ef4444; margin: 0 0 16px;">&#128276; Attendance Reminder</h2>
@@ -436,11 +483,7 @@ const TEMPLATES = {
             — ${esc(data.senderName)}
           </p>
         </div>
-        <div style="background: #f9f9f9; padding: 16px 32px; border-top: 1px solid #e5e5e5;">
-          <p style="color: #9ca3af; font-size: 12px; margin: 0;">
-            &copy; ${new Date().getFullYear()} BP & AF Insurance Broker Pvt. Ltd.
-          </p>
-        </div>
+        ${emailFooter()}
       </div>
     `,
   }),
@@ -459,7 +502,7 @@ const TEMPLATES = {
     html: `
       <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e5e5e5; border-radius: 8px; overflow: hidden;">
         <div style="background: #161616; padding: 24px 32px;">
-          <h1 style="color: #EEAE9D; margin: 0; font-size: 24px;">BP & AF Insurance</h1>
+          <h1 style="color: #EEAE9D; margin: 0; font-size: 24px;">${co()}</h1>
         </div>
         <div style="padding: 32px;">
           <h2 style="color: #22c55e; margin: 0 0 16px;">&#10003; Early Checkout Approved</h2>
@@ -488,11 +531,7 @@ const TEMPLATES = {
             </tr>
           </table>
         </div>
-        <div style="background: #f9f9f9; padding: 16px 32px; border-top: 1px solid #e5e5e5;">
-          <p style="color: #9ca3af; font-size: 12px; margin: 0;">
-            &copy; ${new Date().getFullYear()} BP & AF Insurance Broker Pvt. Ltd.
-          </p>
-        </div>
+        ${emailFooter()}
       </div>
     `,
   }),
@@ -505,7 +544,7 @@ const TEMPLATES = {
     html: `
       <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e5e5e5; border-radius: 8px; overflow: hidden;">
         <div style="background: #161616; padding: 24px 32px;">
-          <h1 style="color: #EEAE9D; margin: 0; font-size: 24px;">BP & AF Insurance</h1>
+          <h1 style="color: #EEAE9D; margin: 0; font-size: 24px;">${co()}</h1>
         </div>
         <div style="padding: 32px;">
           <p style="color: #5D5D5D; line-height: 1.6;">
@@ -521,11 +560,7 @@ const TEMPLATES = {
             </a>
           </div>` : ""}
         </div>
-        <div style="background: #f9f9f9; padding: 16px 32px; border-top: 1px solid #e5e5e5;">
-          <p style="color: #9ca3af; font-size: 12px; margin: 0;">
-            &copy; ${new Date().getFullYear()} BP & AF Insurance Broker Pvt. Ltd.
-          </p>
-        </div>
+        ${emailFooter()}
       </div>
     `,
   }),
@@ -598,7 +633,7 @@ class EmailService {
           to,
           cc: options.cc,
           bcc: options.bcc,
-          replyTo: options.replyTo,
+          replyTo: options.replyTo || coEmail() || undefined,
           subject: options.subject,
           html: options.html,
           text: options.text || options.subject,
@@ -645,6 +680,18 @@ class EmailService {
   }
 
   async sendPolicyExpiryReminder(to: string, data: Parameters<typeof TEMPLATES.policyExpiryReminder>[0]) {
+    // Use custom template from settings if available
+    if (_renewalEmailTemplate) {
+      const html = processCustomTemplate(_renewalEmailTemplate, {
+        customer_name: data.customerName,
+        policy_number: data.policyNumber,
+        expiry_date: data.expiryDate,
+        policy_type: data.policyType,
+        days_remaining: data.daysRemaining,
+        agent_name: data.agentName,
+      });
+      return this.send({ to, subject: `Policy Expiry Reminder — ${data.policyNumber}`, html });
+    }
     const { subject, html } = TEMPLATES.policyExpiryReminder(data);
     return this.send({ to, subject, html });
   }
@@ -655,6 +702,16 @@ class EmailService {
   }
 
   async sendRenewalConfirmation(to: string, data: Parameters<typeof TEMPLATES.renewalConfirmation>[0]) {
+    // Use custom policy issuance template from settings if available
+    if (_policyEmailTemplate) {
+      const html = processCustomTemplate(_policyEmailTemplate, {
+        customer_name: data.customerName,
+        policy_number: data.newPolicyNumber || data.policyNumber,
+        policy_type: data.policyType,
+        expiry_date: data.newExpiryDate,
+      });
+      return this.send({ to, subject: `Renewal Confirmed — ${data.policyNumber}`, html });
+    }
     const { subject, html } = TEMPLATES.renewalConfirmation(data);
     return this.send({ to, subject, html });
   }

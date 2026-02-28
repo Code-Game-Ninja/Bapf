@@ -92,6 +92,8 @@ function LoginContent() {
 
       if (message.includes("auth/invalid-credential") || message.includes("auth/wrong-password")) {
         toast.error("Invalid credentials", { description: "Please check your email and password." });
+      } else if (message.includes("locked")) {
+        toast.error("Account locked", { description: message });
       } else if (message.includes("deactivated")) {
         toast.error("Account deactivated", { description: "Contact your administrator." });
       } else if (message.includes("not found")) {
