@@ -88,7 +88,7 @@ export function PremiumStatusDialog({
   useEffect(() => {
     if (premium && open) {
       setStatus(premium.status);
-      setNotes("");
+      setNotes(premium.notes || "");
     }
   }, [premium, open]);
 
@@ -99,7 +99,12 @@ export function PremiumStatusDialog({
 
     setSaving(true);
     try {
-      await premiumService.updateStatus(premium.id, status, notes || undefined);
+      await premiumService.updateStatus(
+        premium.id,
+        status,
+        notes || undefined,
+        status === "collected" ? user?.uid : undefined,
+      );
       toast.success(`Premium marked as ${status}`);
       invalidatePremiums();
       if (user) {
@@ -207,7 +212,7 @@ export function PremiumQuickActions({
     setLoading(action);
     try {
       if (action === "collected") {
-        await premiumService.markCollected(premium.id);
+        await premiumService.markCollected(premium.id, user?.uid);
       } else {
         await premiumService.markOverdue(premium.id);
       }

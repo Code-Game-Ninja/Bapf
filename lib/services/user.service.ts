@@ -161,3 +161,89 @@ export const userService = {
     return { id, ...payload } as unknown as User;
   },
 };
+
+// ── Bulk Import ──────────────────────────────────────────────────────────────
+
+export interface BulkUserRow {
+  name: string;
+  email: string;
+  password: string;
+  role: "admin" | "manager" | "employee";
+  phone?: string;
+}
+
+export interface BulkUserImportResult {
+  created: number;
+  skipped: number;
+  errors: { row: number; reason: string }[];
+}
+
+/**
+ * Bulk-create users by calling POST /api/users for each row.
+ * Firebase Auth doesn't support batch creation, so we create sequentially.
+ * Skips duplicate emails (within file and Firebase Auth conflicts).
+ */
+export async function bulkCreateUsers(
+  rows: BulkUserRow[],
+  onProgress?: (completed: number, total: number) => void
+): Promise<BulkUserImportResult> {
+  const { getIdToken } = await import("firebase/auth");
+  const { auth } = await import("@/lib/firebase/client");
+  const currentUser = auth.currentUser;
+  if (!currentUser) throw new Error("Not authenticated");
+  const token = await getIdToken(currentUser);
+
+  const result: BulkUserImportResult = { created: 0, skipped: 0, errors: [] };
+
+  // Deduplicate by email within file
+  const seenEmails = new Set<string>();
+  const validRows: (BulkUserRow & { _rowIndex: number })[] = [];
+  for (let i = 0; i < rows.length; i++) {
+    const email = rows[i].email.toLowerCase().trim();
+    if (seenEmails.has(email)) {
+      result.errors.push({ row: i + 1, reason: `Duplicate email in file: ${email}` });
+      result.skipped++;
+      continue;
+    }
+    seenEmails.add(email);
+    validRows.push({ ...rows[i], _rowIndex: i + 1 });
+  }
+
+  // Create each user via Admin SDK API
+  for (let i = 0; i < validRows.length; i++) {
+    const row = validRows[i];
+    try {
+      const res = await fetch("/api/users", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          name: row.name,
+          email: row.email.toLowerCase().trim(),
+          password: row.password,
+          role: row.role,
+          phone: row.phone || undefined,
+        }),
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ error: "Request failed" }));
+        const reason = err.error || `HTTP ${res.status}`;
+        if (res.status === 409) {
+          result.errors.push({ row: row._rowIndex, reason: `Email already exists: ${row.email}` });
+          result.skipped++;
+        } else {
+          result.errors.push({ row: row._rowIndex, reason });
+          result.skipped++;
+        }
+      } else {
+        result.created++;
+      }
+    } catch (err) {
+      result.errors.push({ row: row._rowIndex, reason: err instanceof Error ? err.message : "Network error" });
+      result.skipped++;
+    }
+    onProgress?.(i + 1, validRows.length);
+  }
+
+  return result;
+}

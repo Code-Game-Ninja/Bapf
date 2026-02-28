@@ -25,11 +25,17 @@ export async function deletePremium(id: string): Promise<void> {
   await deleteDoc(doc(db, COL, id));
 }
 
-export async function updatePremiumStatus(id: string, status: PremiumStatus, collectedBy?: string): Promise<void> {
+export async function updatePremiumStatus(
+  id: string,
+  status: PremiumStatus,
+  notes?: string,
+  collectedBy?: string,
+): Promise<void> {
   const update: Record<string, unknown> = { status, updatedAt: serverTimestamp() };
-  if (status === "collected" && collectedBy) {
-    update.collected_by = collectedBy;
+  if (notes !== undefined) update.notes = notes;
+  if (status === "collected") {
     update.collected_at = serverTimestamp();
+    if (collectedBy) update.collected_by = collectedBy;
   }
   await updateDoc(doc(db, COL, id), update);
 }
@@ -80,7 +86,7 @@ export const premiumService = {
   count: getPremiumCount,
   getStats: getPremiumStats,
   getByMonth: getPremiumsByMonth,
-  markCollected: (id: string, collectedBy?: string) => updatePremiumStatus(id, "collected" as PremiumStatus, collectedBy),
+  markCollected: (id: string, collectedBy?: string) => updatePremiumStatus(id, "collected" as PremiumStatus, undefined, collectedBy),
   markOverdue: (id: string) => updatePremiumStatus(id, "overdue" as PremiumStatus),
   getOverdue: async (): Promise<Premium[]> => {
     const snap = await getDocs(query(collection(db, COL), where("status", "==", "overdue"), orderBy("due_date", "asc")));
@@ -102,6 +108,12 @@ export const premiumService = {
     const polSnap = await getDocs(query(collection(db, "policies"), where("__name__", "==", policyId), limit(1)));
     if (polSnap.empty) return { created: 0, skipped: 1 };
     const pol = polSnap.docs[0].data();
+    // Derive period from due_date  (e.g. "2026-02")
+    let period = "";
+    if (pol.end_date) {
+      const d = pol.end_date.toDate ? pol.end_date.toDate() : new Date(pol.end_date);
+      period = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    }
     await createPremium({
       policy_id: policyId,
       policy_number: pol.policy_number || "",
@@ -109,9 +121,10 @@ export const premiumService = {
       customer_name: pol.customer_name || "",
       amount: pol.premium_amount || 0,
       due_date: pol.end_date,
+      period,
       status: "pending" as PremiumStatus,
       created_by: createdBy,
-    } as unknown as Omit<Premium, "id" | "createdAt" | "updatedAt">);
+    } as Omit<Premium, "id" | "createdAt" | "updatedAt">);
     return { created: 1, skipped: 0 };
   },
 };

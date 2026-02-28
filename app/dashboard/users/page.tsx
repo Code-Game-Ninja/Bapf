@@ -70,7 +70,9 @@ import {
   Pencil,
   Save,
   KeyRound,
+  Upload,
 } from "lucide-react";
+import { UserBulkImport } from "@/components/users/user-bulk-import";
 
 export default function UserManagementPage() {
   const { user: dbUser, loading: authLoading } = useAuth();
@@ -80,6 +82,7 @@ export default function UserManagementPage() {
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
   const [createOpen, setCreateOpen] = useState(false);
+  const [bulkImportOpen, setBulkImportOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -271,17 +274,29 @@ export default function UserManagementPage() {
           </p>
         </div>
 
-        {/* Create User Dialog */}
-        <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-          <DialogTrigger asChild>
-            <Button
-              size="sm"
-              className="bg-primary hover:bg-primary/90 text-primary-foreground"
-            >
-              <UserPlus className="h-4 w-4 mr-1.5" />
-              Add User
-            </Button>
-          </DialogTrigger>
+        {/* Action buttons */}
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setBulkImportOpen(true)}
+            className="gap-2"
+          >
+            <Upload className="h-4 w-4" />
+            Bulk Import
+          </Button>
+
+          {/* Create User Dialog */}
+          <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+            <DialogTrigger asChild>
+              <Button
+                size="sm"
+                className="bg-primary hover:bg-primary/90 text-primary-foreground"
+              >
+                <UserPlus className="h-4 w-4 mr-1.5" />
+                Add User
+              </Button>
+            </DialogTrigger>
           <DialogContent className="bg-card-elevated border-border-strong">
             <DialogHeader>
               <DialogTitle className="text-foreground">
@@ -402,6 +417,7 @@ export default function UserManagementPage() {
             </form>
           </DialogContent>
         </Dialog>
+        </div>
       </div>
 
       {/* Stats */}
@@ -719,6 +735,9 @@ export default function UserManagementPage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      {/* Bulk Import dialog */}
+      <UserBulkImport open={bulkImportOpen} onOpenChange={setBulkImportOpen} />
     </div>
   );
 }

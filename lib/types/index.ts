@@ -141,11 +141,18 @@ export interface Renewal extends BaseDocument {
 
 export interface Premium extends BaseDocument {
   policy_id: string; // FK → Policy.id
-  user_id: string; // FK → User.id (collector)
+  policy_number?: string; // Human-readable policy number
+  customer_id?: string; // FK → Customer.id
+  customer_name?: string;
+  user_id?: string; // FK → User.id (collector)
   amount: number;
-  period: string; // e.g., "2026-02", "2026-Q1"
+  period?: string; // e.g., "2026-02", "2026-Q1"
+  due_date?: Timestamp;
   status: PremiumStatus;
   collected_date?: Timestamp;
+  collected_at?: Timestamp;
+  collected_by?: string;
+  created_by?: string;
   notes?: string;
 }
 

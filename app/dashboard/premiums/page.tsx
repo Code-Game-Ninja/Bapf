@@ -115,8 +115,10 @@ export default function PremiumsPage() {
     const term = search.toLowerCase();
     return premiums.filter(
       (p) =>
-        p.period.toLowerCase().includes(term) ||
-        p.policy_id.toLowerCase().includes(term) ||
+        (p.period || "").toLowerCase().includes(term) ||
+        (p.policy_id || "").toLowerCase().includes(term) ||
+        (p.policy_number || "").toLowerCase().includes(term) ||
+        (p.customer_name || "").toLowerCase().includes(term) ||
         (p.notes || "").toLowerCase().includes(term)
     );
   }, [premiums, search]);
@@ -202,8 +204,9 @@ export default function PremiumsPage() {
         <div className="flex items-center gap-2">
           <ExportButton
             data={filtered.map((p) => ({
-              period: p.period,
-              policy_id: p.policy_id,
+              period: p.period || "",
+              policy: p.policy_number || p.policy_id || "",
+              customer: p.customer_name || "",
               amount: p.amount ?? 0,
               status: p.status,
               notes: p.notes || "",
@@ -211,7 +214,8 @@ export default function PremiumsPage() {
             filename="premiums"
             columns={{
               period: "Period",
-              policy_id: "Policy ID",
+              policy: "Policy",
+              customer: "Customer",
               amount: "Amount (₹)",
               status: "Status",
               notes: "Notes",
@@ -320,7 +324,7 @@ export default function PremiumsPage() {
               setSearch(e.target.value);
               setPage(1);
             }}
-            placeholder="Search by period, policy ID, notes..."
+            placeholder="Search by period, policy, customer, notes..."
             className="pl-9 bg-card-elevated border-secondary text-foreground"
           />
         </div>
@@ -394,10 +398,10 @@ export default function PremiumsPage() {
                         className="border-secondary hover:bg-muted"
                       >
                         <TableCell className="text-foreground font-medium">
-                          {premium.period}
+                          {premium.period || "—"}
                         </TableCell>
-                        <TableCell className="text-muted-foreground text-xs font-mono">
-                          {premium.policy_id.slice(0, 12)}...
+                        <TableCell className="text-muted-foreground text-sm">
+                          {premium.policy_number || premium.policy_id || "—"}
                         </TableCell>
                         <TableCell className="text-foreground text-right font-medium">
                           {formatCurrency(premium.amount ?? 0)}
@@ -451,9 +455,15 @@ export default function PremiumsPage() {
                   >
                     <div className="flex items-center justify-between">
                       <span className="text-foreground font-medium">
-                        {premium.period}
+                        {premium.period || "—"}
                       </span>
                       <PremiumStatusBadge status={premium.status} />
+                    </div>
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-muted-foreground">Policy</span>
+                      <span className="text-foreground text-sm">
+                        {premium.policy_number || premium.policy_id || "—"}
+                      </span>
                     </div>
                     <div className="flex items-center justify-between text-sm">
                       <span className="text-muted-foreground">Amount</span>
