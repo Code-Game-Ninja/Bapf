@@ -39,7 +39,7 @@ import { auditLogService } from "@/lib/services/audit-log.service";
 
 import { useAuth } from "@/lib/context/auth-context";
 import { invalidateRenewals } from "@/lib/hooks/use-renewals";
-import { friendlyError } from "@/lib/utils/friendly-error";
+import { friendlyError } from "@/lib/helpers/friendly-error";
 import {
   renewalUpdateSchema,
   RENEWAL_STATUSES,

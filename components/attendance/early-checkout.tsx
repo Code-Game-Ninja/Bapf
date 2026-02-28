@@ -38,7 +38,7 @@ import {
   invalidateEarlyCheckouts,
 } from "@/lib/hooks/use-attendance";
 import { invalidateNotifications } from "@/lib/hooks/use-settings";
-import { friendlyError } from "@/lib/utils/friendly-error";
+import { friendlyError } from "@/lib/helpers/friendly-error";
 import type { EarlyCheckoutRequest } from "@/lib/types";
 
 // ---- Status Badge ----

@@ -78,9 +78,9 @@ import { auditLogService } from "@/lib/services/audit-log.service";
 import { useAuth } from "@/lib/context/auth-context";
 import { useAppSettings } from "@/lib/context/app-settings-context";
 import { RENEWAL_STATUSES } from "@/lib/validations/renewal";
-import { sendWhatsAppReminder } from "@/lib/utils/whatsapp";
-import { friendlyError } from "@/lib/utils/friendly-error";
-import { staggerContainer, staggerItem } from "@/lib/utils/animations";
+import { sendWhatsAppReminder } from "@/lib/helpers/whatsapp";
+import { friendlyError } from "@/lib/helpers/friendly-error";
+import { staggerContainer, staggerItem } from "@/lib/helpers/animations";
 import type { Renewal, RenewalStatus } from "@/lib/types";
 
 const PAGE_SIZE = 20;

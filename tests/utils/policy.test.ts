@@ -8,7 +8,7 @@ import {
   getISOWeekNumber,
   getISOWeekRange,
   EXPIRY_BUCKETS,
-} from "@/lib/utils/policy";
+} from "@/lib/helpers/policy";
 
 // Mock Firebase Timestamp as a class so instanceof works
 vi.mock("firebase/firestore", () => {

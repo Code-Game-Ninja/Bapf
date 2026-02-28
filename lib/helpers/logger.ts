@@ -5,7 +5,7 @@
  * No external dependencies — uses console with JSON serialization.
  *
  * @example
- * import { logger, logRequest } from "@/lib/utils/logger";
+ * import { logger, logRequest } from "@/lib/helpers/logger";
  *
  * export async function POST(request: NextRequest) {
  *   const { end } = logRequest(request);

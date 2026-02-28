@@ -20,7 +20,7 @@ import {
 import { toast } from "sonner";
 
 import { useAuth } from "@/lib/context/auth-context";
-import { staggerContainer, staggerItem } from "@/lib/utils/animations";
+import { staggerContainer, staggerItem } from "@/lib/helpers/animations";
 import { useIsMobile } from "@/lib/hooks/use-media-query";
 
 import { Button } from "@/components/ui/button";

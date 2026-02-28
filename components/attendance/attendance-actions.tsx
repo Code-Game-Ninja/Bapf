@@ -29,7 +29,7 @@ import { attendanceService } from "@/lib/services/attendance.service";
 import { auditLogService } from "@/lib/services/audit-log.service";
 
 import { invalidateAttendance } from "@/lib/hooks/use-attendance";
-import { friendlyError } from "@/lib/utils/friendly-error";
+import { friendlyError } from "@/lib/helpers/friendly-error";
 import {
   ATTENDANCE_STATUSES,
   attendanceOverrideSchema,

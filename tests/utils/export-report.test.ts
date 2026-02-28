@@ -21,7 +21,7 @@ vi.mock("sonner", () => ({
   },
 }));
 
-import { exportToCSV, exportToExcel } from "@/lib/utils/export-report";
+import { exportToCSV, exportToExcel } from "@/lib/helpers/export-report";
 
 const SAMPLE_DATA = [
   { name: "Vikram Singh", email: "vikram@test.com", premium: 15000 },

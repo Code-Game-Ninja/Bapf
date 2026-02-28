@@ -24,7 +24,7 @@ import { auditLogService } from "@/lib/services/audit-log.service";
 
 import { useAuth } from "@/lib/context/auth-context";
 import { useHolidays } from "@/lib/hooks/use-attendance";
-import { friendlyError } from "@/lib/utils/friendly-error";
+import { friendlyError } from "@/lib/helpers/friendly-error";
 import {
   holidaySchema,
   type HolidayFormData,

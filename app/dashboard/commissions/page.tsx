@@ -73,7 +73,7 @@ import { auditLogService } from "@/lib/services/audit-log.service";
 import { useAuth } from "@/lib/context/auth-context";
 import { useAppSettings } from "@/lib/context/app-settings-context";
 import { COMMISSION_STATUSES } from "@/lib/validations/commission";
-import { staggerContainer, staggerItem } from "@/lib/utils/animations";
+import { staggerContainer, staggerItem } from "@/lib/helpers/animations";
 import type { Commission, CommissionRule, CommissionStatus } from "@/lib/types";
 
 const PAGE_SIZE = 20;

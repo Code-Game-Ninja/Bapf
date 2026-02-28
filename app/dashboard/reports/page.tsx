@@ -50,7 +50,7 @@ import {
 import {
   exportToExcel,
   REPORT_EXPORTS,
-} from "@/lib/utils/export-report";
+} from "@/lib/helpers/export-report";
 import {
   BarChart3,
   FileText,

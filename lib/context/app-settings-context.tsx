@@ -8,10 +8,10 @@ import {
   useMemo,
 } from "react";
 import { useSettings } from "@/lib/hooks/use-settings";
-import { setMaxFileSizeMB } from "@/lib/utils/storage";
+import { setMaxFileSizeMB } from "@/lib/helpers/storage";
 import { setCurrency, setDateFormat } from "@/lib/utils";
 import { setSessionTimeoutMinutes } from "@/lib/context/auth-context";
-import { setWhatsAppCompanyName } from "@/lib/utils/whatsapp";
+import { setWhatsAppCompanyName } from "@/lib/helpers/whatsapp";
 
 // ---- Types ----
 // Keys MUST match exactly what the Settings page writes to Firestore (system_config collection).

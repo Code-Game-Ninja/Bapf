@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { use, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -38,9 +38,9 @@ import { auditLogService } from "@/lib/services/audit-log.service";
 
 
 import { useAuth } from "@/lib/context/auth-context";
-import { friendlyError } from "@/lib/utils/friendly-error";
+import { friendlyError } from "@/lib/helpers/friendly-error";
 import { PREMIUM_STATUSES } from "@/lib/validations/premium";
-import { staggerContainer, staggerItem } from "@/lib/utils/animations";
+import { staggerContainer, staggerItem } from "@/lib/helpers/animations";
 import type { Policy, PremiumStatus } from "@/lib/types";
 import { Shield } from "lucide-react";
 

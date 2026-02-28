@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { use, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -41,7 +41,7 @@ import { auditLogService } from "@/lib/services/audit-log.service";
 
 import { useAuth } from "@/lib/context/auth-context";
 import { COMMISSION_STATUSES } from "@/lib/validations/commission";
-import { staggerContainer, staggerItem } from "@/lib/utils/animations";
+import { staggerContainer, staggerItem } from "@/lib/helpers/animations";
 import type { Policy, CommissionStatus } from "@/lib/types";
 import { Shield } from "lucide-react";
 

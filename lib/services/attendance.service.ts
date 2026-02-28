@@ -8,7 +8,7 @@ import {
 } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
 import { Attendance, AttendanceStatus, Holiday } from "@/lib/types";
-import { stripUndefined } from "@/lib/utils/firestore-helpers";
+import { stripUndefined } from "@/lib/helpers/firestore-helpers";
 
 // ── Attendance ───────────────────────────────────────────────────
 

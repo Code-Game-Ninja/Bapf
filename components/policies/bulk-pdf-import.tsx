@@ -49,8 +49,8 @@ import {
   extractPolicyDataFromFile,
   isSupportedFileType,
   type ExtractedPolicyData,
-} from "@/lib/utils/pdf-extractor";
-import { uploadPolicyDocument } from "@/lib/utils/storage";
+} from "@/lib/helpers/pdf-extractor";
+import { uploadPolicyDocument } from "@/lib/helpers/storage";
 import { customerService } from "@/lib/services/customer.service";
 import { auditLogService } from "@/lib/services/audit-log.service";
 import { useAuth } from "@/lib/context/auth-context";

@@ -45,7 +45,7 @@ vi.mock("@/lib/hooks/use-customers", () => ({
   invalidateCustomers: vi.fn(),
 }));
 
-vi.mock("@/lib/utils/friendly-error", () => ({
+vi.mock("@/lib/helpers/friendly-error", () => ({
   friendlyError: (e: any, fallback: string) => fallback,
 }));
 

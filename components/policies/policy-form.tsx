@@ -37,8 +37,8 @@ import { policyService } from "@/lib/services/policy.service";
 import { customerService } from "@/lib/services/customer.service";
 import { auditLogService } from "@/lib/services/audit-log.service";
 import { documentService } from "@/lib/services/document.service";
-import { extractPolicyDataFromFile, isSupportedFileType, type ExtractedPolicyData } from "@/lib/utils/pdf-extractor";
-import { uploadPolicyDocument, getMaxFileSize } from "@/lib/utils/storage";
+import { extractPolicyDataFromFile, isSupportedFileType, type ExtractedPolicyData } from "@/lib/helpers/pdf-extractor";
+import { uploadPolicyDocument, getMaxFileSize } from "@/lib/helpers/storage";
 import { auth } from "@/lib/firebase/client";
 import { useAuth } from "@/lib/context/auth-context";
 import { invalidatePolicies } from "@/lib/hooks/use-policies";
@@ -46,7 +46,7 @@ import { invalidateCustomers } from "@/lib/hooks/use-customers";
 import { invalidateDocuments } from "@/lib/hooks/use-documents";
 import { useCampaigns } from "@/lib/hooks/use-campaigns";
 import { useActiveUsers } from "@/lib/hooks/use-settings";
-import { friendlyError } from "@/lib/utils/friendly-error";
+import { friendlyError } from "@/lib/helpers/friendly-error";
 import type { Policy, Customer, UserRole } from "@/lib/types";
 
 // ---- Props ----

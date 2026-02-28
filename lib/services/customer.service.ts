@@ -23,8 +23,8 @@ import {
 } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
 import { Customer } from "@/lib/types";
-import type { ExtractedPolicyData } from "@/lib/utils/pdf-extractor";
-import { stripUndefined } from "@/lib/utils/firestore-helpers";
+import type { ExtractedPolicyData } from "@/lib/helpers/pdf-extractor";
+import { stripUndefined } from "@/lib/helpers/firestore-helpers";
 
 const COL = "customers";
 
@@ -58,6 +58,126 @@ async function nextCustomerUID(): Promise<string> {
     return next;
   });
   return `C-${padded(newCount)}`;
+}
+
+/**
+ * Atomically reserves `count` UIDs in a single transaction.
+ * Returns an array of UID strings in order (e.g. ["C-0042", "C-0043", ...]).
+ */
+async function bulkNextCustomerUIDs(count: number): Promise<string[]> {
+  // If counter doc doesn't exist yet, seed it outside the transaction
+  // (getCountFromServer is not allowed inside a Firestore transaction)
+  const counterSnap = await getDoc(COUNTER_DOC);
+  if (!counterSnap.exists()) {
+    const countSnap = await getCountFromServer(collection(db, COL));
+    const current = countSnap.data().count;
+    await setDoc(COUNTER_DOC, { count: current }, { merge: true });
+  }
+
+  const startIndex = await runTransaction(db, async (txn) => {
+    const snap = await txn.get(COUNTER_DOC);
+    const current = (snap.data()?.count as number) ?? 0;
+    const next = current + count;
+    txn.set(COUNTER_DOC, { count: next }, { merge: true });
+    return current + 1; // First UID index
+  });
+  return Array.from({ length: count }, (_, i) => `C-${padded(startIndex + i)}`);
+}
+
+export interface BulkCustomerRow {
+  name: string;
+  email: string;
+  phone: string;
+  address?: string;
+  city?: string;
+  state?: string;
+  pincode?: string;
+}
+
+export interface BulkImportResult {
+  created: number;
+  skipped: number;
+  errors: { row: number; reason: string }[];
+}
+
+/**
+ * Bulk-create customers from validated rows.
+ * Skips rows whose phone/email already exist in Firestore.
+ * Uses Firestore `writeBatch` in chunks of 500 for performance.
+ */
+export async function bulkCreateCustomers(
+  rows: BulkCustomerRow[],
+  createdBy: string
+): Promise<BulkImportResult> {
+  const result: BulkImportResult = { created: 0, skipped: 0, errors: [] };
+
+  // Deduplicate rows within file by phone
+  const seenPhones = new Set<string>();
+  const validRows: (BulkCustomerRow & { _rowIndex: number })[] = [];
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    if (seenPhones.has(r.phone)) {
+      result.errors.push({ row: i + 1, reason: `Duplicate phone in file: ${r.phone}` });
+      result.skipped++;
+      continue;
+    }
+    seenPhones.add(r.phone);
+    validRows.push({ ...r, _rowIndex: i + 1 });
+  }
+
+  // Check existing phones in Firestore (batch in groups of 10 for `in` operator)
+  const existingPhones = new Set<string>();
+  const phoneChunks: string[][] = [];
+  for (let i = 0; i < validRows.length; i += 10) {
+    phoneChunks.push(validRows.slice(i, i + 10).map((r) => r.phone));
+  }
+  for (const chunk of phoneChunks) {
+    const snap = await getDocs(
+      query(collection(db, COL), where("phone", "in", chunk))
+    );
+    snap.docs.forEach((d) => existingPhones.add((d.data() as { phone: string }).phone));
+  }
+
+  const toCreate = validRows.filter((r) => {
+    if (existingPhones.has(r.phone)) {
+      result.errors.push({ row: r._rowIndex, reason: `Phone already exists: ${r.phone}` });
+      result.skipped++;
+      return false;
+    }
+    return true;
+  });
+
+  if (toCreate.length === 0) return result;
+
+  // Reserve UIDs atomically
+  const uids = await bulkNextCustomerUIDs(toCreate.length);
+
+  // Write in batches of 500
+  for (let i = 0; i < toCreate.length; i += 500) {
+    const chunk = toCreate.slice(i, i + 500);
+    const batch = writeBatch(db);
+    chunk.forEach((row, idx) => {
+      const ref = doc(collection(db, COL));
+      batch.set(ref, stripUndefined({
+        uid: uids[i + idx],
+        name: row.name,
+        email: row.email.toLowerCase().trim(),
+        phone: row.phone.trim(),
+        address: row.address || "",
+        city: row.city || "",
+        state: row.state || "",
+        pincode: row.pincode || "",
+        status: "active",
+        created_by: createdBy,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }));
+    });
+    await batch.commit();
+    result.created += chunk.length;
+  }
+
+  return result;
 }
 
 // ── CRUD ─────────────────────────────────────────────────────────

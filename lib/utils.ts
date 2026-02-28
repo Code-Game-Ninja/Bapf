@@ -6,11 +6,12 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-// ── Module-level overrides (set by AppSettingsProvider) ──────────
+// ── Module-level formatting state (set by AppSettingsProvider) ───
 
 let _currency = "INR";
 let _locale = "en-IN";
 let _currencyLabel = "Indian Rupees";
+let _dateFormatSetting = "DD/MM/YYYY";
 
 const CURRENCY_META: Record<string, { locale: string; label: string }> = {
   INR: { locale: "en-IN", label: "Indian Rupees" },
@@ -29,8 +30,6 @@ export function setCurrency(code: string) {
   _locale = meta?.locale ?? "en-US";
   _currencyLabel = meta?.label ?? code;
 }
-
-let _dateFormatSetting = "DD/MM/YYYY";
 
 /** Called by AppSettingsProvider when date_format setting changes */
 export function setDateFormat(fmt: string) {

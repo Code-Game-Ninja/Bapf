@@ -47,9 +47,9 @@ import {
   groupPoliciesByExpiryBucket,
   getDaysUntilExpiry,
   formatPolicyForExport,
-} from "@/lib/utils/policy";
-import { exportToCSV, exportToExcel } from "@/lib/utils/export-report";
-import { staggerContainer, staggerItem } from "@/lib/utils/animations";
+} from "@/lib/helpers/policy";
+import { exportToCSV, exportToExcel } from "@/lib/helpers/export-report";
+import { staggerContainer, staggerItem } from "@/lib/helpers/animations";
 import type { Policy } from "@/lib/types";
 import { EmptyState } from "@/components/global/empty-state";
 

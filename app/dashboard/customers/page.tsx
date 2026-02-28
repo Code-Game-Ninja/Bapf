@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
 import {
   Search,
   Plus,
+  Upload,
   Users,
   Phone,
   Mail,
@@ -26,7 +27,7 @@ import { customerService } from "@/lib/services/customer.service";
 import { auditLogService } from "@/lib/services/audit-log.service";
 
 import { Customer, UserRole } from "@/lib/types";
-import { staggerContainer, staggerItem } from "@/lib/utils/animations";
+import { staggerContainer, staggerItem } from "@/lib/helpers/animations";
 import { useIsMobile } from "@/lib/hooks/use-media-query";
 
 import { Button } from "@/components/ui/button";
@@ -60,6 +61,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { CustomerForm } from "@/components/customers/customer-form";
 import { CustomerLookup } from "@/components/customers/customer-lookup";
+import { CustomerBulkImport } from "@/components/customers/customer-bulk-import";
 
 // ---- Items per page ----
 const PAGE_SIZE = 20;
@@ -84,6 +86,7 @@ function CustomerListView() {
 
   const [searchQuery, setSearchQuery] = useState("");
   const [formOpen, setFormOpen] = useState(false);
+  const [bulkImportOpen, setBulkImportOpen] = useState(false);
   const [editCustomer, setEditCustomer] = useState<Customer | null>(null);
   const [deleteCustomer, setDeleteCustomer] = useState<Customer | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -196,12 +199,20 @@ function CustomerListView() {
             {searchQuery && "found"}
           </p>
         </div>
-        {canEdit && (
-          <Button onClick={handleAddNew} className="gap-2">
-            <Plus className="w-4 h-4" />
-            Add Customer
-          </Button>
-        )}
+        <div className="flex items-center gap-2">
+          {role === "admin" && (
+            <Button variant="outline" onClick={() => setBulkImportOpen(true)} className="gap-2">
+              <Upload className="w-4 h-4" />
+              Bulk Import
+            </Button>
+          )}
+          {canEdit && (
+            <Button onClick={handleAddNew} className="gap-2">
+              <Plus className="w-4 h-4" />
+              Add Customer
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Search bar */}
@@ -486,6 +497,11 @@ function CustomerListView() {
         onOpenChange={setFormOpen}
         editData={editCustomer}
       />
+
+      {/* Bulk import dialog (admin only) */}
+      {role === "admin" && (
+        <CustomerBulkImport open={bulkImportOpen} onOpenChange={setBulkImportOpen} />
+      )}
 
       {/* Delete confirmation */}
       <AlertDialog

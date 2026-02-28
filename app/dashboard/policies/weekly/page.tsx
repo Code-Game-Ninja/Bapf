@@ -40,11 +40,11 @@ import {
   groupPoliciesByWeekday,
   formatPolicyForExport,
   getDaysUntilExpiry,
-} from "@/lib/utils/policy";
-import { exportToCSV, exportToExcel } from "@/lib/utils/export-report";
-import { staggerContainer, staggerItem } from "@/lib/utils/animations";
+} from "@/lib/helpers/policy";
+import { exportToCSV, exportToExcel } from "@/lib/helpers/export-report";
+import { staggerContainer, staggerItem } from "@/lib/helpers/animations";
 import { EmptyState } from "@/components/global/empty-state";
-import { chartTheme, chartStatusColors } from "@/lib/utils/chart-theme";
+import { chartTheme, chartStatusColors } from "@/lib/helpers/chart-theme";
 
 // Dynamically import recharts (heavy chart library — code-split + SSR-disabled)
 const RechartsBarChart = dynamic(

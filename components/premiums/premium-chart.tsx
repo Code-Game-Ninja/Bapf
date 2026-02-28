@@ -14,7 +14,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { usePremiumMonthlySummary } from "@/lib/hooks/use-premiums";
-import { chartTheme, chartStatusColors } from "@/lib/utils/chart-theme";
+import { chartTheme, chartStatusColors } from "@/lib/helpers/chart-theme";
 
 interface PremiumChartProps {
   year?: number;

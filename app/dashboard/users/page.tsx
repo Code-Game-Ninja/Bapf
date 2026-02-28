@@ -47,7 +47,7 @@ import {
 import { userService } from "@/lib/services/user.service";
 import { auditLogService } from "@/lib/services/audit-log.service";
 
-import { friendlyError } from "@/lib/utils/friendly-error";
+import { friendlyError } from "@/lib/helpers/friendly-error";
 import {
   buildCreateUserSchema,
   buildEditUserSchema,

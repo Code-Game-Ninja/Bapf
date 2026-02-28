@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { useSettingValue } from "@/lib/hooks/use-settings";
-import { setMaxFileSizeMB } from "@/lib/utils/storage";
+import { setMaxFileSizeMB } from "@/lib/helpers/storage";
 
 /**
  * Invisible component that loads admin-configured settings

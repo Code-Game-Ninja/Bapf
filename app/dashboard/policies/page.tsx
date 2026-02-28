@@ -64,7 +64,7 @@ import { auditLogService } from "@/lib/services/audit-log.service";
 import { useAuth } from "@/lib/context/auth-context";
 import { useAppSettings } from "@/lib/context/app-settings-context";
 import { POLICY_TYPES, parsePolicyTypes } from "@/lib/validations/policy";
-import { staggerContainer, staggerItem } from "@/lib/utils/animations";
+import { staggerContainer, staggerItem } from "@/lib/helpers/animations";
 import { formatCurrency, formatCurrencyLabel } from "@/lib/utils";
 import type { Policy, PolicyType } from "@/lib/types";
 

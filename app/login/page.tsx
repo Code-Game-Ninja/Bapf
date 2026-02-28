@@ -20,7 +20,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { pageTransition } from "@/lib/utils/animations";
+import { pageTransition } from "@/lib/helpers/animations";
 import { ForgotPasswordDialog } from "@/components/auth/forgot-password-dialog";
 import { DemoCredentialsPicker } from "@/components/auth/demo-credentials-picker";
 

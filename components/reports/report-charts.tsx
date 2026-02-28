@@ -23,7 +23,7 @@ import {
   chartTheme,
   chartStatusColors,
   chartLegendStyle,
-} from "@/lib/utils/chart-theme";
+} from "@/lib/helpers/chart-theme";
 
 // ---- Color Palette ----
 

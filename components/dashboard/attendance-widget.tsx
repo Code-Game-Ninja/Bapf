@@ -21,7 +21,7 @@ import {
   invalidateAttendance,
 } from "@/lib/hooks/use-attendance";
 import { toast } from "sonner";
-import { friendlyError } from "@/lib/utils/friendly-error";
+import { friendlyError } from "@/lib/helpers/friendly-error";
 import { useState } from "react";
 import { Timestamp } from "firebase/firestore";
 

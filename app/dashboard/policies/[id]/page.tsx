@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
@@ -59,11 +59,11 @@ import { policyService } from "@/lib/services/policy.service";
 import { auditLogService } from "@/lib/services/audit-log.service";
 
 import { invalidateArchives } from "@/lib/hooks/use-campaigns";
-import { friendlyError } from "@/lib/utils/friendly-error";
+import { friendlyError } from "@/lib/helpers/friendly-error";
 import { formatCurrency, formatCurrencyLabel } from "@/lib/utils";
 import { useAuth } from "@/lib/context/auth-context";
 import { useAppSettings } from "@/lib/context/app-settings-context";
-import { pageTransition, staggerContainer, staggerItem } from "@/lib/utils/animations";
+import { pageTransition, staggerContainer, staggerItem } from "@/lib/helpers/animations";
 import type { Policy } from "@/lib/types";
 
 const STATUS_COLORS: Record<string, string> = {

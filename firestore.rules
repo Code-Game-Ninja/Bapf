@@ -208,6 +208,14 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // ── Counters (atomic UID generation) ────────────────────────────────────
+    // Used by customer UID generation (nextCustomerUID / bulkNextCustomerUIDs).
+    // Any staff who can create customers needs read/write to increment the counter.
+    // Customers (portal users) must NOT access counters.
+    match /counters/{counterId} {
+      allow read, write: if isAuthenticated() && !isCustomer();
+    }
+
     // ── System Config ─────────────────────────────────────────────────────────
     match /system_config/{configId} {
       allow read: if isAuthenticated();

@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { use, useState, useCallback } from "react";
 import { motion } from "framer-motion";
@@ -44,9 +44,9 @@ import { auditLogService } from "@/lib/services/audit-log.service";
 
 import { useAuth } from "@/lib/context/auth-context";
 import { RENEWAL_STATUSES } from "@/lib/validations/renewal";
-import { sendWhatsAppReminder } from "@/lib/utils/whatsapp";
-import { fadeIn } from "@/lib/utils/animations";
-import { friendlyError } from "@/lib/utils/friendly-error";
+import { sendWhatsAppReminder } from "@/lib/helpers/whatsapp";
+import { fadeIn } from "@/lib/helpers/animations";
+import { friendlyError } from "@/lib/helpers/friendly-error";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import type { RenewalStatus } from "@/lib/types";
 

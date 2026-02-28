@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
@@ -26,7 +26,7 @@ import { customerService } from "@/lib/services/customer.service";
 import { auditLogService } from "@/lib/services/audit-log.service";
 
 import { useAuth } from "@/lib/context/auth-context";
-import { pageTransition } from "@/lib/utils/animations";
+import { pageTransition } from "@/lib/helpers/animations";
 
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";

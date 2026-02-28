@@ -19,8 +19,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { getMaxFileSize } from "@/lib/utils/storage";
-import type { ExtractedPolicyData } from "@/lib/utils/pdf-extractor";
+import { getMaxFileSize } from "@/lib/helpers/storage";
+import type { ExtractedPolicyData } from "@/lib/helpers/pdf-extractor";
 import type { Customer } from "@/lib/types";
 
 interface PolicyUploadZoneProps {

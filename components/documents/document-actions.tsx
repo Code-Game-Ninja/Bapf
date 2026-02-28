@@ -40,8 +40,8 @@ import { auditLogService } from "@/lib/services/audit-log.service";
 
 import { useAuth } from "@/lib/context/auth-context";
 import { invalidateDocuments } from "@/lib/hooks/use-documents";
-import { friendlyError } from "@/lib/utils/friendly-error";
-import { getMaxFileSize } from "@/lib/utils/storage";
+import { friendlyError } from "@/lib/helpers/friendly-error";
+import { getMaxFileSize } from "@/lib/helpers/storage";
 import {
   DOCUMENT_TYPES,
   documentUploadSchema,
