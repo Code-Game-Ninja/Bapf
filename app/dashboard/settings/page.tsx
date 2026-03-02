@@ -141,15 +141,11 @@ const CATEGORY_FIELDS: Record<string, SettingFieldDef[]> = {
     { key: "notification_retention_days", label: "Notification Retention", type: "number", description: "How many days to keep old notifications before cleanup", min: 7, max: 365, suffix: "days" },
   ],
 
-  commissions: [
-    { key: "default_commission_rate", label: "Default Commission Rate", type: "number", description: "Default percentage used when no specific commission rule applies", min: 0, max: 100, suffix: "%" },
-    { key: "commission_payout_day", label: "Payout Day of Month", type: "number", description: "Day of the month when commissions are paid out", min: 1, max: 28, suffix: "of each month" },
-    { key: "commission_calculation_mode", label: "Calculation Mode", type: "select", description: "How commissions are calculated for each policy", options: [
-      { label: "Premium-Based (% of premium)", value: "premium_based" },
-      { label: "Flat Amount (fixed per policy)", value: "flat" },
-      { label: "Tiered (based on premium slabs)", value: "tiered" },
-    ]},
-  ],
+  // commissions: [ -- temporarily disabled
+  //   { key: "default_commission_rate", ... },
+  //   { key: "commission_payout_day", ... },
+  //   { key: "commission_calculation_mode", ... },
+  // ],
 
   holidays: [
     { key: "auto_mark_holiday_absent", label: "Auto-Mark Holidays", type: "switch", description: "Automatically mark attendance as 'Holiday' on public holidays" },
@@ -182,7 +178,7 @@ const CATEGORY_DESCRIPTIONS: Record<string, string> = {
   attendance: "Office hours, late marking, checkout rules, and working days",
   branches: "Branch management and multi-branch configuration",
   notifications: "Notification channels, retention, and delivery preferences",
-  commissions: "Commission rates, payout schedule, and calculation rules",
+  // commissions: "Commission rates, payout schedule, and calculation rules", -- temporarily disabled
   holidays: "Holiday attendance marking and leave carry-forward rules",
   security: "Session management, login security, and authentication rules",
   dropdowns: "Configurable dropdown options used in forms across the system",
@@ -195,7 +191,7 @@ const CATEGORY_ICONS: Record<string, React.ElementType> = {
   attendance: CalendarDays,
   branches: GitBranch,
   notifications: Bell,
-  commissions: Wallet,
+  // commissions: Wallet, -- temporarily disabled
   holidays: CalendarHeart,
   security: Lock,
   dropdowns: ListFilter,

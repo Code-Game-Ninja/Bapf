@@ -65,12 +65,7 @@ export const menuItems: MenuItem[] = [
     icon: DollarSign,
     roles: ["admin", "manager"],
   },
-  {
-    label: "Commissions",
-    href: "/dashboard/commissions",
-    icon: Wallet,
-    roles: ["admin", "manager"],
-  },
+  // { label: "Commissions", href: "/dashboard/commissions", icon: Wallet, roles: ["admin", "manager"] }, -- temporarily disabled
   {
     label: "Attendance",
     href: "/dashboard/attendance",

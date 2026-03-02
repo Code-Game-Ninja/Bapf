@@ -8,7 +8,7 @@ export type AppModule =
   | "policies"
   | "renewals"
   | "premiums"
-  | "commissions"
+  // | "commissions" -- temporarily disabled
   | "attendance"
   | "documents"
   | "notifications"
@@ -34,7 +34,7 @@ const PERMISSIONS: Record<UserRole, Partial<Record<AppModule, Action[]>>> = {
     policies: ["view", "create", "edit", "delete", "export"],
     renewals: ["view", "create", "edit", "delete", "export"],
     premiums: ["view", "create", "edit", "delete", "export"],
-    commissions: ["view", "create", "edit", "delete", "export"],
+    // commissions: ["view", "create", "edit", "delete", "export"], -- temporarily disabled
     attendance: ["view", "create", "edit", "delete", "export"],
     documents: ["view", "create", "edit", "delete", "export"],
     notifications: ["view", "create", "edit", "delete", "broadcast"],
@@ -52,7 +52,7 @@ const PERMISSIONS: Record<UserRole, Partial<Record<AppModule, Action[]>>> = {
     policies: ["view", "create", "edit", "export"],
     renewals: ["view", "create", "edit", "export"],
     premiums: ["view", "create", "edit", "export"],
-    commissions: ["view", "create", "edit", "export"],
+    // commissions: ["view", "create", "edit", "export"], -- temporarily disabled
     attendance: ["view", "create", "edit", "export"],
     documents: ["view", "create", "edit", "delete", "export"],
     notifications: ["view", "edit", "delete", "broadcast"],
@@ -128,7 +128,7 @@ const ALL_MENU_ITEMS: (MenuItemConfig & { roles: UserRole[] })[] = [
   },
   { label: "Renewals", href: "/dashboard/renewals", icon: "CalendarClock", roles: ["admin", "manager", "employee"] },
   { label: "Premiums", href: "/dashboard/premiums", icon: "DollarSign", roles: ["admin", "manager"] },
-  { label: "Commissions", href: "/dashboard/commissions", icon: "Wallet", roles: ["admin", "manager"] },
+  // { label: "Commissions", href: "/dashboard/commissions", icon: "Wallet", roles: ["admin", "manager"] }, -- temporarily disabled
   { label: "Attendance", href: "/dashboard/attendance", icon: "Clock", roles: ["admin", "manager", "employee"] },
   { label: "Documents", href: "/dashboard/documents", icon: "FolderOpen", roles: ["admin", "manager", "employee"] },
   { label: "Notifications", href: "/dashboard/notifications", icon: "Bell", roles: ["admin", "manager", "employee"] },

@@ -92,7 +92,7 @@ export const SETTINGS_CATEGORIES = [
   { value: "attendance", label: "Attendance" },
   { value: "branches", label: "Branches" },
   { value: "notifications", label: "Notifications" },
-  { value: "commissions", label: "Commissions" },
+  // { value: "commissions", label: "Commissions" }, -- temporarily disabled
   { value: "holidays", label: "Holidays" },
   { value: "security", label: "Security" },
   { value: "dropdowns", label: "Dropdowns" },
