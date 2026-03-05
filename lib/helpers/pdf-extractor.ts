@@ -1,13 +1,13 @@
 /**
- * Policy Data Extractor — Google Gemini AI + Indian Insurer Intelligence
+ * Policy Data Extractor — External PDF Text Extractor + Indian Insurer Intelligence
  *
- * Uses Google Gemini API to extract text from ANY file type:
- * - PDFs (digital & scanned, all pages)
- * - Images (JPG, PNG, WEBP, BMP, TIFF, GIF, HEIC)
- * - Photos of physical documents
- * - Plain text / CSV files
+ * Uses an external PDF text extraction API (pdf-text-extractor) that combines:
+ * - pdf-parse for digital text layers
+ * - Google Cloud Vision OCR for scanned/image pages
+ * - sharp for image preprocessing
  *
- * Then applies pattern matching for Indian insurers to extract structured data.
+ * Then applies comprehensive regex pattern matching for Indian insurers
+ * to extract structured policy data.
  *
  * Supported Insurers:
  * - Bajaj Allianz, ICICI Lombard, HDFC Ergo, TATA AIG, LIC
@@ -15,7 +15,7 @@
  * - United India, Oriental Insurance, National Insurance, and more
  *
  * Features:
- * - Gemini AI multimodal OCR for any document type
+ * - Hybrid PDF extraction (digital + OCR) via external API
  * - Indian number format parsing (e.g., 52,72,60,899)
  * - Multiple date format support (DD/MM/YYYY, DD-Mon-YYYY, etc.)
  * - Confidence scoring
@@ -23,7 +23,7 @@
 
 import { auth } from "@/lib/firebase/client";
 
-// Supported MIME types for Gemini-based extraction
+// Supported MIME types for extraction (PDF primary, images supported via OCR)
 export const SUPPORTED_EXTRACT_TYPES = [
   // Documents
   "application/pdf",
@@ -244,83 +244,24 @@ export function parseDate(dateStr: string): string | null {
 // ---- Core Extraction ----
 
 /**
- * Convert a File to base64-encoded string
- */
-async function fileToBase64(file: File): Promise<string> {
-  const arrayBuffer = await file.arrayBuffer();
-  const bytes = new Uint8Array(arrayBuffer);
-  let binary = "";
-  for (let i = 0; i < bytes.byteLength; i++) {
-    binary += String.fromCharCode(bytes[i]);
-  }
-  return btoa(binary);
-}
-
-/**
- * Extract raw text from ANY supported file using Google Cloud Vision API.
- * Supports PDFs (all pages), images (JPEG, PNG, WEBP, BMP, TIFF, GIF).
+ * Extract raw text from a file using the external PDF text-extractor API.
+ * Calls our server-side proxy (/api/extract-pdf) to avoid CORS issues.
+ * The proxy forwards the file to the external service which uses
+ * pdf-parse (digital) + Google Cloud Vision OCR (scanned pages).
  *
- * For PDFs: uses DOCUMENT_TEXT_DETECTION with inputConfig
- * For Images: uses DOCUMENT_TEXT_DETECTION with image content
+ * Returns the raw text extracted from all pages.
  */
 export async function extractTextFromFile(file: File): Promise<string> {
-  const { text } = await callVisionApi(file, "text");
-  return text;
+  return extractTextFromExternalAPI(file);
 }
 
 /**
- * Call the /api/vision endpoint with the given mode.
- * Returns { text, structured? } depending on mode.
- */
-async function callVisionApi(
-  file: File,
-  mode: "text" | "structured"
-): Promise<{ text: string; structured?: Record<string, unknown> }> {
-  if (!isSupportedFileType(file.type)) {
-    throw new Error(`Unsupported file type: ${file.type}. Supported: PDF, JPEG, PNG, WEBP, BMP, TIFF, GIF`);
-  }
-
-  // Get a fresh Firebase ID token (force-refresh to avoid 401 on expired tokens)
-  const currentUser = auth.currentUser;
-  if (!currentUser) {
-    throw new Error("Unauthorized — you must be signed in to extract document data.");
-  }
-  const idToken = await currentUser.getIdToken(/* forceRefresh */ true);
-
-  const base64Content = await fileToBase64(file);
-
-  const response = await fetch("/api/vision", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${idToken}`,
-    },
-    body: JSON.stringify({
-      base64: base64Content,
-      mimeType: file.type,
-      mode,
-    }),
-  });
-
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => null);
-    // Include the actual Gemini error detail so the user sees the real reason
-    const detail = errorData?.detail ? ` (${errorData.detail})` : "";
-    const msg = (errorData?.error ?? response.statusText) + detail;
-    throw new Error(msg);
-  }
-
-  const data = await response.json();
-  return { text: data.text || "", structured: data.structured };
-}
-
-/**
- * Extract structured policy data from ANY supported file.
- * Main exported function — replaces extractPolicyDataFromPdf.
+ * Extract structured policy data from a file.
+ * Main exported function.
  *
  * Strategy:
- * 1. Ask Gemini for structured JSON extraction (high accuracy)
- * 2. Fall back to raw-text + regex if structured extraction fails
+ * 1. Send file to external PDF extractor API (via server proxy)
+ * 2. Run comprehensive regex pipeline on the extracted text
  *
  * @param file - PDF or image file
  * @returns Structured policy data with confidence score
@@ -328,140 +269,12 @@ async function callVisionApi(
 export async function extractPolicyDataFromFile(
   file: File
 ): Promise<ExtractedPolicyData> {
-  // ── Try structured (AI JSON) extraction first ──
-  try {
-    const { text: rawText, structured } = await callVisionApi(file, "structured");
-
-    if (structured) {
-      const s = structured as Record<string, unknown>;
-      const result = buildFromStructured(s, rawText);
-      // If AI got at least 4 fields, trust it and return directly
-      const filledFields = Object.entries(result)
-        .filter(([k, v]) => k !== "confidence" && k !== "rawText" && v !== null && v !== 0)
-        .length;
-      if (filledFields >= 4) {
-        return result;
-      }
-      // Otherwise, enhance with regex fallback on the raw text
-      return enhanceWithRegex(result, rawText);
-    }
-
-    // structured was null — API returned text only, run full regex pipeline
-    return regexExtract(rawText);
-  } catch {
-    // If structured call fails entirely, try text-only mode + regex
-    const rawText = await extractTextFromFile(file);
-    return regexExtract(rawText);
-  }
+  const rawText = await extractTextFromExternalAPI(file);
+  return regexExtract(rawText);
 }
 
 /**
- * Build ExtractedPolicyData from Gemini's structured JSON output.
- */
-function buildFromStructured(
-  s: Record<string, unknown>,
-  rawText: string
-): ExtractedPolicyData {
-  const str = (v: unknown): string | null =>
-    typeof v === "string" && v.trim() ? v.trim() : null;
-  const num = (v: unknown): number | null => {
-    if (typeof v === "number" && v > 0) return v;
-    if (typeof v === "string") return parseIndianNumber(v);
-    return null;
-  };
-
-  // Normalize policyType to our allowed values
-  const rawType = str(s.policyType)?.toLowerCase() || null;
-  const validTypes = ["motor", "health", "life", "fire", "marine", "liability", "travel", "engineering"];
-  const policyType = rawType && validTypes.includes(rawType) ? rawType : null;
-
-  // Normalize paymentFrequency
-  const rawFreq = str(s.paymentFrequency)?.toLowerCase() || null;
-  const validFreqs = ["annual", "semi-annual", "quarterly", "monthly", "single"];
-  const paymentFrequency = rawFreq && validFreqs.includes(rawFreq) ? rawFreq : null;
-
-  // Count non-null fields for confidence
-  const fields = [
-    str(s.policyNumber), policyType, num(s.premium), str(s.startDate),
-    str(s.endDate), str(s.insurerName), num(s.sumInsured), str(s.customerName),
-  ];
-  const filled = fields.filter(Boolean).length;
-  const confidence = Math.min(Math.round((filled / fields.length) * 100) / 100, 1);
-
-  return {
-    policyNumber: str(s.policyNumber),
-    policyType,
-    premium: num(s.premium),
-    startDate: str(s.startDate),
-    endDate: str(s.endDate),
-    insurerName: str(s.insurerName),
-    sumInsured: num(s.sumInsured),
-    customerName: str(s.customerName),
-    customerPhone: str(s.customerPhone),
-    customerEmail: str(s.customerEmail) ? str(s.customerEmail)!.toLowerCase() : null,
-    customerAddress: str(s.customerAddress),
-    customerCity: str(s.customerCity),
-    customerState: str(s.customerState),
-    customerPincode: str(s.customerPincode),
-    paymentFrequency,
-    confidence,
-    rawText: typeof s.rawText === "string" ? s.rawText : rawText,
-  };
-}
-
-/**
- * Fill in missing fields in a partially-populated result using regex on rawText.
- */
-function enhanceWithRegex(
-  partial: ExtractedPolicyData,
-  rawText: string
-): ExtractedPolicyData {
-  const regexResult = regexExtract(rawText);
-
-  // For each field, keep the AI value if available, otherwise use regex
-  return {
-    policyNumber: partial.policyNumber || regexResult.policyNumber,
-    policyType: partial.policyType || regexResult.policyType,
-    premium: partial.premium || regexResult.premium,
-    startDate: partial.startDate || regexResult.startDate,
-    endDate: partial.endDate || regexResult.endDate,
-    insurerName: partial.insurerName || regexResult.insurerName,
-    sumInsured: partial.sumInsured || regexResult.sumInsured,
-    customerName: partial.customerName || regexResult.customerName,
-    customerPhone: partial.customerPhone || regexResult.customerPhone,
-    customerEmail: partial.customerEmail || regexResult.customerEmail,
-    customerAddress: partial.customerAddress || regexResult.customerAddress,
-    customerCity: partial.customerCity || regexResult.customerCity,
-    customerState: partial.customerState || regexResult.customerState,
-    customerPincode: partial.customerPincode || regexResult.customerPincode,
-    paymentFrequency: partial.paymentFrequency || regexResult.paymentFrequency,
-    // Recalculate confidence based on how many fields are filled
-    confidence: calcConfidence({
-      ...partial,
-      policyNumber: partial.policyNumber || regexResult.policyNumber,
-      policyType: partial.policyType || regexResult.policyType,
-      premium: partial.premium || regexResult.premium,
-      startDate: partial.startDate || regexResult.startDate,
-      endDate: partial.endDate || regexResult.endDate,
-      insurerName: partial.insurerName || regexResult.insurerName,
-      customerName: partial.customerName || regexResult.customerName,
-    }),
-    rawText: partial.rawText || rawText,
-  };
-}
-
-/** Calculate confidence from how many key fields are filled */
-function calcConfidence(d: Partial<ExtractedPolicyData>): number {
-  const keyFields = [
-    d.policyNumber, d.policyType, d.premium, d.startDate,
-    d.endDate, d.insurerName, d.sumInsured, d.customerName,
-  ];
-  const filled = keyFields.filter(v => v !== null && v !== undefined && v !== 0).length;
-  return Math.round((filled / keyFields.length) * 100) / 100;
-}
-
-/**
- * Original regex-based extraction from raw text (fallback).
+ * Regex-based extraction from raw text.
  */
 function regexExtract(rawText: string): ExtractedPolicyData {
   const text = rawText;
@@ -965,6 +778,49 @@ function regexExtract(rawText: string): ExtractedPolicyData {
     confidence: Math.round(normalizedConfidence * 100) / 100,
     rawText,
   };
+}
+
+/**
+ * Extract text from a file using the external text-extractor API.
+ * This is the core text extraction function used by all extraction methods.
+ * Calls our server-side proxy (/api/extract-pdf) to avoid CORS issues.
+ * The proxy forwards the file to the external service.
+ * Returns the raw text extracted from all pages.
+ */
+export async function extractTextFromExternalAPI(file: File): Promise<string> {
+  // Get a fresh Firebase ID token for auth
+  const currentUser = auth.currentUser;
+  if (!currentUser) {
+    throw new Error("Unauthorized — you must be signed in to extract document data.");
+  }
+  const idToken = await currentUser.getIdToken(true);
+
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const response = await fetch("/api/extract-pdf", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${idToken}`,
+    },
+    body: formData,
+  });
+
+  if (!response.ok) {
+    const errData = await response.json().catch(() => null);
+    const detail = errData?.detail ? ` (${errData.detail})` : "";
+    const msg = (errData?.error ?? response.statusText) + detail;
+    throw new Error(msg);
+  }
+
+  const data = await response.json();
+  const rawText = data.text || "";
+
+  if (!rawText || rawText.trim().length === 0) {
+    throw new Error("External API returned empty text. The PDF may be scanned/image-only.");
+  }
+
+  return rawText;
 }
 
 /**

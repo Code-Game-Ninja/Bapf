@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Form } from "@/components/ui/form";
 
 import { VerificationPopup } from "@/components/policies/verification-popup";
@@ -156,7 +156,7 @@ export function PolicyForm({
     }
   }, [open, form]);
 
-  // ---- Document Extraction (Google Vision) ----
+  // ---- Document Extraction ----
   const handleFileUpload = useCallback(
     async (file: File) => {
       if (!isSupportedFileType(file.type)) {
@@ -474,10 +474,10 @@ export function PolicyForm({
             <Tabs value={mode} onValueChange={(v) => setMode(v as "manual" | "upload")}>
               <TabsList className="grid w-full grid-cols-2">
                 <TabsTrigger value="manual" className="flex items-center gap-2">
-                  <PenLine className="h-4 w-4" /> Manual Entry
+                  <PenLine className="h-4 w-4" /> Manual
                 </TabsTrigger>
                 <TabsTrigger value="upload" className="flex items-center gap-2">
-                  <FileUp className="h-4 w-4" /> Upload Document
+                  <FileUp className="h-4 w-4" /> Upload
                 </TabsTrigger>
               </TabsList>
             </Tabs>

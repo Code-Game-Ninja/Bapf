@@ -96,7 +96,6 @@ vi.mock("@/lib/api/protect", () => ({
 import { PUT, DELETE }         from "@/app/api/policies/[id]/route";
 import { POST as lockPolicy }  from "@/app/api/policies/[id]/lock/route";
 import { POST as createPolicy } from "@/app/api/policies/route";
-import { POST as visionRoute } from "@/app/api/vision/route";
 import { POST as uploadRoute } from "@/app/api/upload/route";
 
 const params = { params: Promise.resolve({ id: "locked-001" }) };
@@ -208,11 +207,6 @@ describe("Auth header enforcement — all routes reject unauthenticated requests
       new NextRequest("http://localhost:3000/api/policies/locked-001", { method: "DELETE" }),
       params
     );
-    expect(res.status).toBe(401);
-  });
-
-  it("POST /api/vision → 401 without token", async () => {
-    const res = await visionRoute(noAuthReq("/api/vision", { imageUrl: "https://example.com/img.jpg" }));
     expect(res.status).toBe(401);
   });
 
