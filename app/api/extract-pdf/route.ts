@@ -13,7 +13,7 @@ import { requireAuth, isAuthError, authError } from "@/lib/api/auth-middleware";
 import { protect } from "@/lib/api/protect";
 
 const EXTERNAL_API_URL =
-  "https://pdf-text-extractor-alpha.vercel.app/api/upload";
+  "https://pdf-extractor-pi-eight.vercel.app/api/upload";
 
 export async function POST(req: NextRequest) {
   // Rate limit: 10 req/min
@@ -59,13 +59,17 @@ export async function POST(req: NextRequest) {
 
     const data = await externalRes.json();
 
-    // The external API returns: { success, data: { combinedText, pages, totalPages, ... } }
+    // The external API returns:
+    // { success, data: { combinedText, structuredData: { policyDetails, customerDetails }, ... } }
     const text =
       typeof data === "string"
         ? data
         : data.data?.combinedText || data.data?.text || data.text || data.content || data.result || "";
 
-    return NextResponse.json({ text });
+    // Pass through Gemini-extracted structured data if available
+    const structuredData = data.data?.structuredData || null;
+
+    return NextResponse.json({ text, structuredData });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Unknown error";
     console.error("[extract-pdf] Error:", message);

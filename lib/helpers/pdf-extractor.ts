@@ -256,12 +256,41 @@ export async function extractTextFromFile(file: File): Promise<string> {
 }
 
 /**
+ * Response from the extraction proxy, including Gemini-structured data.
+ */
+interface ExtractionResponse {
+  text: string;
+  structuredData: {
+    policyDetails?: {
+      policyNumber?: string | null;
+      policyType?: string | null;
+      insurerName?: string | null;
+      premium?: number | null;
+      sumInsured?: number | null;
+      startDate?: string | null;
+      endDate?: string | null;
+      paymentFrequency?: string | null;
+    };
+    customerDetails?: {
+      customerName?: string | null;
+      customerPhone?: string | null;
+      customerEmail?: string | null;
+      customerAddress?: string | null;
+      customerCity?: string | null;
+      customerState?: string | null;
+      customerPincode?: string | null;
+    };
+  } | null;
+}
+
+/**
  * Extract structured policy data from a file.
  * Main exported function.
  *
  * Strategy:
  * 1. Send file to external PDF extractor API (via server proxy)
- * 2. Run comprehensive regex pipeline on the extracted text
+ * 2. Use Gemini-extracted structured data from the API as primary source
+ * 3. Fall back to regex pipeline for any fields Gemini missed
  *
  * @param file - PDF or image file
  * @returns Structured policy data with confidence score
@@ -269,8 +298,40 @@ export async function extractTextFromFile(file: File): Promise<string> {
 export async function extractPolicyDataFromFile(
   file: File
 ): Promise<ExtractedPolicyData> {
-  const rawText = await extractTextFromExternalAPI(file);
-  return regexExtract(rawText);
+  const response = await callExtractionAPI(file);
+  const regexResult = regexExtract(response.text);
+
+  // If no structured data from Gemini, return regex result as-is
+  if (!response.structuredData) {
+    return regexResult;
+  }
+
+  const pd = response.structuredData.policyDetails;
+  const cd = response.structuredData.customerDetails;
+
+  // Merge: prefer Gemini structured data, fall back to regex for missing fields
+  return {
+    policyNumber: pd?.policyNumber || regexResult.policyNumber,
+    policyType: pd?.policyType || regexResult.policyType,
+    insurerName: pd?.insurerName || regexResult.insurerName,
+    premium: pd?.premium ?? regexResult.premium,
+    sumInsured: pd?.sumInsured ?? regexResult.sumInsured,
+    startDate: pd?.startDate || regexResult.startDate,
+    endDate: pd?.endDate || regexResult.endDate,
+    paymentFrequency: pd?.paymentFrequency || regexResult.paymentFrequency,
+    customerName: cd?.customerName || regexResult.customerName,
+    customerPhone: cd?.customerPhone || regexResult.customerPhone,
+    customerEmail: cd?.customerEmail || regexResult.customerEmail,
+    customerAddress: cd?.customerAddress || regexResult.customerAddress,
+    customerCity: cd?.customerCity || regexResult.customerCity,
+    customerState: cd?.customerState || regexResult.customerState,
+    customerPincode: cd?.customerPincode || regexResult.customerPincode,
+    confidence: Math.max(
+      response.structuredData ? 0.9 : 0,
+      regexResult.confidence
+    ),
+    rawText: response.text,
+  };
 }
 
 /**
@@ -788,6 +849,14 @@ function regexExtract(rawText: string): ExtractedPolicyData {
  * Returns the raw text extracted from all pages.
  */
 export async function extractTextFromExternalAPI(file: File): Promise<string> {
+  const response = await callExtractionAPI(file);
+  return response.text;
+}
+
+/**
+ * Call the extraction API proxy and return both raw text and structured data.
+ */
+async function callExtractionAPI(file: File): Promise<ExtractionResponse> {
   // Get a fresh Firebase ID token for auth
   const currentUser = auth.currentUser;
   if (!currentUser) {
@@ -820,7 +889,10 @@ export async function extractTextFromExternalAPI(file: File): Promise<string> {
     throw new Error("External API returned empty text. The PDF may be scanned/image-only.");
   }
 
-  return rawText;
+  return {
+    text: rawText,
+    structuredData: data.structuredData || null,
+  };
 }
 
 /**
