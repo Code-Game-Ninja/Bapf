@@ -16,10 +16,17 @@ const ALLOWED_HOSTS = new Set<string>(
   [
     "localhost:3000",
     "localhost:3001",
+    // User-defined canonical URL (highest priority — set this in Vercel env vars)
     process.env.NEXT_PUBLIC_APP_URL
       ? new URL(process.env.NEXT_PUBLIC_APP_URL).host
       : null,
+    // Vercel system env vars (automatically injected at build/runtime)
+    // VERCEL_URL          = unique URL for this specific deployment (may vary per deploy)
+    // VERCEL_PROJECT_PRODUCTION_URL = stable production domain (e.g. bapf.vercel.app)
+    // VERCEL_BRANCH_URL   = stable URL for the current branch
     process.env.VERCEL_URL || null,
+    process.env.VERCEL_PROJECT_PRODUCTION_URL || null,
+    process.env.VERCEL_BRANCH_URL || null,
   ].filter(Boolean) as string[]
 );
 
