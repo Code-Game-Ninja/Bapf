@@ -66,6 +66,22 @@ export interface ExtractedPolicyData {
   paymentFrequency: string | null;
   confidence: number; // 0-1
   rawText: string;
+
+  // Policy-type-specific extracted fields
+  motorCategory: string | null;        // "retail" | "fleet"
+  vehicleNumber: string | null;
+  vehicleType: string | null;
+  healthPolicyType: string | null;     // "single" | "floater"
+  planName: string | null;             // Health / Life plan name
+  lifePlanType: string | null;         // "endowment" | "term_plan" | "ulip" | "moneyback"
+  riskLocation: string | null;         // Fire / Burglary
+  marinePolicyType: string | null;     // "single_transit" | "open_import" | "open_export" | "stop"
+  liabilityType: string | null;        // "public" | "product"
+  policyTenure: string | null;         // WC / Surety Bond (custom text)
+  projectName: string | null;          // CAR-EAR / Surety Bond
+  projectLocation: string | null;      // CAR-EAR / Surety Bond
+  principal: string | null;            // CAR-EAR / Surety Bond
+  suretyBondType: string | null;       // "bid_bond" | "performance_bond" | "mobilisation_bond" | "retention_bond"
 }
 
 // ---- Insurer Patterns ----
@@ -331,6 +347,21 @@ export async function extractPolicyDataFromFile(
       regexResult.confidence
     ),
     rawText: response.text,
+    // Policy-type-specific fields (regex-only, Gemini doesn't extract these yet)
+    motorCategory: regexResult.motorCategory,
+    vehicleNumber: regexResult.vehicleNumber,
+    vehicleType: regexResult.vehicleType,
+    healthPolicyType: regexResult.healthPolicyType,
+    planName: regexResult.planName,
+    lifePlanType: regexResult.lifePlanType,
+    riskLocation: regexResult.riskLocation,
+    marinePolicyType: regexResult.marinePolicyType,
+    liabilityType: regexResult.liabilityType,
+    policyTenure: regexResult.policyTenure,
+    projectName: regexResult.projectName,
+    projectLocation: regexResult.projectLocation,
+    principal: regexResult.principal,
+    suretyBondType: regexResult.suretyBondType,
   };
 }
 
@@ -377,7 +408,7 @@ function regexExtract(rawText: string): ExtractedPolicyData {
   // Check specific types (engineering, fire) BEFORE generic ones (motor)
   // since motor keywords (e.g. "vehicle") appear in fire/engineering policies too
   let policyType: string | null = null;
-  const typeCheckOrder = ["engineering", "fire", "marine", "motor", "liability", "life", "health", "travel"];
+  const typeCheckOrder = ["surety_bond", "car_ear", "workmen_compensation", "burglary", "fire", "marine", "motor", "liability", "life", "health", "travel"];
   for (const type of typeCheckOrder) {
     const patterns = POLICY_TYPE_PATTERNS[type];
     if (!patterns) continue;
@@ -820,6 +851,90 @@ function regexExtract(rawText: string): ExtractedPolicyData {
   const maxConfidence = confidenceFactors * 0.15;
   const normalizedConfidence = Math.min(confidence / Math.max(maxConfidence, 0.01), 1);
 
+  // ---- Policy-type-specific field extraction ----
+  let motorCategory: string | null = null;
+  let vehicleNumber: string | null = null;
+  let vehicleType: string | null = null;
+  let healthPolicyType: string | null = null;
+  let planName: string | null = null;
+  let lifePlanType: string | null = null;
+  let riskLocation: string | null = null;
+  let marinePolicyType: string | null = null;
+  let liabilityType: string | null = null;
+  let policyTenure: string | null = null;
+  let projectName: string | null = null;
+  let projectLocation: string | null = null;
+  let principal: string | null = null;
+  let suretyBondType: string | null = null;
+
+  if (policyType === "motor") {
+    // Motor category: retail vs fleet
+    if (/fleet/i.test(text)) motorCategory = "fleet";
+    else motorCategory = "retail";
+    // Vehicle number
+    const vehNumMatch = text.match(/(?:registration\s*(?:no|number)|vehicle\s*(?:no|number|reg)|reg\.?\s*no)\s*[:\-.]?\s*([A-Z]{2}[\-\s]?\d{1,2}[\-\s]?[A-Z]{0,3}[\-\s]?\d{1,4})/i);
+    if (vehNumMatch) vehicleNumber = vehNumMatch[1].trim();
+    // Vehicle type
+    const vehTypeMatch = text.match(/(?:vehicle\s*(?:type|class|category)|type\s*of\s*vehicle|body\s*type|class\s*of\s*vehicle)\s*[:\-.]?\s*([A-Za-z\s\-\/]{2,40})/i);
+    if (vehTypeMatch) vehicleType = vehTypeMatch[1].trim().replace(/\s+/g, " ");
+  }
+
+  if (policyType === "health") {
+    if (/floater|family\s*floater/i.test(text)) healthPolicyType = "floater";
+    else if (/individual|single/i.test(text)) healthPolicyType = "single";
+    const planMatch = text.match(/(?:plan\s*(?:name|type)|product\s*name|scheme\s*name)\s*[:\-.]?\s*([A-Za-z\s\-\.&]{3,60})/i);
+    if (planMatch) planName = planMatch[1].trim().replace(/\s+/g, " ");
+  }
+
+  if (policyType === "life") {
+    if (/endowment/i.test(text)) lifePlanType = "endowment";
+    else if (/term\s*plan|term\s*(?:insurance|assurance)/i.test(text)) lifePlanType = "term_plan";
+    else if (/ulip|unit\s*linked/i.test(text)) lifePlanType = "ulip";
+    else if (/money\s*back/i.test(text)) lifePlanType = "moneyback";
+    const planMatch = text.match(/(?:plan\s*(?:name|type)|product\s*name|scheme\s*name)\s*[:\-.]?\s*([A-Za-z\s\-\.&]{3,60})/i);
+    if (planMatch) planName = planMatch[1].trim().replace(/\s+/g, " ");
+  }
+
+  if (policyType === "fire" || policyType === "burglary") {
+    const locMatch = text.match(/(?:risk\s*(?:location|address)|location\s*of\s*risk|premises\s*address|property\s*(?:location|address)|situation\s*of\s*(?:the\s*)?(?:risk|property))\s*[:\-.]?\s*(.{5,150}?)(?:\n|pin\s*code|$)/i);
+    if (locMatch) riskLocation = locMatch[1].trim().replace(/\s+/g, " ");
+  }
+
+  if (policyType === "marine") {
+    if (/single\s*transit/i.test(text)) marinePolicyType = "single_transit";
+    else if (/open\s*import/i.test(text)) marinePolicyType = "open_import";
+    else if (/open\s*export/i.test(text)) marinePolicyType = "open_export";
+    else if (/\bstop\b|specific\s*transit\s*open/i.test(text)) marinePolicyType = "stop";
+  }
+
+  if (policyType === "liability") {
+    if (/public\s*liability/i.test(text)) liabilityType = "public";
+    else if (/product\s*liability/i.test(text)) liabilityType = "product";
+  }
+
+  if (policyType === "workmen_compensation") {
+    const tenureMatch = text.match(/(?:policy\s*(?:period|tenure)|period\s*of\s*(?:insurance|cover))\s*[:\-.]?\s*([\d]+\s*(?:month|year|day)s?)/i);
+    if (tenureMatch) policyTenure = tenureMatch[1].trim();
+  }
+
+  if (policyType === "car_ear" || policyType === "surety_bond") {
+    const projMatch = text.match(/(?:project\s*(?:name|title)|name\s*of\s*(?:the\s*)?project)\s*[:\-.]?\s*(.{3,100}?)(?:\n|$)/i);
+    if (projMatch) projectName = projMatch[1].trim().replace(/\s+/g, " ");
+    const projLocMatch = text.match(/(?:project\s*(?:location|site|address)|(?:location|site)\s*of\s*(?:the\s*)?project)\s*[:\-.]?\s*(.{3,150}?)(?:\n|$)/i);
+    if (projLocMatch) projectLocation = projLocMatch[1].trim().replace(/\s+/g, " ");
+    const principalMatch = text.match(/(?:principal|employer|contractee)\s*(?:'s\s*)?(?:name)?\s*[:\-.]?\s*([A-Z][A-Za-z\s\.&\(\)]{2,60})/i);
+    if (principalMatch) principal = principalMatch[1].trim().replace(/\s+/g, " ");
+  }
+
+  if (policyType === "surety_bond") {
+    if (/bid\s*bond/i.test(text)) suretyBondType = "bid_bond";
+    else if (/performance\s*bond/i.test(text)) suretyBondType = "performance_bond";
+    else if (/mobili[sz]ation\s*bond/i.test(text)) suretyBondType = "mobilisation_bond";
+    else if (/retention\s*bond/i.test(text)) suretyBondType = "retention_bond";
+    const tenureMatch = text.match(/(?:bond\s*(?:period|tenure|validity)|period\s*of\s*bond)\s*[:\-.]?\s*([\d]+\s*(?:month|year|day)s?)/i);
+    if (tenureMatch) policyTenure = tenureMatch[1].trim();
+  }
+
   return {
     policyNumber,
     policyType,
@@ -838,6 +953,20 @@ function regexExtract(rawText: string): ExtractedPolicyData {
     paymentFrequency,
     confidence: Math.round(normalizedConfidence * 100) / 100,
     rawText,
+    motorCategory,
+    vehicleNumber,
+    vehicleType,
+    healthPolicyType,
+    planName,
+    lifePlanType,
+    riskLocation,
+    marinePolicyType,
+    liabilityType,
+    policyTenure,
+    projectName,
+    projectLocation,
+    principal,
+    suretyBondType,
   };
 }
 

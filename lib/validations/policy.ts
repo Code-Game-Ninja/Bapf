@@ -2,13 +2,17 @@ import { z } from "zod";
 
 // ── Default (hardcoded) policy types — used as fallback when settings not loaded ──
 export const POLICY_TYPES = [
-  { value: "motor", label: "Motor" },
-  { value: "health", label: "Health" },
-  { value: "life", label: "Life" },
-  { value: "fire", label: "Fire" },
-  { value: "marine", label: "Marine" },
-  { value: "liability", label: "Liability" },
-  { value: "travel", label: "Travel" },
+  { value: "motor", label: "Motor Insurance" },
+  { value: "health", label: "Health Insurance" },
+  { value: "life", label: "Life Insurance" },
+  { value: "fire", label: "Fire Insurance" },
+  { value: "marine", label: "Marine Insurance" },
+  { value: "burglary", label: "Burglary Insurance" },
+  { value: "liability", label: "Liability Insurance" },
+  { value: "workmen_compensation", label: "Workmen Compensation" },
+  { value: "car_ear", label: "CAR / EAR" },
+  { value: "surety_bond", label: "Surety Bond" },
+  { value: "travel", label: "Travel Insurance" },
   { value: "other", label: "Other" },
 ] as const;
 
@@ -101,7 +105,9 @@ export const policySchema = z.object({
     .optional()
     .or(z.literal("")),
   policy_type: z.enum([
-    "motor", "health", "life", "fire", "marine", "liability", "travel", "other",
+    "motor", "health", "life", "fire", "marine", "burglary",
+    "liability", "workmen_compensation", "car_ear", "surety_bond",
+    "travel", "other",
   ] as const, { error: "Policy type is required" }),
   customer_id: z
     .string()
@@ -149,6 +155,22 @@ export const policySchema = z.object({
     .string()
     .optional()
     .or(z.literal("")),
+
+  // ── Policy-type-specific fields ──
+  motor_category: z.enum(["retail", "fleet"]).optional(),
+  vehicle_number: z.string().optional().or(z.literal("")),
+  vehicle_type: z.string().optional().or(z.literal("")),
+  health_policy_type: z.enum(["single", "floater"]).optional(),
+  plan_name: z.string().optional().or(z.literal("")),
+  life_plan_type: z.enum(["endowment", "term_plan", "ulip", "moneyback"]).optional(),
+  risk_location: z.string().optional().or(z.literal("")),
+  marine_policy_type: z.enum(["single_transit", "open_import", "open_export", "stop"]).optional(),
+  liability_type: z.enum(["public", "product"]).optional(),
+  policy_tenure: z.string().optional().or(z.literal("")),
+  project_name: z.string().optional().or(z.literal("")),
+  project_location: z.string().optional().or(z.literal("")),
+  principal: z.string().optional().or(z.literal("")),
+  surety_bond_type: z.enum(["bid_bond", "performance_bond", "mobilisation_bond", "retention_bond"]).optional(),
 }).refine(
   (data) => {
     if (data.start_date && data.end_date) {

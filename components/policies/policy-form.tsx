@@ -111,6 +111,20 @@ export function PolicyForm({
       remark: "",
       branch_id: user?.branch_id || "",
       campaign_id: "",
+      motor_category: undefined,
+      vehicle_number: "",
+      vehicle_type: undefined,
+      health_policy_type: undefined,
+      plan_name: "",
+      life_plan_type: undefined,
+      risk_location: "",
+      marine_policy_type: undefined,
+      liability_type: undefined,
+      policy_tenure: "",
+      project_name: "",
+      project_location: "",
+      principal: "",
+      surety_bond_type: undefined,
     },
   });
 
@@ -137,6 +151,20 @@ export function PolicyForm({
         remark: editPolicy.remark || "",
         branch_id: editPolicy.branch_id || "",
         campaign_id: editPolicy.campaign_id || "",
+        motor_category: (editPolicy as any).motor_category || undefined,
+        vehicle_number: (editPolicy as any).vehicle_number || "",
+        vehicle_type: (editPolicy as any).vehicle_type || undefined,
+        health_policy_type: (editPolicy as any).health_policy_type || undefined,
+        plan_name: (editPolicy as any).plan_name || "",
+        life_plan_type: (editPolicy as any).life_plan_type || undefined,
+        risk_location: (editPolicy as any).risk_location || "",
+        marine_policy_type: (editPolicy as any).marine_policy_type || undefined,
+        liability_type: (editPolicy as any).liability_type || undefined,
+        policy_tenure: (editPolicy as any).policy_tenure || "",
+        project_name: (editPolicy as any).project_name || "",
+        project_location: (editPolicy as any).project_location || "",
+        principal: (editPolicy as any).principal || "",
+        surety_bond_type: (editPolicy as any).surety_bond_type || undefined,
       });
     }
   }, [editPolicy, open, form]);
@@ -209,6 +237,22 @@ export function PolicyForm({
         if (data.paymentFrequency) {
           form.setValue("payment_frequency", data.paymentFrequency as PolicyFormData["payment_frequency"]);
         }
+
+        // Auto-fill policy-type-specific fields
+        if (data.motorCategory) form.setValue("motor_category", data.motorCategory as PolicyFormData["motor_category"]);
+        if (data.vehicleNumber) form.setValue("vehicle_number", data.vehicleNumber);
+        if (data.vehicleType) form.setValue("vehicle_type", data.vehicleType as PolicyFormData["vehicle_type"]);
+        if (data.healthPolicyType) form.setValue("health_policy_type", data.healthPolicyType as PolicyFormData["health_policy_type"]);
+        if (data.planName) form.setValue("plan_name", data.planName);
+        if (data.lifePlanType) form.setValue("life_plan_type", data.lifePlanType as PolicyFormData["life_plan_type"]);
+        if (data.riskLocation) form.setValue("risk_location", data.riskLocation);
+        if (data.marinePolicyType) form.setValue("marine_policy_type", data.marinePolicyType as PolicyFormData["marine_policy_type"]);
+        if (data.liabilityType) form.setValue("liability_type", data.liabilityType as PolicyFormData["liability_type"]);
+        if (data.policyTenure) form.setValue("policy_tenure", data.policyTenure);
+        if (data.projectName) form.setValue("project_name", data.projectName);
+        if (data.projectLocation) form.setValue("project_location", data.projectLocation);
+        if (data.principal) form.setValue("principal", data.principal);
+        if (data.suretyBondType) form.setValue("surety_bond_type", data.suretyBondType as PolicyFormData["surety_bond_type"]);
 
         // Fuzzy-match customer
         if (data.customerName || data.customerPhone || data.customerEmail) {
@@ -373,6 +417,20 @@ export function PolicyForm({
           payment_frequency: data.payment_frequency || undefined,
           remark: data.remark || undefined,
           campaign_id: data.campaign_id || undefined,
+          motor_category: data.motor_category || undefined,
+          vehicle_number: data.vehicle_number || undefined,
+          vehicle_type: data.vehicle_type || undefined,
+          health_policy_type: data.health_policy_type || undefined,
+          plan_name: data.plan_name || undefined,
+          life_plan_type: data.life_plan_type || undefined,
+          risk_location: data.risk_location || undefined,
+          marine_policy_type: data.marine_policy_type || undefined,
+          liability_type: data.liability_type || undefined,
+          policy_tenure: data.policy_tenure || undefined,
+          project_name: data.project_name || undefined,
+          project_location: data.project_location || undefined,
+          principal: data.principal || undefined,
+          surety_bond_type: data.surety_bond_type || undefined,
           ...(isAdminOrManager ? {
             assigned_to: data.assigned_to,
             assigned_to_name: data.assigned_to_name || undefined,
@@ -411,6 +469,20 @@ export function PolicyForm({
             remark: data.remark || undefined,
             branch_id: data.branch_id || user.branch_id || "",
             campaign_id: data.campaign_id || null,
+            motor_category: data.motor_category || null,
+            vehicle_number: data.vehicle_number || null,
+            vehicle_type: data.vehicle_type || null,
+            health_policy_type: data.health_policy_type || null,
+            plan_name: data.plan_name || null,
+            life_plan_type: data.life_plan_type || null,
+            risk_location: data.risk_location || null,
+            marine_policy_type: data.marine_policy_type || null,
+            liability_type: data.liability_type || null,
+            policy_tenure: data.policy_tenure || null,
+            project_name: data.project_name || null,
+            project_location: data.project_location || null,
+            principal: data.principal || null,
+            surety_bond_type: data.surety_bond_type || null,
           }),
         });
         if (!apiRes.ok) {

@@ -1,7 +1,7 @@
 "use client";
 
-import { useFormContext } from "react-hook-form";
-import { Calendar, IndianRupee, Megaphone, UserCheck } from "lucide-react";
+import { useFormContext, useWatch } from "react-hook-form";
+import { Calendar, IndianRupee, Megaphone, UserCheck, MapPin, Car, ShieldCheck } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -25,7 +25,9 @@ import {
   parsePolicyTypes,
   type PolicyFormData,
 } from "@/lib/validations/policy";
+import { getPolicySpecificFields } from "@/lib/validations/policy-fields-config";
 import { useAppSettings } from "@/lib/context/app-settings-context";
+import { Separator } from "@/components/ui/separator";
 import type { Campaign, User } from "@/lib/types";
 
 interface PolicyDetailsGridProps {
@@ -39,6 +41,10 @@ export function PolicyDetailsGrid({ isEdit, campaigns, users, showAssignTo }: Po
   const { control, setValue } = useFormContext<PolicyFormData>();
   const { settings } = useAppSettings();
   const policyTypes = parsePolicyTypes(settings.policy_types);
+
+  // Watch the policy_type to dynamically render specific fields
+  const selectedPolicyType = useWatch({ control, name: "policy_type" });
+  const specificFields = getPolicySpecificFields(selectedPolicyType);
 
   return (
     <>
@@ -297,6 +303,71 @@ export function PolicyDetailsGrid({ isEdit, campaigns, users, showAssignTo }: Po
           />
         )}
       </div>
+
+      {/* Policy-type-specific fields — rendered dynamically */}
+      {specificFields.length > 0 && (
+        <>
+          <Separator />
+          <div className="space-y-1">
+            <h4 className="flex items-center gap-1.5 text-sm font-medium">
+              <ShieldCheck className="h-3.5 w-3.5 text-primary" />
+              {selectedPolicyType === "motor" ? "Motor Details" :
+               selectedPolicyType === "health" ? "Health Details" :
+               selectedPolicyType === "life" ? "Life Insurance Details" :
+               selectedPolicyType === "fire" ? "Fire Insurance Details" :
+               selectedPolicyType === "marine" ? "Marine Details" :
+               selectedPolicyType === "burglary" ? "Burglary Insurance Details" :
+               selectedPolicyType === "liability" ? "Liability Details" :
+               selectedPolicyType === "workmen_compensation" ? "Workmen Compensation Details" :
+               selectedPolicyType === "car_ear" ? "CAR / EAR Details" :
+               selectedPolicyType === "surety_bond" ? "Surety Bond Details" :
+               "Additional Details"}
+            </h4>
+          </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {specificFields.map((fieldDef) => (
+              <FormField
+                key={fieldDef.name}
+                control={control}
+                name={fieldDef.name as keyof PolicyFormData}
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{fieldDef.label}</FormLabel>
+                    {fieldDef.type === "select" && fieldDef.options ? (
+                      <Select
+                        onValueChange={field.onChange}
+                        value={(field.value as string) || ""}
+                      >
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder={fieldDef.placeholder || "Select..."} />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {fieldDef.options.map((opt) => (
+                            <SelectItem key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    ) : (
+                      <FormControl>
+                        <Input
+                          {...field}
+                          value={(field.value as string) || ""}
+                          placeholder={fieldDef.placeholder || ""}
+                        />
+                      </FormControl>
+                    )}
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            ))}
+          </div>
+        </>
+      )}
 
       {/* Remark */}
       <FormField

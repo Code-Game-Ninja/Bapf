@@ -12,7 +12,7 @@ export type UserRole = "admin" | "manager" | "employee";
 export type UserStatus = "active" | "inactive";
 
 export type PolicyStatus = "active" | "expired" | "cancelled" | "archived";
-export type PolicyType = "motor" | "health" | "life" | "fire" | "marine" | "liability" | "travel" | "other";
+export type PolicyType = "motor" | "health" | "life" | "fire" | "marine" | "burglary" | "liability" | "workmen_compensation" | "car_ear" | "surety_bond" | "travel" | "other";
 export type PaymentFrequency = "annual" | "semi-annual" | "quarterly" | "monthly" | "single";
 
 export type RenewalStatus = "due" | "contacted" | "renewed" | "lost";
@@ -121,6 +121,22 @@ export interface Policy extends BaseDocument {
   branch_id?: string;
   campaign_id?: string; // FK → Campaign.id (optional linking)
   created_by: string; // FK → User.id
+
+  // ── Policy-type-specific fields ──
+  motor_category?: "retail" | "fleet";           // Motor: Retail or Fleet
+  vehicle_number?: string;                        // Motor
+  vehicle_type?: string;                          // Motor
+  health_policy_type?: "single" | "floater";      // Health: Single or Floater
+  plan_name?: string;                             // Health / Life
+  life_plan_type?: "endowment" | "term_plan" | "ulip" | "moneyback"; // Life
+  risk_location?: string;                         // Fire / Burglary
+  marine_policy_type?: "single_transit" | "open_import" | "open_export" | "stop"; // Marine
+  liability_type?: "public" | "product";          // Liability
+  policy_tenure?: string;                         // WC / Surety Bond (text when < 1 year)
+  project_name?: string;                          // CAR-EAR / Surety Bond
+  project_location?: string;                      // CAR-EAR / Surety Bond
+  principal?: string;                             // CAR-EAR / Surety Bond
+  surety_bond_type?: "bid_bond" | "performance_bond" | "mobilisation_bond" | "retention_bond"; // Surety Bond
 }
 
 // ---- 5. RENEWAL ----

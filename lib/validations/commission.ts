@@ -20,7 +20,7 @@ export const COMMISSION_TYPES = [
  */
 export const commissionRuleSchema = z.object({
   policy_type: z.enum(
-    ["motor", "health", "life", "fire", "marine", "liability", "travel", "other"],
+    ["motor", "health", "life", "fire", "marine", "liability", "travel", "other", "burglary", "workmen_compensation", "car_ear", "surety_bond"],
     { message: "Policy type is required" }
   ),
   commission_type: z.enum(["percentage", "flat"], {
