@@ -102,7 +102,7 @@ export default function AttendancePage() {
     dbUser?.id || null
   );
   const todayRecord = todayRecords?.[0] ?? null;
-  const { data: todayAll } = useTodayAllAttendance();
+  const { data: _todayAll } = useTodayAllAttendance();
   const { data: todayStats } = useTodayStats();
   const { data: myMonthRecords } = useUserMonthAttendance(
     dbUser?.id || null,

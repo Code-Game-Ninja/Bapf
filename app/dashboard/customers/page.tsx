@@ -26,7 +26,7 @@ import { useCustomers, invalidateCustomers } from "@/lib/hooks/use-customers";
 import { customerService } from "@/lib/services/customer.service";
 import { auditLogService } from "@/lib/services/audit-log.service";
 
-import { Customer, UserRole } from "@/lib/types";
+import { Customer } from "@/lib/types";
 import { staggerContainer, staggerItem } from "@/lib/helpers/animations";
 import { useIsMobile } from "@/lib/hooks/use-media-query";
 

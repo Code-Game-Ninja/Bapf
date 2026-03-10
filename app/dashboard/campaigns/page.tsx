@@ -74,10 +74,8 @@ import {
   Pencil,
   Trash2,
   DollarSign,
-  BarChart3,
   TrendingUp,
   Hash,
-  Link2,
   Percent,
 } from "lucide-react";
 import { Campaign } from "@/lib/types";

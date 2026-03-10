@@ -39,7 +39,6 @@ import {
   invalidateArchives,
 } from "@/lib/hooks/use-campaigns";
 import {
-  ARCHIVE_STATUSES,
   getArchiveStatusConfig,
 } from "@/lib/validations/campaign";
 import {
@@ -48,7 +47,6 @@ import {
   Loader2,
   RotateCcw,
   FileX,
-  Clock,
   XCircle,
   AlertTriangle,
   Hash,

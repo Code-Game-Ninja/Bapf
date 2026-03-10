@@ -521,13 +521,18 @@ export const customerService = {
   }, createdBy: string) =>
     createCustomerFromExtraction(data as Parameters<typeof createCustomerFromExtraction>[0], createdBy),
   findMatchingCustomers: async (name: string, phone: string, email: string): Promise<Customer[]> => {
-    const byPhone = await getDocs(query(collection(db, COL), where("phone", "==", phone), limit(5)));
-    if (!byPhone.empty) return byPhone.docs.map((d) => ({ id: d.id, ...d.data() } as Customer));
+    if (phone) {
+      const byPhone = await getDocs(query(collection(db, COL), where("phone", "==", phone), limit(5)));
+      if (!byPhone.empty) return byPhone.docs.map((d) => ({ id: d.id, ...d.data() } as Customer));
+    }
     if (email) {
       const byEmail = await getDocs(query(collection(db, COL), where("email", "==", email), limit(5)));
       if (!byEmail.empty) return byEmail.docs.map((d) => ({ id: d.id, ...d.data() } as Customer));
     }
-    return searchCustomers(name);
+    if (name) {
+      return searchCustomers(name);
+    }
+    return [];
   },
   phoneExists: async (phone: string, excludeId?: string): Promise<boolean> => {
     const snap = await getDocs(query(collection(db, COL), where("phone", "==", phone), limit(2)));
