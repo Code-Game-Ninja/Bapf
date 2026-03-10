@@ -38,6 +38,7 @@ import { customerService } from "@/lib/services/customer.service";
 import { auditLogService } from "@/lib/services/audit-log.service";
 import { documentService } from "@/lib/services/document.service";
 import { extractPolicyDataFromFile, isSupportedFileType, type ExtractedPolicyData } from "@/lib/helpers/pdf-extractor";
+import { compressFile } from "@/lib/helpers/compress-file";
 import { uploadPolicyDocument, getMaxFileSize } from "@/lib/helpers/storage";
 import { auth } from "@/lib/firebase/client";
 import { useAuth } from "@/lib/context/auth-context";
@@ -197,10 +198,13 @@ export function PolicyForm({
         return;
       }
 
-      setUploadedFile(file);
       setIsExtracting(true);
 
       try {
+        // Compress file before upload (images → JPEG, PDFs → stripped)
+        const compressed = await compressFile(file);
+        setUploadedFile(compressed);
+
         const data = await extractPolicyDataFromFile(file);
         setExtractedData(data);
 
