@@ -23,6 +23,12 @@ import {
   Mail,
   MapPin,
   MoreVertical,
+  Car,
+  Heart,
+  Flame,
+  Ship,
+  HardHat,
+  Briefcase,
   Archive,
   XCircle,
 } from "lucide-react";
@@ -382,6 +388,107 @@ export default function PolicyDetailPage() {
                     <InfoRow icon={Building2} label="Insurer" value={policy.insurer_name || "—"} />
                     <InfoRow icon={Clock} label="Payment Frequency" value={policy.payment_frequency || "—"} capitalize />
                   </div>
+
+                  {/* Policy-type-specific fields */}
+                  {policy.policy_type === "motor" && (policy.motor_category || policy.vehicle_number || policy.vehicle_type) && (
+                    <>
+                      <Separator className="my-4" />
+                      <p className="mb-3 text-xs font-medium text-muted-foreground uppercase tracking-wide">Motor Details</p>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        {policy.motor_category && <InfoRow icon={Car} label="Category" value={policy.motor_category} capitalize />}
+                        {policy.vehicle_number && <InfoRow icon={Car} label="Vehicle Number" value={policy.vehicle_number} />}
+                        {policy.vehicle_type && <InfoRow icon={Car} label="Vehicle Type" value={policy.vehicle_type} capitalize />}
+                      </div>
+                    </>
+                  )}
+
+                  {policy.policy_type === "health" && (policy.health_policy_type || policy.plan_name) && (
+                    <>
+                      <Separator className="my-4" />
+                      <p className="mb-3 text-xs font-medium text-muted-foreground uppercase tracking-wide">Health Details</p>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        {policy.health_policy_type && <InfoRow icon={Heart} label="Policy Type" value={policy.health_policy_type} capitalize />}
+                        {policy.plan_name && <InfoRow icon={Heart} label="Plan Name" value={policy.plan_name} />}
+                      </div>
+                    </>
+                  )}
+
+                  {policy.policy_type === "life" && (policy.life_plan_type || policy.plan_name) && (
+                    <>
+                      <Separator className="my-4" />
+                      <p className="mb-3 text-xs font-medium text-muted-foreground uppercase tracking-wide">Life Details</p>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        {policy.life_plan_type && <InfoRow icon={Shield} label="Plan Type" value={policy.life_plan_type.replace(/_/g, " ")} capitalize />}
+                        {policy.plan_name && <InfoRow icon={Shield} label="Plan Name" value={policy.plan_name} />}
+                      </div>
+                    </>
+                  )}
+
+                  {policy.policy_type === "fire" && policy.risk_location && (
+                    <>
+                      <Separator className="my-4" />
+                      <p className="mb-3 text-xs font-medium text-muted-foreground uppercase tracking-wide">Fire Details</p>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <InfoRow icon={Flame} label="Risk Location" value={policy.risk_location} />
+                      </div>
+                    </>
+                  )}
+
+                  {policy.policy_type === "marine" && policy.marine_policy_type && (
+                    <>
+                      <Separator className="my-4" />
+                      <p className="mb-3 text-xs font-medium text-muted-foreground uppercase tracking-wide">Marine Details</p>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <InfoRow icon={Ship} label="Marine Type" value={policy.marine_policy_type.replace(/_/g, " ")} capitalize />
+                      </div>
+                    </>
+                  )}
+
+                  {policy.policy_type === "burglary" && policy.risk_location && (
+                    <>
+                      <Separator className="my-4" />
+                      <p className="mb-3 text-xs font-medium text-muted-foreground uppercase tracking-wide">Burglary Details</p>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <InfoRow icon={MapPin} label="Risk Location" value={policy.risk_location} />
+                      </div>
+                    </>
+                  )}
+
+                  {policy.policy_type === "liability" && policy.liability_type && (
+                    <>
+                      <Separator className="my-4" />
+                      <p className="mb-3 text-xs font-medium text-muted-foreground uppercase tracking-wide">Liability Details</p>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <InfoRow icon={Briefcase} label="Liability Type" value={policy.liability_type} capitalize />
+                      </div>
+                    </>
+                  )}
+
+                  {policy.policy_type === "workmen_compensation" && policy.policy_tenure && (
+                    <>
+                      <Separator className="my-4" />
+                      <p className="mb-3 text-xs font-medium text-muted-foreground uppercase tracking-wide">WC Details</p>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <InfoRow icon={HardHat} label="Policy Tenure" value={policy.policy_tenure} />
+                      </div>
+                    </>
+                  )}
+
+                  {(policy.policy_type === "car_ear" || policy.policy_type === "surety_bond") && (policy.project_name || policy.project_location || policy.principal || policy.surety_bond_type || policy.policy_tenure) && (
+                    <>
+                      <Separator className="my-4" />
+                      <p className="mb-3 text-xs font-medium text-muted-foreground uppercase tracking-wide">
+                        {policy.policy_type === "surety_bond" ? "Surety Bond Details" : "CAR / EAR Details"}
+                      </p>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        {policy.surety_bond_type && <InfoRow icon={Shield} label="Bond Type" value={policy.surety_bond_type.replace(/_/g, " ")} capitalize />}
+                        {policy.project_name && <InfoRow icon={HardHat} label="Project Name" value={policy.project_name} />}
+                        {policy.project_location && <InfoRow icon={MapPin} label="Project Location" value={policy.project_location} />}
+                        {policy.principal && <InfoRow icon={Building2} label="Principal" value={policy.principal} />}
+                        {policy.policy_tenure && <InfoRow icon={Clock} label="Policy Tenure" value={policy.policy_tenure} />}
+                      </div>
+                    </>
+                  )}
                 </CardContent>
               </Card>
             </motion.div>

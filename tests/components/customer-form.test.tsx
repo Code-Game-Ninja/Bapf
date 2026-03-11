@@ -24,13 +24,16 @@ vi.mock("@/lib/firebase/client", () => ({
   app: {},
 }));
 
-vi.mock("@/lib/services", () => ({
+vi.mock("@/lib/services/customer.service", () => ({
   customerService: {
     createCustomer: (...args: any[]) => mockCreateCustomer(...args),
     update: (...args: any[]) => mockUpdate(...args),
     emailExists: (...args: any[]) => mockEmailExists(...args),
     phoneExists: (...args: any[]) => mockPhoneExists(...args),
   },
+}));
+
+vi.mock("@/lib/services/audit-log.service", () => ({
   auditLogService: { logAction: vi.fn().mockResolvedValue(undefined) },
 }));
 

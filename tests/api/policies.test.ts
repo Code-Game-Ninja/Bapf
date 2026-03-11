@@ -25,7 +25,7 @@ const {
   mockAdd:    vi.fn().mockResolvedValue({ id: "new-doc-id" }),
   mockUpdate: vi.fn().mockResolvedValue(undefined),
   mockDelete: vi.fn().mockResolvedValue(undefined),
-  mockDocGet: vi.fn(),
+  mockDocGet: vi.fn().mockResolvedValue({ exists: false, data: () => null }),
 }));
 
 // We need to control what .get() returns per test

@@ -12,8 +12,19 @@ import { render, screen, fireEvent } from "@testing-library/react";
 
 const mockRole = vi.fn<() => string | null>(() => "admin");
 
+vi.mock("@/lib/firebase/client", () => ({
+  db: {},
+  auth: {},
+  storage: {},
+  app: {},
+}));
+
 vi.mock("@/lib/context/auth-context", () => ({
   useAuth: () => ({ role: mockRole() }),
+}));
+
+vi.mock("@/lib/context/app-settings-context", () => ({
+  useAppSettings: () => ({ settings: null, isLoading: false }),
 }));
 
 vi.mock("next/navigation", () => ({

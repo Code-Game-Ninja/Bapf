@@ -28,8 +28,6 @@ import {
   usePolicyFinancials,
   useMonthlyPremiumCollection,
   usePremiumCollectionRate,
-  useCommissionSummary,
-  useMonthlyCommissions,
   useRenewalBreakdown,
   useMonthlyRenewals,
   useRenewalConversionRate,
@@ -41,7 +39,6 @@ import {
   PolicyStatusPieChart,
   MonthlyPoliciesChart,
   PremiumCollectionChart,
-  MonthlyCommissionsChart,
   RenewalTrendChart,
   CustomerGrowthChart,
   TopInsurersChart,
@@ -55,7 +52,6 @@ import {
   BarChart3,
   FileText,
   DollarSign,
-  Wallet,
   CalendarClock,
   Users,
   Clock,
@@ -91,10 +87,6 @@ export default function ReportsPage() {
   // Premium
   const { data: premiumCollection, isLoading: pcLoading } = useMonthlyPremiumCollection();
   const { data: premiumRate } = usePremiumCollectionRate();
-
-  // Commission
-  const { data: commSummary } = useCommissionSummary();
-  const { data: monthlyComm, isLoading: mcLoading } = useMonthlyCommissions();
 
   // Renewal
   const { data: renewalBreakdown, isLoading: rbLoading } = useRenewalBreakdown();
@@ -212,13 +204,6 @@ export default function ReportsPage() {
             Premiums
           </TabsTrigger>
           <TabsTrigger
-            value="commissions"
-            className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
-          >
-            <Wallet className="h-4 w-4 mr-1.5" />
-            Commissions
-          </TabsTrigger>
-          <TabsTrigger
             value="renewals"
             className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
           >
@@ -293,41 +278,6 @@ export default function ReportsPage() {
           </div>
 
           <PremiumCollectionChart data={premiumCollection} loading={pcLoading} />
-        </TabsContent>
-
-        {/* ---- Commissions Tab ---- */}
-        <TabsContent value="commissions" className="space-y-4">
-          {commSummary && (
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <MiniStat label="Pending" value={inr(commSummary.pending)} />
-              <MiniStat label="Approved" value={inr(commSummary.approved)} />
-              <MiniStat label="Paid" value={inr(commSummary.paid)} accent />
-              <MiniStat label="Total" value={inr(commSummary.total)} />
-            </div>
-          )}
-
-          <div className="flex justify-end">
-            <Button
-              variant="outline"
-              size="sm"
-              className="border-border-strong text-foreground hover:bg-skeleton"
-              onClick={async () => {
-                if (monthlyComm) {
-                  await exportToExcel(
-                    monthlyComm as unknown as Record<string, unknown>[],
-                    REPORT_EXPORTS.commissions.columns,
-                    REPORT_EXPORTS.commissions.filename
-                  );
-                }
-              }}
-              disabled={!monthlyComm}
-            >
-              <Download className="h-4 w-4 mr-1.5" />
-              Export
-            </Button>
-          </div>
-
-          <MonthlyCommissionsChart data={monthlyComm} loading={mcLoading} />
         </TabsContent>
 
         {/* ---- Renewals Tab ---- */}

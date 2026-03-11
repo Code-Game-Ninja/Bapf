@@ -26,7 +26,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   Select,
   SelectContent,
@@ -133,15 +132,36 @@ export function BulkImport({ open, onOpenChange, onSuccess }: BulkImportProps) {
         setCsvHeaders(headers);
         setRawData(data);
 
-        // Auto-map columns by fuzzy matching
+        // Auto-map columns by fuzzy matching with common aliases
+        const ALIASES: Record<string, string[]> = {
+          policy_type: ["type", "policy type", "policytype", "insurance type"],
+          customer_name: ["customer", "name", "customer name", "insured", "insured name", "proposer"],
+          start_date: ["start date", "startdate", "from", "from date", "inception", "inception date", "policy start"],
+          end_date: ["end date", "enddate", "to", "to date", "expiry", "expiry date", "policy end"],
+          premium_amount: ["premium", "premium amount", "amount", "net premium", "gross premium", "total premium"],
+          policy_number: ["policy number", "policy no", "policyno", "policy #"],
+          customer_phone: ["phone", "mobile", "contact", "customer phone"],
+          customer_email: ["email", "customer email", "mail"],
+          sum_insured: ["sum insured", "suminsured", "si", "cover amount", "idv"],
+          insurer_name: ["insurer", "insurer name", "insurance company", "company"],
+          payment_frequency: ["frequency", "payment frequency", "payment mode"],
+        };
+
         const autoMap: Record<string, string> = {};
         for (const field of ALL_FIELDS) {
-          const match = headers.find(
-            (h) =>
-              h.toLowerCase().replace(/[_\s-]/g, "") ===
-              field.key.toLowerCase().replace(/[_\s-]/g, "") ||
-              h.toLowerCase().includes(field.key.replace(/_/g, " ").toLowerCase())
-          );
+          const norm = (s: string) => s.toLowerCase().replace(/[_\s\-#.]/g, "");
+          const aliases = ALIASES[field.key] || [];
+
+          const match = headers.find((h) => {
+            const hNorm = norm(h);
+            // Exact normalized match
+            if (hNorm === norm(field.key)) return true;
+            // Alias match (normalized)
+            if (aliases.some((a) => hNorm === norm(a))) return true;
+            // Substring match
+            if (h.toLowerCase().includes(field.key.replace(/_/g, " ").toLowerCase())) return true;
+            return false;
+          });
           if (match) autoMap[field.key] = match;
         }
         setColumnMap(autoMap);
@@ -169,7 +189,9 @@ export function BulkImport({ open, onOpenChange, onSuccess }: BulkImportProps) {
       const mapped: Partial<CSVPolicyRow> = {};
       for (const [fieldKey, csvHeader] of Object.entries(columnMap)) {
         if (csvHeader && raw[csvHeader] !== undefined) {
-          (mapped as any)[fieldKey] = raw[csvHeader];
+          // Trim whitespace from CSV values to avoid validation failures
+          const val = typeof raw[csvHeader] === "string" ? raw[csvHeader].trim() : raw[csvHeader];
+          (mapped as any)[fieldKey] = val;
         }
       }
 
@@ -325,293 +347,426 @@ export function BulkImport({ open, onOpenChange, onSuccess }: BulkImportProps) {
   const validCount = parsedRows.filter((r) => r.errors.length === 0).length;
   const errorCount = parsedRows.filter((r) => r.errors.length > 0).length;
 
+  const STEP_LABELS = ["Upload", "Map", "Preview", "Import"];
+
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
+      <DialogContent className="sm:max-w-4xl">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
+          <DialogTitle className="flex items-center gap-2 text-lg">
             <FileSpreadsheet className="h-5 w-5 text-primary" />
             Bulk CSV Import
           </DialogTitle>
-          <DialogDescription>
-            Step {step} of 4 — {
-              step === 1 ? "Upload CSV" :
-              step === 2 ? "Map Columns" :
-              step === 3 ? "Preview & Validate" :
-              "Import"
-            }
+          <DialogDescription className="sr-only">
+            Import policies from a CSV file
           </DialogDescription>
         </DialogHeader>
 
-        {/* Step Progress */}
-        <div className="flex items-center gap-1">
-          {[1, 2, 3, 4].map((s) => (
-            <div key={s} className="flex items-center gap-1">
-              <div
-                className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold transition-colors ${
-                  s <= step
-                    ? "bg-primary text-primary-foreground"
-                    : "bg-muted-foreground/20 text-muted-foreground"
-                }`}
-              >
-                {s < step ? <CheckCircle2 className="h-4 w-4" /> : s}
+        {/* Step Progress Bar */}
+        <div className="flex items-center justify-between px-2">
+          {STEP_LABELS.map((label, i) => {
+            const s = i + 1;
+            const isActive = s === step;
+            const isDone = s < step;
+            return (
+              <div key={s} className="flex flex-1 items-center">
+                <div className="flex flex-col items-center gap-1">
+                  <div
+                    className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold transition-all ${
+                      isDone
+                        ? "bg-green-500 text-white"
+                        : isActive
+                          ? "bg-primary text-primary-foreground ring-2 ring-primary/30 ring-offset-2 ring-offset-background"
+                          : "bg-muted text-muted-foreground"
+                    }`}
+                  >
+                    {isDone ? <CheckCircle2 className="h-4 w-4" /> : s}
+                  </div>
+                  <span className={`text-[10px] font-medium ${isActive ? "text-primary" : "text-muted-foreground"}`}>
+                    {label}
+                  </span>
+                </div>
+                {s < 4 && (
+                  <div className={`mx-2 h-0.5 flex-1 rounded transition-colors ${isDone ? "bg-green-500" : "bg-muted"}`} />
+                )}
               </div>
-              {s < 4 && (
-                <div
-                  className={`h-0.5 w-8 transition-colors ${
-                    s < step ? "bg-primary" : "bg-muted-foreground/20"
-                  }`}
-                />
-              )}
-            </div>
-          ))}
+            );
+          })}
         </div>
 
-        {/* Step 1: Upload */}
-        {step === 1 && (
-          <motion.div
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            className="space-y-4"
-          >
-            <div
-              className="flex cursor-pointer flex-col items-center gap-3 rounded-lg border-2 border-dashed border-muted-foreground/40 p-10 transition-colors hover:border-primary/60"
-              onClick={() => document.getElementById("csv-upload")?.click()}
+        <AnimatePresence mode="wait">
+          {/* Step 1: Upload */}
+          {step === 1 && (
+            <motion.div
+              key="step1"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              className="space-y-5 py-2"
             >
-              <Upload className="h-10 w-10 text-muted-foreground" />
-              <div className="text-center">
-                <p className="text-sm font-medium">
-                  Click to upload CSV file
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  Headers should match field names
-                </p>
-              </div>
-              <input
-                id="csv-upload"
-                type="file"
-                accept=".csv"
-                className="hidden"
-                aria-label="Upload CSV file"
-                onChange={handleFileUpload}
-              />
-            </div>
-
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={downloadTemplate}
-              className="flex items-center gap-2"
-            >
-              <Download className="h-4 w-4" />
-              Download Template
-            </Button>
-          </motion.div>
-        )}
-
-        {/* Step 2: Map Columns */}
-        {step === 2 && (
-          <motion.div
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            className="space-y-4"
-          >
-            <p className="text-sm text-muted-foreground">
-              Map CSV columns to policy fields. Required fields are marked with *.
-            </p>
-            <ScrollArea className="max-h-[400px]">
-              <div className="space-y-3">
-                {ALL_FIELDS.map((field) => {
-                  const isRequired = REQUIRED_FIELDS.some(
-                    (f) => f.key === field.key
-                  );
-                  return (
-                    <div
-                      key={field.key}
-                      className="flex items-center gap-3"
-                    >
-                      <span className="w-36 shrink-0 text-sm">
-                        {field.label}
-                        {isRequired && (
-                          <span className="ml-1 text-red-400">*</span>
-                        )}
-                      </span>
-                      <Select
-                        value={columnMap[field.key] || ""}
-                        onValueChange={(v) =>
-                          setColumnMap((prev) => ({
-                            ...prev,
-                            [field.key]: v === "__none__" ? "" : v,
-                          }))
-                        }
-                      >
-                        <SelectTrigger className="w-full">
-                          <SelectValue placeholder="Select CSV column" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="__none__">— Skip —</SelectItem>
-                          {csvHeaders.map((h) => (
-                            <SelectItem key={h} value={h}>
-                              {h}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  );
-                })}
-              </div>
-            </ScrollArea>
-
-            <div className="flex justify-between">
-              <Button variant="outline" onClick={() => setStep(1)}>
-                <ArrowLeft className="mr-1 h-4 w-4" /> Back
-              </Button>
-              <Button
-                onClick={handleMappingDone}
-                className="bg-primary text-primary-foreground hover:bg-primary/90"
+              <div
+                className="group flex cursor-pointer flex-col items-center gap-4 rounded-xl border-2 border-dashed border-muted-foreground/30 bg-muted/30 p-12 transition-all hover:border-primary/50 hover:bg-primary/5"
+                onClick={() => document.getElementById("csv-upload")?.click()}
               >
-                Next <ArrowRight className="ml-1 h-4 w-4" />
-              </Button>
-            </div>
-          </motion.div>
-        )}
-
-        {/* Step 3: Preview */}
-        {step === 3 && (
-          <motion.div
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            className="space-y-4"
-          >
-            <div className="flex items-center gap-3">
-              <Badge className="bg-green-500/20 text-green-400">
-                {validCount} valid
-              </Badge>
-              {errorCount > 0 && (
-                <Badge className="bg-red-500/20 text-red-400">
-                  {errorCount} errors
-                </Badge>
-              )}
-              <span className="text-xs text-muted-foreground">
-                Only valid rows will be imported
-              </span>
-            </div>
-
-            <ScrollArea className="max-h-[350px]">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="w-12">#</TableHead>
-                    <TableHead>Customer</TableHead>
-                    <TableHead>Type</TableHead>
-                    <TableHead>Premium</TableHead>
-                    <TableHead>Dates</TableHead>
-                    <TableHead className="w-20">Status</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {parsedRows.slice(0, 50).map((row, idx) => (
-                    <TableRow key={idx}>
-                      <TableCell className="text-xs">{idx + 1}</TableCell>
-                      <TableCell className="text-sm">
-                        {row.mapped.customer_name || "—"}
-                      </TableCell>
-                      <TableCell className="text-sm">
-                        {row.mapped.policy_type || "—"}
-                      </TableCell>
-                      <TableCell className="text-sm">
-                        {row.mapped.premium_amount
-                          ? `₹${Number(row.mapped.premium_amount).toLocaleString("en-IN")}`
-                          : "—"}
-                      </TableCell>
-                      <TableCell className="text-xs text-muted-foreground">
-                        {row.mapped.start_date} â†’ {row.mapped.end_date}
-                      </TableCell>
-                      <TableCell>
-                        {row.errors.length === 0 ? (
-                          <CheckCircle2 className="h-4 w-4 text-green-400" />
-                        ) : (
-                          <div className="group relative">
-                            <XCircle className="h-4 w-4 text-red-400" />
-                            <div className="absolute bottom-full right-0 z-10 mb-1 hidden w-48 rounded-md bg-red-950 p-2 text-xs text-red-300 shadow-lg group-hover:block">
-                              {row.errors.join("; ")}
-                            </div>
-                          </div>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-              {parsedRows.length > 50 && (
-                <p className="py-2 text-center text-xs text-muted-foreground">
-                  Showing first 50 of {parsedRows.length} rows
-                </p>
-              )}
-            </ScrollArea>
-
-            <div className="flex justify-between">
-              <Button variant="outline" onClick={() => setStep(2)}>
-                <ArrowLeft className="mr-1 h-4 w-4" /> Back
-              </Button>
-              <Button
-                onClick={handleImport}
-                disabled={validCount === 0}
-                className="bg-primary text-primary-foreground hover:bg-primary/90"
-              >
-                Import {validCount} Policies
-                <ArrowRight className="ml-1 h-4 w-4" />
-              </Button>
-            </div>
-          </motion.div>
-        )}
-
-        {/* Step 4: Importing */}
-        {step === 4 && (
-          <motion.div
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            className="space-y-4"
-          >
-            {isImporting ? (
-              <div className="space-y-4 py-8 text-center" role="status" aria-live="polite">
-                <Loader2 className="mx-auto h-10 w-10 animate-spin text-primary" />
-                <div>
-                  <p className="text-sm font-medium">Importing policies...</p>
-                  <p className="text-xs text-muted-foreground">
-                    Please don&apos;t close this window
+                <div className="rounded-full bg-primary/10 p-4 transition-colors group-hover:bg-primary/20">
+                  <Upload className="h-8 w-8 text-primary" />
+                </div>
+                <div className="text-center">
+                  <p className="text-sm font-semibold">
+                    Click to upload CSV file
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Supported format: .csv with headers
                   </p>
                 </div>
-                <Progress value={importProgress} className="mx-auto max-w-xs" />
-                <p className="text-xs text-muted-foreground">{importProgress}%</p>
+                <input
+                  id="csv-upload"
+                  type="file"
+                  accept=".csv"
+                  className="hidden"
+                  aria-label="Upload CSV file"
+                  onChange={handleFileUpload}
+                />
               </div>
-            ) : importResults ? (
-              <div className="space-y-4 py-6 text-center">
-                <CheckCircle2 className="mx-auto h-12 w-12 text-green-400" />
-                <div>
-                  <p className="text-lg font-bold">Import Complete</p>
-                  <div className="mt-2 flex items-center justify-center gap-4">
-                    <Badge className="bg-green-500/20 text-green-400">
-                      {importResults.success} imported
-                    </Badge>
-                    {importResults.failed > 0 && (
-                      <Badge className="bg-red-500/20 text-red-400">
-                        {importResults.failed} failed
-                      </Badge>
-                    )}
-                  </div>
-                </div>
+
+              <div className="flex items-center justify-center">
                 <Button
-                  onClick={handleClose}
-                  className="bg-primary text-primary-foreground hover:bg-primary/90"
+                  variant="outline"
+                  size="sm"
+                  onClick={downloadTemplate}
+                  className="gap-2"
                 >
-                  Done
+                  <Download className="h-4 w-4" />
+                  Download Sample Template
                 </Button>
               </div>
-            ) : null}
-          </motion.div>
-        )}
+            </motion.div>
+          )}
+
+          {/* Step 2: Map Columns */}
+          {step === 2 && (
+            <motion.div
+              key="step2"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+            >
+              <div className="mb-3 rounded-lg border bg-muted/30 px-4 py-3">
+                <p className="text-sm text-muted-foreground">
+                  Map your CSV columns to the policy fields below. Required fields are marked with <span className="font-semibold text-red-400">*</span>
+                </p>
+              </div>
+
+              <div className="max-h-[50vh] overflow-y-auto rounded-lg border p-3">
+                <div className="space-y-1.5">
+                  {/* Required Fields */}
+                  <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    Required Fields
+                  </p>
+                  {REQUIRED_FIELDS.map((field) => {
+                    const isMapped = !!columnMap[field.key];
+                    return (
+                      <div
+                        key={field.key}
+                        className={`flex items-center gap-4 rounded-lg border px-4 py-2.5 transition-colors ${
+                          isMapped
+                            ? "border-green-500/30 bg-green-500/5"
+                            : "border-red-500/30 bg-red-500/5"
+                        }`}
+                      >
+                        <div className="flex w-44 shrink-0 items-center gap-2">
+                          {isMapped ? (
+                            <CheckCircle2 className="h-3.5 w-3.5 text-green-500" />
+                          ) : (
+                            <XCircle className="h-3.5 w-3.5 text-red-400" />
+                          )}
+                          <span className="text-sm font-medium">
+                            {field.label}
+                            <span className="ml-0.5 text-red-400">*</span>
+                          </span>
+                        </div>
+                        <Select
+                          value={columnMap[field.key] || ""}
+                          onValueChange={(v) =>
+                            setColumnMap((prev) => ({
+                              ...prev,
+                              [field.key]: v === "__none__" ? "" : v,
+                            }))
+                          }
+                        >
+                          <SelectTrigger className="flex-1">
+                            <SelectValue placeholder="— Select CSV column —" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="__none__">— Skip —</SelectItem>
+                            {csvHeaders.map((h) => (
+                              <SelectItem key={h} value={h}>
+                                {h}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    );
+                  })}
+
+                  {/* Optional Fields */}
+                  <p className="mb-2 mt-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    Optional Fields
+                  </p>
+                  {OPTIONAL_FIELDS.map((field) => {
+                    const isMapped = !!columnMap[field.key];
+                    return (
+                      <div
+                        key={field.key}
+                        className={`flex items-center gap-4 rounded-lg border px-4 py-2.5 transition-colors ${
+                          isMapped ? "border-border bg-muted/20" : "border-transparent bg-transparent"
+                        }`}
+                      >
+                        <div className="flex w-44 shrink-0 items-center gap-2">
+                          {isMapped ? (
+                            <CheckCircle2 className="h-3.5 w-3.5 text-muted-foreground" />
+                          ) : (
+                            <div className="h-3.5 w-3.5" />
+                          )}
+                          <span className="text-sm text-muted-foreground">
+                            {field.label}
+                          </span>
+                        </div>
+                        <Select
+                          value={columnMap[field.key] || ""}
+                          onValueChange={(v) =>
+                            setColumnMap((prev) => ({
+                              ...prev,
+                              [field.key]: v === "__none__" ? "" : v,
+                            }))
+                          }
+                        >
+                          <SelectTrigger className="flex-1">
+                            <SelectValue placeholder="— Skip —" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="__none__">— Skip —</SelectItem>
+                            {csvHeaders.map((h) => (
+                              <SelectItem key={h} value={h}>
+                                {h}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between border-t pt-4 mt-4">
+                <Button variant="ghost" onClick={() => setStep(1)}>
+                  <ArrowLeft className="mr-1.5 h-4 w-4" /> Back
+                </Button>
+                <Button onClick={handleMappingDone}>
+                  Preview Data <ArrowRight className="ml-1.5 h-4 w-4" />
+                </Button>
+              </div>
+            </motion.div>
+          )}
+
+          {/* Step 3: Preview */}
+          {step === 3 && (
+            <motion.div
+              key="step3"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+            >
+              {/* Stats bar */}
+              <div className="mb-3 flex items-center gap-3 rounded-lg border bg-muted/30 px-4 py-3">
+                <div className="flex items-center gap-2">
+                  <div className="h-2.5 w-2.5 rounded-full bg-green-500" />
+                  <span className="text-sm font-medium">{validCount} valid</span>
+                </div>
+                {errorCount > 0 && (
+                  <div className="flex items-center gap-2">
+                    <div className="h-2.5 w-2.5 rounded-full bg-red-500" />
+                    <span className="text-sm font-medium">{errorCount} errors</span>
+                  </div>
+                )}
+                <span className="ml-auto text-xs text-muted-foreground">
+                  {parsedRows.length} total rows &middot; Only valid rows will be imported
+                </span>
+              </div>
+
+              {/* Error alert when all rows fail */}
+              {errorCount > 0 && validCount === 0 && (
+                <div className="mb-3 rounded-lg border border-red-500/30 bg-red-500/10 p-4">
+                  <div className="flex gap-3">
+                    <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-red-400" />
+                    <div className="space-y-2">
+                      <p className="text-sm font-semibold text-red-300">
+                        All rows failed validation
+                      </p>
+                      <p className="text-xs leading-relaxed text-red-400/80">
+                        Go back and check that your CSV columns are correctly mapped.
+                        Required: Policy Type, Customer Name, Start Date, End Date, Premium Amount.
+                      </p>
+                      {parsedRows[0]?.errors.length > 0 && (
+                        <div className="rounded-md bg-red-950/50 p-2.5">
+                          <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-red-400/60">Row 1 errors</p>
+                          {parsedRows[0].errors.map((err, i) => (
+                            <p key={i} className="text-xs text-red-300">&bull; {err}</p>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Data table */}
+              <div className="max-h-[50vh] overflow-y-auto rounded-lg border">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-muted/50">
+                      <TableHead className="sticky top-0 z-10 w-10 bg-muted/90 text-center">#</TableHead>
+                      <TableHead className="sticky top-0 z-10 bg-muted/90">Customer</TableHead>
+                      <TableHead className="sticky top-0 z-10 bg-muted/90">Type</TableHead>
+                      <TableHead className="sticky top-0 z-10 bg-muted/90 text-right">Premium</TableHead>
+                      <TableHead className="sticky top-0 z-10 bg-muted/90">Period</TableHead>
+                      <TableHead className="sticky top-0 z-10 w-28 bg-muted/90 text-center">Status</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {parsedRows.slice(0, 50).map((row, idx) => {
+                      const hasError = row.errors.length > 0;
+                      return (
+                        <TableRow
+                          key={idx}
+                          className={hasError ? "bg-red-500/5" : ""}
+                        >
+                          <TableCell className="text-center text-xs text-muted-foreground">
+                            {idx + 1}
+                          </TableCell>
+                          <TableCell className="font-medium">
+                            {row.mapped.customer_name || "—"}
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant="outline" className="text-xs font-normal capitalize">
+                              {row.mapped.policy_type || "—"}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-right tabular-nums">
+                            {row.mapped.premium_amount
+                              ? `₹${Number(row.mapped.premium_amount).toLocaleString("en-IN")}`
+                              : "—"}
+                          </TableCell>
+                          <TableCell className="text-xs text-muted-foreground">
+                            {row.mapped.start_date || "—"} → {row.mapped.end_date || "—"}
+                          </TableCell>
+                          <TableCell className="text-center">
+                            {!hasError ? (
+                              <Badge className="bg-green-500/15 text-green-500 hover:bg-green-500/15">
+                                <CheckCircle2 className="mr-1 h-3 w-3" /> Valid
+                              </Badge>
+                            ) : (
+                              <div className="group relative inline-block">
+                                <Badge className="cursor-help bg-red-500/15 text-red-400 hover:bg-red-500/15">
+                                  <XCircle className="mr-1 h-3 w-3" /> Error
+                                </Badge>
+                                <div className="absolute bottom-full right-0 z-50 mb-2 hidden w-64 rounded-lg border border-red-500/30 bg-popover p-3 shadow-lg group-hover:block">
+                                  <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                                    Validation Errors
+                                  </p>
+                                  {row.errors.map((err, i) => (
+                                    <p key={i} className="text-xs text-red-400">
+                                      &bull; {err}
+                                    </p>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+                {parsedRows.length > 50 && (
+                  <div className="border-t px-4 py-2 text-center text-xs text-muted-foreground">
+                    Showing first 50 of {parsedRows.length} rows
+                  </div>
+                )}
+              </div>
+
+              <div className="flex items-center justify-between border-t pt-4 mt-4">
+                <Button variant="ghost" onClick={() => setStep(2)}>
+                  <ArrowLeft className="mr-1.5 h-4 w-4" /> Back
+                </Button>
+                <Button
+                  onClick={handleImport}
+                  disabled={validCount === 0}
+                  size="lg"
+                >
+                  Import {validCount} {validCount === 1 ? "Policy" : "Policies"}
+                  <ArrowRight className="ml-1.5 h-4 w-4" />
+                </Button>
+              </div>
+            </motion.div>
+          )}
+
+          {/* Step 4: Importing / Results */}
+          {step === 4 && (
+            <motion.div
+              key="step4"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              className="py-4"
+            >
+              {isImporting ? (
+                <div className="space-y-6 py-8 text-center" role="status" aria-live="polite">
+                  <Loader2 className="mx-auto h-12 w-12 animate-spin text-primary" />
+                  <div>
+                    <p className="text-base font-semibold">Importing policies...</p>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      Please don&apos;t close this window
+                    </p>
+                  </div>
+                  <div className="mx-auto max-w-sm space-y-2">
+                    <Progress value={importProgress} className="h-2" />
+                    <p className="text-sm font-medium text-muted-foreground">{importProgress}%</p>
+                  </div>
+                </div>
+              ) : importResults ? (
+                <div className="space-y-6 py-8 text-center">
+                  <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-green-500/10">
+                    <CheckCircle2 className="h-10 w-10 text-green-500" />
+                  </div>
+                  <div>
+                    <p className="text-xl font-bold">Import Complete</p>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      Your policies have been imported successfully
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-center gap-4">
+                    <div className="rounded-lg border bg-green-500/10 px-5 py-3 text-center">
+                      <p className="text-2xl font-bold text-green-500">{importResults.success}</p>
+                      <p className="text-xs text-muted-foreground">Imported</p>
+                    </div>
+                    {importResults.failed > 0 && (
+                      <div className="rounded-lg border bg-red-500/10 px-5 py-3 text-center">
+                        <p className="text-2xl font-bold text-red-400">{importResults.failed}</p>
+                        <p className="text-xs text-muted-foreground">Failed</p>
+                      </div>
+                    )}
+                  </div>
+                  <Button onClick={handleClose} size="lg">
+                    Done
+                  </Button>
+                </div>
+              ) : null}
+            </motion.div>
+          )}
+        </AnimatePresence>
       </DialogContent>
     </Dialog>
   );
