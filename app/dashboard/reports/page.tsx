@@ -168,11 +168,6 @@ export default function ReportsPage() {
             icon={<DollarSign className="h-4 w-4" />}
           />
           <KPICard
-            label="Commission Earned"
-            value={inr(exec.totalCommissionEarned)}
-            icon={<Wallet className="h-4 w-4" />}
-          />
-          <KPICard
             label="Renewal Rate"
             value={`${exec.renewalRate}%`}
             icon={<Percent className="h-4 w-4" />}
