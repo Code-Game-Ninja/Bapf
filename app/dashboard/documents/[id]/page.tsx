@@ -18,6 +18,7 @@ import {
   DeleteDocButton,
   DocActions,
 } from "@/components/documents/document-actions";
+import { useStorageUrl } from "@/lib/hooks/use-storage-url";
 import {
   ArrowLeft,
   FileText,
@@ -64,13 +65,8 @@ export default function DocumentDetailPage({
   }
 
   const isImage = /\.(jpg|jpeg|png|webp|gif|bmp|tiff)$/i.test(doc.file_name);
-  const storageBucket = process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET;
-  const normalizedFileUrl = doc.file_url?.trim()
-    ? doc.file_url.trim()
-    : doc.file_path?.trim() && storageBucket
-      ? `https://storage.googleapis.com/${storageBucket}/${doc.file_path}`
-      : null;
-  const hasFileUrl = Boolean(normalizedFileUrl);
+  const { url: resolvedUrl, isLoading: urlLoading } = useStorageUrl(doc.file_path);
+  const hasFileUrl = Boolean(resolvedUrl);
 
   return (
     <div className="space-y-6">
@@ -94,7 +90,7 @@ export default function DocumentDetailPage({
           <p className="text-muted-foreground text-sm mt-1">Document Details</p>
         </div>
         <DocumentTypeBadge type={doc.document_type} />
-        <DocActions fileUrl={doc.file_url} />
+        <DocActions filePath={doc.file_path} />
         {isAdminOrManager && (
           <DeleteDocButton
             docId={doc.id}
@@ -111,11 +107,15 @@ export default function DocumentDetailPage({
               <CardTitle className="text-foreground text-lg">Preview</CardTitle>
             </CardHeader>
             <CardContent>
-              {isImage && hasFileUrl ? (
+              {urlLoading ? (
+                <div className="flex items-center justify-center py-20">
+                  <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                </div>
+              ) : isImage && hasFileUrl ? (
                 <div className="rounded-lg overflow-hidden border border-border-strong">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={normalizedFileUrl ?? undefined}
+                    src={resolvedUrl ?? undefined}
                     alt={doc.file_name}
                     className="w-full h-auto max-h-[600px] object-contain bg-background"
                   />
@@ -123,7 +123,7 @@ export default function DocumentDetailPage({
               ) : doc.file_name.endsWith(".pdf") && hasFileUrl ? (
                 <div className="rounded-lg overflow-hidden border border-border-strong">
                   <iframe
-                    src={normalizedFileUrl ?? undefined}
+                    src={resolvedUrl ?? undefined}
                     className="w-full h-[600px] bg-white"
                     title={doc.file_name}
                   />
@@ -139,7 +139,7 @@ export default function DocumentDetailPage({
                       asChild
                     >
                       <a
-                        href={normalizedFileUrl ?? undefined}
+                        href={resolvedUrl ?? undefined}
                         target="_blank"
                         rel="noopener noreferrer"
                       >

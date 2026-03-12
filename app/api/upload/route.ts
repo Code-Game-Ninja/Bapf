@@ -129,8 +129,9 @@ export async function POST(req: NextRequest) {
     },
   });
 
-  // Public download URL (stable, before the upload even happens)
-  const downloadUrl = `https://storage.googleapis.com/${bucket.name}/${storagePath}`;
+  // Firebase-compatible download URL (encodes path for firebasestorage.googleapis.com)
+  const encodedPath = encodeURIComponent(storagePath);
+  const downloadUrl = `https://firebasestorage.googleapis.com/v0/b/${bucket.name}/o/${encodedPath}?alt=media`;
 
   return NextResponse.json({
     uploadUrl,

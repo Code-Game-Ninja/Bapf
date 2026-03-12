@@ -57,6 +57,7 @@ import {
   Download,
   ExternalLink,
 } from "lucide-react";
+import { useStorageUrl } from "@/lib/hooks/use-storage-url";
 
 // ---- Document Type Badge ----
 
@@ -423,7 +424,11 @@ export function DeleteDocButton({ docId, onDeleted }: DeleteDocButtonProps) {
 
 // ---- Download / View Buttons ----
 
-export function DocActions({ fileUrl }: { fileUrl: string }) {
+export function DocActions({ filePath }: { filePath?: string }) {
+  const { url: resolvedUrl } = useStorageUrl(filePath);
+
+  if (!resolvedUrl) return null;
+
   return (
     <div className="flex items-center gap-1">
       <Button
@@ -432,7 +437,7 @@ export function DocActions({ fileUrl }: { fileUrl: string }) {
         className="h-8 w-8 text-muted-foreground hover:text-foreground"
         asChild
       >
-        <a href={fileUrl} target="_blank" rel="noopener noreferrer">
+        <a href={resolvedUrl} target="_blank" rel="noopener noreferrer">
           <ExternalLink className="h-4 w-4" />
         </a>
       </Button>
@@ -442,7 +447,7 @@ export function DocActions({ fileUrl }: { fileUrl: string }) {
         className="h-8 w-8 text-muted-foreground hover:text-foreground"
         asChild
       >
-        <a href={fileUrl} download>
+        <a href={resolvedUrl} download>
           <Download className="h-4 w-4" />
         </a>
       </Button>

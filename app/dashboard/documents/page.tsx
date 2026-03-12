@@ -250,7 +250,7 @@ export default function DocumentsPage() {
                         onClick={(e) => e.stopPropagation()}
                       >
                         <div className="flex items-center gap-0.5">
-                          <DocActions fileUrl={doc.file_url} />
+                          <DocActions filePath={doc.file_path} />
                           {isAdminOrManager && (
                             <DeleteDocButton docId={doc.id} />
                           )}
