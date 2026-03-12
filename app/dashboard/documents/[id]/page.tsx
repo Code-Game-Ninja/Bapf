@@ -4,6 +4,7 @@ import { use } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/context/auth-context";
 import { useDocument } from "@/lib/hooks/use-documents";
+import { useStorageUrl } from "@/lib/hooks/use-storage-url";
 import {
   Card,
   CardContent,
@@ -18,7 +19,6 @@ import {
   DeleteDocButton,
   DocActions,
 } from "@/components/documents/document-actions";
-import { useStorageUrl } from "@/lib/hooks/use-storage-url";
 import {
   ArrowLeft,
   FileText,
@@ -28,6 +28,66 @@ import {
   HardDrive,
   Loader2,
 } from "lucide-react";
+
+// ---- Preview (isolated so its hook doesn't affect parent hook count) ----
+
+function DocumentPreview({ filePath, fileName }: { filePath?: string; fileName: string }) {
+  const { url: resolvedUrl, isLoading: urlLoading } = useStorageUrl(filePath);
+
+  const isImage = /\.(jpg|jpeg|png|webp|gif|bmp|tiff)$/i.test(fileName);
+  const hasFileUrl = Boolean(resolvedUrl);
+
+  if (urlLoading) {
+    return (
+      <div className="flex items-center justify-center py-20">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (isImage && hasFileUrl) {
+    return (
+      <div className="rounded-lg overflow-hidden border border-border-strong">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={resolvedUrl ?? undefined}
+          alt={fileName}
+          className="w-full h-auto max-h-[600px] object-contain bg-background"
+        />
+      </div>
+    );
+  }
+
+  if (fileName.endsWith(".pdf") && hasFileUrl) {
+    return (
+      <div className="rounded-lg overflow-hidden border border-border-strong">
+        <iframe
+          src={resolvedUrl ?? undefined}
+          className="w-full h-[600px] bg-white"
+          title={fileName}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col items-center justify-center py-20 text-muted-foreground">
+      <FileText className="h-16 w-16 mb-4" />
+      <p>Preview not available for this file type</p>
+      {hasFileUrl && (
+        <Button
+          variant="outline"
+          className="mt-4 border-border-strong text-foreground"
+          asChild
+        >
+          <a href={resolvedUrl ?? undefined} target="_blank" rel="noopener noreferrer">
+            Open in new tab
+          </a>
+        </Button>
+      )}
+    </div>
+  );
+}
 
 export default function DocumentDetailPage({
   params,
@@ -63,10 +123,6 @@ export default function DocumentDetailPage({
       </div>
     );
   }
-
-  const isImage = /\.(jpg|jpeg|png|webp|gif|bmp|tiff)$/i.test(doc.file_name);
-  const { url: resolvedUrl, isLoading: urlLoading } = useStorageUrl(doc.file_path);
-  const hasFileUrl = Boolean(resolvedUrl);
 
   return (
     <div className="space-y-6">
@@ -107,48 +163,7 @@ export default function DocumentDetailPage({
               <CardTitle className="text-foreground text-lg">Preview</CardTitle>
             </CardHeader>
             <CardContent>
-              {urlLoading ? (
-                <div className="flex items-center justify-center py-20">
-                  <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                </div>
-              ) : isImage && hasFileUrl ? (
-                <div className="rounded-lg overflow-hidden border border-border-strong">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={resolvedUrl ?? undefined}
-                    alt={doc.file_name}
-                    className="w-full h-auto max-h-[600px] object-contain bg-background"
-                  />
-                </div>
-              ) : doc.file_name.endsWith(".pdf") && hasFileUrl ? (
-                <div className="rounded-lg overflow-hidden border border-border-strong">
-                  <iframe
-                    src={resolvedUrl ?? undefined}
-                    className="w-full h-[600px] bg-white"
-                    title={doc.file_name}
-                  />
-                </div>
-              ) : (
-                <div className="flex flex-col items-center justify-center py-20 text-muted-foreground">
-                  <FileText className="h-16 w-16 mb-4" />
-                  <p>Preview not available for this file type</p>
-                  {hasFileUrl && (
-                    <Button
-                      variant="outline"
-                      className="mt-4 border-border-strong text-foreground"
-                      asChild
-                    >
-                      <a
-                        href={resolvedUrl ?? undefined}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        Open in new tab
-                      </a>
-                    </Button>
-                  )}
-                </div>
-              )}
+              <DocumentPreview filePath={doc.file_path} fileName={doc.file_name} />
             </CardContent>
           </Card>
         </div>
