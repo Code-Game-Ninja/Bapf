@@ -32,7 +32,7 @@ import {
 // ---- Preview (isolated so its hook doesn't affect parent hook count) ----
 
 function DocumentPreview({ filePath, fileName }: { filePath?: string; fileName: string }) {
-  const { url: resolvedUrl, isLoading: urlLoading } = useStorageUrl(filePath);
+  const { url: resolvedUrl, isLoading: urlLoading, error } = useStorageUrl(filePath);
 
   const isImage = /\.(jpg|jpeg|png|webp|gif|bmp|tiff)$/i.test(fileName);
   const hasFileUrl = Boolean(resolvedUrl);
@@ -41,6 +41,16 @@ function DocumentPreview({ filePath, fileName }: { filePath?: string; fileName: 
     return (
       <div className="flex items-center justify-center py-20">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="flex flex-col items-center justify-center py-20 text-muted-foreground">
+        <FileText className="h-16 w-16 mb-4" />
+        <p>File not available in storage</p>
+        <p className="text-xs mt-1">The file may have been deleted or moved.</p>
       </div>
     );
   }

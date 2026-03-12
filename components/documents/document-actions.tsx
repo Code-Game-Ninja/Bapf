@@ -425,9 +425,9 @@ export function DeleteDocButton({ docId, onDeleted }: DeleteDocButtonProps) {
 // ---- Download / View Buttons ----
 
 export function DocActions({ filePath }: { filePath?: string }) {
-  const { url: resolvedUrl } = useStorageUrl(filePath);
+  const { url: resolvedUrl, error } = useStorageUrl(filePath);
 
-  if (!resolvedUrl) return null;
+  if (error || !resolvedUrl) return null;
 
   return (
     <div className="flex items-center gap-1">

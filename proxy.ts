@@ -31,7 +31,7 @@ const SECURITY_HEADERS: Record<string, string> = {
       "img-src 'self' data: blob: https://firebasestorage.googleapis.com https://*.firebasestorage.app",
       "media-src 'self' data: blob:",
       "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com wss://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://vision.googleapis.com https://*.ingest.sentry.io",
-      "frame-src 'self' https://firebasestorage.googleapis.com https://*.firebasestorage.app blob:",
+      "frame-src 'self' https://firebasestorage.googleapis.com https://*.firebasestorage.app https://*.firebaseapp.com blob:",
       "frame-ancestors 'none'",
       "base-uri 'self'",
       "form-action 'self'",

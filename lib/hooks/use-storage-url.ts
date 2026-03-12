@@ -13,7 +13,12 @@ export function useStorageUrl(filePath: string | null | undefined) {
       const fileRef = ref(storage, filePath!);
       return getDownloadURL(fileRef);
     },
-    { revalidateOnFocus: false, dedupingInterval: 300_000 }
+    {
+      revalidateOnFocus: false,
+      dedupingInterval: 300_000,
+      shouldRetryOnError: false,   // don't retry 412 / not-found
+      errorRetryCount: 0,
+    }
   );
 
   return { url: data ?? null, isLoading, error };
