@@ -213,7 +213,7 @@ export default function ProfilePage() {
               label="Last Login"
               value={
                 dbUser.lastLoginAt
-                  ? dbUser.lastLoginAt.toDate().toLocaleString("en-IN")
+                  ? new Date(dbUser.lastLoginAt).toLocaleString("en-IN")
                   : "Never"
               }
             />
@@ -222,7 +222,7 @@ export default function ProfilePage() {
               label="Member Since"
               value={
                 dbUser.createdAt
-                  ? dbUser.createdAt.toDate().toLocaleDateString("en-IN")
+                  ? new Date(dbUser.createdAt).toLocaleDateString("en-IN")
                   : "—"
               }
             />
@@ -267,16 +267,15 @@ export default function ProfilePage() {
               {activityLogs.map((log) => {
                 const actionIcon = getActivityIcon(log.action);
                 const ts = log.createdAt;
-                const timeStr =
-                  ts && typeof ts === "object" && "toDate" in ts && ts.toDate
-                    ? ts.toDate().toLocaleString("en-IN", {
-                        day: "2-digit",
-                        month: "short",
-                        year: "numeric",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })
-                    : "—";
+                const timeStr = ts
+                  ? new Date(ts).toLocaleString("en-IN", {
+                      day: "2-digit",
+                      month: "short",
+                      year: "numeric",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })
+                  : "—";
 
                 return (
                   <div

@@ -14,18 +14,14 @@ const nextConfig: NextConfig = {
     remotePatterns: [
       {
         protocol: "https",
-        hostname: "firebasestorage.googleapis.com",
-      },
-      {
-        protocol: "https",
-        hostname: "*.firebasestorage.app",
+        hostname: "**.supabase.co",
       },
     ],
     formats: ["image/avif", "image/webp"],
   },
 
   // Keep heavy server-only packages out of the bundle
-  serverExternalPackages: ["firebase-admin", "nodemailer"],
+  serverExternalPackages: ["nodemailer"],
 
   // Production security headers
   async headers() {

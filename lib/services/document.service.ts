@@ -1,42 +1,54 @@
 /**
- * Firestore Document Service
+ * Supabase Document Service
  */
 
-import {
-  collection, doc, addDoc, updateDoc, deleteDoc,
-  query, where, orderBy, getDocs, serverTimestamp,
-} from "firebase/firestore";
-import { db } from "@/lib/firebase/client";
+import { supabase } from "@/lib/supabase/client";
 import { Document } from "@/lib/types";
-import { stripUndefined } from "@/lib/helpers/firestore-helpers";
 
-const COL = "documents";
+const TBL = "documents";
 
 export async function createDocument(data: Omit<Document, "id" | "createdAt" | "updatedAt">): Promise<Document> {
-  const ref = await addDoc(collection(db, COL), stripUndefined({ ...data, createdAt: serverTimestamp(), updatedAt: serverTimestamp() }));
-  return { id: ref.id, ...data } as Document;
+  const now = new Date().toISOString();
+  const { data: row, error } = await supabase
+    .from(TBL)
+    .insert({ ...data, created_at: now, updated_at: now })
+    .select()
+    .single();
+  if (error) throw error;
+  return row as Document;
 }
 
 export async function updateDocument(id: string, data: Partial<Document>): Promise<void> {
-  await updateDoc(doc(db, COL, id), stripUndefined({ ...data, updatedAt: serverTimestamp() }));
+  const { error } = await supabase
+    .from(TBL)
+    .update({ ...data, updated_at: new Date().toISOString() })
+    .eq("id", id);
+  if (error) throw error;
 }
 
 export async function deleteDocument(id: string): Promise<void> {
-  await deleteDoc(doc(db, COL, id));
+  const { error } = await supabase.from(TBL).delete().eq("id", id);
+  if (error) throw error;
 }
 
 export async function getDocumentsByCustomer(customerId: string): Promise<Document[]> {
-  const snap = await getDocs(
-    query(collection(db, COL), where("customer_id", "==", customerId), orderBy("createdAt", "desc"))
-  );
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() } as Document));
+  const { data, error } = await supabase
+    .from(TBL)
+    .select("*")
+    .eq("customer_id", customerId)
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  return (data ?? []) as Document[];
 }
 
 export async function getDocumentsByPolicy(policyId: string): Promise<Document[]> {
-  const snap = await getDocs(
-    query(collection(db, COL), where("policy_id", "==", policyId), orderBy("createdAt", "desc"))
-  );
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() } as Document));
+  const { data, error } = await supabase
+    .from(TBL)
+    .select("*")
+    .eq("policy_id", policyId)
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  return (data ?? []) as Document[];
 }
 
 function safeFileName(name: string): string {
@@ -99,13 +111,17 @@ export const documentService = {
   getByCustomer: getDocumentsByCustomer,
   getByPolicy: getDocumentsByPolicy,
   getById: async (id: string): Promise<Document | null> => {
-    const { getDoc, doc: _doc } = await import("firebase/firestore");
-    const snap = await getDoc(_doc(db, COL, id));
-    return snap.exists() ? ({ id: snap.id, ...snap.data() } as Document) : null;
+    const { data, error } = await supabase.from(TBL).select("*").eq("id", id).single();
+    if (error) {
+      if (error.code === "PGRST116") return null;
+      throw error;
+    }
+    return data as Document;
   },
   getStats: async () => {
-    const snap = await getDocs(collection(db, COL));
-    const docs = snap.docs.map((d) => d.data());
+    const { data, error } = await supabase.from(TBL).select("*");
+    if (error) throw error;
+    const docs = data ?? [];
     const total = docs.length;
     const totalSize = docs.reduce((s, d) => s + ((d.file_size as number) || 0), 0);
     const byType: Record<string, number> = {};
@@ -134,14 +150,12 @@ export const documentService = {
     }
 
     const file = _file as File;
-    const { auth } = await import("@/lib/firebase/client");
-    const currentUser = auth.currentUser;
-    if (!currentUser) {
-      throw new Error("Not authenticated");
-    }
+    const { getAccessToken } = await import("@/lib/services/auth.service");
+    const token = await getAccessToken();
+    if (!token) throw new Error("Not authenticated");
 
-    const token = await currentUser.getIdToken(true);
-    const uploadedBy = data?.uploaded_by || currentUser.uid;
+    const { data: sessionData } = await supabase.auth.getUser();
+    const uploadedBy = data?.uploaded_by || sessionData?.user?.id || "unknown";
     const storagePath = makeStoragePath(file.name, uploadedBy);
 
     const uploadInitRes = await fetch("/api/upload", {
@@ -184,22 +198,22 @@ export const documentService = {
     return createDocument(docData);
   },
   deleteWithFile: async (id: string, _fileUrl?: string): Promise<void> => {
-    // Delete the Storage file if a URL or path is available
     if (_fileUrl) {
       try {
-        const { getStorage, ref, deleteObject } = await import("firebase/storage");
-        const storage = getStorage();
-        // If it's a full URL, extract the storage path; otherwise treat as a path
+        // Extract the storage path from the URL or use as-is
         let storagePath = _fileUrl;
-        if (_fileUrl.includes("firebasestorage.googleapis.com") || _fileUrl.includes("/o/")) {
-          // Extract path from download URL: decode the path between "/o/" and "?"
-          const match = _fileUrl.match(/\/o\/([^?]+)/);
+        if (_fileUrl.includes("/storage/v1/object/")) {
+          const match = _fileUrl.match(/\/storage\/v1\/object\/(?:public|sign)\/([^?]+)/);
           if (match) storagePath = decodeURIComponent(match[1]);
         }
-        const fileRef = ref(storage, storagePath);
-        await deleteObject(fileRef);
+        // storagePath format: "bucket/path" — split into bucket and path
+        const slashIdx = storagePath.indexOf("/");
+        if (slashIdx > 0) {
+          const bucket = storagePath.substring(0, slashIdx);
+          const path = storagePath.substring(slashIdx + 1);
+          await supabase.storage.from(bucket).remove([path]);
+        }
       } catch (storageErr) {
-        // Storage deletion is best-effort — don't block document deletion
         console.warn("Failed to delete storage file:", storageErr);
       }
     }

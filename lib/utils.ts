@@ -1,6 +1,5 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
-import { Timestamp } from "firebase/firestore";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -74,18 +73,13 @@ export function formatCurrencyLabel(amount: number): string {
   return `${formatted} ${_currencyLabel}`;
 }
 
-/** Format Firestore Timestamp or Date to locale string using admin date_format setting */
+/** Format Date or ISO string to locale string using admin date_format setting */
 export function formatDate(
-  value: Timestamp | Date | string | null | undefined,
+  value: Date | string | null | undefined,
   options?: Intl.DateTimeFormatOptions
 ): string {
   if (!value) return "—";
-  const date =
-    value instanceof Timestamp
-      ? value.toDate()
-      : value instanceof Date
-        ? value
-        : new Date(value);
+  const date = value instanceof Date ? value : new Date(value);
   if (isNaN(date.getTime())) return "—";
   const defaults = getDateLocaleAndOptions();
   return date.toLocaleDateString(defaults.locale, {

@@ -1,87 +1,34 @@
 /**
- * Firestore Customer Service
+ * Supabase Customer Service
  * Replaces lib/mock/services.ts customerService
  */
 
-import {
-  collection,
-  doc,
-  getDoc,
-  getDocs,
-  addDoc,
-  setDoc,
-  updateDoc,
-  query,
-  where,
-  orderBy,
-  limit,
-  getCountFromServer,
-  serverTimestamp,
-  Timestamp,
-  runTransaction,
-  writeBatch,
-} from "firebase/firestore";
-import { db } from "@/lib/firebase/client";
+import { supabase } from "@/lib/supabase/client";
 import { Customer } from "@/lib/types";
 import type { ExtractedPolicyData } from "@/lib/helpers/pdf-extractor";
-import { stripUndefined } from "@/lib/helpers/firestore-helpers";
 
-const COL = "customers";
+const TABLE = "customers";
 
 // ── Helpers ──────────────────────────────────────────────────────
 
-function padded(n: number) {
-  return String(n).padStart(4, "0");
-}
-
-/** Counter doc for atomic UID generation */
-const COUNTER_DOC = doc(db, "counters", "customers");
-
 /**
  * Atomically increments the customer counter and returns the next UID.
- * Uses a Firestore transaction to prevent duplicate UIDs under concurrent creates.
- * On first use (no counter doc), initialises from actual customer count.
+ * Uses Supabase RPC function for atomic counter increment.
  */
 async function nextCustomerUID(): Promise<string> {
-  const newCount = await runTransaction(db, async (txn) => {
-    const counterSnap = await txn.get(COUNTER_DOC);
-    let current: number;
-    if (counterSnap.exists()) {
-      current = counterSnap.data().count as number;
-    } else {
-      // First run: seed counter from existing collection size
-      const countSnap = await getCountFromServer(collection(db, COL));
-      current = countSnap.data().count;
-    }
-    const next = current + 1;
-    txn.set(COUNTER_DOC, { count: next }, { merge: true });
-    return next;
-  });
-  return `C-${padded(newCount)}`;
+  const { data, error } = await supabase.rpc("next_customer_uid");
+  if (error) throw new Error(error.message);
+  return data as string;
 }
 
 /**
- * Atomically reserves `count` UIDs in a single transaction.
- * Returns an array of UID strings in order (e.g. ["C-0042", "C-0043", ...]).
+ * Atomically reserves `count` UIDs in a single call.
+ * Returns an array of UID strings in order.
  */
 async function bulkNextCustomerUIDs(count: number): Promise<string[]> {
-  // If counter doc doesn't exist yet, seed it outside the transaction
-  // (getCountFromServer is not allowed inside a Firestore transaction)
-  const counterSnap = await getDoc(COUNTER_DOC);
-  if (!counterSnap.exists()) {
-    const countSnap = await getCountFromServer(collection(db, COL));
-    const current = countSnap.data().count;
-    await setDoc(COUNTER_DOC, { count: current }, { merge: true });
-  }
-
-  const startIndex = await runTransaction(db, async (txn) => {
-    const snap = await txn.get(COUNTER_DOC);
-    const current = (snap.data()?.count as number) ?? 0;
-    const next = current + count;
-    txn.set(COUNTER_DOC, { count: next }, { merge: true });
-    return current + 1; // First UID index
-  });
-  return Array.from({ length: count }, (_, i) => `C-${padded(startIndex + i)}`);
+  const { data, error } = await supabase.rpc("bulk_next_customer_uids", { count });
+  if (error) throw new Error(error.message);
+  return data as string[];
 }
 
 export interface BulkCustomerRow {
@@ -102,8 +49,8 @@ export interface BulkImportResult {
 
 /**
  * Bulk-create customers from validated rows.
- * Skips rows whose phone/email already exist in Firestore.
- * Uses Firestore `writeBatch` in chunks of 500 for performance.
+ * Skips rows whose phone already exist.
+ * Uses Supabase batch insert for performance.
  */
 export async function bulkCreateCustomers(
   rows: BulkCustomerRow[],
@@ -125,17 +72,16 @@ export async function bulkCreateCustomers(
     validRows.push({ ...r, _rowIndex: i + 1 });
   }
 
-  // Check existing phones in Firestore (batch in groups of 10 for `in` operator)
+  // Check existing phones in Supabase
+  const allPhones = validRows.map((r) => r.phone);
   const existingPhones = new Set<string>();
-  const phoneChunks: string[][] = [];
-  for (let i = 0; i < validRows.length; i += 10) {
-    phoneChunks.push(validRows.slice(i, i + 10).map((r) => r.phone));
-  }
-  for (const chunk of phoneChunks) {
-    const snap = await getDocs(
-      query(collection(db, COL), where("phone", "in", chunk))
-    );
-    snap.docs.forEach((d) => existingPhones.add((d.data() as { phone: string }).phone));
+  // Supabase `in` filter supports arrays directly
+  if (allPhones.length > 0) {
+    const { data: existing } = await supabase
+      .from(TABLE)
+      .select("phone")
+      .in("phone", allPhones);
+    existing?.forEach((d) => existingPhones.add(d.phone));
   }
 
   const toCreate = validRows.filter((r) => {
@@ -151,41 +97,70 @@ export async function bulkCreateCustomers(
 
   // Reserve UIDs atomically
   const uids = await bulkNextCustomerUIDs(toCreate.length);
+  const now = new Date().toISOString();
 
-  // Write in batches of 500
+  // Insert in chunks of 500
   for (let i = 0; i < toCreate.length; i += 500) {
     const chunk = toCreate.slice(i, i + 500);
-    const batch = writeBatch(db);
-    chunk.forEach((row, idx) => {
-      const ref = doc(collection(db, COL));
-      batch.set(ref, stripUndefined({
-        uid: uids[i + idx],
-        name: row.name,
-        email: row.email.toLowerCase().trim(),
-        phone: row.phone.trim(),
-        address: row.address || "",
-        city: row.city || "",
-        state: row.state || "",
-        pincode: row.pincode || "",
-        status: "active",
-        created_by: createdBy,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      }));
-    });
-    await batch.commit();
+    const records = chunk.map((row, idx) => ({
+      uid: uids[i + idx],
+      name: row.name,
+      email: row.email.toLowerCase().trim(),
+      phone: row.phone.trim(),
+      address: row.address || "",
+      city: row.city || "",
+      state: row.state || "",
+      pincode: row.pincode || "",
+      status: "active",
+      created_by: createdBy,
+      created_at: now,
+      updated_at: now,
+    }));
+    const { error } = await supabase.from(TABLE).insert(records);
+    if (error) throw new Error(error.message);
     result.created += chunk.length;
   }
 
   return result;
 }
 
+// Properties that exist on the TS types but NOT as columns in the DB.
+const CAMEL_CASE_STRIP_KEYS = new Set([
+  "createdAt",
+  "updatedAt",
+  "deletedAt",
+  "lastLoginAt",
+  "avatarUrl",
+  "isActive",
+  "lockedForEmployee",
+  "pdfUploaded",
+  "isRecurring",
+]);
+
+/**
+ * Strip camelCase-only keys that don't exist as PostgreSQL columns.
+ * Prevents PostgREST 400 "column X of relation Y does not exist".
+ */
+function stripCamelCaseKeys<T extends Record<string, unknown>>(obj: T): T {
+  const cleaned = { ...obj };
+  for (const key of CAMEL_CASE_STRIP_KEYS) {
+    delete (cleaned as Record<string, unknown>)[key];
+  }
+  // Also remove `id` if present (auto-generated by DB)
+  delete (cleaned as Record<string, unknown>)["id"];
+  return cleaned;
+}
+
 // ── CRUD ─────────────────────────────────────────────────────────
 
 export async function getCustomer(id: string): Promise<Customer | null> {
-  const snap = await getDoc(doc(db, COL, id));
-  if (!snap.exists()) return null;
-  return { id: snap.id, ...snap.data() } as Customer;
+  const { data, error } = await supabase
+    .from(TABLE)
+    .select("*")
+    .eq("id", id)
+    .single();
+  if (error && error.code !== "PGRST116") throw new Error(error.message);
+  return (data as Customer) ?? null;
 }
 
 export async function createCustomer(
@@ -193,36 +168,47 @@ export async function createCustomer(
   createdBy: string
 ): Promise<Customer> {
   const uid = await nextCustomerUID();
-  const payload = stripUndefined({
-    ...data,
+  const now = new Date().toISOString();
+  const payload = {
+    ...stripCamelCaseKeys(data as Record<string, unknown>),
     uid,
     status: "active",
     created_by: createdBy,
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  });
-  const ref = await addDoc(collection(db, COL), payload);
-  return { id: ref.id, ...payload } as unknown as Customer;
+    created_at: now,
+    updated_at: now,
+  };
+  const { data: created, error } = await supabase
+    .from(TABLE)
+    .insert(payload)
+    .select()
+    .single();
+  if (error) throw new Error(error.message);
+  return created as Customer;
 }
 
 export async function updateCustomer(
   id: string,
   data: Partial<Customer>
 ): Promise<void> {
-  await updateDoc(doc(db, COL, id), stripUndefined({
-    ...data,
-    updatedAt: serverTimestamp(),
-  }));
+  const { error } = await supabase
+    .from(TABLE)
+    .update({ ...stripCamelCaseKeys(data as Record<string, unknown>), updated_at: new Date().toISOString() })
+    .eq("id", id);
+  if (error) throw new Error(error.message);
 }
 
 export async function deleteCustomer(id: string, deletedBy?: string): Promise<void> {
   // Soft delete: mark as inactive, keep data
-  await updateDoc(doc(db, COL, id), stripUndefined({
-    status: "inactive",
-    deletedAt: serverTimestamp(),
-    deleted_by: deletedBy || "",
-    updatedAt: serverTimestamp(),
-  }));
+  const { error } = await supabase
+    .from(TABLE)
+    .update({
+      status: "inactive",
+      deleted_at: new Date().toISOString(),
+      deleted_by: deletedBy || "",
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", id);
+  if (error) throw new Error(error.message);
 }
 
 /**
@@ -250,113 +236,91 @@ export async function deleteCustomerWithCascade(
     lostRenewals: 0,
     deletedDocuments: 0,
   };
+  const now = new Date().toISOString();
 
   // 1. Find all policies for this customer
-  const policySnap = await getDocs(
-    query(collection(db, "policies"), where("customer_id", "==", id))
-  );
-  const policyIds = policySnap.docs.map((d) => d.id);
+  const { data: policies } = await supabase
+    .from("policies")
+    .select("id")
+    .eq("customer_id", id);
+  const policyIds = (policies ?? []).map((p) => p.id);
 
-  // 2. Cancel all policies (set status to "cancelled")
-  if (policySnap.docs.length > 0) {
-    for (let i = 0; i < policySnap.docs.length; i += 500) {
-      const chunk = policySnap.docs.slice(i, i + 500);
-      const batch = writeBatch(db);
-      chunk.forEach((d) => {
-        batch.update(d.ref, {
-          status: "cancelled",
-          cancelled_reason: "Customer deactivated",
-          updatedAt: serverTimestamp(),
-        });
-      });
-      await batch.commit();
-    }
-    counts.cancelledPolicies = policySnap.docs.length;
+  // 2. Cancel all policies
+  if (policyIds.length > 0) {
+    const { data: updatedPolicies } = await supabase
+      .from("policies")
+      .update({ status: "cancelled", updated_at: now })
+      .eq("customer_id", id)
+      .select("id");
+    counts.cancelledPolicies = updatedPolicies?.length ?? 0;
   }
 
   // 3. For each policy, cascade to premiums, commissions, renewals
   for (const policyId of policyIds) {
     // Cancel pending premiums
-    const premiumSnap = await getDocs(
-      query(collection(db, "premiums"), where("policy_id", "==", policyId), where("status", "==", "pending"))
-    );
-    if (!premiumSnap.empty) {
-      for (let i = 0; i < premiumSnap.docs.length; i += 500) {
-        const chunk = premiumSnap.docs.slice(i, i + 500);
-        const batch = writeBatch(db);
-        chunk.forEach((d) => batch.update(d.ref, { status: "cancelled", updatedAt: serverTimestamp() }));
-        await batch.commit();
-      }
-      counts.cancelledPremiums += premiumSnap.docs.length;
-    }
+    const { data: updatedPremiums } = await supabase
+      .from("premiums")
+      .update({ status: "cancelled", updated_at: now })
+      .eq("policy_id", policyId)
+      .eq("status", "pending")
+      .select("id");
+    counts.cancelledPremiums += updatedPremiums?.length ?? 0;
 
     // Reject pending commissions
-    const commSnap = await getDocs(
-      query(collection(db, "commissions"), where("policy_id", "==", policyId), where("status", "==", "pending"))
-    );
-    if (!commSnap.empty) {
-      for (let i = 0; i < commSnap.docs.length; i += 500) {
-        const chunk = commSnap.docs.slice(i, i + 500);
-        const batch = writeBatch(db);
-        chunk.forEach((d) => batch.update(d.ref, { status: "rejected", updatedAt: serverTimestamp() }));
-        await batch.commit();
-      }
-      counts.rejectedCommissions += commSnap.docs.length;
-    }
+    const { data: updatedCommissions } = await supabase
+      .from("commissions")
+      .update({ status: "rejected", updated_at: now })
+      .eq("policy_id", policyId)
+      .eq("status", "pending")
+      .select("id");
+    counts.rejectedCommissions += updatedCommissions?.length ?? 0;
 
     // Mark due/contacted renewals as lost
-    const renewalSnap = await getDocs(
-      query(collection(db, "renewals"), where("policy_id", "==", policyId), where("status", "in", ["due", "contacted"]))
-    );
-    if (!renewalSnap.empty) {
-      for (let i = 0; i < renewalSnap.docs.length; i += 500) {
-        const chunk = renewalSnap.docs.slice(i, i + 500);
-        const batch = writeBatch(db);
-        chunk.forEach((d) => batch.update(d.ref, { status: "lost", updatedAt: serverTimestamp() }));
-        await batch.commit();
-      }
-      counts.lostRenewals += renewalSnap.docs.length;
-    }
+    const { data: updatedRenewals } = await supabase
+      .from("renewals")
+      .update({ status: "lost", updated_at: now })
+      .eq("policy_id", policyId)
+      .in("status", ["due", "contacted"])
+      .select("id");
+    counts.lostRenewals += updatedRenewals?.length ?? 0;
   }
 
   // 4. Delete documents linked to this customer (with Storage cleanup)
-  const docSnap = await getDocs(
-    query(collection(db, "documents"), where("customer_id", "==", id))
-  );
-  if (!docSnap.empty) {
-    for (const d of docSnap.docs) {
-      const fileUrl = d.data().file_url as string | undefined;
-      if (fileUrl) {
+  const { data: docs } = await supabase
+    .from("documents")
+    .select("id, file_url")
+    .eq("customer_id", id);
+  if (docs && docs.length > 0) {
+    for (const d of docs) {
+      if (d.file_url) {
         try {
-          const { getStorage, ref, deleteObject } = await import("firebase/storage");
-          const storage = getStorage();
-          let storagePath = fileUrl;
-          if (fileUrl.includes("firebasestorage.googleapis.com") || fileUrl.includes("/o/")) {
-            const match = fileUrl.match(/\/o\/([^?]+)/);
-            if (match) storagePath = decodeURIComponent(match[1]);
+          // Extract storage path from URL and delete from Supabase Storage
+          const url = new URL(d.file_url);
+          const pathMatch = url.pathname.match(/\/storage\/v1\/object\/public\/(.+)/);
+          if (pathMatch) {
+            const [bucket, ...rest] = pathMatch[1].split("/");
+            await supabase.storage.from(bucket).remove([rest.join("/")]);
           }
-          await deleteObject(ref(storage, storagePath));
         } catch {
           // best-effort
         }
       }
     }
-    for (let i = 0; i < docSnap.docs.length; i += 500) {
-      const chunk = docSnap.docs.slice(i, i + 500);
-      const batch = writeBatch(db);
-      chunk.forEach((d) => batch.delete(d.ref));
-      await batch.commit();
-    }
-    counts.deletedDocuments = docSnap.docs.length;
+    const docIds = docs.map((d) => d.id);
+    await supabase.from("documents").delete().in("id", docIds);
+    counts.deletedDocuments = docs.length;
   }
 
   // 5. Finally soft-delete the customer itself
-  await updateDoc(doc(db, COL, id), stripUndefined({
-    status: "inactive",
-    deletedAt: serverTimestamp(),
-    deleted_by: deletedBy || "",
-    updatedAt: serverTimestamp(),
-  }));
+  await supabase
+    .from(TABLE)
+    .update({
+      status: "inactive",
+      deleted_at: now,
+      deleted_by: deletedBy || "",
+      updated_at: now,
+    })
+    .eq("id", id);
 
   return counts;
 }
@@ -364,46 +328,41 @@ export async function deleteCustomerWithCascade(
 // ── Search ────────────────────────────────────────────────────────
 
 /**
- * Prefix search on `name` field (case-sensitive in Firestore).
- * Also searches by exact phone match.
+ * Search customers by name (ilike) or exact phone match.
+ * Supabase supports case-insensitive search natively with ilike.
  */
 export async function searchCustomers(queryStr: string): Promise<Customer[]> {
   const results: Customer[] = [];
-  const seenDocIds = new Set<string>();
+  const seenIds = new Set<string>();
   const seenUIDs = new Set<string>();
 
-  const addIfUnique = (d: { id: string; data: () => Record<string, unknown> }) => {
-    if (seenDocIds.has(d.id)) return;
-    const customer = { id: d.id, ...d.data() } as Customer;
-    // Skip inactive (soft-deleted) customers
-    if (customer.status === "inactive") return;
-    // Deduplicate by UID — keep the first occurrence
-    if (customer.uid && seenUIDs.has(customer.uid)) return;
-    seenDocIds.add(d.id);
-    if (customer.uid) seenUIDs.add(customer.uid);
-    results.push(customer);
+  const addIfUnique = (c: Customer) => {
+    if (seenIds.has(c.id)) return;
+    if (c.status === "inactive") return;
+    if (c.uid && seenUIDs.has(c.uid)) return;
+    seenIds.add(c.id);
+    if (c.uid) seenUIDs.add(c.uid);
+    results.push(c);
   };
 
   // Exact phone match
   if (/^\d{7,10}$/.test(queryStr)) {
-    const phoneSnap = await getDocs(
-      query(collection(db, COL), where("phone", "==", queryStr), limit(10))
-    );
-    phoneSnap.docs.forEach(addIfUnique);
+    const { data } = await supabase
+      .from(TABLE)
+      .select("*")
+      .eq("phone", queryStr)
+      .limit(10);
+    (data ?? []).forEach((d) => addIfUnique(d as Customer));
   }
 
-  // Prefix name search (case-sensitive)
-  const end = queryStr + "\uf8ff";
-  const nameSnap = await getDocs(
-    query(
-      collection(db, COL),
-      where("name", ">=", queryStr),
-      where("name", "<=", end),
-      orderBy("name"),
-      limit(20)
-    )
-  );
-  nameSnap.docs.forEach(addIfUnique);
+  // Case-insensitive name prefix search
+  const { data: nameData } = await supabase
+    .from(TABLE)
+    .select("*")
+    .ilike("name", `${queryStr}%`)
+    .order("name")
+    .limit(20);
+  (nameData ?? []).forEach((d) => addIfUnique(d as Customer));
 
   return results;
 }
@@ -411,8 +370,11 @@ export async function searchCustomers(queryStr: string): Promise<Customer[]> {
 // ── Count ─────────────────────────────────────────────────────────
 
 export async function getCustomerCount(): Promise<number> {
-  const snap = await getCountFromServer(collection(db, COL));
-  return snap.data().count;
+  const { count, error } = await supabase
+    .from(TABLE)
+    .select("*", { count: "exact", head: true });
+  if (error) throw new Error(error.message);
+  return count ?? 0;
 }
 
 // ── Auto-create from PDF extraction ──────────────────────────────
@@ -423,42 +385,31 @@ export async function createCustomerFromExtraction(
 ): Promise<{ customer: Customer; isNew: boolean }> {
   // Check for existing customer by phone
   if (data.customerPhone) {
-    const existing = await getDocs(
-      query(
-        collection(db, COL),
-        where("phone", "==", data.customerPhone),
-        limit(1)
-      )
-    );
-    if (!existing.empty) {
-      const d = existing.docs[0];
-      return {
-        customer: { id: d.id, ...d.data() } as Customer,
-        isNew: false,
-      };
+    const { data: byPhone } = await supabase
+      .from(TABLE)
+      .select("*")
+      .eq("phone", data.customerPhone)
+      .limit(1);
+    if (byPhone && byPhone.length > 0) {
+      return { customer: byPhone[0] as Customer, isNew: false };
     }
   }
 
   // Check for existing customer by email
   if (data.customerEmail) {
-    const existing = await getDocs(
-      query(
-        collection(db, COL),
-        where("email", "==", data.customerEmail),
-        limit(1)
-      )
-    );
-    if (!existing.empty) {
-      const d = existing.docs[0];
-      return {
-        customer: { id: d.id, ...d.data() } as Customer,
-        isNew: false,
-      };
+    const { data: byEmail } = await supabase
+      .from(TABLE)
+      .select("*")
+      .eq("email", data.customerEmail)
+      .limit(1);
+    if (byEmail && byEmail.length > 0) {
+      return { customer: byEmail[0] as Customer, isNew: false };
     }
   }
 
   // Create new customer from extracted data
   const uid = await nextCustomerUID();
+  const now = new Date().toISOString();
   const payload = {
     uid,
     name: data.customerName || "Unknown Customer",
@@ -470,15 +421,17 @@ export async function createCustomerFromExtraction(
     pincode: data.customerPincode || "",
     status: "active",
     created_by: createdBy,
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
+    created_at: now,
+    updated_at: now,
   };
 
-  const ref = await addDoc(collection(db, COL), stripUndefined(payload));
-  return {
-    customer: { id: ref.id, ...payload } as unknown as Customer,
-    isNew: true,
-  };
+  const { data: created, error } = await supabase
+    .from(TABLE)
+    .insert(payload)
+    .select()
+    .single();
+  if (error) throw new Error(error.message);
+  return { customer: created as Customer, isNew: true };
 }
 
 // ── Backward-compatible wrapper ───────────────────────────────────
@@ -489,12 +442,12 @@ export const customerService = {
     _sortField?: string,
     _sortDir?: string
   ): Promise<Customer[]> => {
-    // Fetch all customers and filter client-side to include legacy docs with no status field
-    const allSnap = await getDocs(collection(db, COL));
-    const results = allSnap.docs
-      .map((d) => ({ id: d.id, ...d.data() } as Customer))
-      .filter((c) => !c.status || c.status === "active");
-    return results;
+    const { data, error } = await supabase
+      .from(TABLE)
+      .select("*")
+      .or("status.is.null,status.eq.active");
+    if (error) throw new Error(error.message);
+    return (data ?? []) as Customer[];
   },
   getById: (id: string) => getCustomer(id),
   create: (data: Omit<Customer, "id" | "uid" | "createdAt" | "updatedAt"> & { created_by?: string }, createdBy?: string) =>
@@ -522,12 +475,12 @@ export const customerService = {
     createCustomerFromExtraction(data as Parameters<typeof createCustomerFromExtraction>[0], createdBy),
   findMatchingCustomers: async (name: string, phone: string, email: string): Promise<Customer[]> => {
     if (phone) {
-      const byPhone = await getDocs(query(collection(db, COL), where("phone", "==", phone), limit(5)));
-      if (!byPhone.empty) return byPhone.docs.map((d) => ({ id: d.id, ...d.data() } as Customer));
+      const { data } = await supabase.from(TABLE).select("*").eq("phone", phone).limit(5);
+      if (data && data.length > 0) return data as Customer[];
     }
     if (email) {
-      const byEmail = await getDocs(query(collection(db, COL), where("email", "==", email), limit(5)));
-      if (!byEmail.empty) return byEmail.docs.map((d) => ({ id: d.id, ...d.data() } as Customer));
+      const { data } = await supabase.from(TABLE).select("*").eq("email", email).limit(5);
+      if (data && data.length > 0) return data as Customer[];
     }
     if (name) {
       return searchCustomers(name);
@@ -535,11 +488,11 @@ export const customerService = {
     return [];
   },
   phoneExists: async (phone: string, excludeId?: string): Promise<boolean> => {
-    const snap = await getDocs(query(collection(db, COL), where("phone", "==", phone), limit(2)));
-    return snap.docs.some((d) => d.id !== excludeId);
+    const { data } = await supabase.from(TABLE).select("id").eq("phone", phone).limit(2);
+    return (data ?? []).some((d) => d.id !== excludeId);
   },
   emailExists: async (email: string, excludeId?: string): Promise<boolean> => {
-    const snap = await getDocs(query(collection(db, COL), where("email", "==", email), limit(2)));
-    return snap.docs.some((d) => d.id !== excludeId);
+    const { data } = await supabase.from(TABLE).select("id").eq("email", email).limit(2);
+    return (data ?? []).some((d) => d.id !== excludeId);
   },
 };

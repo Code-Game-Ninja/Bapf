@@ -111,8 +111,8 @@ export function usePolicies(filters?: QueryFilter[]) {
 
     // Sort by createdAt descending
     combined.sort((a, b) => {
-      const aTime = a.createdAt?.seconds ?? 0;
-      const bTime = b.createdAt?.seconds ?? 0;
+      const aTime = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+      const bTime = b.createdAt ? new Date(b.createdAt).getTime() : 0;
       return bTime - aTime;
     });
 

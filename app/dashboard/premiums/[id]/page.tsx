@@ -192,7 +192,7 @@ export default function PremiumDetailPage({
                   <p className="text-xs text-muted-foreground">Collected Date</p>
                   <p className="text-foreground">
                     {premium.collected_date
-                      ? premium.collected_date.toDate().toLocaleDateString("en-IN")
+                      ? new Date(premium.collected_date).toLocaleDateString("en-IN")
                       : "—"}
                   </p>
                 </div>
@@ -329,7 +329,7 @@ export default function PremiumDetailPage({
                 </p>
                 <p className="text-xs text-muted-foreground mt-1">
                   {premium.collected_date
-                    ? `On ${premium.collected_date.toDate().toLocaleDateString("en-IN")}`
+                    ? `On ${new Date(premium.collected_date).toLocaleDateString("en-IN")}`
                     : "Date not recorded"}
                 </p>
               </CardContent>

@@ -4,7 +4,6 @@ import { useRouter } from "next/navigation";
 import { use } from "react";
 import useSWR from "swr";
 import { format } from "date-fns";
-import { Timestamp } from "firebase/firestore";
 import { useAuth } from "@/lib/context/auth-context";
 import { useAppSettings } from "@/lib/context/app-settings-context";
 import { attendanceService } from "@/lib/services/attendance.service";
@@ -47,9 +46,9 @@ export default function AttendanceDetailPage({
     () => attendanceService.getById(id)
   );
 
-  const formatTime = (ts?: Timestamp) => {
+  const formatTime = (ts?: string | Date | null) => {
     if (!ts) return "—";
-    const d = ts.toDate();
+    const d = typeof ts === "string" ? new Date(ts) : ts;
     return d.toLocaleTimeString("en-IN", {
       hour: "2-digit",
       minute: "2-digit",
@@ -193,13 +192,13 @@ export default function AttendanceDetailPage({
             {record.createdAt && (
               <InfoRow
                 label="Created"
-                value={record.createdAt.toDate().toLocaleString("en-IN")}
+                value={new Date(record.createdAt).toLocaleString("en-IN")}
               />
             )}
             {record.updatedAt && (
               <InfoRow
                 label="Updated"
-                value={record.updatedAt.toDate().toLocaleString("en-IN")}
+                value={new Date(record.updatedAt).toLocaleString("en-IN")}
               />
             )}
           </CardContent>

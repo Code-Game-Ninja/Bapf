@@ -1,22 +1,16 @@
-import { initializeApp, getApps, getApp } from "firebase/app";
-import { getAuth } from "firebase/auth";
-import { getFirestore } from "firebase/firestore";
-import { getStorage } from "firebase/storage";
+/**
+ * Legacy Firebase client compatibility shim.
+ *
+ * The application runtime has migrated to Supabase. This module intentionally
+ * avoids importing the Firebase SDK so the root web app no longer depends on
+ * `firebase` just to satisfy old path aliases in tests or stale imports.
+ */
 
-const firebaseConfig = {
-  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
-  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
-  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
-  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
-  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
-  measurementId: process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID,
-};
+function removed(name: string): never {
+  throw new Error(`Legacy Firebase client export \"${name}\" was accessed after the Supabase migration.`);
+}
 
-// Singleton — prevent re-init on hot reload
-const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
-const auth = getAuth(app);
-const db = getFirestore(app);
-const storage = getStorage(app);
-
-export { app, auth, db, storage };
+export const app = null;
+export const auth = new Proxy({}, { get: () => removed("auth") }) as never;
+export const db = new Proxy({}, { get: () => removed("db") }) as never;
+export const storage = new Proxy({}, { get: () => removed("storage") }) as never;

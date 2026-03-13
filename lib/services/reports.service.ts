@@ -1,25 +1,22 @@
 /**
- * Firestore Reports Service — aggregated analytics
+ * Supabase Reports Service — aggregated analytics
  */
 
-import {
-  collection, query, where, orderBy, getDocs, getCountFromServer,
-} from "firebase/firestore";
-import { db } from "@/lib/firebase/client";
+import { supabase } from "@/lib/supabase/client";
 
 export async function getExecutiveSummary() {
-  const [totalSnap, activeSnap, custSnap, premSnap, commSnap, renewalSnap] = await Promise.all([
-    getCountFromServer(collection(db, "policies")),
-    getCountFromServer(query(collection(db, "policies"), where("status", "==", "active"))),
-    getCountFromServer(collection(db, "customers")),
-    getDocs(query(collection(db, "premiums"))),
-    getDocs(query(collection(db, "commissions"))),
-    getDocs(query(collection(db, "renewals"))),
+  const [totalRes, activeRes, custRes, premRes, commRes, renewalRes] = await Promise.all([
+    supabase.from("policies").select("*", { count: "exact", head: true }),
+    supabase.from("policies").select("*", { count: "exact", head: true }).eq("status", "active"),
+    supabase.from("customers").select("*", { count: "exact", head: true }),
+    supabase.from("premiums").select("amount, status"),
+    supabase.from("commissions").select("amount, status"),
+    supabase.from("renewals").select("status"),
   ]);
 
-  const premiums = premSnap.docs.map((d) => d.data());
-  const comms = commSnap.docs.map((d) => d.data());
-  const renewals = renewalSnap.docs.map((d) => d.data());
+  const premiums = premRes.data ?? [];
+  const comms = commRes.data ?? [];
+  const renewals = renewalRes.data ?? [];
 
   const totalPremiumAmount = premiums.reduce((s, p) => s + ((p.amount as number) || 0), 0);
   const collectedAmount = premiums.filter((p) => p.status === "collected").reduce((s, p) => s + ((p.amount as number) || 0), 0);
@@ -30,9 +27,9 @@ export async function getExecutiveSummary() {
     : 0;
 
   return {
-    totalPolicies: totalSnap.data().count,
-    activePolicies: activeSnap.data().count,
-    totalCustomers: custSnap.data().count,
+    totalPolicies: totalRes.count ?? 0,
+    activePolicies: activeRes.count ?? 0,
+    totalCustomers: custRes.count ?? 0,
     totalPremiumAmount,
     collectedAmount,
     pendingAmount: premiums.filter((p) => p.status === "pending").reduce((s, p) => s + ((p.amount as number) || 0), 0),
@@ -45,33 +42,38 @@ export async function getExecutiveSummary() {
 }
 
 export async function getPolicyTypeBreakdown(): Promise<Record<string, number>> {
-  const snap = await getDocs(collection(db, "policies"));
+  const { data, error } = await supabase.from("policies").select("policy_type");
+  if (error) throw error;
   const breakdown: Record<string, number> = {};
-  snap.docs.forEach((d) => {
-    const type = d.data().policy_type || "other";
+  (data ?? []).forEach((d) => {
+    const type = d.policy_type || "other";
     breakdown[type] = (breakdown[type] || 0) + 1;
   });
   return breakdown;
 }
 
 export async function getPolicyStatusBreakdown(): Promise<Record<string, number>> {
-  const snap = await getDocs(collection(db, "policies"));
+  const { data, error } = await supabase.from("policies").select("status");
+  if (error) throw error;
   const breakdown: Record<string, number> = {};
-  snap.docs.forEach((d) => {
-    const status = d.data().status || "unknown";
+  (data ?? []).forEach((d) => {
+    const status = d.status || "unknown";
     breakdown[status] = (breakdown[status] || 0) + 1;
   });
   return breakdown;
 }
 
 export async function getMonthlyPoliciesCreated() {
-  const snap = await getDocs(query(collection(db, "policies"), orderBy("createdAt", "asc")));
+  const { data, error } = await supabase
+    .from("policies")
+    .select("created_at")
+    .order("created_at", { ascending: true });
+  if (error) throw error;
   const months: Record<string, number> = {};
-  snap.docs.forEach((d) => {
-    const data = d.data();
-    const ts = data.createdAt;
+  (data ?? []).forEach((d) => {
+    const ts = d.created_at;
     if (!ts) return;
-    const date = ts.toDate ? ts.toDate() : new Date(ts);
+    const date = new Date(ts);
     const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
     months[key] = (months[key] || 0) + 1;
   });
@@ -79,14 +81,14 @@ export async function getMonthlyPoliciesCreated() {
 }
 
 export async function getTopInsurers() {
-  const snap = await getDocs(collection(db, "policies"));
+  const { data, error } = await supabase.from("policies").select("insurer_name, premium_amount");
+  if (error) throw error;
   const insurers: Record<string, { count: number; premium: number }> = {};
-  snap.docs.forEach((d) => {
-    const data = d.data();
-    const name = data.insurer_name || "Unknown";
+  (data ?? []).forEach((d) => {
+    const name = d.insurer_name || "Unknown";
     if (!insurers[name]) insurers[name] = { count: 0, premium: 0 };
     insurers[name].count++;
-    insurers[name].premium += (data.premium_amount as number) || 0;
+    insurers[name].premium += (d.premium_amount as number) || 0;
   });
   return Object.entries(insurers)
     .map(([name, data]) => ({ name, ...data }))
@@ -94,15 +96,15 @@ export async function getTopInsurers() {
 }
 
 export async function getPolicyFinancials() {
-  const snap = await getDocs(collection(db, "policies"));
-  const policies = snap.docs.map((d) => d.data());
+  const { data, error } = await supabase.from("policies").select("premium_amount, sum_insured");
+  if (error) throw error;
+  const policies = data ?? [];
   const totalPremium = policies.reduce((s, p) => s + ((p.premium_amount as number) || 0), 0);
   const averagePremium = policies.length > 0 ? Math.round(totalPremium / policies.length) : 0;
   return {
     totalPremium,
     totalSumInsured: policies.reduce((s, p) => s + ((p.sum_insured as number) || 0), 0),
     averagePremium,
-    // Alias fields used in pages:
     avgPremium: averagePremium,
     policyCount: policies.length,
   };
@@ -116,19 +118,22 @@ export const reportsService = {
   getTopInsurers,
   getPolicyFinancials,
   getMonthlyPremiumCollection: async () => {
-    const snap = await getDocs(query(collection(db, "premiums"), orderBy("createdAt", "asc")));
+    const { data, error } = await supabase
+      .from("premiums")
+      .select("created_at, amount, status")
+      .order("created_at", { ascending: true });
+    if (error) throw error;
     const months: Record<string, { collected: number; pending: number; overdue: number; total: number }> = {};
-    snap.docs.forEach((d) => {
-      const data = d.data();
-      const ts = data.createdAt;
+    (data ?? []).forEach((d) => {
+      const ts = d.created_at;
       if (!ts) return;
-      const date = ts.toDate ? ts.toDate() : new Date(ts);
+      const date = new Date(ts);
       const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
       if (!months[key]) months[key] = { collected: 0, pending: 0, overdue: 0, total: 0 };
-      months[key].total += (data.amount as number) || 0;
-      if (data.status === "collected") months[key].collected += (data.amount as number) || 0;
-      else if (data.status === "pending") months[key].pending += (data.amount as number) || 0;
-      else if (data.status === "overdue") months[key].overdue += (data.amount as number) || 0;
+      months[key].total += (d.amount as number) || 0;
+      if (d.status === "collected") months[key].collected += (d.amount as number) || 0;
+      else if (d.status === "pending") months[key].pending += (d.amount as number) || 0;
+      else if (d.status === "overdue") months[key].overdue += (d.amount as number) || 0;
     });
     return Object.entries(months).sort().map(([month, v]) => ({ month, collected: v.collected, pending: v.pending, overdue: v.overdue }));
   },
@@ -141,15 +146,18 @@ export const reportsService = {
     return stats;
   },
   getMonthlyCommissions: async () => {
-    const snap = await getDocs(query(collection(db, "commissions"), orderBy("createdAt", "asc")));
+    const { data, error } = await supabase
+      .from("commissions")
+      .select("created_at, amount")
+      .order("created_at", { ascending: true });
+    if (error) throw error;
     const months: Record<string, number> = {};
-    snap.docs.forEach((d) => {
-      const data = d.data();
-      const ts = data.createdAt;
+    (data ?? []).forEach((d) => {
+      const ts = d.created_at;
       if (!ts) return;
-      const date = ts.toDate ? ts.toDate() : new Date(ts);
+      const date = new Date(ts);
       const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
-      months[key] = (months[key] || 0) + ((data.amount as number) || 0);
+      months[key] = (months[key] || 0) + ((d.amount as number) || 0);
     });
     return Object.entries(months).sort().map(([month, amount]) => ({ month, amount }));
   },
@@ -158,18 +166,21 @@ export const reportsService = {
     return stats;
   },
   getMonthlyRenewals: async () => {
-    const snap = await getDocs(query(collection(db, "renewals"), orderBy("createdAt", "asc")));
+    const { data, error } = await supabase
+      .from("renewals")
+      .select("created_at, status")
+      .order("created_at", { ascending: true });
+    if (error) throw error;
     const months: Record<string, { due: number; renewed: number; lost: number }> = {};
-    snap.docs.forEach((d) => {
-      const data = d.data();
-      const ts = data.createdAt;
+    (data ?? []).forEach((d) => {
+      const ts = d.created_at;
       if (!ts) return;
-      const date = ts.toDate ? ts.toDate() : new Date(ts);
+      const date = new Date(ts);
       const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
       if (!months[key]) months[key] = { due: 0, renewed: 0, lost: 0 };
       months[key].due++;
-      if (data.status === "renewed") months[key].renewed++;
-      else if (data.status === "lost") months[key].lost++;
+      if (d.status === "renewed") months[key].renewed++;
+      else if (d.status === "lost") months[key].lost++;
     });
     return Object.entries(months).sort().map(([month, v]) => ({ month, due: v.due, renewed: v.renewed, lost: v.lost }));
   },
@@ -179,13 +190,16 @@ export const reportsService = {
     return { rate, renewed: stats.renewed, total: stats.total };
   },
   getMonthlyCustomerGrowth: async () => {
-    const snap = await getDocs(query(collection(db, "customers"), orderBy("createdAt", "asc")));
+    const { data, error } = await supabase
+      .from("customers")
+      .select("created_at")
+      .order("created_at", { ascending: true });
+    if (error) throw error;
     const months: Record<string, number> = {};
-    snap.docs.forEach((d) => {
-      const data = d.data();
-      const ts = data.createdAt;
+    (data ?? []).forEach((d) => {
+      const ts = d.created_at;
       if (!ts) return;
-      const date = ts.toDate ? ts.toDate() : new Date(ts);
+      const date = new Date(ts);
       const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
       months[key] = (months[key] || 0) + 1;
     });
@@ -196,24 +210,26 @@ export const reportsService = {
     });
   },
   getAttendanceOverview: async (year?: number, month?: number) => {
-    const snap = await getDocs(collection(db, "attendance"));
-    const records = snap.docs.map((d) => d.data());
-    const filtered = records.filter((r) => {
-      if (!year && !month) return true;
-      const parts = (r.date as string || "").split("-");
-      if (year && parseInt(parts[0]) !== year) return false;
-      if (month && parseInt(parts[1]) !== month) return false;
-      return true;
-    });
-    const present = filtered.filter((r) => r.status === "present").length;
-    const totalHours = filtered.reduce((s, r) => s + ((r.worked_hours as number) || 0), 0);
+    let query = supabase.from("attendance").select("date, status, worked_hours");
+    if (year) {
+      const startDate = `${year}-${month ? String(month).padStart(2, "0") : "01"}-01`;
+      const endMonth = month ? month : 12;
+      const endDay = month ? new Date(year, month, 0).getDate() : 31;
+      const endDate = `${year}-${String(endMonth).padStart(2, "0")}-${String(endDay).padStart(2, "0")}`;
+      query = query.gte("date", startDate).lte("date", endDate);
+    }
+    const { data, error } = await query;
+    if (error) throw error;
+    const records = data ?? [];
+    const present = records.filter((r) => r.status === "present").length;
+    const totalHours = records.reduce((s, r) => s + ((r.worked_hours as number) || 0), 0);
     return {
-      total: filtered.length,
+      total: records.length,
       present,
-      absent: filtered.filter((r) => r.status === "absent").length,
-      late: filtered.filter((r) => r.status === "late").length,
-      halfDay: filtered.filter((r) => r.status === "half-day").length,
-      leave: filtered.filter((r) => r.status === "leave").length,
+      absent: records.filter((r) => r.status === "absent").length,
+      late: records.filter((r) => r.status === "late").length,
+      halfDay: records.filter((r) => r.status === "half-day").length,
+      leave: records.filter((r) => r.status === "leave").length,
       avgHours: present > 0 ? Math.round((totalHours / present) * 10) / 10 : 0,
     };
   },

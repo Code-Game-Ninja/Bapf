@@ -16,14 +16,14 @@
 
 import nodemailer from "nodemailer";
 
-// ---- Company info (overridden at runtime by API routes reading Firestore) ----
+// ---- Company info (overridden at runtime by API routes reading Supabase) ----
 
 let _companyName = "BP & AF Insurance";
 let _companyFullName = "BP & AF Insurance Broker Pvt. Ltd.";
 let _companyEmail = "";
 let _companyPhone = "";
 
-/** Set company name from Firestore settings (called by API routes) */
+/** Set company name from Supabase settings (called by API routes) */
 export function setEmailCompanyName(name: string) {
   _companyName = name;
   _companyFullName = name;

@@ -67,6 +67,7 @@ interface ParsedRow {
 }
 
 const REQUIRED_FIELDS = [
+  { key: "policy_number", label: "Policy Number" },
   { key: "policy_type", label: "Policy Type" },
   { key: "customer_name", label: "Customer Name" },
   { key: "start_date", label: "Start Date" },
@@ -75,7 +76,6 @@ const REQUIRED_FIELDS = [
 ] as const;
 
 const OPTIONAL_FIELDS = [
-  { key: "policy_number", label: "Policy Number" },
   { key: "customer_phone", label: "Customer Phone" },
   { key: "customer_email", label: "Customer Email" },
   { key: "sum_insured", label: "Sum Insured" },
@@ -246,8 +246,7 @@ export function BulkImport({ open, onOpenChange, onSuccess }: BulkImportProps) {
             name: customerName,
             phone: row.mapped.customer_phone || "",
             email: row.mapped.customer_email || "",
-            created_by: user.uid,
-          } as any);
+          } as any, user.uid);
           customerId = result.id;
         }
 
@@ -268,7 +267,7 @@ export function BulkImport({ open, onOpenChange, onSuccess }: BulkImportProps) {
           assigned_to_name: user.name || "",
           lockedForEmployee: false,
           verification_confirmed: false,
-          branch_id: user.branch_id || "",
+          branch_id: user.branch_id || undefined,
           created_by: user.uid,
         } as any);
 

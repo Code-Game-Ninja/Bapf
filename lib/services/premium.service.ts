@@ -1,28 +1,32 @@
 /**
- * Firestore Premium Service
+ * Supabase Premium Service
  */
 
-import {
-  collection, doc, addDoc, updateDoc, deleteDoc,
-  query, where, orderBy, getDocs, getCountFromServer, serverTimestamp, Timestamp, limit,
-} from "firebase/firestore";
-import { db } from "@/lib/firebase/client";
+import { supabase } from "@/lib/supabase/client";
 import { Premium, PremiumStatus } from "@/lib/types";
-import { stripUndefined } from "@/lib/helpers/firestore-helpers";
-
-const COL = "premiums";
 
 export async function createPremium(data: Omit<Premium, "id" | "createdAt" | "updatedAt">): Promise<Premium> {
-  const ref = await addDoc(collection(db, COL), stripUndefined({ ...data, createdAt: serverTimestamp(), updatedAt: serverTimestamp() }));
-  return { id: ref.id, ...data } as Premium;
+  const now = new Date().toISOString();
+  const { data: row, error } = await supabase
+    .from("premiums")
+    .insert({ ...data, created_at: now, updated_at: now })
+    .select()
+    .single();
+  if (error) throw error;
+  return row as Premium;
 }
 
 export async function updatePremium(id: string, data: Partial<Premium>): Promise<void> {
-  await updateDoc(doc(db, COL, id), stripUndefined({ ...data, updatedAt: serverTimestamp() }));
+  const { error } = await supabase
+    .from("premiums")
+    .update({ ...data, updated_at: new Date().toISOString() })
+    .eq("id", id);
+  if (error) throw error;
 }
 
 export async function deletePremium(id: string): Promise<void> {
-  await deleteDoc(doc(db, COL, id));
+  const { error } = await supabase.from("premiums").delete().eq("id", id);
+  if (error) throw error;
 }
 
 export async function updatePremiumStatus(
@@ -31,37 +35,42 @@ export async function updatePremiumStatus(
   notes?: string,
   collectedBy?: string,
 ): Promise<void> {
-  const update: Record<string, unknown> = { status, updatedAt: serverTimestamp() };
+  const update: Record<string, unknown> = { status, updated_at: new Date().toISOString() };
   if (notes !== undefined) update.notes = notes;
   if (status === "collected") {
-    update.collected_at = serverTimestamp();
+    update.collected_at = new Date().toISOString();
     if (collectedBy) update.collected_by = collectedBy;
   }
-  await updateDoc(doc(db, COL, id), update);
+  const { error } = await supabase.from("premiums").update(update).eq("id", id);
+  if (error) throw error;
 }
 
 export async function getPremiumCount(): Promise<number> {
-  return (await getCountFromServer(collection(db, COL))).data().count;
+  const { count, error } = await supabase
+    .from("premiums")
+    .select("*", { count: "exact", head: true });
+  if (error) throw error;
+  return count ?? 0;
 }
 
 export async function getPremiumStats() {
-  const snap = await getDocs(query(collection(db, COL)));
-  const premiums = snap.docs.map((d) => d.data());
-  const totalAmount = premiums.reduce((s, p) => s + ((p.amount as number) || 0), 0);
-  const collected = premiums.filter((p) => p.status === "collected");
-  const pending = premiums.filter((p) => p.status === "pending");
-  const overdue = premiums.filter((p) => p.status === "overdue");
+  const { data: premiums, error } = await supabase.from("premiums").select("*");
+  if (error) throw error;
+  const all = premiums ?? [];
+  const totalAmount = all.reduce((s, p) => s + ((p.amount as number) || 0), 0);
+  const collected = all.filter((p) => p.status === "collected");
+  const pending = all.filter((p) => p.status === "pending");
+  const overdue = all.filter((p) => p.status === "overdue");
   const collectedAmount = collected.reduce((s, p) => s + ((p.amount as number) || 0), 0);
   const pendingAmount = pending.reduce((s, p) => s + ((p.amount as number) || 0), 0);
   const overdueAmount = overdue.reduce((s, p) => s + ((p.amount as number) || 0), 0);
   return {
-    total: premiums.length,
+    total: all.length,
     totalAmount,
     collectedAmount,
     pendingAmount,
     collectionRate: totalAmount > 0 ? Math.round((collectedAmount / totalAmount) * 100) : 0,
     overdue: overdue.length,
-    // Alias fields used in pages:
     totalCollected: collected.length, amountCollected: collectedAmount,
     totalPending: pending.length, amountPending: pendingAmount,
     totalOverdue: overdue.length, amountOverdue: overdueAmount,
@@ -69,12 +78,16 @@ export async function getPremiumStats() {
 }
 
 export async function getPremiumsByMonth(year: number, month: number): Promise<Premium[]> {
-  const start = Timestamp.fromDate(new Date(year, month - 1, 1));
-  const end = Timestamp.fromDate(new Date(year, month, 1));
-  const snap = await getDocs(
-    query(collection(db, COL), where("due_date", ">=", start), where("due_date", "<", end), orderBy("due_date", "asc"))
-  );
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() } as Premium));
+  const start = new Date(year, month - 1, 1).toISOString();
+  const end = new Date(year, month, 1).toISOString();
+  const { data, error } = await supabase
+    .from("premiums")
+    .select("*")
+    .gte("due_date", start)
+    .lt("due_date", end)
+    .order("due_date", { ascending: true });
+  if (error) throw error;
+  return (data ?? []) as Premium[];
 }
 
 // Backward-compatible service wrapper
@@ -89,8 +102,13 @@ export const premiumService = {
   markCollected: (id: string, collectedBy?: string) => updatePremiumStatus(id, "collected" as PremiumStatus, undefined, collectedBy),
   markOverdue: (id: string) => updatePremiumStatus(id, "overdue" as PremiumStatus),
   getOverdue: async (): Promise<Premium[]> => {
-    const snap = await getDocs(query(collection(db, COL), where("status", "==", "overdue"), orderBy("due_date", "asc")));
-    return snap.docs.map((d) => ({ id: d.id, ...d.data() } as Premium));
+    const { data, error } = await supabase
+      .from("premiums")
+      .select("*")
+      .eq("status", "overdue")
+      .order("due_date", { ascending: true });
+    if (error) throw error;
+    return (data ?? []) as Premium[];
   },
   getMonthlySummary: async (year: number) => {
     const months = [];
@@ -103,24 +121,32 @@ export const premiumService = {
     return months;
   },
   generateForPolicy: async (policyId: string, createdBy: string): Promise<{ created: number; skipped: number }> => {
-    const existing = await getDocs(query(collection(db, COL), where("policy_id", "==", policyId), limit(1)));
-    if (!existing.empty) return { created: 0, skipped: 1 };
-    const polSnap = await getDocs(query(collection(db, "policies"), where("__name__", "==", policyId), limit(1)));
-    if (polSnap.empty) return { created: 0, skipped: 1 };
-    const pol = polSnap.docs[0].data();
-    // Derive period from due_date  (e.g. "2026-02")
+    const { data: existing } = await supabase
+      .from("premiums")
+      .select("id")
+      .eq("policy_id", policyId)
+      .limit(1);
+    if (existing && existing.length > 0) return { created: 0, skipped: 1 };
+
+    const { data: polData, error: polErr } = await supabase
+      .from("policies")
+      .select("*")
+      .eq("id", policyId)
+      .single();
+    if (polErr || !polData) return { created: 0, skipped: 1 };
+
     let period = "";
-    if (pol.end_date) {
-      const d = pol.end_date.toDate ? pol.end_date.toDate() : new Date(pol.end_date);
+    if (polData.end_date) {
+      const d = new Date(polData.end_date);
       period = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
     }
     await createPremium({
       policy_id: policyId,
-      policy_number: pol.policy_number || "",
-      customer_id: pol.customer_id || "",
-      customer_name: pol.customer_name || "",
-      amount: pol.premium_amount || 0,
-      due_date: pol.end_date,
+      policy_number: polData.policy_number || "",
+      customer_id: polData.customer_id || "",
+      customer_name: polData.customer_name || "",
+      amount: polData.premium_amount || 0,
+      due_date: polData.end_date,
       period,
       status: "pending" as PremiumStatus,
       created_by: createdBy,

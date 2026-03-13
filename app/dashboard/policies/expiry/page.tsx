@@ -171,8 +171,8 @@ export default function PolicyExpiryPage() {
     toast.success(`Exported ${filteredPolicies.length} ${bucketInfo.label} policies`);
   };
 
-  const formatDate = (ts: { toDate?: () => Date } | Date | string) => {
-    const d = ts && typeof ts === "object" && "toDate" in ts && ts.toDate ? ts.toDate() : new Date(ts as string);
+  const formatDate = (ts: Date | string) => {
+    const d = ts instanceof Date ? ts : new Date(ts);
     return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
   };
 

@@ -146,7 +146,7 @@ export default function ArchivesPage() {
               policy_type: p.policy_type,
               insurer_name: p.insurer_name || "",
               status: p.status,
-              end_date: p.end_date?.toDate().toLocaleDateString("en-IN") || "",
+              end_date: p.end_date ? new Date(p.end_date).toLocaleDateString("en-IN") : "",
             }))}
             filename="archives"
             columns={{
@@ -407,7 +407,7 @@ function PolicyArchiveTable({
                   </TableCell>
                   <TableCell className="text-muted-foreground text-sm">
                     {p.end_date
-                      ? p.end_date.toDate().toLocaleDateString("en-IN")
+                      ? new Date(p.end_date).toLocaleDateString("en-IN")
                       : "—"}
                   </TableCell>
                   {isAdminOrManager && (

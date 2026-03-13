@@ -30,7 +30,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Timestamp } from "firebase/firestore";
 import {
   AttendanceStatusBadge,
   CheckInOutButton,
@@ -140,8 +139,9 @@ export default function AttendancePage() {
   ) => {
     setSendingNotificationId(record.id);
     try {
-      const { auth } = await import("@/lib/firebase/client");
-      const token = await auth.currentUser?.getIdToken(true);
+      const { supabase } = await import("@/lib/supabase/client");
+      const { data: { session } } = await supabase.auth.getSession();
+      const token = session?.access_token;
       if (!token) { toast.error("Not authenticated"); return; }
 
       const res = await fetch("/api/attendance/send-notification", {
@@ -190,9 +190,9 @@ export default function AttendancePage() {
     setCalYear(y);
   };
 
-  const formatTime = (ts?: Timestamp) => {
+  const formatTime = (ts?: string | Date | null) => {
     if (!ts) return "—";
-    const d = ts.toDate();
+    const d = typeof ts === "string" ? new Date(ts) : ts;
     return d.toLocaleTimeString("en-IN", {
       hour: "2-digit",
       minute: "2-digit",

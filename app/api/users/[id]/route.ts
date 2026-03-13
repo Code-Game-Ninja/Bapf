@@ -1,10 +1,9 @@
 /**
  * PUT  /api/users/[id] — Update user role, status, or profile (Admin only)
- * DELETE /api/users/[id] — Delete user from Auth + Firestore (Admin only)
+ * DELETE /api/users/[id] — Delete user from Auth + database (Admin only)
  */
 import { NextRequest, NextResponse } from "next/server";
-import { adminAuth, adminDb } from "@/lib/firebase/admin";
-import { FieldValue } from "firebase-admin/firestore";
+import { supabaseAdmin } from "@/lib/supabase/server";
 import { protect } from "@/lib/api/protect";
 import { z } from "zod";
 
@@ -15,9 +14,18 @@ async function requireAdmin(req: NextRequest) {
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : null;
   if (!token) return { error: "Unauthorized", status: 401 };
   try {
-    const decoded = await adminAuth.verifyIdToken(token);
-    if (decoded.role !== "admin") return { error: "Forbidden", status: 403 };
-    return { callerUid: decoded.uid };
+    const { data: { user }, error } = await supabaseAdmin.auth.getUser(token);
+    if (error || !user) return { error: "Unauthorized — invalid token", status: 401 };
+
+    // Get role from users table
+    const { data: profile } = await supabaseAdmin
+      .from("users")
+      .select("role")
+      .eq("id", user.id)
+      .single();
+
+    if (profile?.role !== "admin") return { error: "Forbidden", status: 403 };
+    return { callerUid: user.id };
   } catch {
     return { error: "Unauthorized — invalid token", status: 401 };
   }
@@ -42,9 +50,13 @@ export async function PUT(
   // ── Fetch admin-configured password min-length ──
   let minPasswordLength = 6;
   try {
-    const snap = await adminDb.collection("system_config").doc("password_min_length").get();
-    if (snap.exists) {
-      minPasswordLength = parseInt(String(snap.data()!.value), 10) || 6;
+    const { data } = await supabaseAdmin
+      .from("system_config")
+      .select("value")
+      .eq("key", "password_min_length")
+      .single();
+    if (data?.value) {
+      minPasswordLength = parseInt(String(data.value), 10) || 6;
     }
   } catch { /* use default */ }
 
@@ -77,40 +89,50 @@ export async function PUT(
   }
 
   try {
-
+    // Update Supabase Auth user if needed
     const authUpdates: Record<string, unknown> = {};
-    if (body.name) authUpdates.displayName = body.name;
     if (body.email) authUpdates.email = body.email;
     if (body.password) authUpdates.password = body.password;
-    if (body.status === "inactive") authUpdates.disabled = true;
-    if (body.status === "active") authUpdates.disabled = false;
+    // Store role and branch_id in user_metadata
+    const metadataUpdates: Record<string, unknown> = {};
+    if (body.name) metadataUpdates.name = body.name;
+    if (body.role) metadataUpdates.role = body.role;
+    if (body.branch_id !== undefined) metadataUpdates.branch_id = body.branch_id;
 
-    if (Object.keys(authUpdates).length > 0) {
-      await adminAuth.updateUser(userId, authUpdates);
-    }
-
-    // Update custom claims if role or branch changed
-    if (body.role || body.branch_id !== undefined) {
-      const existing = await adminAuth.getUser(userId);
-      const currentClaims = (existing.customClaims as Record<string, unknown>) ?? {};
-      await adminAuth.setCustomUserClaims(userId, {
-        ...currentClaims,
-        ...(body.role ? { role: body.role } : {}),
-        ...(body.branch_id !== undefined ? { branch_id: body.branch_id } : {}),
+    if (Object.keys(authUpdates).length > 0 || Object.keys(metadataUpdates).length > 0) {
+      const { error: authError } = await supabaseAdmin.auth.admin.updateUserById(userId, {
+        ...authUpdates,
+        ...(Object.keys(metadataUpdates).length > 0 ? { user_metadata: metadataUpdates } : {}),
+        // Handle ban_duration for inactive status
+        ...(body.status === "inactive" ? { ban_duration: "876600h" } : {}), // ~100 years
+        ...(body.status === "active" ? { ban_duration: "none" } : {}),
       });
+      if (authError) {
+        console.error("[users PUT] Auth update error:", authError);
+        return NextResponse.json({ error: authError.message }, { status: 500 });
+      }
     }
 
-    // Update Firestore profile
-    const firestoreUpdates: Record<string, unknown> = { updatedAt: FieldValue.serverTimestamp() };
-    if (body.name) firestoreUpdates.name = body.name;
-    if (body.email) firestoreUpdates.email = body.email;
-    if (body.role) firestoreUpdates.role = body.role;
-    if (body.status) firestoreUpdates.status = body.status;
-    if (body.phone !== undefined) firestoreUpdates.phone = body.phone;
-    if (body.branch_id !== undefined) firestoreUpdates.branch_id = body.branch_id;
-    if (body.bio !== undefined) firestoreUpdates.bio = body.bio;
+    // Update database profile
+    const now = new Date().toISOString();
+    const dbUpdates: Record<string, unknown> = { updated_at: now };
+    if (body.name) dbUpdates.name = body.name;
+    if (body.email) dbUpdates.email = body.email;
+    if (body.role) dbUpdates.role = body.role;
+    if (body.status) dbUpdates.status = body.status;
+    if (body.phone !== undefined) dbUpdates.phone = body.phone;
+    if (body.branch_id !== undefined) dbUpdates.branch_id = body.branch_id;
+    if (body.bio !== undefined) dbUpdates.bio = body.bio;
 
-    await adminDb.collection("users").doc(userId).update(firestoreUpdates);
+    const { error: dbError } = await supabaseAdmin
+      .from("users")
+      .update(dbUpdates)
+      .eq("id", userId);
+
+    if (dbError) {
+      console.error("[users PUT] DB update error:", dbError);
+      return NextResponse.json({ error: dbError.message }, { status: 500 });
+    }
 
     return NextResponse.json({ success: true, userId });
   } catch (err: unknown) {
@@ -141,10 +163,23 @@ export async function DELETE(
   }
 
   try {
-    // Delete from Firebase Auth
-    await adminAuth.deleteUser(userId);
-    // Delete Firestore profile
-    await adminDb.collection("users").doc(userId).delete();
+    // Delete from Supabase Auth
+    const { error: authError } = await supabaseAdmin.auth.admin.deleteUser(userId);
+    if (authError) {
+      console.error("[users DELETE] Auth delete error:", authError);
+      return NextResponse.json({ error: authError.message }, { status: 500 });
+    }
+
+    // Delete database profile
+    const { error: dbError } = await supabaseAdmin
+      .from("users")
+      .delete()
+      .eq("id", userId);
+
+    if (dbError) {
+      console.error("[users DELETE] DB delete error:", dbError);
+      // Auth user was already deleted, so this is a partial failure
+    }
 
     return NextResponse.json({ success: true, userId });
   } catch (err: unknown) {

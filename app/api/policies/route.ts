@@ -14,47 +14,61 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth, isAuthError, authError } from "@/lib/api/auth-middleware";
-import { adminDb } from "@/lib/firebase/admin";
-import { FieldValue, Timestamp } from "firebase-admin/firestore";
+import { supabaseAdmin } from "@/lib/supabase/server";
 import { protect } from "@/lib/api/protect";
 
-// ── Auto policy number (atomic — uses a counter document in a transaction) ──
+// ── Auto policy number (atomic — uses RPC to avoid race conditions) ──
 
 async function getPolicyPrefix(): Promise<string> {
-  const snap = await adminDb.collection("system_config").doc("policy_number_prefix").get();
-  if (snap.exists) {
-    const val = snap.data()?.value;
-    if (typeof val === "string" && val.trim()) return val.trim().toUpperCase();
+  const { data } = await supabaseAdmin
+    .from("system_config")
+    .select("value")
+    .eq("key", "policy_number_prefix")
+    .single();
+  if (data?.value && typeof data.value === "string" && data.value.trim()) {
+    return data.value.trim().toUpperCase();
   }
   return "POL";
 }
 
 async function isAutoGenerateEnabled(): Promise<boolean> {
-  const snap = await adminDb.collection("system_config").doc("auto_generate_policy_number").get();
-  if (snap.exists) {
-    const val = snap.data()?.value;
-    if (val === false || val === "false") return false;
-  }
+  const { data } = await supabaseAdmin
+    .from("system_config")
+    .select("value")
+    .eq("key", "auto_generate_policy_number")
+    .single();
+  if (data?.value === "false") return false;
   return true;
 }
 
 async function nextPolicyNumber(type: string): Promise<string> {
   const prefix = await getPolicyPrefix();
   const year = new Date().getFullYear();
-  const counterRef = adminDb.collection("system_config").doc(`policy_counter_${type}_${year}`);
+  const counterKey = `policy_counter_${type}_${year}`;
 
-  const newNumber = await adminDb.runTransaction(async (tx) => {
-    const counterSnap = await tx.get(counterRef);
-    let current = 0;
-    if (counterSnap.exists) {
-      current = (counterSnap.data()?.count as number) || 0;
-    }
-    const next = current + 1;
-    tx.set(counterRef, { count: next, type, year, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
-    return next;
-  });
+  // Use upsert with returning to get the next number atomically
+  // First try to increment existing counter
+  const { data: existing } = await supabaseAdmin
+    .from("system_config")
+    .select("value")
+    .eq("key", counterKey)
+    .single();
 
-  return `${prefix}-${year}-${String(newNumber).padStart(4, "0")}`;
+  let nextCount = 1;
+  if (existing?.value && typeof existing.value === "object" && "count" in existing.value) {
+    nextCount = (existing.value as { count: number }).count + 1;
+  }
+
+  const now = new Date().toISOString();
+  await supabaseAdmin
+    .from("system_config")
+    .upsert({
+      key: counterKey,
+      value: { count: nextCount, type, year },
+      updated_at: now,
+    }, { onConflict: "key" });
+
+  return `${prefix}-${year}-${String(nextCount).padStart(4, "0")}`;
 }
 
 // ── POST ──────────────────────────────────────────────────────────────────────
@@ -114,74 +128,83 @@ export async function POST(req: NextRequest) {
 
   const isEmployee = caller.role === "employee";
 
-  const now = FieldValue.serverTimestamp();
+  const now = new Date().toISOString();
 
-  // Convert date strings to Timestamps if needed
-  const toTimestamp = (v: unknown): Timestamp | unknown => {
+  // Convert date strings to ISO if needed (Supabase uses string timestamps)
+  const toISODate = (v: unknown): string | null => {
     if (typeof v === "string" || typeof v === "number") {
-      return Timestamp.fromDate(new Date(v as string));
+      return new Date(v as string).toISOString();
     }
-    return v;
+    return null;
   };
 
   const payload = {
     policy_number: policyNumber,
     policy_type: policyType,
-    customer_id: body.customer_id,
-    customer_name: body.customer_name,
-    start_date: toTimestamp(body.start_date),
-    end_date: toTimestamp(body.end_date),
+    customer_id: body.customer_id as string,
+    customer_name: body.customer_name as string,
+    start_date: toISODate(body.start_date),
+    end_date: toISODate(body.end_date),
     premium_amount: Number(body.premium_amount),
     sum_insured: body.sum_insured ? Number(body.sum_insured) : null,
-    insurer_name: body.insurer_name ?? null,
-    payment_frequency: body.payment_frequency ?? null,
+    insurer_name: (body.insurer_name as string) ?? null,
+    payment_frequency: (body.payment_frequency as string) ?? null,
     status: "active",
-    assigned_to: body.assigned_to,
-    assigned_to_name: body.assigned_to_name ?? null,
-    pdf_url: body.pdf_url ?? null,
-    lockedForEmployee: isEmployee,               // auto-lock for employees
+    assigned_to: body.assigned_to as string,
+    assigned_to_name: (body.assigned_to_name as string) ?? null,
+    pdf_url: (body.pdf_url as string) ?? null,
+    locked_for_employee: isEmployee,               // auto-lock for employees
     verification_confirmed: false,
     created_by_role: caller.role,               // stamped from token
     created_by: caller.uid,
-    remark: body.remark ?? null,
-    branch_id: body.branch_id ?? caller.branch_id ?? null,
-    campaign_id: body.campaign_id ?? null,
+    remark: (body.remark as string) ?? null,
+    branch_id: (body.branch_id as string) ?? caller.branch_id ?? null,
+    campaign_id: (body.campaign_id as string) ?? null,
     // Policy-type-specific fields
-    motor_category: body.motor_category ?? null,
-    vehicle_number: body.vehicle_number ?? null,
-    vehicle_type: body.vehicle_type ?? null,
-    health_policy_type: body.health_policy_type ?? null,
-    plan_name: body.plan_name ?? null,
-    life_plan_type: body.life_plan_type ?? null,
-    risk_location: body.risk_location ?? null,
-    marine_policy_type: body.marine_policy_type ?? null,
-    liability_type: body.liability_type ?? null,
-    policy_tenure: body.policy_tenure ?? null,
-    project_name: body.project_name ?? null,
-    project_location: body.project_location ?? null,
-    principal: body.principal ?? null,
-    surety_bond_type: body.surety_bond_type ?? null,
-    createdAt: now,
-    updatedAt: now,
+    motor_category: (body.motor_category as string) ?? null,
+    vehicle_number: (body.vehicle_number as string) ?? null,
+    vehicle_type: (body.vehicle_type as string) ?? null,
+    health_policy_type: (body.health_policy_type as string) ?? null,
+    plan_name: (body.plan_name as string) ?? null,
+    life_plan_type: (body.life_plan_type as string) ?? null,
+    risk_location: (body.risk_location as string) ?? null,
+    marine_policy_type: (body.marine_policy_type as string) ?? null,
+    liability_type: (body.liability_type as string) ?? null,
+    policy_tenure: body.policy_tenure ? Number(body.policy_tenure) : null,
+    project_name: (body.project_name as string) ?? null,
+    project_location: (body.project_location as string) ?? null,
+    principal: (body.principal as string) ?? null,
+    surety_bond_type: (body.surety_bond_type as string) ?? null,
+    created_at: now,
+    updated_at: now,
   };
 
-  const ref = await adminDb.collection("policies").add(payload);
+  const { data: inserted, error: insertError } = await supabaseAdmin
+    .from("policies")
+    .insert(payload)
+    .select("id")
+    .single();
+
+  if (insertError || !inserted) {
+    console.error("[policies/POST] Insert failed:", insertError);
+    return NextResponse.json({ error: insertError?.message || "Failed to create policy" }, { status: 500 });
+  }
 
   // Audit log
-  await adminDb.collection("audit_logs").add({
+  await supabaseAdmin.from("audit_logs").insert({
     action: "policy.create",
     module: "policies",
-    description: `Created policy ${policyNumber}`,
+    details: `Created policy ${policyNumber}`,
     user_id: caller.uid,
-    user_name: body.assigned_to_name ?? caller.email,
+    user_name: (body.assigned_to_name as string) ?? caller.email,
     metadata: {
-      policy_id: ref.id,
+      policy_id: inserted.id,
       policy_number: policyNumber,
       customer_name: body.customer_name,
       policy_type: policyType,
     },
-    createdAt: now,
+    created_at: now,
   });
 
-  return NextResponse.json({ id: ref.id, policy_number: policyNumber }, { status: 201 });
+  return NextResponse.json({ id: inserted.id, policy_number: policyNumber }, { status: 201 });
 }

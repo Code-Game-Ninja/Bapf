@@ -15,7 +15,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth, isAuthError, authError } from "@/lib/api/auth-middleware";
-import { adminDb } from "@/lib/firebase/admin";
+import { supabaseAdmin } from "@/lib/supabase/server";
 import { emailService, setEmailCompanyName, setEmailCompanyEmail, setEmailCompanyPhone, setPolicyEmailTemplate, setRenewalEmailTemplate } from "@/lib/services/email.service";
 import { protect } from "@/lib/api/protect";
 
@@ -48,30 +48,39 @@ export async function POST(req: NextRequest) {
 
   try {
     // ── Read email settings ──
-    const [companySnap, emailEnabledSnap, companyEmailSnap, companyPhoneSnap, policyTplSnap, renewalTplSnap] = await Promise.all([
-      adminDb.collection("system_config").doc("company_name").get(),
-      adminDb.collection("system_config").doc("email_notifications_enabled").get(),
-      adminDb.collection("system_config").doc("company_email").get(),
-      adminDb.collection("system_config").doc("company_phone").get(),
-      adminDb.collection("system_config").doc("policy_email_template").get(),
-      adminDb.collection("system_config").doc("renewal_email_template").get(),
-    ]);
-    if (companySnap.exists) setEmailCompanyName(String(companySnap.data()!.value));
-    if (companyEmailSnap.exists) setEmailCompanyEmail(String(companyEmailSnap.data()!.value));
-    if (companyPhoneSnap.exists) setEmailCompanyPhone(String(companyPhoneSnap.data()!.value));
-    if (policyTplSnap.exists) setPolicyEmailTemplate(String(policyTplSnap.data()!.value || ""));
-    if (renewalTplSnap.exists) setRenewalEmailTemplate(String(renewalTplSnap.data()!.value || ""));
-    const emailEnabled = emailEnabledSnap.exists ? emailEnabledSnap.data()!.value !== false : true;
+    const { data: configs } = await supabaseAdmin
+      .from("system_config")
+      .select("key, value")
+      .in("key", [
+        "company_name",
+        "email_notifications_enabled",
+        "company_email",
+        "company_phone",
+        "policy_email_template",
+        "renewal_email_template",
+      ]);
+
+    const configMap = Object.fromEntries((configs || []).map((c) => [c.key, c.value]));
+    if (configMap.company_name) setEmailCompanyName(String(configMap.company_name));
+    if (configMap.company_email) setEmailCompanyEmail(String(configMap.company_email));
+    if (configMap.company_phone) setEmailCompanyPhone(String(configMap.company_phone));
+    if (configMap.policy_email_template) setPolicyEmailTemplate(String(configMap.policy_email_template));
+    if (configMap.renewal_email_template) setRenewalEmailTemplate(String(configMap.renewal_email_template));
+    const emailEnabled = configMap.email_notifications_enabled !== "false";
     if (!emailEnabled) {
       return NextResponse.json({ error: "Email notifications are disabled in settings" }, { status: 403 });
     }
 
     // ── Fetch policy ──
-    const policySnap = await adminDb.collection("policies").doc(body.policy_id).get();
-    if (!policySnap.exists) {
+    const { data: policy, error: policyError } = await supabaseAdmin
+      .from("policies")
+      .select("*")
+      .eq("id", body.policy_id)
+      .single();
+
+    if (policyError || !policy) {
       return NextResponse.json({ error: "Policy not found" }, { status: 404 });
     }
-    const policy = policySnap.data()!;
 
     // ── Employee permission check: can only remind for their assigned policies ──
     if (caller.role === "employee" && policy.assigned_to !== caller.uid) {
@@ -82,11 +91,15 @@ export async function POST(req: NextRequest) {
     }
 
     // ── Fetch customer ──
-    const customerSnap = await adminDb.collection("customers").doc(policy.customer_id).get();
-    if (!customerSnap.exists) {
+    const { data: customer, error: customerError } = await supabaseAdmin
+      .from("customers")
+      .select("*")
+      .eq("id", policy.customer_id)
+      .single();
+
+    if (customerError || !customer) {
       return NextResponse.json({ error: "Customer not found" }, { status: 404 });
     }
-    const customer = customerSnap.data()!;
 
     if (!customer.email) {
       return NextResponse.json({ error: "Customer has no email address" }, { status: 422 });
@@ -96,39 +109,37 @@ export async function POST(req: NextRequest) {
     let agentName = "Your Insurance Agent";
     let agentPhone: string | undefined;
     if (policy.assigned_to) {
-      const agentSnap = await adminDb.collection("users").doc(policy.assigned_to).get();
-      if (agentSnap.exists) {
-        const agent = agentSnap.data()!;
+      const { data: agent } = await supabaseAdmin
+        .from("users")
+        .select("name, phone")
+        .eq("id", policy.assigned_to)
+        .single();
+      if (agent) {
         agentName = agent.name || agentName;
-        agentPhone = agent.phone;
+        agentPhone = agent.phone ?? undefined;
       }
     }
 
     // ── Fetch renewal if provided ──
     let renewalDueDate: string | undefined;
     if (body.renewal_id) {
-      const renewalSnap = await adminDb.collection("renewals").doc(body.renewal_id).get();
-      if (renewalSnap.exists) {
-        const renewal = renewalSnap.data()!;
-        if (renewal.due_date) {
-          const d = renewal.due_date.toDate
-            ? renewal.due_date.toDate()
-            : new Date(renewal.due_date);
-          renewalDueDate = d.toLocaleDateString("en-IN", {
-            day: "2-digit",
-            month: "short",
-            year: "numeric",
-          });
-        }
+      const { data: renewal } = await supabaseAdmin
+        .from("renewals")
+        .select("due_date")
+        .eq("id", body.renewal_id)
+        .single();
+      if (renewal?.due_date) {
+        const d = new Date(renewal.due_date);
+        renewalDueDate = d.toLocaleDateString("en-IN", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+        });
       }
     }
 
     // ── Format dates ──
-    const endDate = policy.end_date?.toDate
-      ? policy.end_date.toDate()
-      : policy.end_date?.seconds
-        ? new Date(policy.end_date.seconds * 1000)
-        : null;
+    const endDate = policy.end_date ? new Date(policy.end_date) : null;
 
     const expiryDateStr = endDate
       ? endDate.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })
@@ -179,13 +190,13 @@ export async function POST(req: NextRequest) {
 
     // ── Audit log ──
     try {
-      await adminDb.collection("audit_logs").add({
+      await supabaseAdmin.from("audit_logs").insert({
         user_id: caller.uid,
         user_name: caller.email,
         action: "email_reminder",
         module: body.type === "policy_expiry" ? "policies" : "renewals",
         details: `Sent ${body.type} reminder email to ${customer.email} for policy ${policy.policy_number}`,
-        createdAt: new Date(),
+        created_at: new Date().toISOString(),
       });
     } catch {
       // Non-critical — don't fail the request

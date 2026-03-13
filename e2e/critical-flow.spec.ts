@@ -10,7 +10,7 @@
  *
  * Prerequisites:
  * - App running at http://localhost:3000
- * - Firebase emulator or test project configured
+ * - Supabase project configured with test user credentials
  * - Test user credentials in env: E2E_EMAIL, E2E_PASSWORD
  *
  * Run: npx playwright test

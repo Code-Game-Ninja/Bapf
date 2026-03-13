@@ -1,45 +1,55 @@
 /**
- * Firebase Auth Service
- * Replaces lib/mock/services.ts authService
+ * Supabase Auth Service
+ * Replaces Firebase auth.service.ts
  */
 
-import {
-  signInWithEmailAndPassword,
-  sendPasswordResetEmail as fbSendPasswordResetEmail,
-  signOut as fbSignOut,
-  onAuthStateChanged as fbOnAuthStateChanged,
-  User as FirebaseUser,
-} from "firebase/auth";
-import { doc, getDoc } from "firebase/firestore";
-import { auth, db } from "@/lib/firebase/client";
+import { supabase } from "@/lib/supabase/client";
 import type { User } from "@/lib/types";
+import type { User as SupabaseUser } from "@supabase/supabase-js";
 
 // ── Named exports ─────────────────────────────────────────────────
 
 export async function loginWithEmail(email: string, password: string): Promise<User> {
-  const cred = await signInWithEmailAndPassword(auth, email, password);
-  const snap = await getDoc(doc(db, "users", cred.user.uid));
-  if (!snap.exists()) throw new Error("User profile not found.");
-  const profile = snap.data() as User;
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) throw new Error(error.message);
+
+  const { data: profile, error: profileError } = await supabase
+    .from("users")
+    .select("*")
+    .eq("id", data.user.id)
+    .single();
+  if (profileError || !profile) throw new Error("User profile not found.");
   if (profile.status !== "active") {
-    await fbSignOut(auth);
+    await supabase.auth.signOut();
     throw new Error("Account is inactive. Contact admin.");
   }
-  return { ...profile, id: snap.id };
+  return { ...profile, id: profile.id } as User;
 }
 
 export async function logout(): Promise<void> {
-  await fbSignOut(auth);
+  await supabase.auth.signOut();
 }
 
 export async function sendPasswordResetEmail(email: string): Promise<void> {
-  await fbSendPasswordResetEmail(auth, email);
+  const { error } = await supabase.auth.resetPasswordForEmail(email);
+  if (error) throw new Error(error.message);
 }
 
 export function onAuthStateChanged(
-  callback: (user: FirebaseUser | null) => void
+  callback: (user: SupabaseUser | null) => void
 ): () => void {
-  return fbOnAuthStateChanged(auth, callback);
+  const { data: { subscription } } = supabase.auth.onAuthStateChange(
+    (_event, session) => {
+      callback(session?.user ?? null);
+    }
+  );
+  return () => subscription.unsubscribe();
+}
+
+/** Get the current access token for API calls */
+export async function getAccessToken(): Promise<string | null> {
+  const { data: { session } } = await supabase.auth.getSession();
+  return session?.access_token ?? null;
 }
 
 // ── Backward-compatible wrapper ───────────────────────────────────
@@ -49,4 +59,5 @@ export const authService = {
   logout,
   sendPasswordResetEmail,
   onAuthStateChanged,
+  getAccessToken,
 };

@@ -1,18 +1,8 @@
 /**
- * Firestore Dashboard Service
+ * Supabase Dashboard Service
  */
 
-import {
-  collection,
-  query,
-  where,
-  orderBy,
-  limit,
-  getDocs,
-  getCountFromServer,
-  Timestamp,
-} from "firebase/firestore";
-import { db } from "@/lib/firebase/client";
+import { supabase } from "@/lib/supabase/client";
 import { Renewal, Premium } from "@/lib/types";
 
 export async function getDashboardStats(role?: string | null) {
@@ -31,32 +21,23 @@ export async function getDashboardStats(role?: string | null) {
 }
 
 async function _getDashboardStatsInner(role?: string | null) {
-  const now = Timestamp.now();
+  const nowIso = new Date().toISOString();
   const today = new Date().toISOString().split("T")[0];
-  const weekAhead = Timestamp.fromDate(new Date(Date.now() + 7 * 86400000));
+  const weekAheadIso = new Date(Date.now() + 7 * 86400000).toISOString();
   const isPrivileged = role === "admin" || role === "manager";
 
   // Base queries available to all authenticated roles
   const baseCounts = await Promise.all([
-    getCountFromServer(collection(db, "policies")),
-    getCountFromServer(query(collection(db, "policies"), where("status", "==", "active"))),
-    getCountFromServer(collection(db, "customers")),
-    getCountFromServer(
-      query(collection(db, "renewals"), where("status", "in", ["due", "contacted"]))
-    ),
-    getCountFromServer(
-      query(
-        collection(db, "policies"),
-        where("status", "==", "active"),
-        where("end_date", ">=", now),
-        where("end_date", "<=", weekAhead)
-      )
-    ),
+    supabase.from("policies").select("*", { count: "exact", head: true }),
+    supabase.from("policies").select("*", { count: "exact", head: true }).eq("status", "active"),
+    supabase.from("customers").select("*", { count: "exact", head: true }),
+    supabase.from("renewals").select("*", { count: "exact", head: true }).in("status", ["due", "contacted"]),
+    supabase.from("policies").select("*", { count: "exact", head: true })
+      .eq("status", "active").gte("end_date", nowIso).lte("end_date", weekAheadIso),
   ]);
 
   const [totalPolicies, activePolicies, totalCustomers, pendingRenewals, expiringThisWeek] = baseCounts;
 
-  // Admin/Manager-only: premiums, commissions, attendance breakdown
   let collectedAmount = 0;
   let pendingAmount = 0;
   let premiumOverdueCount = 0;
@@ -68,44 +49,44 @@ async function _getDashboardStatsInner(role?: string | null) {
 
   if (isPrivileged) {
     const [
-      collectedSnap,
-      pendingSnap,
-      overdueSnap,
-      presentSnap,
-      leaveSnap,
-      paidCommSnap,
-      allCommSnap,
-      overdueRenSnap,
+      collectedRes,
+      pendingRes,
+      overdueRes,
+      presentRes,
+      leaveRes,
+      paidCommRes,
+      allCommRes,
+      overdueRenRes,
     ] = await Promise.all([
-      getDocs(query(collection(db, "premiums"), where("status", "==", "collected"), limit(1000))),
-      getDocs(query(collection(db, "premiums"), where("status", "==", "pending"), limit(1000))),
-      getCountFromServer(query(collection(db, "premiums"), where("status", "==", "overdue"))),
-      getDocs(query(collection(db, "attendance"), where("date", "==", today), where("status", "==", "present"))),
-      getDocs(query(collection(db, "attendance"), where("date", "==", today), where("status", "==", "leave"))),
-      getDocs(query(collection(db, "commissions"), where("status", "==", "paid"), limit(1000))),
-      getDocs(query(collection(db, "commissions"), limit(1000))),
-      getCountFromServer(query(collection(db, "renewals"), where("status", "in", ["due", "contacted"]), where("due_date", "<=", now))),
+      supabase.from("premiums").select("amount").eq("status", "collected").limit(1000),
+      supabase.from("premiums").select("amount").eq("status", "pending").limit(1000),
+      supabase.from("premiums").select("*", { count: "exact", head: true }).eq("status", "overdue"),
+      supabase.from("attendance").select("*", { count: "exact", head: true }).eq("date", today).eq("status", "present"),
+      supabase.from("attendance").select("*", { count: "exact", head: true }).eq("date", today).eq("status", "leave"),
+      supabase.from("commissions").select("amount").eq("status", "paid").limit(1000),
+      supabase.from("commissions").select("amount").limit(1000),
+      supabase.from("renewals").select("*", { count: "exact", head: true }).in("status", ["due", "contacted"]).lte("due_date", nowIso),
     ]);
 
-    collectedAmount = collectedSnap.docs.reduce((s, d) => s + ((d.data().amount as number) || 0), 0);
-    pendingAmount   = pendingSnap.docs.reduce((s, d) => s + ((d.data().amount as number) || 0), 0);
-    premiumOverdueCount = overdueSnap.data().count;
-    presentToday    = presentSnap.size;
-    onLeaveToday    = leaveSnap.size;
-    totalCommissions      = allCommSnap.docs.reduce((s, d) => s + ((d.data().amount as number) || 0), 0);
-    totalCommissionEarned = paidCommSnap.docs.reduce((s, d) => s + ((d.data().amount as number) || 0), 0);
-    overdueRenewalCount   = overdueRenSnap.data().count;
+    collectedAmount = (collectedRes.data ?? []).reduce((s, d) => s + ((d.amount as number) || 0), 0);
+    pendingAmount   = (pendingRes.data ?? []).reduce((s, d) => s + ((d.amount as number) || 0), 0);
+    premiumOverdueCount = overdueRes.count ?? 0;
+    presentToday    = presentRes.count ?? 0;
+    onLeaveToday    = leaveRes.count ?? 0;
+    totalCommissions      = (allCommRes.data ?? []).reduce((s, d) => s + ((d.amount as number) || 0), 0);
+    totalCommissionEarned = (paidCommRes.data ?? []).reduce((s, d) => s + ((d.amount as number) || 0), 0);
+    overdueRenewalCount   = overdueRenRes.count ?? 0;
   }
 
   return {
-    totalPolicies: totalPolicies.data().count,
-    activePolicies: activePolicies.data().count,
-    totalCustomers: totalCustomers.data().count,
+    totalPolicies: totalPolicies.count ?? 0,
+    activePolicies: activePolicies.count ?? 0,
+    totalCustomers: totalCustomers.count ?? 0,
     totalPremiums: collectedAmount + pendingAmount,
     collectedPremiums: collectedAmount,
-    pendingRenewals: pendingRenewals.data().count,
+    pendingRenewals: pendingRenewals.count ?? 0,
     totalCommissions,
-    expiringThisWeek: expiringThisWeek.data().count,
+    expiringThisWeek: expiringThisWeek.count ?? 0,
     presentToday,
     onLeaveToday,
     totalCommissionEarned,
@@ -117,35 +98,30 @@ async function _getDashboardStatsInner(role?: string | null) {
 }
 
 export async function getRecentActivity(maxResults = 10, role?: string | null) {
-  // Employees cannot read audit_logs (admin/manager only)
   if (role !== "admin" && role !== "manager") return [];
 
   try {
-    const snap = await getDocs(
-      query(
-        collection(db, "audit_logs"),
-        orderBy("createdAt", "desc"),
-        limit(maxResults)
-      )
-    );
-    return snap.docs.map((d) => {
-      const data = d.data();
-      const ts = data.createdAt as Timestamp;
-      return {
-        id: d.id,
-        icon:
-          data.action === "create"
-            ? "plus"
-            : data.action === "update"
-            ? "edit"
-            : data.action === "delete"
-            ? "trash"
-            : "info",
-        title: `${data.user_name} ${data.action}d ${data.module}`,
-        description: data.details,
-        timestamp: ts?.toDate?.() ?? new Date(),
-      };
-    });
+    const { data, error } = await supabase
+      .from("audit_logs")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(maxResults);
+    if (error) throw error;
+
+    return (data ?? []).map((d) => ({
+      id: d.id,
+      icon:
+        d.action === "create"
+          ? "plus"
+          : d.action === "update"
+          ? "edit"
+          : d.action === "delete"
+          ? "trash"
+          : "info",
+      title: `${d.user_name} ${d.action}d ${d.module}`,
+      description: d.details,
+      timestamp: d.created_at ? new Date(d.created_at as string) : new Date(),
+    }));
   } catch (err) {
     console.warn("[dashboard] getRecentActivity failed:", err);
     return [];
@@ -154,17 +130,16 @@ export async function getRecentActivity(maxResults = 10, role?: string | null) {
 
 export async function getUpcomingRenewals(): Promise<Renewal[]> {
   try {
-    const now = Timestamp.now();
-    const snap = await getDocs(
-      query(
-        collection(db, "renewals"),
-        where("status", "in", ["due", "contacted"]),
-        where("due_date", ">=", now),
-        orderBy("due_date", "asc"),
-        limit(10)
-      )
-    );
-    return snap.docs.map((d) => ({ id: d.id, ...d.data() } as Renewal));
+    const nowIso = new Date().toISOString();
+    const { data, error } = await supabase
+      .from("renewals")
+      .select("*")
+      .in("status", ["due", "contacted"])
+      .gte("due_date", nowIso)
+      .order("due_date", { ascending: true })
+      .limit(10);
+    if (error) throw error;
+    return (data ?? []) as Renewal[];
   } catch (err) {
     console.warn("[dashboard] getUpcomingRenewals failed:", err);
     return [];
@@ -173,30 +148,29 @@ export async function getUpcomingRenewals(): Promise<Renewal[]> {
 
 export async function getOverdueItems(role?: string | null) {
   try {
-    const now = Timestamp.now();
+    const nowIso = new Date().toISOString();
     const isPrivileged = role === "admin" || role === "manager";
 
-    const [overdueRens] = await Promise.all([
-      getDocs(
-        query(
-          collection(db, "renewals"),
-          where("status", "in", ["due", "contacted"]),
-          where("due_date", "<=", now),
-          orderBy("due_date", "asc"),
-          limit(5)
-        )
-      ),
-    ]);
+    const { data: overdueRenData, error: renErr } = await supabase
+      .from("renewals")
+      .select("*")
+      .in("status", ["due", "contacted"])
+      .lte("due_date", nowIso)
+      .order("due_date", { ascending: true })
+      .limit(5);
+    if (renErr) throw renErr;
 
-    const renewals = overdueRens.docs.map((d) => ({ id: d.id, ...d.data() } as Renewal));
+    const renewals = (overdueRenData ?? []) as Renewal[];
 
-    // Only admin/manager can read all premiums
     let premiums: Premium[] = [];
     if (isPrivileged) {
-      const overduePrems = await getDocs(
-        query(collection(db, "premiums"), where("status", "==", "overdue"), limit(5))
-      );
-      premiums = overduePrems.docs.map((d) => ({ id: d.id, ...d.data() } as Premium));
+      const { data: overduePremsData, error: premErr } = await supabase
+        .from("premiums")
+        .select("*")
+        .eq("status", "overdue")
+        .limit(5);
+      if (premErr) throw premErr;
+      premiums = (overduePremsData ?? []) as Premium[];
     }
 
     return {

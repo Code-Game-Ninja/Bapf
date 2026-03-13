@@ -6,7 +6,7 @@
  * - /api/*       → requires Bearer token for protected endpoints (returns 401)
  * - /dashboard/* → security headers only; auth enforced client-side by AuthProvider
  *
- * Full Firebase token verification happens in API routes via verifyIdToken().
+ * Full Supabase Bearer token verification happens in API routes via requireAuth().
  * Dashboard auth is handled client-side by AuthProvider + DashboardLayout guard.
  */
 
@@ -28,10 +28,10 @@ const SECURITY_HEADERS: Record<string, string> = {
       "script-src 'self' 'unsafe-inline' https://apis.google.com",
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "font-src 'self' data: https://fonts.gstatic.com",
-      "img-src 'self' data: blob: https://firebasestorage.googleapis.com https://*.firebasestorage.app",
+      "img-src 'self' data: blob: https://*.supabase.co",
       "media-src 'self' data: blob:",
-      "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com wss://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://vision.googleapis.com https://*.ingest.sentry.io",
-      "frame-src 'self' https://firebasestorage.googleapis.com https://*.firebasestorage.app https://*.firebaseapp.com blob:",
+      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://vision.googleapis.com https://*.ingest.sentry.io",
+      "frame-src 'self' https://*.supabase.co blob:",
       "frame-ancestors 'none'",
       "base-uri 'self'",
       "form-action 'self'",
@@ -43,7 +43,7 @@ const SECURITY_HEADERS: Record<string, string> = {
 /** Public paths that don't require authentication */
 const PUBLIC_PATHS = ["/login", "/api/health"];
 
-/** API paths that handle their own auth via verifyIdToken() — kept for reference.
+/** API paths that handle their own auth in-route — kept for reference.
  *  All /api/* routes now require a Bearer token at the proxy level. */
 // const SELF_AUTH_API_PATHS = [
 //   "/api/users/create",
@@ -54,7 +54,7 @@ const PUBLIC_PATHS = ["/login", "/api/health"];
 // ---- Helpers ----
 
 /**
- * Extract Firebase ID token from the request.
+ * Extract Bearer token from the request.
  * Checks Authorization header first, then __session cookie.
  */
 function getToken(request: NextRequest): string | null {

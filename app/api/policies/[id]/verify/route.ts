@@ -23,8 +23,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth, isAuthError, authError } from "@/lib/api/auth-middleware";
-import { adminDb } from "@/lib/firebase/admin";
-import { FieldValue } from "firebase-admin/firestore";
+import { supabaseAdmin } from "@/lib/supabase/server";
 import { protect } from "@/lib/api/protect";
 
 type Params = { params: Promise<{ id: string }> };
@@ -82,45 +81,57 @@ export async function POST(req: NextRequest, { params }: Params) {
   }
 
   // Ensure policy exists
-  const policyRef = adminDb.collection("policies").doc(id);
-  const policySnap = await policyRef.get();
-  if (!policySnap.exists) {
+  const { data: policy, error: policyError } = await supabaseAdmin
+    .from("policies")
+    .select("*")
+    .eq("id", id)
+    .single();
+
+  if (policyError || !policy) {
     return NextResponse.json({ error: "Policy not found" }, { status: 404 });
   }
-  const policy = policySnap.data() as Record<string, unknown>;
 
-  const now = FieldValue.serverTimestamp();
+  const now = new Date().toISOString();
 
   // 1. Write immutable verification log
-  const logRef = await adminDb.collection("policy_verification_log").add({
-    policy_id: id,
-    verified_by_user_id: caller.uid,
-    role: caller.role,
-    verified_at: now,
-    verification_type: caller.role === "employee" ? "employee" : "admin",
-    checks,
-    createdAt: now,
-    updatedAt: now,
-  });
+  const { data: logEntry, error: logError } = await supabaseAdmin
+    .from("policy_verification_logs")
+    .insert({
+      policy_id: id,
+      verified_by: caller.uid,
+      checks,
+      created_at: now,
+      updated_at: now,
+    })
+    .select("id")
+    .single();
+
+  if (logError) {
+    console.error("[verify] Failed to create log:", logError);
+    return NextResponse.json({ error: "Failed to create verification log" }, { status: 500 });
+  }
 
   // 2. Mark policy verified
-  await policyRef.update({
-    verification_confirmed: true,
-    verification_confirmed_by: caller.uid,
-    verification_confirmed_at: now,
-    updatedAt: now,
-  });
+  await supabaseAdmin
+    .from("policies")
+    .update({
+      verification_confirmed: true,
+      verification_confirmed_by: caller.uid,
+      verification_confirmed_at: now,
+      updated_at: now,
+    })
+    .eq("id", id);
 
   // 3. Audit log
-  await adminDb.collection("audit_logs").add({
+  await supabaseAdmin.from("audit_logs").insert({
     action: "policy.verify",
     module: "policies",
-    description: `Verified policy ${policy.policy_number}`,
+    details: `Verified policy ${policy.policy_number}`,
     user_id: caller.uid,
     user_name: caller.email,
-    metadata: { policy_id: id, policy_number: policy.policy_number, log_id: logRef.id },
-    createdAt: now,
+    metadata: { policy_id: id, policy_number: policy.policy_number, log_id: logEntry?.id },
+    created_at: now,
   });
 
-  return NextResponse.json({ verified: true, log_id: logRef.id });
+  return NextResponse.json({ verified: true, log_id: logEntry?.id });
 }

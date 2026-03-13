@@ -47,7 +47,7 @@ import { CustomerForm } from "@/components/customers/customer-form";
 export default function CustomerDetailPage() {
   const params = useParams();
   const router = useRouter();
-  const { user, role } = useAuth();
+  const { user, role, session } = useAuth();
   const customerId = params.id as string;
   const { data: customer, isLoading } = useCustomer(customerId);
   const { data: linkedPolicies, isLoading: policiesLoading } = usePoliciesByCustomer(customerId);
@@ -72,13 +72,10 @@ export default function CustomerDetailPage() {
     if (!customer || !user) return;
     setDeleting(true);
     try {
-      // 1. Deactivate portal account via API (disables Firebase Auth login)
+      // 1. Deactivate portal account via API (disables Supabase Auth login)
       try {
-        const { getIdToken } = await import("firebase/auth");
-        const { auth } = await import("@/lib/firebase/client");
-        const currentUser = auth.currentUser;
-        if (currentUser) {
-          const token = await getIdToken(currentUser);
+        const token = session?.access_token;
+        if (token) {
           await fetch(`/api/customers/${customer.id}/deactivate`, {
             method: "POST",
             headers: {
@@ -143,8 +140,8 @@ export default function CustomerDetailPage() {
     );
   }
 
-  const createdDate = customer.createdAt?.toDate
-    ? format(customer.createdAt.toDate(), "dd MMM yyyy, hh:mm a")
+  const createdDate = customer.createdAt
+    ? format(new Date(customer.createdAt), "dd MMM yyyy, hh:mm a")
     : "—";
 
   return (

@@ -247,8 +247,9 @@ export function EarlyCheckoutRequestsPanel({
 
       // 4. Send email notification for early checkout approval
       try {
-        const { auth } = await import("@/lib/firebase/client");
-        const token = await auth.currentUser?.getIdToken(true);
+        const { supabase } = await import("@/lib/supabase/client");
+        const { data: { session } } = await supabase.auth.getSession();
+        const token = session?.access_token;
         if (token) {
           fetch("/api/attendance/send-notification", {
             method: "POST",
@@ -356,7 +357,7 @@ export function EarlyCheckoutRequestsPanel({
                   {req.createdAt && (
                     <p className="text-xs text-muted-foreground/60 mt-1">
                       Requested:{" "}
-                      {req.createdAt.toDate().toLocaleTimeString("en-IN", {
+                      {new Date(req.createdAt).toLocaleTimeString("en-IN", {
                         hour: "2-digit",
                         minute: "2-digit",
                         hour12: true,

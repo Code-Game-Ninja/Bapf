@@ -431,12 +431,12 @@ function NotificationCard({
             </div>
             <p className="text-muted-foreground text-sm">{n.message}</p>
             <p className="text-muted-foreground/60 text-xs mt-1">
-              {n.createdAt?.toDate().toLocaleString("en-IN", {
+              {n.createdAt ? new Date(n.createdAt).toLocaleString("en-IN", {
                 day: "numeric",
                 month: "short",
                 hour: "2-digit",
                 minute: "2-digit",
-              })}
+              }) : ""}
             </p>
           </div>
 

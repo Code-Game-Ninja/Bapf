@@ -2,7 +2,7 @@
  * POST /api/customers/portal-access
  *
  * Enable or disable a customer's portal login access.
- * Does NOT soft-delete the customer — only toggles Firebase Auth disabled state
+ * Does NOT soft-delete the customer — only toggles Supabase Auth ban state
  * and the is_active flag in customer_portal_users.
  *
  * Body: { portalUserId, action: "enable" | "disable" }
@@ -11,8 +11,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth, isAuthError, authError } from "@/lib/api/auth-middleware";
-import { adminAuth, adminDb } from "@/lib/firebase/admin";
-import { FieldValue } from "firebase-admin/firestore";
+import { supabaseAdmin } from "@/lib/supabase/server";
 import { protect } from "@/lib/api/protect";
 
 export async function POST(req: NextRequest) {
@@ -42,55 +41,65 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const portalRef = adminDb.collection("customer_portal_users").doc(portalUserId);
-    const portalSnap = await portalRef.get();
+    const { data: portalUser, error: portalError } = await supabaseAdmin
+      .from("customer_portal_users")
+      .select("*")
+      .eq("id", portalUserId)
+      .single();
 
-    if (!portalSnap.exists) {
+    if (portalError || !portalUser) {
       return NextResponse.json({ error: "Portal user not found" }, { status: 404 });
     }
 
-    const portalData = portalSnap.data()!;
-    const firebaseUid = portalData.firebase_uid;
+    const authUserId = portalUser.auth_user_id;
     const isDisabling = action === "disable";
+    const now = new Date().toISOString();
 
-    // Update Firebase Auth
-    await adminAuth.updateUser(firebaseUid, { disabled: isDisabling });
+    // Update Supabase Auth - use ban_duration for disabling
+    if (authUserId) {
+      await supabaseAdmin.auth.admin.updateUserById(authUserId, {
+        ban_duration: isDisabling ? "876600h" : "none", // ~100 years or no ban
+      });
+    }
 
-    // Update Firestore
-    await portalRef.update({
-      is_active: !isDisabling,
-      ...(isDisabling
-        ? {
-            deactivated_at: FieldValue.serverTimestamp(),
-            deactivated_by: caller.uid,
-          }
-        : {
-            reactivated_at: FieldValue.serverTimestamp(),
-            reactivated_by: caller.uid,
-          }),
-      updated_at: FieldValue.serverTimestamp(),
-    });
+    // Update database
+    await supabaseAdmin
+      .from("customer_portal_users")
+      .update({
+        is_active: !isDisabling,
+        ...(isDisabling
+          ? {
+              deactivated_at: now,
+              deactivated_by: caller.uid,
+            }
+          : {
+              reactivated_at: now,
+              reactivated_by: caller.uid,
+            }),
+        updated_at: now,
+      })
+      .eq("id", portalUserId);
 
     // Audit log
-    await adminDb.collection("audit_logs").add({
+    await supabaseAdmin.from("audit_logs").insert({
       action: isDisabling ? "deactivate" : "update",
       module: "customers",
-      description: `${isDisabling ? "Disabled" : "Enabled"} portal access for: ${portalData.name} (${portalData.email})`,
+      details: `${isDisabling ? "Disabled" : "Enabled"} portal access for: ${portalUser.name} (${portalUser.email})`,
       user_id: caller.uid,
       user_name: caller.email,
       metadata: {
         portal_user_id: portalUserId,
-        customer_id: portalData.customer_id,
-        customer_name: portalData.name,
+        customer_id: portalUser.customer_id,
+        customer_name: portalUser.name,
         action,
       },
-      createdAt: FieldValue.serverTimestamp(),
+      created_at: now,
     });
 
     return NextResponse.json({
       success: true,
       is_active: !isDisabling,
-      message: `Portal access ${isDisabling ? "disabled" : "enabled"} for ${portalData.name}.`,
+      message: `Portal access ${isDisabling ? "disabled" : "enabled"} for ${portalUser.name}.`,
     });
   } catch (err) {
     console.error("[portal-access] Error:", err);

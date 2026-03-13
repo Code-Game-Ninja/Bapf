@@ -78,8 +78,8 @@ export function ModuleBadge({ module }: { module: string }) {
 
 // ---- Timestamp Display ----
 
-export function LogTimestamp({ timestamp }: { timestamp: { toDate: () => Date } }) {
-  const d = timestamp.toDate();
+export function LogTimestamp({ timestamp }: { timestamp: string | Date }) {
+  const d = typeof timestamp === "string" ? new Date(timestamp) : timestamp;
 
   return (
     <div className="text-muted-foreground text-xs">

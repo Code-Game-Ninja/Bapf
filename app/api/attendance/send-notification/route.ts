@@ -20,7 +20,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth, isAuthError, authError } from "@/lib/api/auth-middleware";
-import { adminDb } from "@/lib/firebase/admin";
+import { supabaseAdmin } from "@/lib/supabase/server";
 import { emailService, setEmailCompanyName, setEmailCompanyEmail, setEmailCompanyPhone } from "@/lib/services/email.service";
 import { protect } from "@/lib/api/protect";
 
@@ -75,11 +75,15 @@ export async function POST(req: NextRequest) {
 
   try {
     // ── Fetch target employee ──
-    const userSnap = await adminDb.collection("users").doc(body.user_id).get();
-    if (!userSnap.exists) {
+    const { data: targetUser, error: userError } = await supabaseAdmin
+      .from("users")
+      .select("*")
+      .eq("id", body.user_id)
+      .single();
+
+    if (userError || !targetUser) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
-    const targetUser = userSnap.data()!;
     if (!targetUser.email) {
       return NextResponse.json({ error: "User has no email address" }, { status: 422 });
     }
@@ -87,27 +91,36 @@ export async function POST(req: NextRequest) {
     const employeeName = targetUser.name || targetUser.email;
 
     // ── Fetch office settings ──
-    const [startSnap, thresholdSnap, companySnap, emailEnabledSnap, companyEmailSnap, companyPhoneSnap] = await Promise.all([
-      adminDb.collection("system_config").doc("office_start_time").get(),
-      adminDb.collection("system_config").doc("late_threshold_minutes").get(),
-      adminDb.collection("system_config").doc("company_name").get(),
-      adminDb.collection("system_config").doc("email_notifications_enabled").get(),
-      adminDb.collection("system_config").doc("company_email").get(),
-      adminDb.collection("system_config").doc("company_phone").get(),
-    ]);
-    const officeStartTime = startSnap.exists ? String(startSnap.data()!.value) : "09:00";
-    const lateThreshold = thresholdSnap.exists ? parseInt(String(thresholdSnap.data()!.value), 10) : 15;
-    if (companySnap.exists) setEmailCompanyName(String(companySnap.data()!.value));
-    if (companyEmailSnap.exists) setEmailCompanyEmail(String(companyEmailSnap.data()!.value));
-    if (companyPhoneSnap.exists) setEmailCompanyPhone(String(companyPhoneSnap.data()!.value));
-    const emailEnabled = emailEnabledSnap.exists ? emailEnabledSnap.data()!.value !== false : true;
+    const { data: configs } = await supabaseAdmin
+      .from("system_config")
+      .select("key, value")
+      .in("key", [
+        "office_start_time",
+        "late_threshold_minutes", 
+        "company_name",
+        "email_notifications_enabled",
+        "company_email",
+        "company_phone",
+      ]);
+
+    const configMap = Object.fromEntries((configs || []).map((c) => [c.key, c.value]));
+    const officeStartTime = String(configMap.office_start_time || "09:00");
+    const lateThreshold = parseInt(String(configMap.late_threshold_minutes || 15), 10);
+    if (configMap.company_name) setEmailCompanyName(String(configMap.company_name));
+    if (configMap.company_email) setEmailCompanyEmail(String(configMap.company_email));
+    if (configMap.company_phone) setEmailCompanyPhone(String(configMap.company_phone));
+    const emailEnabled = configMap.email_notifications_enabled !== "false";
     if (!emailEnabled) {
       return NextResponse.json({ error: "Email notifications are disabled in settings" }, { status: 403 });
     }
 
     // ── Fetch sender name ──
-    const callerSnap = await adminDb.collection("users").doc(caller.uid).get();
-    const senderName = callerSnap.exists ? (callerSnap.data()!.name || caller.email) : caller.email;
+    const { data: callerUser } = await supabaseAdmin
+      .from("users")
+      .select("name, email")
+      .eq("id", caller.uid)
+      .single();
+    const senderName = callerUser?.name || caller.email;
 
     const today = new Date();
     const todayStr = today.toLocaleDateString("en-IN", {
@@ -126,33 +139,33 @@ export async function POST(req: NextRequest) {
         let lateByMinutes = 0;
 
         if (body.attendance_id) {
-          const attSnap = await adminDb.collection("attendance").doc(body.attendance_id).get();
-          if (attSnap.exists) {
-            const att = attSnap.data()!;
-            if (att.check_in) {
-              const checkInDate = att.check_in.toDate
-                ? att.check_in.toDate()
-                : new Date(att.check_in);
-              checkInTimeStr = checkInDate.toLocaleTimeString("en-IN", {
-                hour: "2-digit",
-                minute: "2-digit",
-                hour12: true,
-              });
+          const { data: att } = await supabaseAdmin
+            .from("attendance")
+            .select("*")
+            .eq("id", body.attendance_id)
+            .single();
 
-              // Calculate late-by
-              const [startH, startM] = officeStartTime.split(":").map(Number);
-              const cutoff = new Date(
-                checkInDate.getFullYear(),
-                checkInDate.getMonth(),
-                checkInDate.getDate(),
-                startH,
-                startM + lateThreshold,
-              );
-              lateByMinutes = Math.max(
-                0,
-                Math.round((checkInDate.getTime() - cutoff.getTime()) / 60000),
-              );
-            }
+          if (att?.check_in) {
+            const checkInDate = new Date(att.check_in);
+            checkInTimeStr = checkInDate.toLocaleTimeString("en-IN", {
+              hour: "2-digit",
+              minute: "2-digit",
+              hour12: true,
+            });
+
+            // Calculate late-by
+            const [startH, startM] = officeStartTime.split(":").map(Number);
+            const cutoff = new Date(
+              checkInDate.getFullYear(),
+              checkInDate.getMonth(),
+              checkInDate.getDate(),
+              startH,
+              startM + lateThreshold,
+            );
+            lateByMinutes = Math.max(
+              0,
+              Math.round((checkInDate.getTime() - cutoff.getTime()) / 60000),
+            );
           }
         }
 
@@ -189,7 +202,7 @@ export async function POST(req: NextRequest) {
     }
 
     // ── Also create in-app notification ──
-    await adminDb.collection("notifications").add({
+    await supabaseAdmin.from("notifications").insert({
       user_id: body.user_id,
       title:
         body.type === "late_checkin"
@@ -206,7 +219,7 @@ export async function POST(req: NextRequest) {
       type: "attendance",
       read: false,
       link: "/dashboard/attendance",
-      created_at: new Date(),
+      created_at: new Date().toISOString(),
     });
 
     return NextResponse.json({

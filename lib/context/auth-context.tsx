@@ -9,15 +9,9 @@ import {
   useRef,
   ReactNode,
 } from "react";
-import {
-  signInWithEmailAndPassword,
-  signOut as fbSignOut,
-  onAuthStateChanged,
-  type User as FirebaseUser,
-} from "firebase/auth";
-import { doc, getDoc, setDoc, serverTimestamp, Timestamp, increment, deleteField } from "firebase/firestore";
-import { auth, db } from "@/lib/firebase/client";
+import { supabase } from "@/lib/supabase/client";
 import { User, UserRole } from "@/lib/types";
+import type { Session } from "@supabase/supabase-js";
 
 // ---- Session Config ----
 
@@ -40,7 +34,7 @@ const SAFETY_BUFFER_MS = 5000;
 // ---- Context Types ----
 
 interface AuthContextType {
-  firebaseUser: FirebaseUser | null;
+  session: Session | null;
   user: User | null;
   role: UserRole | null;
   loading: boolean;
@@ -52,33 +46,36 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-// ---- Helper: load User profile from Firestore ----
+// ---- Helper: load User profile from Supabase ----
 
-async function loadUserProfile(fbUser: FirebaseUser): Promise<User | null> {
-  const snap = await getDoc(doc(db, "users", fbUser.uid));
-  if (!snap.exists()) return null;
-  const data = snap.data();
+async function loadUserProfile(userId: string, email?: string): Promise<User | null> {
+  const { data, error } = await supabase
+    .from("users")
+    .select("*")
+    .eq("id", userId)
+    .single();
+  if (error || !data) return null;
   return {
-    id: snap.id,
-    uid: snap.id,
-    name: data.name ?? fbUser.displayName ?? "",
-    email: data.email ?? fbUser.email ?? "",
+    id: data.id,
+    uid: data.id,
+    name: data.name ?? "",
+    email: data.email ?? email ?? "",
     role: data.role as UserRole,
     status: data.status ?? "active",
-    phone: data.phone,
-    branch_id: data.branch_id,
-    bio: data.bio,
-    avatarUrl: data.avatarUrl,
-    lastLoginAt: data.lastLoginAt as Timestamp,
-    createdAt: data.createdAt as Timestamp,
-    updatedAt: data.updatedAt as Timestamp,
+    phone: data.phone ?? undefined,
+    branch_id: data.branch_id ?? undefined,
+    bio: data.bio ?? undefined,
+    avatarUrl: data.avatar_url ?? undefined,
+    lastLoginAt: data.last_login_at ?? undefined,
+    createdAt: data.created_at,
+    updatedAt: data.updated_at,
   } as User;
 }
 
 // ---- Provider ----
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
+  const [session, setSession] = useState<Session | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [sessionCountdown, setSessionCountdown] = useState<number | null>(null);
@@ -105,8 +102,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     clearTimers();
-    await fbSignOut(auth);
-    setFirebaseUser(null);
+    await supabase.auth.signOut();
+    setSession(null);
     setUser(null);
   }, [clearTimers]);
 
@@ -161,142 +158,170 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [user, resetSessionTimer]);
 
-  // ---- Firebase Auth state listener (replaces sessionStorage restore) ----
+  // ---- Supabase Auth state listener ----
 
   useEffect(() => {
-    // During HMR / remount, reset auth state so downstream hooks
-    // (which depend on `user`) deactivate until the token is confirmed.
-    // This prevents Firestore listeners from racing ahead with a stale token.
     setUser(null);
-    setFirebaseUser(null);
+    setSession(null);
     setLoading(true);
 
-    const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
+    // Get initial session
+    supabase.auth.getSession().then(async ({ data: { session: initialSession } }) => {
       try {
-        if (fbUser) {
-          // Force-refresh the ID token so custom claims (role, branch_id) are
-          // present BEFORE any Firestore queries fire.
-          await fbUser.getIdToken(/* forceRefresh */ true);
-
-          const profile = await loadUserProfile(fbUser);
+        if (initialSession?.user) {
+          const profile = await loadUserProfile(initialSession.user.id, initialSession.user.email);
           if (profile && profile.status === "active") {
-            setFirebaseUser(fbUser);
+            setSession(initialSession);
             setUser(profile);
             startSessionTimer();
           } else {
-            await fbSignOut(auth);
-            setFirebaseUser(null);
+            await supabase.auth.signOut();
+            setSession(null);
             setUser(null);
           }
-        } else {
-          clearTimers();
-          setFirebaseUser(null);
-          setUser(null);
         }
       } catch (err) {
-        console.warn("[auth] onAuthStateChanged error:", err);
-        setFirebaseUser(null);
-        setUser(null);
+        console.warn("[auth] getSession error:", err);
       }
       setLoading(false);
     });
-    return () => unsubscribe();
+
+    // Listen for auth state changes
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      async (event, newSession) => {
+        try {
+          if (newSession?.user) {
+            const profile = await loadUserProfile(newSession.user.id, newSession.user.email);
+            if (profile && profile.status === "active") {
+              setSession(newSession);
+              setUser(profile);
+              startSessionTimer();
+            } else {
+              await supabase.auth.signOut();
+              setSession(null);
+              setUser(null);
+            }
+          } else {
+            clearTimers();
+            setSession(null);
+            setUser(null);
+          }
+        } catch (err) {
+          console.warn("[auth] onAuthStateChange error:", err);
+          setSession(null);
+          setUser(null);
+        }
+        setLoading(false);
+      }
+    );
+
+    return () => subscription.unsubscribe();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- Login ----
 
   const login = useCallback(
     async (email: string, password: string) => {
-      // ── Check login attempt limit (max_login_attempts setting) ──
-      const emailKey = email.toLowerCase().replace(/[^a-z0-9]/g, "_");
-      const attemptRef = doc(db, "login_attempts", emailKey);
+      // ── Check login attempt limit ──
+      const emailKey = email.toLowerCase();
       try {
-        const [attemptSnap, maxSnap] = await Promise.all([
-          getDoc(attemptRef),
-          getDoc(doc(db, "system_config", "max_login_attempts")),
+        const [attemptResult, maxResult] = await Promise.all([
+          supabase.from("login_attempts").select("*").eq("email", emailKey).single(),
+          supabase.from("system_config").select("value").eq("key", "max_login_attempts").single(),
         ]);
-        const maxAttempts = maxSnap.exists() ? parseInt(String(maxSnap.data()?.value), 10) : 5;
-        const current = attemptSnap.exists() ? (attemptSnap.data()?.count || 0) : 0;
-        const lockedUntil = attemptSnap.exists() ? attemptSnap.data()?.locked_until : null;
+        const maxAttempts = maxResult.data ? parseInt(String(maxResult.data.value), 10) : 5;
+        const current = attemptResult.data?.count || 0;
+        const lockedUntil = attemptResult.data?.locked_until;
 
         // Check if locked out
         if (lockedUntil) {
-          const lockTime = lockedUntil.toDate ? lockedUntil.toDate() : new Date(lockedUntil);
+          const lockTime = new Date(lockedUntil);
           if (lockTime > new Date()) {
             const mins = Math.ceil((lockTime.getTime() - Date.now()) / 60000);
             throw new Error(`Account locked due to too many failed attempts. Try again in ${mins} minute(s).`);
           }
           // Lock expired — reset
-          await setDoc(attemptRef, { count: 0 }, { merge: true });
+          await supabase.from("login_attempts").update({ count: 0, locked_until: null }).eq("email", emailKey);
         }
 
         if (current >= maxAttempts && maxAttempts > 0) {
           // Lock for 15 minutes
-          const lockUntil = new Date(Date.now() + 15 * 60 * 1000);
-          await setDoc(attemptRef, { count: current, locked_until: Timestamp.fromDate(lockUntil) }, { merge: true });
+          const lockUntil = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+          await supabase.from("login_attempts").upsert({
+            email: emailKey,
+            count: current,
+            locked_until: lockUntil,
+          }, { onConflict: "email" });
           throw new Error("Account locked due to too many failed attempts. Try again in 15 minutes.");
         }
       } catch (e) {
-        // Re-throw lockout errors, ignore Firestore access errors
         if (e instanceof Error && e.message.includes("locked")) throw e;
       }
 
-      let credential;
-      try {
-        credential = await signInWithEmailAndPassword(auth, email, password);
-      } catch (err) {
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+
+      if (error) {
         // Login failed — increment attempt counter
         try {
-          await setDoc(attemptRef, { count: increment(1), last_attempt: serverTimestamp(), email: email.toLowerCase() }, { merge: true });
+          await supabase.from("login_attempts").upsert({
+            email: emailKey,
+            count: 1, // upsert default, will be incremented below
+            last_attempt: new Date().toISOString(),
+          }, { onConflict: "email" });
+          // Increment existing count
+          const { error: rpcErr } = await supabase.rpc("increment_counter", { counter_id: emailKey, amount: 1 });
+          if (rpcErr) {
+            // Fallback: just update
+            await supabase.from("login_attempts")
+              .update({ last_attempt: new Date().toISOString() })
+              .eq("email", emailKey);
+          }
         } catch { /* ignore tracking errors */ }
-        throw err;
+        throw new Error(error.message);
       }
 
-      // Force-refresh the ID token so custom claims (role, branch_id) are
-      // included. Without this, Firestore security rules reject queries
-      // because request.auth.token.role is undefined on a stale token.
-      await credential.user.getIdToken(/* forceRefresh */ true);
-
-      const profile = await loadUserProfile(credential.user);
+      const profile = await loadUserProfile(data.user.id, data.user.email);
 
       if (!profile) {
-        await fbSignOut(auth);
+        await supabase.auth.signOut();
         throw new Error("User profile not found. Contact admin.");
       }
       if (profile.status !== "active") {
-        await fbSignOut(auth);
+        await supabase.auth.signOut();
         throw new Error("Account is inactive. Contact admin.");
       }
 
       // Login succeeded — reset attempt counter and update lastLoginAt
       await Promise.all([
-        setDoc(attemptRef, { count: 0, locked_until: deleteField() }, { merge: true }),
-        setDoc(
-          doc(db, "users", credential.user.uid),
-          { lastLoginAt: serverTimestamp() },
-          { merge: true }
-        ),
+        supabase.from("login_attempts").upsert({
+          email: emailKey,
+          count: 0,
+          locked_until: null,
+        }, { onConflict: "email" }),
+        supabase.from("users").update({
+          last_login_at: new Date().toISOString(),
+        }).eq("id", data.user.id),
       ]);
 
-      setFirebaseUser(credential.user);
+      setSession(data.session);
       setUser(profile);
       startSessionTimer();
     },
     [startSessionTimer]
   );
 
-  // ---- Refresh user from Firestore ----
+  // ---- Refresh user ----
 
   const refreshUser = useCallback(async () => {
-    if (!firebaseUser) return;
-    const profile = await loadUserProfile(firebaseUser);
+    if (!session?.user) return;
+    const profile = await loadUserProfile(session.user.id, session.user.email);
     if (profile) setUser(profile);
-  }, [firebaseUser]);
+  }, [session]);
 
   // ---- Context value ----
 
   const value: AuthContextType = {
-    firebaseUser,
+    session,
     user,
     role: user?.role ?? null,
     loading,

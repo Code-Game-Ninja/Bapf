@@ -65,3 +65,5 @@ next-env.d.ts
 /firestore-emulator-debug.log
 .vercel
 .env*.local
+
+supabase/.temp/

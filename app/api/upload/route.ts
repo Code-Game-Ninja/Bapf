@@ -1,15 +1,15 @@
 /**
  * POST /api/upload
  * ─────────────────────────────────────────────────────────────────────────────
- * Issues a short-lived Firebase Storage signed upload URL.
+ * Issues a short-lived Supabase Storage signed upload URL.
  * The client receives the URL and performs a single PUT request directly to
- * Google Cloud Storage — no multipart body ever passes through Next.js.
+ * Supabase Storage — no multipart body ever passes through Next.js.
  *
  * Why server-side?
  *   - Auth check before any upload is possible
  *   - Path validation (prevent path traversal / wrong bucket prefix)
  *   - File-type whitelist enforced before the client wastes bandwidth
- *   - Keeps the Storage service-account key server-only
+ *   - Keeps the service_role key server-only
  *
  * Request body:
  * {
@@ -21,7 +21,7 @@
  * Response:
  * {
  *   uploadUrl:    string   — signed PUT URL (valid 15 minutes)
- *   downloadUrl:  string   — public download URL (valid after upload completes)
+ *   downloadUrl:  string   — signed download URL (valid 1 hour after upload)
  *   expiresAt:    string   — ISO timestamp when the signed URL expires
  * }
  *
@@ -30,7 +30,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth, isAuthError, authError } from "@/lib/api/auth-middleware";
-import { adminStorage } from "@/lib/firebase/admin";
+import { supabaseAdmin } from "@/lib/supabase/server";
 import { protect } from "@/lib/api/protect";
 
 // ── Config ────────────────────────────────────────────────────────────────────
@@ -57,6 +57,30 @@ const ALLOWED_PATH_PREFIXES = [
 ];
 
 // ── POST ──────────────────────────────────────────────────────────────────────
+
+/**
+ * Map path prefix to Supabase bucket name.
+ * Must match the buckets created in Supabase Storage.
+ */
+function getBucketAndPath(storagePath: string): { bucket: string; path: string } {
+  if (storagePath.startsWith("policies/")) {
+    return { bucket: "policy-documents", path: storagePath.slice("policies/".length) };
+  }
+  if (storagePath.startsWith("documents/")) {
+    return { bucket: "documents", path: storagePath.slice("documents/".length) };
+  }
+  if (storagePath.startsWith("profiles/")) {
+    return { bucket: "avatars", path: storagePath.slice("profiles/".length) };
+  }
+  if (storagePath.startsWith("customers/")) {
+    return { bucket: "documents", path: storagePath };
+  }
+  if (storagePath.startsWith("temp/")) {
+    return { bucket: "documents", path: storagePath };
+  }
+  // Fallback
+  return { bucket: "documents", path: storagePath };
+}
 
 export async function POST(req: NextRequest) {
   const blocked = protect(req, { maxRequests: 30, windowMs: 60_000 });
@@ -104,7 +128,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // Validate size (client-reported; server does a final check via Storage rules)
+  // Validate size (client-reported)
   if (size !== undefined && size > MAX_SIZE_BYTES) {
     return NextResponse.json(
       { error: `File exceeds the 10 MB limit (reported size: ${Math.round(size / 1024)} KB).` },
@@ -112,31 +136,43 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // Generate a 15-minute signed upload URL (v4, PUT method)
-  const EXPIRES_IN_MS = 15 * 60 * 1000;
-  const expiresAt = new Date(Date.now() + EXPIRES_IN_MS);
+  // Map path to bucket and relative path
+  const { bucket, path: relativePath } = getBucketAndPath(storagePath);
 
-  const bucket = adminStorage.bucket();
-  const file   = bucket.file(storagePath);
+  // Generate signed upload URL (Supabase signed URLs expire in 2 hours by default)
+  const { data: uploadData, error: uploadError } = await supabaseAdmin.storage
+    .from(bucket)
+    .createSignedUploadUrl(relativePath);
 
-  const [uploadUrl] = await file.getSignedUrl({
-    action:      "write",
-    expires:     expiresAt,
-    contentType: mimeType,
-    version:     "v4",
-    extensionHeaders: {
-      "x-goog-meta-uploaded-by": caller.uid,
-    },
-  });
+  if (uploadError || !uploadData) {
+    console.error("[upload] Failed to create signed upload URL:", uploadError);
+    return NextResponse.json(
+      { error: uploadError?.message || "Failed to generate upload URL" },
+      { status: 500 }
+    );
+  }
 
-  // Firebase-compatible download URL (encodes path for firebasestorage.googleapis.com)
-  const encodedPath = encodeURIComponent(storagePath);
-  const downloadUrl = `https://firebasestorage.googleapis.com/v0/b/${bucket.name}/o/${encodedPath}?alt=media`;
+  // Generate signed download URL (valid 1 hour)
+  const { data: downloadData, error: downloadError } = await supabaseAdmin.storage
+    .from(bucket)
+    .createSignedUrl(relativePath, 60 * 60);
+
+  if (downloadError || !downloadData) {
+    console.error("[upload] Failed to create signed download URL:", downloadError);
+    return NextResponse.json(
+      { error: downloadError?.message || "Failed to generate download URL" },
+      { status: 500 }
+    );
+  }
+
+  const expiresAt = new Date(Date.now() + 2 * 60 * 60 * 1000); // 2 hours for upload URL
 
   return NextResponse.json({
-    uploadUrl,
-    downloadUrl,
+    uploadUrl: uploadData.signedUrl,
+    token: uploadData.token, // Supabase requires this token for the upload
+    downloadUrl: downloadData.signedUrl,
     storagePath,
+    bucket,
     expiresAt: expiresAt.toISOString(),
   });
 }

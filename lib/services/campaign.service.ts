@@ -1,38 +1,49 @@
 /**
- * Firestore Campaign & Archive Services
+ * Supabase Campaign & Archive Services
  */
 
-import {
-  collection, doc, addDoc, updateDoc, deleteDoc, getDoc,
-  query, where, orderBy, getDocs, serverTimestamp,
-} from "firebase/firestore";
-import { db } from "@/lib/firebase/client";
+import { supabase } from "@/lib/supabase/client";
 import { Campaign, Policy } from "@/lib/types";
-import { stripUndefined } from "@/lib/helpers/firestore-helpers";
 
 // ── Campaign ─────────────────────────────────────────────────────
 
 export async function getCampaignById(id: string): Promise<Campaign | null> {
-  const snap = await getDoc(doc(db, "campaigns", id));
-  return snap.exists() ? ({ id: snap.id, ...snap.data() } as Campaign) : null;
+  const { data, error } = await supabase.from("campaigns").select("*").eq("id", id).single();
+  if (error) {
+    if (error.code === "PGRST116") return null;
+    throw error;
+  }
+  return data as Campaign;
 }
 
 export async function createCampaign(data: Omit<Campaign, "id" | "createdAt" | "updatedAt">): Promise<Campaign> {
-  const ref = await addDoc(collection(db, "campaigns"), stripUndefined({ ...data, createdAt: serverTimestamp(), updatedAt: serverTimestamp() }));
-  return { id: ref.id, ...data } as Campaign;
+  const now = new Date().toISOString();
+  const { data: row, error } = await supabase
+    .from("campaigns")
+    .insert({ ...data, created_at: now, updated_at: now })
+    .select()
+    .single();
+  if (error) throw error;
+  return row as Campaign;
 }
 
 export async function updateCampaign(id: string, data: Partial<Campaign>): Promise<void> {
-  await updateDoc(doc(db, "campaigns", id), stripUndefined({ ...data, updatedAt: serverTimestamp() }));
+  const { error } = await supabase
+    .from("campaigns")
+    .update({ ...data, updated_at: new Date().toISOString() })
+    .eq("id", id);
+  if (error) throw error;
 }
 
 export async function deleteCampaign(id: string): Promise<void> {
-  await deleteDoc(doc(db, "campaigns", id));
+  const { error } = await supabase.from("campaigns").delete().eq("id", id);
+  if (error) throw error;
 }
 
 export async function getCampaignStats() {
-  const snap = await getDocs(collection(db, "campaigns"));
-  const campaigns = snap.docs.map((d) => d.data());
+  const { data, error } = await supabase.from("campaigns").select("*");
+  if (error) throw error;
+  const campaigns = data ?? [];
   const totalBudget = campaigns.reduce((s, c) => s + ((c.budget as number) || 0), 0);
   const totalPremiumGenerated = campaigns.reduce((s, c) => s + ((c.total_premium_generated as number) || 0), 0);
   return {
@@ -57,28 +68,32 @@ export const campaignService = {
 // ── Archive (non-active policies) ─────────────────────────────────
 
 export async function getArchivedPolicies(): Promise<Policy[]> {
-  const snap = await getDocs(
-    query(
-      collection(db, "policies"),
-      where("status", "in", ["archived", "cancelled", "expired"]),
-      orderBy("updatedAt", "desc")
-    )
-  );
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() } as Policy));
+  const { data, error } = await supabase
+    .from("policies")
+    .select("*")
+    .in("status", ["archived", "cancelled", "expired"])
+    .order("updated_at", { ascending: false });
+  if (error) throw error;
+  return (data ?? []) as Policy[];
 }
 
 export async function getArchivedByStatus(status: string): Promise<Policy[]> {
-  const snap = await getDocs(
-    query(collection(db, "policies"), where("status", "==", status), orderBy("updatedAt", "desc"))
-  );
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() } as Policy));
+  const { data, error } = await supabase
+    .from("policies")
+    .select("*")
+    .eq("status", status)
+    .order("updated_at", { ascending: false });
+  if (error) throw error;
+  return (data ?? []) as Policy[];
 }
 
 export async function getArchiveStats() {
-  const snap = await getDocs(
-    query(collection(db, "policies"), where("status", "in", ["archived", "cancelled", "expired"]))
-  );
-  const policies = snap.docs.map((d) => d.data());
+  const { data, error } = await supabase
+    .from("policies")
+    .select("*")
+    .in("status", ["archived", "cancelled", "expired"]);
+  if (error) throw error;
+  const policies = data ?? [];
   return {
     total: policies.length,
     archived: policies.filter((p) => p.status === "archived").length,
@@ -88,7 +103,11 @@ export async function getArchiveStats() {
 }
 
 export async function restorePolicy(id: string): Promise<void> {
-  await updateDoc(doc(db, "policies", id), { status: "active", updatedAt: serverTimestamp() });
+  const { error } = await supabase
+    .from("policies")
+    .update({ status: "active", updated_at: new Date().toISOString() })
+    .eq("id", id);
+  if (error) throw error;
 }
 
 export const archiveService = {

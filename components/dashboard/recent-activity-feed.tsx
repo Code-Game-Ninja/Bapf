@@ -23,7 +23,7 @@ interface ActivityItem {
   id: string;
   icon: string;
   title: string;
-  description: string;
+  description: string | null;
   timestamp: Date;
 }
 

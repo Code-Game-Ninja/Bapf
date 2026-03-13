@@ -1,84 +1,81 @@
 /**
- * Firestore User Service
- * Manages user profiles in the `users` collection.
- * Firebase Auth user creation is handled separately via Admin SDK API routes.
+ * Supabase User Service
+ * Manages user profiles in the `users` table.
+ * Auth user creation is handled via Admin SDK API routes.
  */
 
-import {
-  collection,
-  doc,
-  getDoc,
-  getDocs,
-  updateDoc,
-  deleteDoc,
-  query,
-  where,
-  orderBy,
-  getCountFromServer,
-  serverTimestamp,
-} from "firebase/firestore";
-import { db } from "@/lib/firebase/client";
+import { supabase } from "@/lib/supabase/client";
 import { User, UserRole } from "@/lib/types";
-import { stripUndefined } from "@/lib/helpers/firestore-helpers";
+import { getAccessToken } from "./auth.service";
 
-const COL = "users";
+const TABLE = "users";
 
 export async function getAllUsers(): Promise<User[]> {
-  const snap = await getDocs(query(collection(db, COL), orderBy("name", "asc")));
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() } as User));
+  const { data, error } = await supabase
+    .from(TABLE)
+    .select("*")
+    .order("name", { ascending: true });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as User[];
 }
 
 export async function getUserById(id: string): Promise<User | null> {
-  const snap = await getDoc(doc(db, COL, id));
-  return snap.exists() ? ({ id: snap.id, ...snap.data() } as User) : null;
+  const { data, error } = await supabase
+    .from(TABLE)
+    .select("*")
+    .eq("id", id)
+    .single();
+  if (error && error.code !== "PGRST116") throw new Error(error.message);
+  return (data as User) ?? null;
 }
 
 export async function getUsersByRole(role: UserRole): Promise<User[]> {
-  const snap = await getDocs(
-    query(
-      collection(db, COL),
-      where("role", "==", role),
-      where("status", "==", "active"),
-      orderBy("name", "asc")
-    )
-  );
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() } as User));
+  const { data, error } = await supabase
+    .from(TABLE)
+    .select("*")
+    .eq("role", role)
+    .eq("status", "active")
+    .order("name", { ascending: true });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as User[];
 }
 
 export async function updateUser(id: string, data: Partial<User>): Promise<void> {
-  await updateDoc(doc(db, COL, id), stripUndefined({
-    ...data,
-    updatedAt: serverTimestamp(),
-  }));
+  const { error } = await supabase
+    .from(TABLE)
+    .update({ ...data, updated_at: new Date().toISOString() })
+    .eq("id", id);
+  if (error) throw new Error(error.message);
 }
 
 export async function setUserStatus(
   uid: string,
   status: "active" | "inactive"
 ): Promise<void> {
-  await updateDoc(doc(db, COL, uid), {
-    status,
-    updatedAt: serverTimestamp(),
-  });
+  const { error } = await supabase
+    .from(TABLE)
+    .update({ status, updated_at: new Date().toISOString() })
+    .eq("id", uid);
+  if (error) throw new Error(error.message);
 }
 
 export async function getUserCount(): Promise<number> {
-  const snap = await getCountFromServer(
-    query(collection(db, COL), where("status", "==", "active"))
-  );
-  return snap.data().count;
+  const { count, error } = await supabase
+    .from(TABLE)
+    .select("*", { count: "exact", head: true })
+    .eq("status", "active");
+  if (error) throw new Error(error.message);
+  return count ?? 0;
 }
 
 // Backward-compatible service wrapper
 export const userService = {
   getAll: getAllUsers,
   getById: getUserById,
-  getByUid: getUserById, // uid == doc id in Firebase
+  getByUid: getUserById,
   update: updateUser,
   /**
    * Update a user via the Admin SDK API route (PUT /api/users/[id]).
-   * This updates both Firebase Auth (password, displayName, email, disabled)
-   * and the Firestore profile in a single call.
    */
   updateViaApi: async (
     userId: string,
@@ -93,11 +90,8 @@ export const userService = {
       bio: string;
     }>
   ): Promise<void> => {
-    const { getIdToken } = await import("firebase/auth");
-    const { auth } = await import("@/lib/firebase/client");
-    const currentUser = auth.currentUser;
-    if (!currentUser) throw new Error("Not authenticated");
-    const token = await getIdToken(currentUser);
+    const token = await getAccessToken();
+    if (!token) throw new Error("Not authenticated");
 
     const res = await fetch(`/api/users/${userId}`, {
       method: "PUT",
@@ -110,24 +104,20 @@ export const userService = {
       throw new Error(err.error ?? "Failed to update user");
     }
   },
-  delete: async (id: string) => { await deleteDoc(doc(db, COL, id)); },
+  delete: async (id: string) => {
+    const { error } = await supabase.from(TABLE).delete().eq("id", id);
+    if (error) throw new Error(error.message);
+  },
   count: getUserCount,
   getByRole: getUsersByRole,
   setStatus: setUserStatus,
   /**
-   * Creates a full user:
-   * - If `data.password` is provided → calls the Admin SDK API route (/api/users) to create
-   *   both the Firebase Auth account and the Firestore profile.
-   * - Otherwise → writes only the Firestore profile (for manual UID assignment).
+   * Creates a full user via the Admin SDK API route.
    */
   create: async (data: Partial<User> & { name: string; email: string; password?: string }): Promise<User> => {
     if (data.password) {
-      // Call the server-side API route (uses Admin SDK)
-      const { getIdToken } = await import("firebase/auth");
-      const { auth } = await import("@/lib/firebase/client");
-      const currentUser = auth.currentUser;
-      if (!currentUser) throw new Error("Not authenticated");
-      const token = await getIdToken(currentUser);
+      const token = await getAccessToken();
+      if (!token) throw new Error("Not authenticated");
 
       const res = await fetch("/api/users", {
         method: "POST",
@@ -149,16 +139,15 @@ export const userService = {
       }
 
       const created = await res.json() as { uid: string; email: string; role: string };
-      // Return a minimal User object — full profile is readable via userService.getById
       return { id: created.uid, uid: created.uid, name: data.name, email: created.email, role: created.role as User["role"], status: "active" } as User;
     }
 
-    // Fallback: write Firestore profile only (no Auth account)
-    const { setDoc } = await import("firebase/firestore");
+    // Fallback: write profile only (no Auth account)
     const id = (data as { uid?: string }).uid || `uid-${Date.now()}`;
-    const payload = { ...data, status: data.status ?? "active", createdAt: serverTimestamp(), updatedAt: serverTimestamp() };
-    await setDoc(doc(db, COL, id), payload);
-    return { id, ...payload } as unknown as User;
+    const payload = { ...data, id, status: data.status ?? "active", created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+    const { error } = await supabase.from(TABLE).upsert(payload);
+    if (error) throw new Error(error.message);
+    return { ...payload } as unknown as User;
   },
 };
 
@@ -180,18 +169,15 @@ export interface BulkUserImportResult {
 
 /**
  * Bulk-create users by calling POST /api/users for each row.
- * Firebase Auth doesn't support batch creation, so we create sequentially.
- * Skips duplicate emails (within file and Firebase Auth conflicts).
+ * Supabase Auth doesn't support batch creation, so we create sequentially.
+ * Skips duplicate emails (within file and existing conflicts).
  */
 export async function bulkCreateUsers(
   rows: BulkUserRow[],
   onProgress?: (completed: number, total: number) => void
 ): Promise<BulkUserImportResult> {
-  const { getIdToken } = await import("firebase/auth");
-  const { auth } = await import("@/lib/firebase/client");
-  const currentUser = auth.currentUser;
-  if (!currentUser) throw new Error("Not authenticated");
-  const token = await getIdToken(currentUser);
+  const token = await getAccessToken();
+  if (!token) throw new Error("Not authenticated");
 
   const result: BulkUserImportResult = { created: 0, skipped: 0, errors: [] };
 

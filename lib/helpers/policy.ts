@@ -1,4 +1,3 @@
-import { Timestamp } from "firebase/firestore";
 import { Policy } from "@/lib/types";
 import { formatCurrency } from "@/lib/utils";
 
@@ -60,10 +59,9 @@ export const EXPIRY_BUCKETS: ExpiryBucketInfo[] = [
 // ---- Helpers ----
 
 /**
- * Convert a Firestore Timestamp or Date to a JS Date.
+ * Convert a Date or ISO string to a JS Date.
  */
-function toDate(value: Timestamp | Date | string): Date {
-  if (value instanceof Timestamp) return value.toDate();
+function toDate(value: Date | string): Date {
   if (value instanceof Date) return value;
   return new Date(value);
 }
@@ -71,7 +69,7 @@ function toDate(value: Timestamp | Date | string): Date {
 /**
  * Get the number of days until a policy expires (negative = already expired).
  */
-export function getDaysUntilExpiry(endDate: Timestamp | Date | string): number {
+export function getDaysUntilExpiry(endDate: Date | string): number {
   const end = toDate(endDate);
   const now = new Date();
   now.setHours(0, 0, 0, 0);
@@ -82,7 +80,7 @@ export function getDaysUntilExpiry(endDate: Timestamp | Date | string): number {
 /**
  * Determine which expiry bucket a policy falls into.
  */
-export function getPolicyExpiryBucket(endDate: Timestamp | Date | string): ExpiryBucket {
+export function getPolicyExpiryBucket(endDate: Date | string): ExpiryBucket {
   const days = getDaysUntilExpiry(endDate);
   if (days < 0) return "expired";
   if (days <= 7) return "next7days";
@@ -95,7 +93,7 @@ export function getPolicyExpiryBucket(endDate: Timestamp | Date | string): Expir
  * Get the bucket info for a policy's expiry.
  */
 export function getPolicyExpiryBucketInfo(
-  endDate: Timestamp | Date | string
+  endDate: Date | string
 ): ExpiryBucketInfo {
   const bucket = getPolicyExpiryBucket(endDate);
   return EXPIRY_BUCKETS.find((b) => b.key === bucket)!;

@@ -3,9 +3,6 @@
 // Mapped from ER Diagram (14 entities) + Existing Codebase
 // ============================================================
 
-import { Timestamp } from "firebase/firestore";
-export { Timestamp } from "firebase/firestore";
-
 // ---- Enums & Unions ----
 
 export type UserRole = "admin" | "manager" | "employee";
@@ -46,14 +43,14 @@ export type AuditAction =
 
 export interface BaseDocument {
   id: string;
-  createdAt: Timestamp;
-  updatedAt: Timestamp;
+  createdAt: string;
+  updatedAt: string;
 }
 
 // ---- 1. USER ----
 
 export interface User extends BaseDocument {
-  uid: string; // Firebase Auth UID
+  uid: string; // Supabase Auth UID
   name: string;
   email: string;
   role: UserRole;
@@ -62,7 +59,7 @@ export interface User extends BaseDocument {
   branch_id?: string;
   bio?: string;
   avatarUrl?: string;
-  lastLoginAt?: Timestamp;
+  lastLoginAt?: string;
 }
 
 // ---- 2. BRANCH ----
@@ -91,7 +88,7 @@ export interface Customer extends BaseDocument {
   state?: string;
   pincode?: string;
   status?: CustomerStatus; // Defaults to "active"; "inactive" = soft-deleted
-  deletedAt?: Timestamp;
+  deletedAt?: string;
   deleted_by?: string;
   created_by: string; // FK → User.id
 }
@@ -103,8 +100,8 @@ export interface Policy extends BaseDocument {
   policy_type: PolicyType;
   customer_id: string; // FK → Customer.id
   customer_name: string; // Denormalized for list view
-  start_date: Timestamp;
-  end_date: Timestamp;
+  start_date: string;
+  end_date: string;
   premium_amount: number;
   sum_insured?: number;
   insurer_name?: string;
@@ -117,7 +114,7 @@ export interface Policy extends BaseDocument {
   verification_confirmed: boolean;
   remark?: string;
   remark_updated_by?: string;
-  remark_updated_at?: Timestamp;
+  remark_updated_at?: string;
   branch_id?: string;
   campaign_id?: string; // FK → Campaign.id (optional linking)
   created_by: string; // FK → User.id
@@ -148,8 +145,8 @@ export interface Renewal extends BaseDocument {
   customer_name?: string; // Denormalized
   status: RenewalStatus;
   notes?: string;
-  due_date: Timestamp;
-  renewed_date?: Timestamp;
+  due_date: string;
+  renewed_date?: string;
   updated_by: string; // FK → User.id
 }
 
@@ -163,10 +160,10 @@ export interface Premium extends BaseDocument {
   user_id?: string; // FK → User.id (collector)
   amount: number;
   period?: string; // e.g., "2026-02", "2026-Q1"
-  due_date?: Timestamp;
+  due_date?: string;
   status: PremiumStatus;
-  collected_date?: Timestamp;
-  collected_at?: Timestamp;
+  collected_date?: string;
+  collected_at?: string;
   collected_by?: string;
   created_by?: string;
   notes?: string;
@@ -181,7 +178,7 @@ export interface Commission extends BaseDocument {
   user_name?: string;
   amount: number;
   status: CommissionStatus;
-  paid_date?: Timestamp;
+  paid_date?: string;
   rule_id?: string; // FK → CommissionRule.id
 }
 
@@ -205,8 +202,8 @@ export interface Attendance extends BaseDocument {
   user_id: string; // FK → User.id
   user_name?: string;
   date: string; // ISO date: "2026-02-11"
-  check_in?: Timestamp;
-  check_out?: Timestamp;
+  check_in?: string;
+  check_out?: string;
   status: AttendanceStatus;
   worked_hours?: number;
   branch_id?: string;
@@ -222,7 +219,7 @@ export interface EarlyCheckoutRequest extends BaseDocument {
   reason: string;
   status: EarlyCheckoutStatus;
   reviewed_by?: string; // Admin/Manager name
-  reviewed_at?: Timestamp;
+  reviewed_at?: string;
   review_note?: string;
 }
 
@@ -243,7 +240,7 @@ export interface Document extends BaseDocument {
   policy_id?: string; // FK → Policy.id
   customer_id?: string; // FK → Customer.id
   uploaded_by: string; // FK → User.id
-  file_path: string; // Firebase Storage path
+  file_path: string; // Supabase Storage path
   file_url: string; // Download URL
   document_type: string; // e.g., "policy_pdf", "id_proof", "claim"
   file_name: string;
@@ -256,8 +253,8 @@ export interface Campaign extends BaseDocument {
   name: string;
   channel: string; // e.g., "email", "sms", "whatsapp", "social"
   budget: number;
-  start_date?: Timestamp;
-  end_date?: Timestamp;
+  start_date?: string;
+  end_date?: string;
   status?: "draft" | "active" | "completed";
   created_by: string;
   // Performance tracking (computed)
@@ -317,7 +314,7 @@ export interface Holiday extends BaseDocument {
 
 export interface DailyReminder extends BaseDocument {
   user_id: string;
-  dismissed_at: Timestamp;
+  dismissed_at: string;
   date: string; // ISO date
 }
 

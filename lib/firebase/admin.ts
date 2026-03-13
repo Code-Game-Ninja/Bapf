@@ -1,25 +1,15 @@
-import { initializeApp, getApps, cert, type ServiceAccount } from "firebase-admin/app";
-import { getAuth } from "firebase-admin/auth";
-import { getFirestore } from "firebase-admin/firestore";
-import { getStorage } from "firebase-admin/storage";
+/**
+ * Legacy Firebase admin compatibility shim.
+ *
+ * Admin auth, database, and storage access now live in the Supabase server
+ * helpers. This shim stays in place so stale imports fail with a clear error
+ * instead of keeping `firebase-admin` as an unnecessary root dependency.
+ */
 
-function getAdminApp() {
-  if (getApps().length > 0) return getApps()[0];
-
-  const serviceAccount: ServiceAccount = {
-    projectId: process.env.FIREBASE_ADMIN_PROJECT_ID,
-    clientEmail: process.env.FIREBASE_ADMIN_CLIENT_EMAIL,
-    privateKey: process.env.FIREBASE_ADMIN_PRIVATE_KEY?.replace(/\\n/g, "\n"),
-  };
-
-  return initializeApp({
-    credential: cert(serviceAccount),
-    storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
-  });
+function removed(name: string): never {
+  throw new Error(`Legacy Firebase admin export \"${name}\" was accessed after the Supabase migration.`);
 }
 
-const adminApp = getAdminApp();
-
-export const adminAuth = getAuth(adminApp);
-export const adminDb = getFirestore(adminApp);
-export const adminStorage = getStorage(adminApp);
+export const adminAuth = new Proxy({}, { get: () => removed("adminAuth") }) as never;
+export const adminDb = new Proxy({}, { get: () => removed("adminDb") }) as never;
+export const adminStorage = new Proxy({}, { get: () => removed("adminStorage") }) as never;

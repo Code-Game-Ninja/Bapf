@@ -124,11 +124,13 @@ export default function RenewalDetailPage({
         customerName: renewal.customer_name || "Customer",
         customerPhone: customer.phone,
         policyNumber: renewal.policy_number || "N/A",
-        dueDate: renewal.due_date?.toDate().toLocaleDateString("en-IN", {
-          day: "2-digit",
-          month: "short",
-          year: "numeric",
-        }) || "N/A",
+        dueDate: renewal.due_date
+          ? new Date(renewal.due_date).toLocaleDateString("en-IN", {
+              day: "2-digit",
+              month: "short",
+              year: "numeric",
+            })
+          : "N/A",
         premiumAmount: policy?.premium_amount,
         insurerName: policy?.insurer_name,
       });
@@ -175,7 +177,7 @@ export default function RenewalDetailPage({
     );
   }
 
-  const dueDate = renewal.due_date?.toDate();
+  const dueDate = renewal.due_date ? new Date(renewal.due_date) : undefined;
   const now = new Date();
   const daysLeft = dueDate
     ? Math.ceil((dueDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))
@@ -284,7 +286,7 @@ export default function RenewalDetailPage({
                 <div>
                   <Label className="text-xs text-muted-foreground">Renewed On</Label>
                   <p className="text-sm text-green-400">
-                    {renewal.renewed_date.toDate().toLocaleDateString("en-IN", {
+                    {new Date(renewal.renewed_date).toLocaleDateString("en-IN", {
                       day: "2-digit",
                       month: "short",
                       year: "numeric",
@@ -312,7 +314,7 @@ export default function RenewalDetailPage({
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
                   <Clock className="h-3 w-3" />
                   Created:{" "}
-                  {renewal.createdAt?.toDate().toLocaleDateString("en-IN", {
+                  {renewal.createdAt && new Date(renewal.createdAt).toLocaleDateString("en-IN", {
                     day: "2-digit",
                     month: "short",
                     year: "numeric",
@@ -323,7 +325,7 @@ export default function RenewalDetailPage({
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
                   <Clock className="h-3 w-3" />
                   Last Updated:{" "}
-                  {renewal.updatedAt?.toDate().toLocaleDateString("en-IN", {
+                  {renewal.updatedAt && new Date(renewal.updatedAt).toLocaleDateString("en-IN", {
                     day: "2-digit",
                     month: "short",
                     year: "numeric",
@@ -433,13 +435,13 @@ export default function RenewalDetailPage({
                   <div>
                     <Label className="text-xs text-muted-foreground">Start</Label>
                     <p className="text-sm text-muted-foreground">
-                      {formatDate(policy.start_date?.toDate())}
+                      {formatDate(policy.start_date)}
                     </p>
                   </div>
                   <div>
                     <Label className="text-xs text-muted-foreground">End</Label>
                     <p className="text-sm text-muted-foreground">
-                      {formatDate(policy.end_date?.toDate())}
+                      {formatDate(policy.end_date)}
                     </p>
                   </div>
                 </div>

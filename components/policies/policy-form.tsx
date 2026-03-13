@@ -39,8 +39,8 @@ import { auditLogService } from "@/lib/services/audit-log.service";
 import { documentService } from "@/lib/services/document.service";
 import { extractPolicyDataFromFile, isSupportedFileType, type ExtractedPolicyData } from "@/lib/helpers/pdf-extractor";
 import { compressFile } from "@/lib/helpers/compress-file";
-import { uploadPolicyDocument, getMaxFileSize } from "@/lib/helpers/storage";
-import { auth } from "@/lib/firebase/client";
+import { getMaxFileSize } from "@/lib/helpers/storage";
+import { getAccessToken } from "@/lib/services/auth.service";
 import { useAuth } from "@/lib/context/auth-context";
 import { invalidatePolicies } from "@/lib/hooks/use-policies";
 import { invalidateCustomers } from "@/lib/hooks/use-customers";
@@ -67,7 +67,7 @@ export function PolicyForm({
   editPolicy,
   onSuccess,
 }: PolicyFormProps) {
-  const { user } = useAuth();
+  const { user, session } = useAuth();
   const isEmployee = user?.role === "employee";
   const isAdminOrManager = user?.role === "admin" || user?.role === "manager";
   const isEdit = !!editPolicy;
@@ -138,10 +138,10 @@ export function PolicyForm({
         customer_id: editPolicy.customer_id,
         customer_name: editPolicy.customer_name,
         start_date: editPolicy.start_date
-          ? new Date(editPolicy.start_date.seconds * 1000).toISOString().split("T")[0]
+          ? (editPolicy.start_date as string).split("T")[0]
           : "",
         end_date: editPolicy.end_date
-          ? new Date(editPolicy.end_date.seconds * 1000).toISOString().split("T")[0]
+          ? (editPolicy.end_date as string).split("T")[0]
           : "",
         premium_amount: editPolicy.premium_amount,
         sum_insured: editPolicy.sum_insured || 0,
@@ -401,11 +401,66 @@ export function PolicyForm({
       // Upload document if new
       if (uploadedFile && !isEdit) {
         setIsUploading(true);
-        const tempId = `temp_${Date.now()}`;
-        const result = await uploadPolicyDocument(uploadedFile, tempId, (p) => {
-          setUploadProgress(p);
+        setUploadProgress(0);
+
+        const token = await getAccessToken();
+        if (!token) throw new Error("Not authenticated");
+
+        const timestamp = Date.now();
+        const safeName = uploadedFile.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+        const storagePath = `policies/${user!.uid}/${timestamp}_${safeName}`;
+
+        const uploadInitRes = await fetch("/api/upload", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            path: storagePath,
+            mimeType: uploadedFile.type,
+            size: uploadedFile.size,
+          }),
         });
-        pdfUrl = result.url;
+
+        if (!uploadInitRes.ok) {
+          const err = await uploadInitRes.json().catch(() => ({ error: "Failed to initialize upload" }));
+          throw new Error(err.error ?? "Failed to initialize upload");
+        }
+
+        const uploadInit = await uploadInitRes.json() as {
+          uploadUrl: string;
+          storagePath: string;
+        };
+
+        await new Promise<void>((resolve, reject) => {
+          if (typeof XMLHttpRequest !== "undefined") {
+            const xhr = new XMLHttpRequest();
+            xhr.open("PUT", uploadInit.uploadUrl);
+            xhr.setRequestHeader("Content-Type", uploadedFile.type || "application/octet-stream");
+            xhr.upload.onprogress = (event) => {
+              if (event.lengthComputable) setUploadProgress(Math.round((event.loaded / event.total) * 100));
+            };
+            xhr.onload = () => {
+              if (xhr.status >= 200 && xhr.status < 300) { setUploadProgress(100); resolve(); }
+              else reject(new Error(`Upload failed with status ${xhr.status}`));
+            };
+            xhr.onerror = () => reject(new Error("Upload failed due to a network error"));
+            xhr.send(uploadedFile);
+          } else {
+            fetch(uploadInit.uploadUrl, {
+              method: "PUT",
+              headers: { "Content-Type": uploadedFile.type || "application/octet-stream" },
+              body: uploadedFile,
+            }).then((res) => {
+              if (res.ok) { setUploadProgress(100); resolve(); }
+              else reject(new Error(`Upload failed with status ${res.status}`));
+            }).catch(reject);
+          }
+        });
+
+        // Store the storage path — resolved to a signed URL on demand
+        pdfUrl = uploadInit.storagePath;
         setIsUploading(false);
       }
 
@@ -449,7 +504,7 @@ export function PolicyForm({
         ).catch(() => {});
       } else {
         // Create new policy via server API (auto-generates policy_number if blank)
-        const idToken = await auth.currentUser?.getIdToken(true);
+        const idToken = session?.access_token;
         const apiRes = await fetch("/api/policies", {
           method: "POST",
           headers: {
@@ -499,7 +554,7 @@ export function PolicyForm({
         if (pdfUrl && uploadedFile) {
           try {
             await documentService.create({
-              file_path: `policies/${created.id}/${uploadedFile.name}`,
+              file_path: pdfUrl,
               file_url: pdfUrl,
               file_name: uploadedFile.name,
               file_size: uploadedFile.size,

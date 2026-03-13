@@ -65,6 +65,7 @@ import { policyService } from "@/lib/services/policy.service";
 import { auditLogService } from "@/lib/services/audit-log.service";
 
 import { invalidateArchives } from "@/lib/hooks/use-campaigns";
+import { useStorageUrl } from "@/lib/hooks/use-storage-url";
 import { friendlyError } from "@/lib/helpers/friendly-error";
 import { formatCurrency, formatCurrencyLabel } from "@/lib/utils";
 import { useAuth } from "@/lib/context/auth-context";
@@ -88,6 +89,7 @@ export default function PolicyDetailPage() {
 
   const { data: policy, isLoading, error, mutate } = usePolicy(policyId);
   const { data: customer } = useCustomer(policy?.customer_id || "");
+  const { url: pdfSignedUrl } = useStorageUrl(policy?.pdf_url ?? null);
 
   const [showEdit, setShowEdit] = useState(false);
   const [copiedField, setCopiedField] = useState<string | null>(null);
@@ -121,9 +123,7 @@ export default function PolicyDetailPage() {
   function getDaysUntilExpiry(policy: Policy): number | null {
     if (!policy.end_date) return null;
     try {
-      const endMs = policy.end_date.seconds
-        ? policy.end_date.seconds * 1000
-        : new Date(policy.end_date as any).getTime();
+      const endMs = new Date(policy.end_date as string).getTime();
       return Math.ceil((endMs - Date.now()) / (1000 * 60 * 60 * 24));
     } catch {
       return null;
@@ -636,9 +636,9 @@ export default function PolicyDetailPage() {
                       <p className="text-xs text-muted-foreground">PDF</p>
                     </div>
                   </div>
-                  <Button variant="outline" size="sm" asChild>
+                  <Button variant="outline" size="sm" asChild disabled={!pdfSignedUrl}>
                     <a
-                      href={policy.pdf_url}
+                      href={pdfSignedUrl ?? "#"}
                       target="_blank"
                       rel="noopener noreferrer"
                     >

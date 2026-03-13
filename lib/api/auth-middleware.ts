@@ -2,12 +2,12 @@
  * lib/api/auth-middleware.ts
  * ─────────────────────────────────────────────────────────────────────────────
  * Shared server-side auth helper for all Next.js API routes.
- * Verifies the Firebase ID token from the Authorization header and returns
+ * Verifies the Supabase JWT from the Authorization header and returns
  * the decoded claims (uid, role, branch_id).
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { adminAuth } from "@/lib/firebase/admin";
+import { createAdminClient } from "@/lib/supabase/server";
 import type { UserRole } from "@/lib/types";
 
 export interface CallerClaims {
@@ -34,14 +34,23 @@ export async function requireAuth(
     return { error: "Unauthorized — missing Bearer token", status: 401 };
   }
 
-  let decoded: Awaited<ReturnType<typeof adminAuth.verifyIdToken>>;
-  try {
-    decoded = await adminAuth.verifyIdToken(token);
-  } catch {
+  const admin = createAdminClient();
+
+  // Verify the JWT and get user data
+  const { data: { user }, error } = await admin.auth.getUser(token);
+
+  if (error || !user) {
     return { error: "Unauthorized — invalid or expired token", status: 401 };
   }
 
-  const role = (decoded.role ?? "") as UserRole;
+  // Get the user's profile to check role and branch_id
+  const { data: profile } = await admin
+    .from("users")
+    .select("role, branch_id")
+    .eq("id", user.id)
+    .single();
+
+  const role = (profile?.role ?? "") as UserRole;
 
   if (allowedRoles && !allowedRoles.includes(role)) {
     return {
@@ -51,10 +60,10 @@ export async function requireAuth(
   }
 
   return {
-    uid: decoded.uid,
-    email: decoded.email ?? "",
+    uid: user.id,
+    email: user.email ?? "",
     role,
-    branch_id: (decoded.branch_id as string | undefined),
+    branch_id: profile?.branch_id ?? undefined,
   };
 }
 

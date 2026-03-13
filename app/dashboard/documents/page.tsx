@@ -237,8 +237,7 @@ export default function DocumentsPage() {
                       </TableCell>
                       <TableCell className="text-muted-foreground text-sm">
                         {doc.createdAt
-                          ? doc.createdAt
-                              .toDate()
+                          ? new Date(doc.createdAt)
                               .toLocaleDateString("en-IN", {
                                 day: "numeric",
                                 month: "short",

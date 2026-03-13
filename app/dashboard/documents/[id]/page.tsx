@@ -237,13 +237,13 @@ export default function DocumentDetailPage({
               {doc.createdAt && (
                 <InfoRow
                   label="Created"
-                  value={doc.createdAt.toDate().toLocaleString("en-IN")}
+                  value={new Date(doc.createdAt).toLocaleString("en-IN")}
                 />
               )}
               {doc.updatedAt && (
                 <InfoRow
                   label="Updated"
-                  value={doc.updatedAt.toDate().toLocaleString("en-IN")}
+                  value={new Date(doc.updatedAt).toLocaleString("en-IN")}
                 />
               )}
             </CardContent>

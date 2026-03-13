@@ -42,7 +42,7 @@ export function CustomerForm({
   editData,
   onSuccess,
 }: CustomerFormProps) {
-  const { user, firebaseUser } = useAuth();
+  const { user, session } = useAuth();
   const [saving, setSaving] = useState(false);
   const [createdUID, setCreatedUID] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -154,7 +154,7 @@ export function CustomerForm({
 
         // Auto-create customer portal account
         try {
-          const token = await firebaseUser?.getIdToken(true);
+          const token = session?.access_token;
           console.log("[customer-form] Portal account: token present?", !!token, "token length:", token?.length);
           if (!token) throw new Error("No auth token available");
           const portalRes = await fetch("/api/customers/create-portal-account", {

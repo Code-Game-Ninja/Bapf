@@ -107,7 +107,7 @@ export default function AuditLogsPage() {
     const matchesDate = (() => {
       if (!dateFrom && !dateTo) return true;
       if (!log.createdAt) return false;
-      const logDate = log.createdAt.toDate();
+      const logDate = new Date(log.createdAt);
       if (dateFrom && logDate < new Date(dateFrom)) return false;
       if (dateTo) {
         const endDate = new Date(dateTo);
@@ -138,7 +138,7 @@ export default function AuditLogsPage() {
     details: "Details",
   };
   const exportData = filtered.map((log) => ({
-    timestamp: log.createdAt ? log.createdAt.toDate().toLocaleString("en-IN") : "",
+    timestamp: log.createdAt ? new Date(log.createdAt).toLocaleString("en-IN") : "",
     user_name: log.user_name || log.user_id,
     action: log.action,
     module: log.module,
@@ -453,7 +453,7 @@ export default function AuditLogsPage() {
                 label="Timestamp"
                 value={
                   selectedLog.createdAt
-                    ? selectedLog.createdAt.toDate().toLocaleString("en-IN")
+                    ? new Date(selectedLog.createdAt).toLocaleString("en-IN")
                     : "—"
                 }
               />

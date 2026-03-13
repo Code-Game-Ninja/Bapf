@@ -15,7 +15,7 @@ interface RenewalItem {
   id: string;
   customer_name?: string;
   policy_number?: string;
-  due_date?: { toDate: () => Date };
+  due_date?: string | null;
 }
 
 interface UpcomingRenewalsWidgetProps {
@@ -61,10 +61,10 @@ export function UpcomingRenewalsWidget({ upcoming }: UpcomingRenewalsWidgetProps
                 </div>
                 <div className="text-right flex-shrink-0 ml-2">
                   <p className="text-xs text-amber-400">
-                    {r.due_date?.toDate().toLocaleDateString("en-IN", {
+                    {r.due_date ? new Date(r.due_date).toLocaleDateString("en-IN", {
                       day: "numeric",
                       month: "short",
-                    })}
+                    }) : "—"}
                   </p>
                 </div>
               </Link>

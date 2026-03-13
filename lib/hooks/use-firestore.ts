@@ -1,28 +1,14 @@
 ﻿"use client";
 
-import { useState, useEffect, useCallback, useMemo } from "react";
-import {
-  collection,
-  query,
-  where,
-  orderBy,
-  limit,
-  onSnapshot,
-  doc,
-  type QueryConstraint,
-  type DocumentData,
-} from "firebase/firestore";
-import { onAuthStateChanged, type User as FbUser } from "firebase/auth";
-import { auth, db } from "@/lib/firebase/client";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { useAuth } from "@/lib/context/auth-context";
+import { supabase } from "@/lib/supabase/client";
 
-// Track Firebase auth user reactively so hooks re-run when auth state changes
-function useFirebaseUser() {
-  const [fbUser, setFbUser] = useState<FbUser | null>(auth.currentUser);
-  useEffect(() => {
-    return onAuthStateChanged(auth, (u) => setFbUser(u));
-  }, []);
-  return fbUser;
-}
+const DEFAULT_REFRESH_MS = 30_000; // 30s poll — balances freshness vs. request volume
+
+// Simple in-memory cache so navigating back shows data instantly
+const queryCache = new Map<string, { data: unknown[]; ts: number }>();
+const CACHE_TTL_MS = 60_000; // serve cached data for up to 60s while revalidating
 
 // Types
 
@@ -56,35 +42,115 @@ interface FirestoreDocResult<T> {
   mutate: () => void;
 }
 
-// Helper: build Firestore query constraints
+function resolveHookError(err: unknown, fallbackMessage: string): Error {
+  if (err instanceof Error) return err;
+  if (typeof err === "string") return new Error(err);
 
-function buildConstraints(
-  filters?: QueryFilter[],
-  sortField?: string,
-  sortDir?: "asc" | "desc",
-  maxResults?: number
-): QueryConstraint[] {
-  const constraints: QueryConstraint[] = [];
-  if (filters) {
-    for (const f of filters) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      constraints.push(where(f.field, f.operator as any, f.value));
+  // Supabase/PostgREST errors are often plain objects, not Error instances.
+  if (err && typeof err === "object") {
+    const maybe = err as {
+      message?: string;
+      code?: string;
+      details?: string;
+      hint?: string;
+    };
+
+    if (maybe.message) {
+      const extras = [maybe.code, maybe.details, maybe.hint].filter(Boolean).join(" | ");
+      return new Error(extras ? `${maybe.message} (${extras})` : maybe.message);
     }
   }
-  if (sortField) constraints.push(orderBy(sortField, sortDir ?? "desc"));
-  if (maxResults) constraints.push(limit(maxResults));
-  return constraints;
+
+  return new Error(fallbackMessage);
 }
 
-// Helper: snapshot doc -> typed object
-
-function snapToData<T extends { id: string }>(
-  snap: { id: string; data: () => DocumentData }
-): T {
-  return { id: snap.id, ...snap.data() } as T;
+function mapFieldName(field: string): string {
+  switch (field) {
+    case "createdAt":
+      return "created_at";
+    case "updatedAt":
+      return "updated_at";
+    case "lastLoginAt":
+      return "last_login_at";
+    case "avatarUrl":
+      return "avatar_url";
+    default:
+      return field;
+  }
 }
 
-// Real-time collection listener
+function normalizeRow<T extends { id: string }>(row: Record<string, unknown>): T {
+  return {
+    ...row,
+    createdAt: row.createdAt ?? row.created_at,
+    updatedAt: row.updatedAt ?? row.updated_at,
+    lastLoginAt: row.lastLoginAt ?? row.last_login_at,
+    avatarUrl: row.avatarUrl ?? row.avatar_url,
+  } as unknown as T;
+}
+
+/**
+ * Returns true when the filter set contains a condition that would produce an
+ * empty result set without needing a round-trip (e.g., `.in(field, [])` is
+ * always empty).  The caller should short-circuit and return `[]`.
+ */
+function hasShortCircuitFilter(filters: QueryFilter[]): boolean {
+  return filters.some((f) => {
+    if (f.operator === "in" || f.operator === "array-contains-any" || f.operator === "not-in") {
+      return Array.isArray(f.value) && f.value.length === 0;
+    }
+    return false;
+  });
+}
+
+function applyFilter(
+  queryBuilder: ReturnType<typeof supabase.from>,
+  filter: QueryFilter
+) {
+  const field = mapFieldName(filter.field);
+  const val = filter.value;
+
+  // Guard: skip filters whose value is undefined, null, or NaN — they produce
+  // malformed PostgREST query strings and result in 400 Bad Request.
+  if (val === undefined || val === null || (typeof val === "number" && Number.isNaN(val))) {
+    console.warn(`[Supabase] skipping filter on "${field}" — value is ${String(val)}`);
+    return queryBuilder;
+  }
+
+  switch (filter.operator) {
+    case "==":
+      return queryBuilder.eq(field, val);
+    case "!=":
+      return queryBuilder.neq(field, val);
+    case ">":
+      return queryBuilder.gt(field, val);
+    case ">=":
+      return queryBuilder.gte(field, val);
+    case "<":
+      return queryBuilder.lt(field, val);
+    case "<=":
+      return queryBuilder.lte(field, val);
+    case "in": {
+      const arr = Array.isArray(val) ? val : [val];
+      if (arr.length === 0) return queryBuilder; // would be caught by hasShortCircuitFilter
+      return queryBuilder.in(field, arr);
+    }
+    case "array-contains":
+      return queryBuilder.contains(field, Array.isArray(val) ? val : [val]);
+    case "array-contains-any": {
+      const arr = Array.isArray(val) ? val : [val];
+      if (arr.length === 0) return queryBuilder;
+      return queryBuilder.contains(field, arr);
+    }
+    case "not-in": {
+      const arr = Array.isArray(val) ? val : [val];
+      if (arr.length === 0) return queryBuilder;
+      return queryBuilder.not(field, "in", `(${arr.join(",")})`);
+    }
+    default:
+      throw new Error(`Unsupported Supabase hook filter operator: ${filter.operator}`);
+  }
+}
 
 export function useFirestoreCollection<T extends { id: string }>(
   key: string | null,
@@ -94,83 +160,238 @@ export function useFirestoreCollection<T extends { id: string }>(
   sortDir?: "asc" | "desc",
   maxResults?: number
 ): FirestoreCollectionResult<T> {
-  const fbUser = useFirebaseUser();
-  const [data, setData] = useState<T[] | undefined>(undefined);
-  const [error, setError] = useState<Error | undefined>(undefined);
-  const [isLoading, setIsLoading] = useState(key !== null);
-  const [version, setVersion] = useState(0);
-
+  const { user, loading } = useAuth();
   const filtersKey = useMemo(() => JSON.stringify(filters), [filters]);
+  const cacheKey = `${collectionName}:${filtersKey}:${sortField}:${sortDir}:${maxResults}`;
+
+  // Seed state from cache for instant renders
+  const cached = queryCache.get(cacheKey);
+  const [data, setData] = useState<T[] | undefined>(
+    cached ? (cached.data as T[]) : undefined
+  );
+  const [error, setError] = useState<Error | undefined>(undefined);
+  const [isLoading, setIsLoading] = useState(key !== null && !cached);
+  const [version, setVersion] = useState(0);
+  const [pollingSuspended, setPollingSuspended] = useState(false);
+  const visibleRef = useRef(true);
+
+  // Track tab visibility — pause polling when hidden
+  useEffect(() => {
+    const handler = () => { visibleRef.current = document.visibilityState === "visible"; };
+    document.addEventListener("visibilitychange", handler);
+    return () => document.removeEventListener("visibilitychange", handler);
+  }, []);
 
   useEffect(() => {
-    if (!key || !fbUser) {
+    if (!key || loading || !user || pollingSuspended) {
       setData(undefined);
-      setIsLoading(false);
+      setIsLoading(loading);
       return;
     }
-    setIsLoading(true);
-    setError(undefined);
 
-    const constraints = buildConstraints(filters, sortField, sortDir, maxResults);
-    const q = query(collection(db, collectionName), ...constraints);
+    let cancelled = false;
+    let consecutiveErrors = 0;
 
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
-        setData(snapshot.docs.map((d) => snapToData<T>(d)));
+    const fetchCollection = async (isPolling = false) => {
+      // Skip background polls when tab is hidden
+      if (isPolling && !visibleRef.current) return;
+
+      setError(undefined);
+      // Only show loading spinner on first fetch, not background refreshes
+      if (!data) setIsLoading(true);
+
+      try {
+        // Short-circuit: if a filter guarantees zero rows, skip the network call.
+        if (filters && filters.length > 0 && hasShortCircuitFilter(filters)) {
+          if (!cancelled) {
+            setData([]);
+            setIsLoading(false);
+          }
+          return;
+        }
+
+        let queryBuilder = supabase.from(collectionName).select("*");
+
+        for (const filter of filters ?? []) {
+          queryBuilder = applyFilter(queryBuilder, filter);
+        }
+
+        if (sortField) {
+          queryBuilder = queryBuilder.order(mapFieldName(sortField), {
+            ascending: (sortDir ?? "desc") === "asc",
+          });
+        }
+
+        if (maxResults) {
+          queryBuilder = queryBuilder.limit(maxResults);
+        }
+
+        const { data: rows, error: queryError } = await queryBuilder;
+        if (queryError) throw queryError;
+        consecutiveErrors = 0;
+
+        if (!cancelled) {
+          const normalized = (rows ?? []).map((row) => normalizeRow<T>(row as Record<string, unknown>));
+          setData(normalized);
+          setIsLoading(false);
+          queryCache.set(cacheKey, { data: normalized, ts: Date.now() });
+        }
+      } catch (err) {
+        if (cancelled) return;
+
+        // Transient auth-lock / abort errors (Web Locks API contention during
+        // token refresh) — silently retry on the next poll cycle.
+        const isAbort =
+          (err instanceof DOMException && err.name === "AbortError") ||
+          (err instanceof Error && err.name === "AbortError") ||
+          (err instanceof Error && err.message.includes("Lock broken"));
+        if (isAbort) {
+          console.debug(`[Supabase] ${collectionName}: transient abort — will retry`);
+          return;
+        }
+
+        const resolvedError = resolveHookError(
+          err,
+          `Failed to load collection: ${collectionName}`
+        );
+        console.error(`[Supabase] ${collectionName}:`, resolvedError);
+        setError(resolvedError);
         setIsLoading(false);
-      },
-      (err) => {
-        console.error(`[Firestore] ${collectionName}:`, err);
-        setError(err);
-        setIsLoading(false);
+
+        consecutiveErrors += 1;
+        if (consecutiveErrors >= 3) {
+          console.warn(
+            `[Supabase] ${collectionName}: polling suspended after 3 consecutive errors`
+          );
+          setPollingSuspended(true);
+        }
       }
-    );
-    return () => unsubscribe();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, collectionName, filtersKey, sortField, sortDir, maxResults, version, fbUser]);
+    };
 
-  const mutate = useCallback(() => setVersion((v) => v + 1), []);
+    void fetchCollection(false);
+    const intervalId = window.setInterval(() => fetchCollection(true), DEFAULT_REFRESH_MS);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, collectionName, cacheKey, sortField, sortDir, maxResults, version, user, loading, pollingSuspended]);
+
+  const mutate = useCallback(() => {
+    queryCache.delete(cacheKey);
+    setPollingSuspended(false);
+    setVersion((v) => v + 1);
+  }, [cacheKey]);
   return { data, error, isLoading, mutate };
 }
-
-// Real-time single-doc listener
 
 export function useFirestoreDoc<T extends { id: string }>(
   key: string | null,
   collectionName: string,
   docId: string | null
 ): FirestoreDocResult<T> {
-  const fbUser = useFirebaseUser();
-  const [data, setData] = useState<T | null | undefined>(undefined);
+  const { user, loading } = useAuth();
+  const docCacheKey = `${collectionName}:doc:${docId}`;
+  const cached = queryCache.get(docCacheKey);
+  const [data, setData] = useState<T | null | undefined>(
+    cached ? (cached.data[0] as T) : undefined
+  );
   const [error, setError] = useState<Error | undefined>(undefined);
-  const [isLoading, setIsLoading] = useState(key !== null);
+  const [isLoading, setIsLoading] = useState(key !== null && !cached);
   const [version, setVersion] = useState(0);
+  const [pollingSuspended, setPollingSuspended] = useState(false);
+  const visibleRef = useRef(true);
 
   useEffect(() => {
-    if (!key || !docId || !fbUser) {
+    const handler = () => { visibleRef.current = document.visibilityState === "visible"; };
+    document.addEventListener("visibilitychange", handler);
+    return () => document.removeEventListener("visibilitychange", handler);
+  }, []);
+
+  useEffect(() => {
+    if (!key || !docId || loading || !user || pollingSuspended) {
       setData(undefined);
-      setIsLoading(false);
+      setIsLoading(loading);
       return;
     }
-    setIsLoading(true);
-    setError(undefined);
 
-    const unsubscribe = onSnapshot(
-      doc(db, collectionName, docId),
-      (snap) => {
-        setData(snap.exists() ? snapToData<T>(snap) : null);
+    let cancelled = false;
+    let consecutiveErrors = 0;
+
+    const fetchDoc = async (isPolling = false) => {
+      if (isPolling && !visibleRef.current) return;
+      setError(undefined);
+      if (!data) setIsLoading(true);
+
+      try {
+        const { data: row, error: queryError } = await supabase
+          .from(collectionName)
+          .select("*")
+          .eq("id", docId)
+          .single();
+
+        if (queryError) {
+          if (queryError.code === "PGRST116") {
+            if (!cancelled) {
+              setData(null);
+              setIsLoading(false);
+            }
+            return;
+          }
+          throw queryError;
+        }
+
+        if (!cancelled) {
+          const normalized = normalizeRow<T>((row ?? {}) as Record<string, unknown>);
+          setData(normalized);
+          setIsLoading(false);
+          queryCache.set(docCacheKey, { data: [normalized], ts: Date.now() });
+        }
+        consecutiveErrors = 0;
+      } catch (err) {
+        if (cancelled) return;
+
+        const isAbort =
+          (err instanceof DOMException && err.name === "AbortError") ||
+          (err instanceof Error && err.name === "AbortError") ||
+          (err instanceof Error && err.message.includes("Lock broken"));
+        if (isAbort) {
+          console.debug(`[Supabase] ${collectionName}/${docId}: transient abort — will retry`);
+          return;
+        }
+
+        const resolvedError = resolveHookError(
+          err,
+          `Failed to load document: ${collectionName}/${docId}`
+        );
+        console.error(`[Supabase] ${collectionName}/${docId}:`, resolvedError);
+        setError(resolvedError);
         setIsLoading(false);
-      },
-      (err) => {
-        console.error(`[Firestore] ${collectionName}/${docId}:`, err);
-        setError(err);
-        setIsLoading(false);
+
+        consecutiveErrors += 1;
+        if (consecutiveErrors >= 3) {
+          console.warn(
+            `[Supabase] ${collectionName}/${docId}: polling suspended after 3 consecutive errors`
+          );
+          setPollingSuspended(true);
+        }
       }
-    );
-    return () => unsubscribe();
-  }, [key, collectionName, docId, version, fbUser]);
+    };
 
-  const mutate = useCallback(() => setVersion((v) => v + 1), []);
+    void fetchDoc(false);
+    const intervalId = window.setInterval(() => fetchDoc(true), DEFAULT_REFRESH_MS);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+    };
+  }, [key, collectionName, docId, version, user, loading, pollingSuspended]);
+
+  const mutate = useCallback(() => {
+    queryCache.delete(docCacheKey);
+    setPollingSuspended(false);
+    setVersion((v) => v + 1);
+  }, [docCacheKey]);
   return { data, error, isLoading, mutate };
 }

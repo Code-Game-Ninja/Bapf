@@ -79,7 +79,6 @@ import {
   Percent,
 } from "lucide-react";
 import { Campaign } from "@/lib/types";
-import { Timestamp } from "firebase/firestore";
 
 export default function CampaignsPage() {
   const { user: dbUser } = useAuth();
@@ -435,10 +434,10 @@ function CampaignDialog({
           budget: campaign.budget,
           status: campaign.status || "draft",
           start_date: campaign.start_date
-            ? campaign.start_date.toDate().toISOString().split("T")[0]
+            ? new Date(campaign.start_date).toISOString().split("T")[0]
             : "",
           end_date: campaign.end_date
-            ? campaign.end_date.toDate().toISOString().split("T")[0]
+            ? new Date(campaign.end_date).toISOString().split("T")[0]
             : "",
         }
       : { status: "draft", budget: 0 },
@@ -454,10 +453,10 @@ function CampaignDialog({
         created_by: userId,
       };
       if (data.start_date) {
-        payload.start_date = Timestamp.fromDate(new Date(data.start_date));
+        payload.start_date = new Date(data.start_date).toISOString();
       }
       if (data.end_date) {
-        payload.end_date = Timestamp.fromDate(new Date(data.end_date));
+        payload.end_date = new Date(data.end_date).toISOString();
       }
 
       if (campaign) {

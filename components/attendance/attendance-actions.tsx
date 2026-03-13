@@ -135,8 +135,9 @@ export function CheckInOutButton({
           if (result.status === "late") {
             toast.warning("You checked in late — a notification has been sent.");
             try {
-              const { auth } = await import("@/lib/firebase/client");
-              const token = await auth.currentUser?.getIdToken(true);
+              const { supabase } = await import("@/lib/supabase/client");
+              const { data: { session } } = await supabase.auth.getSession();
+              const token = session?.access_token;
               if (token) {
                 fetch("/api/attendance/send-notification", {
                   method: "POST",

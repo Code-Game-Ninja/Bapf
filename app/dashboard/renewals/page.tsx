@@ -200,7 +200,7 @@ export default function RenewalsPage() {
           return;
         }
 
-        const dueDate = renewal.due_date?.toDate();
+        const dueDate = renewal.due_date ? new Date(renewal.due_date) : undefined;
         sendWhatsAppReminder({
           customerName: renewal.customer_name || "Customer",
           customerPhone: customer.phone,
@@ -251,8 +251,9 @@ export default function RenewalsPage() {
       if (!user) return;
       setSendingReminderId(renewal.id);
       try {
-        const { auth } = await import("@/lib/firebase/client");
-        const token = await auth.currentUser?.getIdToken(true);
+        const { supabase } = await import("@/lib/supabase/client");
+        const { data: { session } } = await supabase.auth.getSession();
+        const token = session?.access_token;
         if (!token) {
           toast.error("Not authenticated");
           return;
@@ -328,7 +329,7 @@ export default function RenewalsPage() {
               data={filtered.map((r) => ({
                 policy_number: r.policy_number || "",
                 customer_name: r.customer_name || "",
-                due_date: r.due_date?.toDate().toLocaleDateString("en-IN") || "",
+                due_date: r.due_date ? new Date(r.due_date).toLocaleDateString("en-IN") : "",
                 status: r.status,
                 notes: r.notes || "",
               }))}
@@ -520,7 +521,7 @@ export default function RenewalsPage() {
                       </TableHeader>
                       <TableBody>
                         {paginated.map((renewal) => {
-                          const dueDate = renewal.due_date?.toDate();
+                          const dueDate = renewal.due_date ? new Date(renewal.due_date) : undefined;
                           const days = dueDate ? daysUntil(dueDate) : null;
                           const isOverdue = days !== null && days < 0;
 
@@ -649,7 +650,7 @@ export default function RenewalsPage() {
                 {/* Mobile Cards */}
                 <div className="space-y-2 md:hidden">
                   {paginated.map((renewal) => {
-                    const dueDate = renewal.due_date?.toDate();
+                    const dueDate = renewal.due_date ? new Date(renewal.due_date) : undefined;
                     const days = dueDate ? daysUntil(dueDate) : null;
                     const isOverdue = days !== null && days < 0;
 

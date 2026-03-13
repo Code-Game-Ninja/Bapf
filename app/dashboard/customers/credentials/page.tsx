@@ -54,15 +54,15 @@ import type { Customer } from "@/lib/types";
 interface PortalUser {
   id: string;
   customer_id: string;
-  firebase_uid: string;
+  auth_user_id: string;
   name: string;
   email: string;
   phone: string;
   portal_password?: string;
   is_active: boolean;
   first_login: boolean;
-  created_at: { toDate: () => Date } | null;
-  password_changed_at?: { toDate: () => Date } | null;
+  created_at: string | null;
+  password_changed_at?: string | null;
   created_by: string;
 }
 
@@ -87,7 +87,7 @@ export default function CustomerCredentialsPage() {
 }
 
 function CredentialsList() {
-  const { firebaseUser } = useAuth();
+  const { session } = useAuth();
   const { data: portalUsers, isLoading } =
     useFirestoreCollection<PortalUser>(
       "portal-users-all",
@@ -110,7 +110,7 @@ function CredentialsList() {
     async (pu: PortalUser) => {
       setTogglingId(pu.id);
       try {
-        const token = await firebaseUser?.getIdToken(true);
+        const token = session?.access_token;
         if (!token) throw new Error("No auth token");
         const action = pu.is_active ? "disable" : "enable";
         const res = await fetch("/api/customers/portal-access", {
@@ -130,7 +130,7 @@ function CredentialsList() {
         setTogglingId(null);
       }
     },
-    [firebaseUser]
+    [session]
   );
 
   // Change password dialog state
@@ -169,7 +169,7 @@ function CredentialsList() {
     async (customer: Customer) => {
       setGenerateLoading(true);
       try {
-        const token = await firebaseUser?.getIdToken(true);
+        const token = session?.access_token;
         if (!token) throw new Error("No auth token");
         if (!customer.email) throw new Error("Customer has no email address");
 
@@ -201,7 +201,7 @@ function CredentialsList() {
         setGenerateLoading(false);
       }
     },
-    [firebaseUser]
+    [session]
   );
 
   // Filter
@@ -260,7 +260,7 @@ function CredentialsList() {
     if (!changePwUser) return;
     setChangePwLoading(true);
     try {
-      const token = await firebaseUser?.getIdToken(true);
+      const token = session?.access_token;
       if (!token) throw new Error("No auth token");
 
       const res = await fetch("/api/customers/portal-password", {
@@ -285,7 +285,7 @@ function CredentialsList() {
     } finally {
       setChangePwLoading(false);
     }
-  }, [changePwUser, changePwValue, firebaseUser]);
+  }, [changePwUser, changePwValue, session]);
 
   return (
     <div className="max-w-7xl mx-auto space-y-6">
@@ -397,8 +397,8 @@ function CredentialsList() {
                 </div>
                 <p>
                   Created:{" "}
-                  {pu.created_at?.toDate
-                    ? new Date(pu.created_at.toDate()).toLocaleDateString()
+                  {pu.created_at
+                    ? new Date(pu.created_at).toLocaleDateString()
                     : "—"}
                 </p>
               </div>
@@ -523,8 +523,8 @@ function CredentialsList() {
                     </Badge>
                   </TableCell>
                   <TableCell className="text-muted-foreground text-sm">
-                    {pu.created_at?.toDate
-                      ? new Date(pu.created_at.toDate()).toLocaleDateString()
+                    {pu.created_at
+                      ? new Date(pu.created_at).toLocaleDateString()
                       : "—"}
                   </TableCell>
                   <TableCell>

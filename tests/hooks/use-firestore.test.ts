@@ -1,41 +1,77 @@
-/**
- * useFirestoreCollection & useFirestoreDoc Hook Tests
- *
- * Tests the real-time Firestore subscription hooks:
- * - Loading state, data delivery, error handling
- * - Disabled state (null key)
- * - Filter serialization
- */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, renderHook, waitFor } from "@testing-library/react";
 
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { renderHook, act, waitFor } from "@testing-library/react";
+type MockError = Error & { code?: string };
 
-// Track the latest onSnapshot callbacks so we can invoke them in tests
-let snapshotCallback: ((snapshot: any) => void) | null = null;
-let snapshotErrorCallback: ((err: any) => void) | null = null;
-const mockUnsub = vi.fn();
-
-vi.mock("firebase/firestore", () => ({
-  collection: vi.fn(() => "mock-collection-ref"),
-  doc: vi.fn(() => "mock-doc-ref"),
-  query: vi.fn(() => "mock-query"),
-  where: vi.fn(() => "mock-where"),
-  orderBy: vi.fn(() => "mock-orderBy"),
-  limit: vi.fn(() => "mock-limit"),
-  onSnapshot: vi.fn((_, onNext, onError) => {
-    snapshotCallback = onNext;
-    snapshotErrorCallback = onError;
-    return mockUnsub;
-  }),
+const state = vi.hoisted(() => ({
+  collectionRows: [] as Array<Record<string, unknown>>,
+  collectionError: null as MockError | null,
+  documentRow: null as Record<string, unknown> | null,
+  documentError: null as MockError | null,
 }));
 
-vi.mock("firebase/auth", () => ({
-  onAuthStateChanged: vi.fn(() => vi.fn()), // returns unsubscribe noop
+const authState = vi.hoisted(() => ({
+  user: { id: "test-uid" },
+  loading: false,
 }));
 
-vi.mock("@/lib/firebase/client", () => ({
-  db: {},
-  auth: { currentUser: { uid: "test-uid", email: "test@test.com" } },
+function createAwaitable(executor: (query: { filters: Record<string, unknown>; single: boolean }) => unknown) {
+  const query = {
+    filters: {} as Record<string, unknown>,
+    single: false,
+  };
+
+  const builder = {
+    eq: (field: string, value: unknown) => {
+      query.filters[field] = value;
+      return builder;
+    },
+    neq: () => builder,
+    gt: () => builder,
+    gte: () => builder,
+    lt: () => builder,
+    lte: () => builder,
+    in: () => builder,
+    contains: () => builder,
+    not: () => builder,
+    order: () => builder,
+    limit: () => builder,
+    single: () => {
+      query.single = true;
+      return builder;
+    },
+    then: (onFulfilled: (value: unknown) => unknown, onRejected?: (reason: unknown) => unknown) =>
+      Promise.resolve(executor(query)).then(onFulfilled, onRejected),
+  };
+
+  return builder;
+}
+
+vi.mock("@/lib/context/auth-context", () => ({
+  useAuth: () => authState,
+}));
+
+vi.mock("@/lib/supabase/client", () => ({
+  supabase: {
+    from: vi.fn(() => ({
+      select: vi.fn(() =>
+        createAwaitable(({ single }) => {
+          if (single) {
+            if (state.documentError) {
+              return { data: null, error: state.documentError };
+            }
+            return { data: state.documentRow, error: null };
+          }
+
+          if (state.collectionError) {
+            return { data: null, error: state.collectionError };
+          }
+
+          return { data: state.collectionRows, error: null };
+        })
+      ),
+    })),
+  },
 }));
 
 import { useFirestoreCollection, useFirestoreDoc } from "@/lib/hooks/use-firestore";
@@ -43,50 +79,40 @@ import { useFirestoreCollection, useFirestoreDoc } from "@/lib/hooks/use-firesto
 describe("useFirestoreCollection", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    snapshotCallback = null;
-    snapshotErrorCallback = null;
+    state.collectionRows = [];
+    state.collectionError = null;
+    state.documentRow = null;
+    state.documentError = null;
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it("starts in loading state when key is provided", () => {
-    const { result } = renderHook(() =>
-      useFirestoreCollection("test-key", "policies")
-    );
-
+    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { result, unmount } = renderHook(() => useFirestoreCollection("test-key", "policies"));
     expect(result.current.isLoading).toBe(true);
     expect(result.current.data).toBeUndefined();
     expect(result.current.error).toBeUndefined();
+    unmount();
+    consoleSpy.mockRestore();
   });
 
   it("is disabled when key is null", () => {
-    const { result } = renderHook(() =>
-      useFirestoreCollection(null, "policies")
-    );
-
+    const { result } = renderHook(() => useFirestoreCollection(null, "policies"));
     expect(result.current.isLoading).toBe(false);
     expect(result.current.data).toBeUndefined();
     expect(result.current.error).toBeUndefined();
   });
 
-  it("delivers data from snapshot", async () => {
-    const { result } = renderHook(() =>
-      useFirestoreCollection("test-key", "policies")
-    );
+  it("delivers data from Supabase", async () => {
+    state.collectionRows = [
+      { id: "doc-1", name: "Policy 1" },
+      { id: "doc-2", name: "Policy 2" },
+    ];
 
-    // Simulate Firestore snapshot
-    act(() => {
-      snapshotCallback?.({
-        docs: [
-          {
-            id: "doc-1",
-            data: () => ({ name: "Policy 1" }),
-          },
-          {
-            id: "doc-2",
-            data: () => ({ name: "Policy 2" }),
-          },
-        ],
-      });
-    });
+    const { result } = renderHook(() => useFirestoreCollection("test-key", "policies"));
 
     await waitFor(() => {
       expect(result.current.isLoading).toBe(false);
@@ -95,111 +121,109 @@ describe("useFirestoreCollection", () => {
     });
   });
 
-  it("handles snapshot errors", async () => {
-    const { result } = renderHook(() =>
-      useFirestoreCollection("test-key", "policies")
-    );
+  it("maps snake_case timestamps into legacy fields", async () => {
+    state.collectionRows = [
+      { id: "doc-1", created_at: "2026-03-12T00:00:00.000Z", updated_at: "2026-03-13T00:00:00.000Z" },
+    ];
 
-    const mockError = { code: "permission-denied", message: "Denied" };
+    const { result } = renderHook(() => useFirestoreCollection("test-key", "policies"));
 
-    act(() => {
-      snapshotErrorCallback?.(mockError);
+    await waitFor(() => {
+      expect(result.current.data?.[0].createdAt).toBe("2026-03-12T00:00:00.000Z");
+      expect(result.current.data?.[0].updatedAt).toBe("2026-03-13T00:00:00.000Z");
     });
+  });
+
+  it("handles query errors", async () => {
+    const error = new Error("Denied") as MockError;
+    state.collectionError = error;
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    const { result } = renderHook(() => useFirestoreCollection("test-key", "policies"));
 
     await waitFor(() => {
       expect(result.current.isLoading).toBe(false);
-      expect(result.current.error).toEqual(mockError);
+      expect(result.current.error).toBe(error);
     });
   });
 
-  it("unsubscribes on unmount", () => {
-    const { unmount } = renderHook(() =>
-      useFirestoreCollection("test-key", "policies")
-    );
+  it("mutate triggers a refetch", async () => {
+    state.collectionRows = [{ id: "doc-1", name: "Policy 1" }];
+    const { result } = renderHook(() => useFirestoreCollection("test-key", "policies"));
 
-    unmount();
-    expect(mockUnsub).toHaveBeenCalled();
-  });
+    await waitFor(() => {
+      expect(result.current.data).toHaveLength(1);
+    });
 
-  it("provides a mutate function (no-op for realtime)", () => {
-    const { result } = renderHook(() =>
-      useFirestoreCollection("test-key", "policies")
-    );
+    state.collectionRows = [
+      { id: "doc-1", name: "Policy 1" },
+      { id: "doc-2", name: "Policy 2" },
+    ];
 
-    expect(typeof result.current.mutate).toBe("function");
-    // Should not throw
-    expect(() => result.current.mutate()).not.toThrow();
+    act(() => {
+      result.current.mutate();
+    });
+
+    await waitFor(() => {
+      expect(result.current.data).toHaveLength(2);
+    });
   });
 });
 
 describe("useFirestoreDoc", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    snapshotCallback = null;
-    snapshotErrorCallback = null;
+    state.collectionRows = [];
+    state.collectionError = null;
+    state.documentRow = null;
+    state.documentError = null;
   });
 
   it("starts in loading state when key and docId are provided", () => {
-    const { result } = renderHook(() =>
-      useFirestoreDoc("test-key", "policies", "doc-1")
-    );
-
+    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { result, unmount } = renderHook(() => useFirestoreDoc("test-key", "policies", "doc-1"));
     expect(result.current.isLoading).toBe(true);
     expect(result.current.data).toBeUndefined();
+    unmount();
+    consoleSpy.mockRestore();
   });
 
   it("is disabled when key is null", () => {
-    const { result } = renderHook(() =>
-      useFirestoreDoc(null, "policies", "doc-1")
-    );
-
+    const { result } = renderHook(() => useFirestoreDoc(null, "policies", "doc-1"));
     expect(result.current.isLoading).toBe(false);
     expect(result.current.data).toBeUndefined();
   });
 
   it("is disabled when docId is null", () => {
-    const { result } = renderHook(() =>
-      useFirestoreDoc("test-key", "policies", null)
-    );
-
+    const { result } = renderHook(() => useFirestoreDoc("test-key", "policies", null));
     expect(result.current.isLoading).toBe(false);
     expect(result.current.data).toBeUndefined();
   });
 
-  it("delivers document data from snapshot", async () => {
-    const { result } = renderHook(() =>
-      useFirestoreDoc("test-key", "policies", "doc-1")
-    );
+  it("delivers document data from Supabase", async () => {
+    state.documentRow = { id: "doc-1", name: "Test Policy" };
 
-    act(() => {
-      snapshotCallback?.({
-        exists: () => true,
-        id: "doc-1",
-        data: () => ({ name: "Test Policy" }),
-      });
-    });
+    const { result } = renderHook(() => useFirestoreDoc("test-key", "policies", "doc-1"));
 
     await waitFor(() => {
       expect(result.current.isLoading).toBe(false);
       expect(result.current.data).toEqual({
         id: "doc-1",
         name: "Test Policy",
+        createdAt: undefined,
+        updatedAt: undefined,
+        lastLoginAt: undefined,
+        avatarUrl: undefined,
       });
     });
   });
 
   it("returns null for non-existent document", async () => {
-    const { result } = renderHook(() =>
-      useFirestoreDoc("test-key", "policies", "nonexistent")
-    );
+    const error = new Error("Not found") as MockError;
+    error.code = "PGRST116";
+    state.documentError = error;
 
-    act(() => {
-      snapshotCallback?.({
-        exists: () => false,
-        id: "nonexistent",
-        data: () => null,
-      });
-    });
+    const { result } = renderHook(() => useFirestoreDoc("test-key", "policies", "missing"));
 
     await waitFor(() => {
       expect(result.current.isLoading).toBe(false);
@@ -207,29 +231,16 @@ describe("useFirestoreDoc", () => {
     });
   });
 
-  it("handles snapshot errors", async () => {
-    const { result } = renderHook(() =>
-      useFirestoreDoc("test-key", "policies", "doc-1")
-    );
+  it("handles document query errors", async () => {
+    const error = new Error("Boom") as MockError;
+    state.documentError = error;
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
 
-    const mockError = { code: "not-found", message: "Not found" };
-
-    act(() => {
-      snapshotErrorCallback?.(mockError);
-    });
+    const { result } = renderHook(() => useFirestoreDoc("test-key", "policies", "doc-1"));
 
     await waitFor(() => {
       expect(result.current.isLoading).toBe(false);
-      expect(result.current.error).toEqual(mockError);
+      expect(result.current.error).toBe(error);
     });
-  });
-
-  it("unsubscribes on unmount", () => {
-    const { unmount } = renderHook(() =>
-      useFirestoreDoc("test-key", "policies", "doc-1")
-    );
-
-    unmount();
-    expect(mockUnsub).toHaveBeenCalled();
   });
 });

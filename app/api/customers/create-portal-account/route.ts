@@ -1,8 +1,8 @@
 /**
  * POST /api/customers/create-portal-account
  *
- * After creating a customer in Firestore, call this to:
- * 1. Create a Firebase Auth user (role=customer)
+ * After creating a customer in database, call this to:
+ * 1. Create a Supabase Auth user (role=customer)
  * 2. Store mapping in `customer_portal_users`
  * 3. Return credentials to admin/manager (no email sent)
  *
@@ -12,8 +12,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth, isAuthError, authError } from "@/lib/api/auth-middleware";
-import { adminAuth, adminDb } from "@/lib/firebase/admin";
-import { FieldValue } from "firebase-admin/firestore";
+import { supabaseAdmin } from "@/lib/supabase/server";
 import { protect } from "@/lib/api/protect";
 import crypto from "crypto";
 
@@ -76,13 +75,14 @@ export async function POST(req: NextRequest) {
 
   try {
     // Check if portal account already exists
-    const existingSnap = await adminDb
-      .collection("customer_portal_users")
-      .where("customer_id", "==", customerId)
+    const { data: existingPortal } = await supabaseAdmin
+      .from("customer_portal_users")
+      .select("id")
+      .eq("customer_id", customerId)
       .limit(1)
-      .get();
+      .single();
 
-    if (!existingSnap.empty) {
+    if (existingPortal) {
       return NextResponse.json(
         { message: "Portal account already exists", existing: true },
         { status: 200 }
@@ -92,62 +92,76 @@ export async function POST(req: NextRequest) {
     // Generate password
     const plainPassword = generatePassword(10);
 
-    // Create or update Firebase Auth user
-    let firebaseUid: string;
-    try {
-      const userRecord = await adminAuth.createUser({
-        email: email as string,
-        password: plainPassword,
-        displayName: name as string,
-        disabled: false,
-      });
-      firebaseUid = userRecord.uid;
-      await adminAuth.setCustomUserClaims(firebaseUid, { role: "customer" });
-    } catch (authErr: unknown) {
-      if (
-        typeof authErr === "object" &&
-        authErr !== null &&
-        "code" in authErr &&
-        (authErr as { code: string }).code === "auth/email-already-exists"
-      ) {
-        const existing = await adminAuth.getUserByEmail(email as string);
+    // Create or update Supabase Auth user
+    let authUserId: string;
+    const { data: createData, error: createError } = await supabaseAdmin.auth.admin.createUser({
+      email: email as string,
+      password: plainPassword,
+      email_confirm: true,
+      user_metadata: {
+        name,
+        role: "customer",
+      },
+    });
+
+    if (createError) {
+      // Check if user already exists
+      if (createError.message?.includes("already been registered")) {
+        // Find the existing user
+        const { data: existingUsers } = await supabaseAdmin.auth.admin.listUsers();
+        const existing = existingUsers?.users?.find((u) => u.email === email);
+
+        if (!existing) {
+          return NextResponse.json(
+            { error: "Email already in use but could not find existing user" },
+            { status: 409 }
+          );
+        }
+
         // Safety check: never hijack an internal staff account
-        const existingClaims = existing.customClaims;
-        if (existingClaims?.role && existingClaims.role !== "customer") {
+        if (existing.user_metadata?.role && existing.user_metadata.role !== "customer") {
           return NextResponse.json(
             { error: "This email belongs to a staff account and cannot be used for a customer portal" },
             { status: 409 }
           );
         }
-        firebaseUid = existing.uid;
-        await adminAuth.updateUser(firebaseUid, { password: plainPassword });
-        await adminAuth.setCustomUserClaims(firebaseUid, { role: "customer" });
+
+        authUserId = existing.id;
+
+        // Update password for existing user
+        await supabaseAdmin.auth.admin.updateUserById(authUserId, {
+          password: plainPassword,
+          user_metadata: { name, role: "customer" },
+        });
       } else {
-        throw authErr;
+        throw createError;
       }
+    } else {
+      authUserId = createData.user.id;
     }
 
-    // Store in Firestore (including password for admin/manager viewing in credentials page)
-    await adminDb
-      .collection("customer_portal_users")
-      .doc(firebaseUid)
-      .set({
+    const now = new Date().toISOString();
+
+    // Store in database (including password for admin/manager viewing in credentials page)
+    await supabaseAdmin
+      .from("customer_portal_users")
+      .insert({
         customer_id: customerId,
-        firebase_uid: firebaseUid,
+        auth_user_id: authUserId,
         name,
         email,
         phone: phone || "",
         portal_password: plainPassword,
         is_active: true,
         first_login: false,
-        created_at: FieldValue.serverTimestamp(),
-        updated_at: FieldValue.serverTimestamp(),
+        created_at: now,
+        updated_at: now,
         created_by: caller.uid,
       });
 
     return NextResponse.json({
       success: true,
-      firebase_uid: firebaseUid,
+      auth_user_id: authUserId,
       portal_email: email,
       message: "Portal account created successfully.",
     });

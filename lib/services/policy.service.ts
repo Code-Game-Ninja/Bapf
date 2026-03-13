@@ -1,53 +1,34 @@
 /**
- * Firestore Policy Service
+ * Supabase Policy Service
  * Replaces lib/mock/services.ts policyService
  */
 
-import {
-  collection,
-  doc,
-  addDoc,
-  updateDoc,
-  deleteDoc,
-  query,
-  where,
-  orderBy,
-  limit,
-  getDocs,
-  getCountFromServer,
-  serverTimestamp,
-  Timestamp,
-  writeBatch,
-} from "firebase/firestore";
-import { db } from "@/lib/firebase/client";
+import { supabase } from "@/lib/supabase/client";
 import { Policy, ExpiryBucket } from "@/lib/types";
-import { stripUndefined } from "@/lib/helpers/firestore-helpers";
 
-const COL = "policies";
+const TABLE = "policies";
 
 // ── Count ─────────────────────────────────────────────────────────
 
 export async function getPolicyCount(assignedTo?: string): Promise<number> {
-  let q = query(collection(db, COL));
-  if (assignedTo) {
-    q = query(collection(db, COL), where("assigned_to", "==", assignedTo));
-  }
-  const snap = await getCountFromServer(q);
-  return snap.data().count;
+  let q = supabase.from(TABLE).select("*", { count: "exact", head: true });
+  if (assignedTo) q = q.eq("assigned_to", assignedTo);
+  const { count, error } = await q;
+  if (error) throw new Error(error.message);
+  return count ?? 0;
 }
 
 // ── Next policy number (PREVIEW ONLY — not atomic) ───────────────
-// The authoritative policy number is assigned server-side in POST /api/policies
-// using a Firestore transaction with an atomic counter. This client-side version
-// is used only for UI preview/suggestion and may not reflect the final number.
 
 export async function getNextPolicyNumber(type: string, prefix?: string): Promise<string> {
   const resolvedPrefix = prefix ? prefix.trim().toUpperCase() : type.toUpperCase().slice(0, 3);
   const year = new Date().getFullYear();
-  const snap = await getCountFromServer(
-    query(collection(db, COL), where("policy_type", "==", type))
-  );
-  return `${resolvedPrefix}-${year}-${String(snap.data().count + 1).padStart(4, "0")}`;
+  const { count, error } = await supabase
+    .from(TABLE)
+    .select("*", { count: "exact", head: true })
+    .eq("policy_type", type);
+  if (error) throw new Error(error.message);
+  return `${resolvedPrefix}-${year}-${String((count ?? 0) + 1).padStart(4, "0")}`;
 }
 
 // ── Expiry buckets (dashboard widget) ────────────────────────────
@@ -55,24 +36,22 @@ export async function getNextPolicyNumber(type: string, prefix?: string): Promis
 export async function getExpiryBuckets(
   assignedTo?: string
 ): Promise<ExpiryBucket[]> {
-  const now = Timestamp.now();
-  const threeMonthsLater = Timestamp.fromDate(
-    new Date(Date.now() + 90 * 24 * 60 * 60 * 1000)
-  );
+  const now = new Date().toISOString();
+  const threeMonthsLater = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString();
 
-  const constraints = [
-    where("status", "==", "active"),
-    where("end_date", ">=", now),
-    where("end_date", "<=", threeMonthsLater),
-    orderBy("end_date", "asc"),
-    limit(500),
-  ];
-  if (assignedTo) {
-    constraints.unshift(where("assigned_to", "==", assignedTo));
-  }
+  let q = supabase
+    .from(TABLE)
+    .select("*")
+    .eq("status", "active")
+    .gte("end_date", now)
+    .lte("end_date", threeMonthsLater)
+    .order("end_date", { ascending: true })
+    .limit(500);
+  if (assignedTo) q = q.eq("assigned_to", assignedTo);
 
-  const snap = await getDocs(query(collection(db, COL), ...constraints));
-  const policies = snap.docs.map((d) => ({ id: d.id, ...d.data() } as Policy));
+  const { data, error } = await q;
+  if (error) throw new Error(error.message);
+  const policies = (data ?? []) as Policy[];
 
   const nowMs = Date.now();
   const buckets: ExpiryBucket[] = [
@@ -82,7 +61,7 @@ export async function getExpiryBuckets(
   ];
 
   for (const p of policies) {
-    const endDate = (p.end_date as unknown as Timestamp).toDate?.() ?? new Date(p.end_date as unknown as string);
+    const endDate = new Date(p.end_date as unknown as string);
     const days = (endDate.getTime() - nowMs) / 86400000;
     if (days <= 7) { buckets[0].count++; buckets[0].policies.push(p); }
     else if (days <= 30) { buckets[1].count++; buckets[1].policies.push(p); }
@@ -98,24 +77,22 @@ export async function getWeeklyExpiring(
   weeksAhead = 4,
   assignedTo?: string
 ): Promise<Policy[]> {
-  const now = Timestamp.now();
-  const endTs = Timestamp.fromDate(
-    new Date(Date.now() + weeksAhead * 7 * 24 * 60 * 60 * 1000)
-  );
+  const now = new Date().toISOString();
+  const endTs = new Date(Date.now() + weeksAhead * 7 * 24 * 60 * 60 * 1000).toISOString();
 
-  const constraints = [
-    where("status", "==", "active"),
-    where("end_date", ">=", now),
-    where("end_date", "<=", endTs),
-    orderBy("end_date", "asc"),
-    limit(200),
-  ];
-  if (assignedTo) {
-    constraints.unshift(where("assigned_to", "==", assignedTo));
-  }
+  let q = supabase
+    .from(TABLE)
+    .select("*")
+    .eq("status", "active")
+    .gte("end_date", now)
+    .lte("end_date", endTs)
+    .order("end_date", { ascending: true })
+    .limit(200);
+  if (assignedTo) q = q.eq("assigned_to", assignedTo);
 
-  const snap = await getDocs(query(collection(db, COL), ...constraints));
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() } as Policy));
+  const { data, error } = await q;
+  if (error) throw new Error(error.message);
+  return (data ?? []) as Policy[];
 }
 
 // ── Create ────────────────────────────────────────────────────────
@@ -123,13 +100,30 @@ export async function getWeeklyExpiring(
 export async function createPolicy(
   data: Omit<Policy, "id" | "createdAt" | "updatedAt">
 ): Promise<Policy> {
-  const payload = stripUndefined({
-    ...data,
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  });
-  const ref = await addDoc(collection(db, COL), payload);
-  return { id: ref.id, ...payload } as unknown as Policy;
+  const now = new Date().toISOString();
+  const raw = { ...data } as Record<string, unknown>;
+
+  // Map camelCase → snake_case and strip non-DB keys
+  raw.locked_for_employee = (data as Partial<Policy>).lockedForEmployee ?? false;
+  delete raw.lockedForEmployee;
+  delete raw.createdAt;
+  delete raw.updatedAt;
+  delete raw.deletedAt;
+  delete raw.id;
+
+  const payload = {
+    ...raw,
+    created_at: now,
+    updated_at: now,
+  };
+
+  const { data: created, error } = await supabase
+    .from(TABLE)
+    .insert(payload)
+    .select()
+    .single();
+  if (error) throw new Error(error.message);
+  return created as Policy;
 }
 
 // ── Update ────────────────────────────────────────────────────────
@@ -138,21 +132,36 @@ export async function updatePolicy(
   id: string,
   data: Partial<Policy>
 ): Promise<void> {
-  await updateDoc(doc(db, COL, id), stripUndefined({
-    ...data,
-    updatedAt: serverTimestamp(),
-  }));
+  const raw = { ...data } as Record<string, unknown>;
+
+  raw.locked_for_employee = data.lockedForEmployee;
+  delete raw.lockedForEmployee;
+  delete raw.createdAt;
+  delete raw.updatedAt;
+  delete raw.deletedAt;
+  delete raw.id;
+
+  const payload = {
+    ...raw,
+    updated_at: new Date().toISOString(),
+  };
+
+  const { error } = await supabase
+    .from(TABLE)
+    .update(payload)
+    .eq("id", id);
+  if (error) throw new Error(error.message);
 }
 
 // ── Delete ────────────────────────────────────────────────────────
 
 export async function deletePolicy(id: string): Promise<void> {
-  await deleteDoc(doc(db, COL, id));
+  const { error } = await supabase.from(TABLE).delete().eq("id", id);
+  if (error) throw new Error(error.message);
 }
 
 /**
  * Delete a policy AND all its related data (premiums, commissions, renewals, documents).
- * Uses batched writes (max 500 per batch) for efficiency.
  */
 export async function deletePolicyWithCascade(id: string): Promise<{
   deletedPremiums: number;
@@ -162,49 +171,44 @@ export async function deletePolicyWithCascade(id: string): Promise<{
 }> {
   const counts = { deletedPremiums: 0, deletedCommissions: 0, deletedRenewals: 0, deletedDocuments: 0 };
 
-  // Helper: batch-delete all docs matching a query
-  async function batchDeleteCollection(colName: string, field: string, value: string): Promise<number> {
-    const snap = await getDocs(query(collection(db, colName), where(field, "==", value)));
-    if (snap.empty) return 0;
-
-    // Delete Storage files for documents (best-effort)
-    if (colName === "documents") {
-      for (const d of snap.docs) {
-        const fileUrl = d.data().file_url as string | undefined;
-        if (fileUrl) {
-          try {
-            const { getStorage, ref, deleteObject } = await import("firebase/storage");
-            const storage = getStorage();
-            let storagePath = fileUrl;
-            if (fileUrl.includes("firebasestorage.googleapis.com") || fileUrl.includes("/o/")) {
-              const match = fileUrl.match(/\/o\/([^?]+)/);
-              if (match) storagePath = decodeURIComponent(match[1]);
+  async function deleteRelated(table: string, field: string, value: string): Promise<number> {
+    // For documents, clean up storage first
+    if (table === "documents") {
+      const { data: docs } = await supabase
+        .from(table)
+        .select("id, file_url")
+        .eq(field, value);
+      if (docs) {
+        for (const d of docs) {
+          if (d.file_url) {
+            try {
+              const url = new URL(d.file_url);
+              const pathMatch = url.pathname.match(/\/storage\/v1\/object\/public\/(.+)/);
+              if (pathMatch) {
+                const [bucket, ...rest] = pathMatch[1].split("/");
+                await supabase.storage.from(bucket).remove([rest.join("/")]);
+              }
+            } catch {
+              // best-effort
             }
-            await deleteObject(ref(storage, storagePath));
-          } catch {
-            // best-effort
           }
         }
       }
     }
 
-    // Batch delete Firestore docs (chunks of 500)
-    const docs = snap.docs;
-    for (let i = 0; i < docs.length; i += 500) {
-      const chunk = docs.slice(i, i + 500);
-      const batch = writeBatch(db);
-      chunk.forEach((d) => batch.delete(d.ref));
-      await batch.commit();
-    }
-    return docs.length;
+    const { data } = await supabase
+      .from(table)
+      .delete()
+      .eq(field, value)
+      .select("id");
+    return data?.length ?? 0;
   }
 
-  // Delete related records in parallel
   const [premiums, commissions, renewals, documents] = await Promise.all([
-    batchDeleteCollection("premiums", "policy_id", id),
-    batchDeleteCollection("commissions", "policy_id", id),
-    batchDeleteCollection("renewals", "policy_id", id),
-    batchDeleteCollection("documents", "policy_id", id),
+    deleteRelated("premiums", "policy_id", id),
+    deleteRelated("commissions", "policy_id", id),
+    deleteRelated("renewals", "policy_id", id),
+    deleteRelated("documents", "policy_id", id),
   ]);
 
   counts.deletedPremiums = premiums;
@@ -212,8 +216,7 @@ export async function deletePolicyWithCascade(id: string): Promise<{
   counts.deletedRenewals = renewals;
   counts.deletedDocuments = documents;
 
-  // Finally delete the policy itself
-  await deleteDoc(doc(db, COL, id));
+  await supabase.from(TABLE).delete().eq("id", id);
 
   return counts;
 }
@@ -221,17 +224,17 @@ export async function deletePolicyWithCascade(id: string): Promise<{
 // ── Lock / Unlock ─────────────────────────────────────────────────
 
 export async function lockPolicyForEmployee(id: string): Promise<void> {
-  await updateDoc(doc(db, COL, id), {
-    lockedForEmployee: true,
-    updatedAt: serverTimestamp(),
-  });
+  await supabase.from(TABLE).update({
+    locked_for_employee: true,
+    updated_at: new Date().toISOString(),
+  }).eq("id", id);
 }
 
 export async function unlockPolicyForEmployee(id: string): Promise<void> {
-  await updateDoc(doc(db, COL, id), {
-    lockedForEmployee: false,
-    updatedAt: serverTimestamp(),
-  });
+  await supabase.from(TABLE).update({
+    locked_for_employee: false,
+    updated_at: new Date().toISOString(),
+  }).eq("id", id);
 }
 
 // ── Verification ──────────────────────────────────────────────────
@@ -240,12 +243,12 @@ export async function confirmPolicyVerification(
   id: string,
   userId: string
 ): Promise<void> {
-  await updateDoc(doc(db, COL, id), {
+  await supabase.from(TABLE).update({
     verification_confirmed: true,
     verification_confirmed_by: userId,
-    verification_confirmed_at: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  });
+    verification_confirmed_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  }).eq("id", id);
 }
 
 // ── Remark ────────────────────────────────────────────────────────
@@ -255,12 +258,12 @@ export async function updatePolicyRemark(
   remark: string,
   userId: string
 ): Promise<void> {
-  await updateDoc(doc(db, COL, id), {
+  await supabase.from(TABLE).update({
     remark,
     remark_updated_by: userId,
-    remark_updated_at: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  });
+    remark_updated_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  }).eq("id", id);
 }
 
 // ── Backward-compatible wrapper ───────────────────────────────────
@@ -271,10 +274,9 @@ export const policyService = {
     _sortField?: string,
     _sortDir?: string
   ): Promise<Policy[]> => {
-    // Basic getAll — returns live snapshot via getDocs (one-shot)
-    const { getDocs: _getDocs, collection: _col } = await import("firebase/firestore");
-    const snap = await _getDocs(_col(db, COL));
-    let results = snap.docs.map((d) => ({ id: d.id, ...d.data() } as Policy));
+    const { data, error } = await supabase.from(TABLE).select("*");
+    if (error) throw new Error(error.message);
+    let results = (data ?? []) as Policy[];
     if (filters) {
       results = results.filter((item) =>
         filters.every((f) => {
@@ -291,9 +293,9 @@ export const policyService = {
     return results;
   },
   getById: async (id: string): Promise<Policy | null> => {
-    const { getDoc, doc: _doc } = await import("firebase/firestore");
-    const snap = await getDoc(_doc(db, COL, id));
-    return snap.exists() ? ({ id: snap.id, ...snap.data() } as Policy) : null;
+    const { data, error } = await supabase.from(TABLE).select("*").eq("id", id).single();
+    if (error && error.code !== "PGRST116") throw new Error(error.message);
+    return (data as Policy) ?? null;
   },
   create: (data: Omit<Policy, "id" | "createdAt" | "updatedAt">) => createPolicy(data),
   update: (id: string, data: Partial<Policy>) => updatePolicy(id, data),
@@ -306,9 +308,13 @@ export const policyService = {
   getWeeklyExpiring: (weeksAhead?: number, assignedTo?: string) => getWeeklyExpiring(weeksAhead, assignedTo),
   getNextPolicyNumber: (type: string, prefix?: string) => getNextPolicyNumber(type, prefix),
   getByAssignedTo: async (userId: string): Promise<Policy[]> => {
-    const { getDocs: _getDocs, collection: _col, query: _q, where: _w } = await import("firebase/firestore");
-    const snap = await _getDocs(_q(_col(db, COL), _w("assigned_to", "==", userId), _w("status", "==", "active")));
-    return snap.docs.map((d) => ({ id: d.id, ...d.data() } as Policy));
+    const { data, error } = await supabase
+      .from(TABLE)
+      .select("*")
+      .eq("assigned_to", userId)
+      .eq("status", "active");
+    if (error) throw new Error(error.message);
+    return (data ?? []) as Policy[];
   },
   updateRemark: (id: string, remark: string, userId: string) => updatePolicyRemark(id, remark, userId),
   unlockForEmployee: (id: string) => unlockPolicyForEmployee(id),

@@ -92,7 +92,7 @@ describe("Sidebar", () => {
 
   it("shows abbreviated brand when collapsed", () => {
     render(<Sidebar {...defaultProps} collapsed />);
-    const bpElements = screen.getAllByText("BP");
-    expect(bpElements.length).toBeGreaterThan(0);
+    const brandElements = screen.getAllByText("B&");
+    expect(brandElements.length).toBeGreaterThan(0);
   });
 });

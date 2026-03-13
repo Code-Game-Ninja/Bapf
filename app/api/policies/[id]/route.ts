@@ -5,8 +5,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth, isAuthError, authError } from "@/lib/api/auth-middleware";
-import { adminDb } from "@/lib/firebase/admin";
-import { FieldValue, Timestamp } from "firebase-admin/firestore";
+import { supabaseAdmin } from "@/lib/supabase/server";
 import { protect } from "@/lib/api/protect";
 
 type Params = { params: Promise<{ id: string }> };
@@ -14,9 +13,13 @@ type Params = { params: Promise<{ id: string }> };
 // ── GET helper ────────────────────────────────────────────────────────────────
 
 async function getPolicy(id: string) {
-  const snap = await adminDb.collection("policies").doc(id).get();
-  if (!snap.exists) return null;
-  return { id: snap.id, ...snap.data() } as Record<string, unknown>;
+  const { data, error } = await supabaseAdmin
+    .from("policies")
+    .select("*")
+    .eq("id", id)
+    .single();
+  if (error || !data) return null;
+  return data as Record<string, unknown>;
 }
 
 // ── PUT ───────────────────────────────────────────────────────────────────────
@@ -35,11 +38,11 @@ export async function PUT(req: NextRequest, { params }: Params) {
   }
 
   // Employees cannot edit locked policies — only remark is allowed
-  if (caller.role === "employee" && policy.lockedForEmployee) {
+  if (caller.role === "employee" && policy.locked_for_employee) {
     let body: Record<string, unknown>;
     try { body = await req.json(); } catch { body = {}; }
 
-    const allowedKeys = new Set(["remark", "updatedAt"]);
+    const allowedKeys = new Set(["remark", "updated_at"]);
     const attempted = Object.keys(body).filter((k) => !allowedKeys.has(k));
     if (attempted.length > 0) {
       return NextResponse.json(
@@ -48,13 +51,17 @@ export async function PUT(req: NextRequest, { params }: Params) {
       );
     }
 
+    const now = new Date().toISOString();
     // Allow remark-only update
-    await adminDb.collection("policies").doc(id).update({
-      remark: body.remark ?? null,
-      remark_updated_by: caller.uid,
-      remark_updated_at: FieldValue.serverTimestamp(),
-      updatedAt: FieldValue.serverTimestamp(),
-    });
+    await supabaseAdmin
+      .from("policies")
+      .update({
+        remark: (body.remark as string) ?? null,
+        remark_updated_by: caller.uid,
+        remark_updated_at: now,
+        updated_at: now,
+      })
+      .eq("id", id);
     return NextResponse.json({ id });
   }
 
@@ -65,13 +72,13 @@ export async function PUT(req: NextRequest, { params }: Params) {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
 
-  // Allowlist of fields that can be updated on a policy
+  // Allowlist of fields that can be updated on a policy (snake_case for Supabase)
   const ALLOWED_FIELDS = new Set([
     "policy_type", "customer_id", "customer_name",
     "start_date", "end_date", "premium_amount", "sum_insured",
     "insurer_name", "payment_frequency", "assigned_to", "assigned_to_name",
     "remark", "branch_id", "status",
-    "verification_confirmed", "lockedForEmployee",
+    "verification_confirmed", "locked_for_employee",
     "campaign_id",
   ]);
 
@@ -82,33 +89,37 @@ export async function PUT(req: NextRequest, { params }: Params) {
 
   // Employees cannot modify admin-only fields even on unlocked policies
   if (caller.role === "employee") {
-    const ADMIN_ONLY = ["lockedForEmployee", "verification_confirmed", "status", "assigned_to", "assigned_to_name"];
+    const ADMIN_ONLY = ["locked_for_employee", "verification_confirmed", "status", "assigned_to", "assigned_to_name"];
     for (const field of ADMIN_ONLY) {
       delete update[field];
     }
   }
 
-  // Convert date strings to Timestamps
-  const toTs = (v: unknown): Timestamp | unknown =>
-    typeof v === "string" || typeof v === "number" ? Timestamp.fromDate(new Date(v as string)) : v;
+  // Convert date strings to ISO
+  const toISO = (v: unknown): string | unknown =>
+    typeof v === "string" || typeof v === "number" ? new Date(v as string).toISOString() : v;
 
-  if (update.start_date) update.start_date = toTs(update.start_date);
-  if (update.end_date)   update.end_date   = toTs(update.end_date);
+  if (update.start_date) update.start_date = toISO(update.start_date);
+  if (update.end_date)   update.end_date   = toISO(update.end_date);
 
-  await adminDb.collection("policies").doc(id).update({
-    ...update,
-    updatedAt: FieldValue.serverTimestamp(),
-  });
+  const now = new Date().toISOString();
+  await supabaseAdmin
+    .from("policies")
+    .update({
+      ...update,
+      updated_at: now,
+    })
+    .eq("id", id);
 
   // Audit
-  await adminDb.collection("audit_logs").add({
+  await supabaseAdmin.from("audit_logs").insert({
     action: "policy.update",
     module: "policies",
-    description: `Updated policy ${policy.policy_number}`,
+    details: `Updated policy ${policy.policy_number}`,
     user_id: caller.uid,
     user_name: caller.email,
     metadata: { policy_id: id, policy_number: policy.policy_number, changed_fields: Object.keys(update) },
-    createdAt: FieldValue.serverTimestamp(),
+    created_at: now,
   });
 
   return NextResponse.json({ id });
@@ -129,13 +140,14 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     return NextResponse.json({ error: "Policy not found" }, { status: 404 });
   }
 
-  await adminDb.collection("policies").doc(id).delete();
+  await supabaseAdmin.from("policies").delete().eq("id", id);
 
+  const now = new Date().toISOString();
   // Audit
-  await adminDb.collection("audit_logs").add({
+  await supabaseAdmin.from("audit_logs").insert({
     action: "policy.delete",
     module: "policies",
-    description: `Deleted policy ${policy.policy_number}`,
+    details: `Deleted policy ${policy.policy_number}`,
     user_id: caller.uid,
     user_name: caller.email,
     metadata: {
@@ -143,7 +155,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
       policy_number: policy.policy_number,
       reason: req.nextUrl.searchParams.get("reason") ?? "Admin deletion",
     },
-    createdAt: FieldValue.serverTimestamp(),
+    created_at: now,
   });
 
   return NextResponse.json({ deleted: true });

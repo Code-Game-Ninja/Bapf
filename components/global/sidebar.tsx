@@ -29,7 +29,7 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onMobileClose
   const [expandedMenus, setExpandedMenus] = useState<string[]>([]);
 
   // Derive short name and subtitle from company_name setting
-  const companyName = settings.company_name || "BP & AF Insurance Broker Pvt. Ltd.";
+  const companyName = settings?.company_name || "BP & AF Insurance Broker Pvt. Ltd.";
   const nameParts = companyName.split(" ");
   const shortName = nameParts.length >= 2
     ? nameParts.slice(0, 2).map((w: string) => w.charAt(0).toUpperCase()).join("")

@@ -80,7 +80,7 @@ export default function CustomersPage() {
 
 function CustomerListView() {
   const router = useRouter();
-  const { user, role } = useAuth();
+  const { user, role, session } = useAuth();
   const { data: customers, isLoading } = useCustomers();
   const isMobile = useIsMobile();
 
@@ -126,13 +126,10 @@ function CustomerListView() {
     if (!deleteCustomer || !user) return;
     setDeleting(true);
     try {
-      // 1. Deactivate portal account via API (disables Firebase Auth login)
+      // 1. Deactivate portal account via API (disables Supabase Auth login)
       try {
-        const { getIdToken } = await import("firebase/auth");
-        const { auth } = await import("@/lib/firebase/client");
-        const currentUser = auth.currentUser;
-        if (currentUser) {
-          const token = await getIdToken(currentUser);
+        const token = session?.access_token;
+        if (token) {
           await fetch(`/api/customers/${deleteCustomer.id}/deactivate`, {
             method: "POST",
             headers: {

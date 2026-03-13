@@ -109,7 +109,7 @@ export function StatusUpdateDialog({
 
   if (!renewal) return null;
 
-  const dueDate = renewal.due_date?.toDate();
+  const dueDate = renewal.due_date ? new Date(renewal.due_date) : undefined;
   const isOverdue = dueDate && dueDate < new Date();
 
   return (

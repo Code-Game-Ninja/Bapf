@@ -572,8 +572,7 @@ export default function UserManagementPage() {
                         </TableCell>
                         <TableCell className="text-muted-foreground text-sm">
                           {u.lastLoginAt
-                            ? u.lastLoginAt
-                                .toDate()
+                            ? new Date(u.lastLoginAt)
                                 .toLocaleDateString("en-IN", {
                                   day: "numeric",
                                   month: "short",

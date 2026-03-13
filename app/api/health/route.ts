@@ -3,7 +3,7 @@
  * ─────────────────────────────────────────────────────────────────────────────
  * Health check endpoint for monitoring and load-balancer probes.
  * Returns 200 with basic status info if the server is running.
- * Optionally checks Firestore connectivity.
+ * Optionally checks Supabase connectivity.
  */
 
 import { NextResponse } from "next/server";
@@ -13,21 +13,23 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const start = Date.now();
 
-  let firestoreOk = false;
+  let supabaseOk = false;
   try {
-    // Lazy-import admin to avoid cold-start overhead if DB is unreachable
-    const { adminDb } = await import("@/lib/firebase/admin");
-    const snap = await adminDb.collection("system_config").doc("health").get();
-    firestoreOk = true;
-    void snap; // read is enough; doc may or may not exist
+    // Lazy-import to avoid cold-start overhead if DB is unreachable
+    const { supabaseAdmin } = await import("@/lib/supabase/server");
+    const { error } = await supabaseAdmin
+      .from("system_config")
+      .select("key")
+      .limit(1);
+    supabaseOk = !error;
   } catch {
-    firestoreOk = false;
+    supabaseOk = false;
   }
 
   const latencyMs = Date.now() - start;
 
-  const status = firestoreOk ? "healthy" : "degraded";
-  const httpStatus = firestoreOk ? 200 : 503;
+  const status = supabaseOk ? "healthy" : "degraded";
+  const httpStatus = supabaseOk ? 200 : 503;
 
   return NextResponse.json(
     {
@@ -35,7 +37,7 @@ export async function GET() {
       timestamp: new Date().toISOString(),
       latencyMs,
       checks: {
-        firestore: firestoreOk ? "ok" : "unreachable",
+        supabase: supabaseOk ? "ok" : "unreachable",
       },
     },
     { status: httpStatus }

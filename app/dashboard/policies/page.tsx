@@ -161,9 +161,7 @@ export default function PoliciesPage() {
   function isExpiringSoon(policy: Policy): boolean {
     if (!policy.end_date) return false;
     try {
-      const endMs = policy.end_date.seconds
-        ? policy.end_date.seconds * 1000
-        : new Date(policy.end_date as any).getTime();
+      const endMs = new Date(policy.end_date as string).getTime();
       const daysLeft = (endMs - Date.now()) / (1000 * 60 * 60 * 24);
       return daysLeft > 0 && daysLeft <= settings.policy_expiry_warning_days;
     } catch {
@@ -185,8 +183,9 @@ export default function PoliciesPage() {
 
     setSendingReminderId(policy.id);
     try {
-      const { auth } = await import("@/lib/firebase/client");
-      const token = await auth.currentUser?.getIdToken(true);
+      const { supabase } = await import("@/lib/supabase/client");
+      const { data: { session } } = await supabase.auth.getSession();
+      const token = session?.access_token;
       if (!token) {
         toast.error("Not authenticated");
         return;

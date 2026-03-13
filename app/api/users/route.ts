@@ -1,11 +1,10 @@
 /**
  * POST /api/users
- * Creates a new Firebase Auth user with custom claims, then writes the Firestore profile.
- * Admin-only — protected by verifying the caller's ID token.
+ * Creates a new Supabase Auth user, then writes the database profile.
+ * Admin-only — protected by verifying the caller's JWT.
  */
 import { NextRequest, NextResponse } from "next/server";
-import { adminAuth, adminDb } from "@/lib/firebase/admin";
-import { FieldValue } from "firebase-admin/firestore";
+import { supabaseAdmin } from "@/lib/supabase/server";
 import { protect } from "@/lib/api/protect";
 import { buildCreateUserSchema } from "@/lib/validations/settings";
 
@@ -20,11 +19,22 @@ async function requireAdmin(req: NextRequest) {
   }
 
   try {
-    const decoded = await adminAuth.verifyIdToken(token);
-    if (decoded.role !== "admin") {
+    const { data: { user }, error } = await supabaseAdmin.auth.getUser(token);
+    if (error || !user) {
+      return { error: "Unauthorized — invalid token", status: 401 };
+    }
+
+    // Get user role from users table
+    const { data: profile } = await supabaseAdmin
+      .from("users")
+      .select("role")
+      .eq("id", user.id)
+      .single();
+
+    if (profile?.role !== "admin") {
       return { error: "Forbidden — admin only", status: 403 };
     }
-    return { uid: decoded.uid };
+    return { uid: user.id };
   } catch {
     return { error: "Unauthorized — invalid token", status: 401 };
   }
@@ -52,9 +62,13 @@ export async function POST(req: NextRequest) {
   // ── Server-side password length enforcement from admin settings ──
   let minPasswordLength = 6; // default fallback
   try {
-    const snap = await adminDb.collection("system_config").doc("password_min_length").get();
-    if (snap.exists) {
-      minPasswordLength = parseInt(String(snap.data()!.value), 10) || 6;
+    const { data } = await supabaseAdmin
+      .from("system_config")
+      .select("value")
+      .eq("key", "password_min_length")
+      .single();
+    if (data?.value) {
+      minPasswordLength = parseInt(String(data.value), 10) || 6;
     }
   } catch {
     // If settings can't be read, use default
@@ -78,32 +92,45 @@ export async function POST(req: NextRequest) {
   let effectiveBranchId = branch_id ?? null;
   if (!effectiveBranchId) {
     try {
-      const branchSnap = await adminDb.collection("system_config").doc("default_branch").get();
-      if (branchSnap.exists) {
-        const val = String(branchSnap.data()!.value || "").trim();
+      const { data } = await supabaseAdmin
+        .from("system_config")
+        .select("value")
+        .eq("key", "default_branch")
+        .single();
+      if (data?.value) {
+        const val = String(data.value).trim();
         if (val) effectiveBranchId = val;
       }
     } catch { /* ignore */ }
   }
 
   try {
-    // 1. Create the Firebase Auth user
-    const userRecord = await adminAuth.createUser({
+    // 1. Create the Supabase Auth user
+    const { data: authData, error: authError } = await supabaseAdmin.auth.admin.createUser({
       email,
       password,
-      displayName: name,
+      email_confirm: true, // Auto-confirm email
+      user_metadata: {
+        name,
+        role,
+        branch_id: effectiveBranchId,
+      },
     });
 
-    // 2. Set custom claims (role available in client-side ID token)
-    await adminAuth.setCustomUserClaims(userRecord.uid, {
-      role,
-      ...(effectiveBranchId ? { branch_id: effectiveBranchId } : {}),
-    });
+    if (authError || !authData.user) {
+      console.error("[users POST] Auth error:", authError);
+      if (authError?.message?.includes("already been registered")) {
+        return NextResponse.json({ error: "Email already in use" }, { status: 409 });
+      }
+      return NextResponse.json({ error: authError?.message || "Failed to create user" }, { status: 500 });
+    }
 
-    // 3. Write Firestore profile (doc ID = Auth UID)
-    const now = FieldValue.serverTimestamp();
+    const userId = authData.user.id;
+
+    // 2. Write database profile (id = Auth UID)
+    const now = new Date().toISOString();
     const profile = {
-      uid: userRecord.uid,
+      id: userId,
       name,
       email,
       role,
@@ -111,23 +138,26 @@ export async function POST(req: NextRequest) {
       phone: phone ?? null,
       branch_id: effectiveBranchId,
       bio: bio ?? null,
-      createdAt: now,
-      updatedAt: now,
+      created_at: now,
+      updated_at: now,
     };
-    await adminDb.collection("users").doc(userRecord.uid).set(profile);
+
+    const { error: profileError } = await supabaseAdmin
+      .from("users")
+      .insert(profile);
+
+    if (profileError) {
+      console.error("[users POST] Profile insert error:", profileError);
+      // Try to clean up the auth user if profile creation fails
+      await supabaseAdmin.auth.admin.deleteUser(userId);
+      return NextResponse.json({ error: "Failed to create user profile" }, { status: 500 });
+    }
 
     return NextResponse.json(
-      { uid: userRecord.uid, email: userRecord.email, role },
+      { uid: userId, email, role },
       { status: 201 }
     );
   } catch (err: unknown) {
-    // Firebase Auth already-exists error
-    if (typeof err === "object" && err !== null && "code" in err) {
-      const code = (err as { code: string }).code;
-      if (code === "auth/email-already-exists") {
-        return NextResponse.json({ error: "Email already in use" }, { status: 409 });
-      }
-    }
     console.error("[users POST]", err);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }

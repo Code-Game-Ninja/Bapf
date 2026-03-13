@@ -23,17 +23,11 @@ import {
 import { toast } from "sonner";
 import { friendlyError } from "@/lib/helpers/friendly-error";
 import { useState } from "react";
-import { Timestamp } from "firebase/firestore";
 
-function formatTime(ts: Timestamp | string | null | undefined): string {
+function formatTime(ts: Date | string | null | undefined): string {
   if (!ts) return "—";
   try {
-    const date =
-      ts instanceof Timestamp
-        ? ts.toDate()
-        : typeof ts === "string"
-        ? new Date(ts)
-        : new Date();
+    const date = typeof ts === "string" ? new Date(ts) : ts;
     return format(date, "hh:mm a");
   } catch {
     return "—";

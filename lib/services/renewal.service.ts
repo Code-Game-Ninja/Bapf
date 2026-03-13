@@ -1,67 +1,85 @@
 /**
- * Firestore Renewal Service
+ * Supabase Renewal Service
  */
 
-import {
-  collection, doc, addDoc, updateDoc, deleteDoc,
-  query, where, orderBy, getDocs, getCountFromServer, serverTimestamp, Timestamp, limit,
-} from "firebase/firestore";
-import { db } from "@/lib/firebase/client";
+import { supabase } from "@/lib/supabase/client";
 import { Renewal, RenewalStatus } from "@/lib/types";
-import { stripUndefined } from "@/lib/helpers/firestore-helpers";
-
-const COL = "renewals";
 
 export async function createRenewal(data: Omit<Renewal, "id" | "createdAt" | "updatedAt">): Promise<Renewal> {
-  const ref = await addDoc(collection(db, COL), stripUndefined({ ...data, createdAt: serverTimestamp(), updatedAt: serverTimestamp() }));
-  return { id: ref.id, ...data } as Renewal;
+  const now = new Date().toISOString();
+  const { data: row, error } = await supabase
+    .from("renewals")
+    .insert({ ...data, created_at: now, updated_at: now })
+    .select()
+    .single();
+  if (error) throw error;
+  return row as Renewal;
 }
 
 export async function updateRenewal(id: string, data: Partial<Renewal>): Promise<void> {
-  await updateDoc(doc(db, COL, id), stripUndefined({ ...data, updatedAt: serverTimestamp() }));
+  const { error } = await supabase
+    .from("renewals")
+    .update({ ...data, updated_at: new Date().toISOString() })
+    .eq("id", id);
+  if (error) throw error;
 }
 
 export async function deleteRenewal(id: string): Promise<void> {
-  await deleteDoc(doc(db, COL, id));
+  const { error } = await supabase.from("renewals").delete().eq("id", id);
+  if (error) throw error;
 }
 
 export async function updateRenewalStatus(id: string, status: RenewalStatus, updatedBy: string, notes?: string): Promise<void> {
-  await updateDoc(doc(db, COL, id), { status, updated_by: updatedBy, notes: notes ?? null, updatedAt: serverTimestamp() });
+  const { error } = await supabase
+    .from("renewals")
+    .update({ status, updated_by: updatedBy, notes: notes ?? null, updated_at: new Date().toISOString() })
+    .eq("id", id);
+  if (error) throw error;
 }
 
 export async function getRenewalCount(): Promise<number> {
-  return (await getCountFromServer(collection(db, COL))).data().count;
+  const { count, error } = await supabase
+    .from("renewals")
+    .select("*", { count: "exact", head: true });
+  if (error) throw error;
+  return count ?? 0;
 }
 
 export async function getRenewalStats() {
-  const snap = await getDocs(query(collection(db, COL), orderBy("createdAt", "desc")));
-  const renewals = snap.docs.map((d) => d.data());
+  const { data: renewals, error } = await supabase
+    .from("renewals")
+    .select("*")
+    .order("created_at", { ascending: false });
+  if (error) throw error;
   const now = new Date();
-  const due = renewals.filter((r) => r.status === "due").length;
-  const overdue = renewals.filter((r) => {
+  const due = (renewals ?? []).filter((r) => r.status === "due").length;
+  const overdue = (renewals ?? []).filter((r) => {
     if (r.status !== "due") return false;
-    const d = r.due_date?.toDate ? r.due_date.toDate() : null;
+    const d = r.due_date ? new Date(r.due_date) : null;
     return d && d < now;
   }).length;
   return {
-    total: renewals.length,
+    total: (renewals ?? []).length,
     due,
-    contacted: renewals.filter((r) => r.status === "contacted").length,
-    renewed: renewals.filter((r) => r.status === "renewed").length,
-    lost: renewals.filter((r) => r.status === "lost").length,
-    // Alias fields used in pages:
+    contacted: (renewals ?? []).filter((r) => r.status === "contacted").length,
+    renewed: (renewals ?? []).filter((r) => r.status === "renewed").length,
+    lost: (renewals ?? []).filter((r) => r.status === "lost").length,
     totalDue: due,
     overdue,
   };
 }
 
 export async function getRenewalsByMonth(year: number, month: number): Promise<Renewal[]> {
-  const start = Timestamp.fromDate(new Date(year, month - 1, 1));
-  const end = Timestamp.fromDate(new Date(year, month, 1));
-  const snap = await getDocs(
-    query(collection(db, COL), where("due_date", ">=", start), where("due_date", "<", end), orderBy("due_date", "asc"))
-  );
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() } as Renewal));
+  const start = new Date(year, month - 1, 1).toISOString();
+  const end = new Date(year, month, 1).toISOString();
+  const { data, error } = await supabase
+    .from("renewals")
+    .select("*")
+    .gte("due_date", start)
+    .lt("due_date", end)
+    .order("due_date", { ascending: true });
+  if (error) throw error;
+  return (data ?? []) as Renewal[];
 }
 
 export const renewalService = {
@@ -75,44 +93,43 @@ export const renewalService = {
     const renewals = await getRenewalsByMonth(year, month);
     const grouped: Record<string, Renewal[]> = {};
     renewals.forEach((r) => {
-      const d = r.due_date?.toDate ? r.due_date.toDate() : new Date();
-      const key = d.toISOString().split("T")[0];
+      const key = r.due_date ? new Date(r.due_date).toISOString().split("T")[0] : new Date().toISOString().split("T")[0];
       if (!grouped[key]) grouped[key] = [];
       grouped[key].push(r);
     });
     return grouped;
   },
   getDueWithinDays: async (days: number): Promise<Renewal[]> => {
-    const now = Timestamp.now();
-    const future = Timestamp.fromDate(new Date(Date.now() + days * 86400000));
-    const snap = await getDocs(
-      query(
-        collection(db, COL),
-        where("status", "in", ["due", "contacted"]),
-        where("due_date", ">=", now),
-        where("due_date", "<=", future),
-        orderBy("due_date", "asc")
-      )
-    );
-    return snap.docs.map((d) => ({ id: d.id, ...d.data() } as Renewal));
+    const now = new Date().toISOString();
+    const future = new Date(Date.now() + days * 86400000).toISOString();
+    const { data, error } = await supabase
+      .from("renewals")
+      .select("*")
+      .in("status", ["due", "contacted"])
+      .gte("due_date", now)
+      .lte("due_date", future)
+      .order("due_date", { ascending: true });
+    if (error) throw error;
+    return (data ?? []) as Renewal[];
   },
   getOverdue: async (): Promise<Renewal[]> => {
-    const now = Timestamp.now();
-    const snap = await getDocs(
-      query(
-        collection(db, COL),
-        where("status", "in", ["due", "contacted"]),
-        where("due_date", "<", now),
-        orderBy("due_date", "asc")
-      )
-    );
-    return snap.docs.map((d) => ({ id: d.id, ...d.data() } as Renewal));
+    const now = new Date().toISOString();
+    const { data, error } = await supabase
+      .from("renewals")
+      .select("*")
+      .in("status", ["due", "contacted"])
+      .lt("due_date", now)
+      .order("due_date", { ascending: true });
+    if (error) throw error;
+    return (data ?? []) as Renewal[];
   },
   createFromPolicy: async (policy: import("@/lib/types").Policy, createdBy: string): Promise<import("@/lib/types").Renewal> => {
-    const existing = await getDocs(
-      query(collection(db, COL), where("policy_id", "==", policy.id), limit(1))
-    );
-    if (!existing.empty) throw new Error("Renewal already exists for this policy");
+    const { data: existing } = await supabase
+      .from("renewals")
+      .select("id")
+      .eq("policy_id", policy.id)
+      .limit(1);
+    if (existing && existing.length > 0) throw new Error("Renewal already exists for this policy");
     return createRenewal({
       policy_id: policy.id,
       policy_number: policy.policy_number,
@@ -125,25 +142,29 @@ export const renewalService = {
     } as unknown as Omit<import("@/lib/types").Renewal, "id" | "createdAt" | "updatedAt">);
   },
   markContacted: async (id: string, updatedBy: string, notes?: string): Promise<void> => {
-    await updateDoc(doc(db, COL, id), { status: "contacted" as RenewalStatus, updated_by: updatedBy, notes: notes ?? null, updatedAt: serverTimestamp() });
+    const { error } = await supabase
+      .from("renewals")
+      .update({ status: "contacted" as RenewalStatus, updated_by: updatedBy, notes: notes ?? null, updated_at: new Date().toISOString() })
+      .eq("id", id);
+    if (error) throw error;
   },
   bulkCreateFromExpiring: async (start: Date, end: Date, createdBy: string): Promise<{ created: number; skipped: number }> => {
-    const startTs = Timestamp.fromDate(start);
-    const endTs = Timestamp.fromDate(end);
-    const policies = await getDocs(
-      query(
-        collection(db, "policies"),
-        where("status", "==", "active"),
-        where("end_date", ">=", startTs),
-        where("end_date", "<=", endTs)
-      )
-    );
+    const { data: policies, error: polErr } = await supabase
+      .from("policies")
+      .select("*")
+      .eq("status", "active")
+      .gte("end_date", start.toISOString())
+      .lte("end_date", end.toISOString());
+    if (polErr) throw polErr;
     let created = 0;
     let skipped = 0;
-    for (const p of policies.docs) {
-      const pol = { id: p.id, ...p.data() } as import("@/lib/types").Policy;
-      const existing = await getDocs(query(collection(db, COL), where("policy_id", "==", pol.id), limit(1)));
-      if (!existing.empty) { skipped++; continue; }
+    for (const pol of policies ?? []) {
+      const { data: existing } = await supabase
+        .from("renewals")
+        .select("id")
+        .eq("policy_id", pol.id)
+        .limit(1);
+      if (existing && existing.length > 0) { skipped++; continue; }
       await createRenewal({
         policy_id: pol.id,
         policy_number: pol.policy_number,

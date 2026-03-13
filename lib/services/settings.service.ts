@@ -1,49 +1,43 @@
 /**
- * Firestore Settings / System Config Service
+ * Supabase Settings / System Config Service
  */
 
-import {
-  collection,
-  doc,
-  getDoc,
-  getDocs,
-  setDoc,
-  updateDoc,
-  deleteDoc,
-  query,
-  where,
-  serverTimestamp,
-} from "firebase/firestore";
-import { db } from "@/lib/firebase/client";
+import { supabase } from "@/lib/supabase/client";
 import { SystemConfig } from "@/lib/types";
-import { stripUndefined } from "@/lib/helpers/firestore-helpers";
 
-const COL = "system_config";
+const TABLE = "system_config";
 
 export async function getAllSettings(): Promise<SystemConfig[]> {
-  const snap = await getDocs(collection(db, COL));
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() } as SystemConfig));
+  const { data, error } = await supabase.from(TABLE).select("*");
+  if (error) throw new Error(error.message);
+  return (data ?? []) as SystemConfig[];
 }
 
 export async function getSettingsByCategory(category: string): Promise<SystemConfig[]> {
-  const snap = await getDocs(
-    query(collection(db, COL), where("category", "==", category))
-  );
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() } as SystemConfig));
+  const { data, error } = await supabase
+    .from(TABLE)
+    .select("*")
+    .eq("category", category);
+  if (error) throw new Error(error.message);
+  return (data ?? []) as SystemConfig[];
 }
 
 export async function getValue<V = unknown>(key: string): Promise<V | null> {
-  // We use the key as the doc ID for easy lookup
-  const snap = await getDoc(doc(db, COL, key));
-  return snap.exists() ? (snap.data().value as V) : null;
+  const { data, error } = await supabase
+    .from(TABLE)
+    .select("value")
+    .eq("key", key)
+    .single();
+  if (error && error.code !== "PGRST116") throw new Error(error.message);
+  return data ? (data.value as V) : null;
 }
 
 export async function setValue(key: string, value: unknown): Promise<void> {
-  await setDoc(
-    doc(db, COL, key),
-    { value, updatedAt: serverTimestamp() },
-    { merge: true }
-  );
+  const { error } = await supabase
+    .from(TABLE)
+    .update({ value, updated_at: new Date().toISOString() })
+    .eq("key", key);
+  if (error) throw new Error(error.message);
 }
 
 export async function upsertSetting(
@@ -52,32 +46,31 @@ export async function upsertSetting(
   category: string,
   description?: string
 ): Promise<void> {
-  // Check if the doc already exists to avoid overwriting createdAt
-  const { getDoc } = await import("firebase/firestore");
-  const existing = await getDoc(doc(db, COL, key));
-  const payload: Record<string, unknown> = {
-    key,
-    value,
-    category,
-    description,
-    updatedAt: serverTimestamp(),
-  };
-  // Only set createdAt on brand-new documents
-  if (!existing.exists()) {
-    payload.createdAt = serverTimestamp();
-  }
-  await setDoc(doc(db, COL, key), payload, { merge: true });
+  const now = new Date().toISOString();
+  const { error } = await supabase
+    .from(TABLE)
+    .upsert({
+      key,
+      value,
+      category,
+      description,
+      updated_at: now,
+      created_at: now,
+    }, { onConflict: "key" });
+  if (error) throw new Error(error.message);
 }
 
 export async function updateSetting(id: string, data: Partial<SystemConfig>): Promise<void> {
-  await updateDoc(doc(db, COL, id), stripUndefined({
-    ...data,
-    updatedAt: serverTimestamp(),
-  }));
+  const { error } = await supabase
+    .from(TABLE)
+    .update({ ...data, updated_at: new Date().toISOString() })
+    .eq("id", id);
+  if (error) throw new Error(error.message);
 }
 
 export async function deleteSetting(id: string): Promise<void> {
-  await deleteDoc(doc(db, COL, id));
+  const { error } = await supabase.from(TABLE).delete().eq("id", id);
+  if (error) throw new Error(error.message);
 }
 
 // ── Default settings blueprint ─────────────────────────────────────────────
@@ -157,21 +150,22 @@ export const DEFAULT_SETTINGS: DefaultSetting[] = [
 export async function seedDefaults(): Promise<number> {
   const existing = await getAllSettings();
   const existingKeys = new Set(existing.map((s) => s.key));
-  let count = 0;
-  for (const s of DEFAULT_SETTINGS) {
-    if (!existingKeys.has(s.key)) {
-      await setDoc(doc(db, COL, s.key), {
-        key: s.key,
-        value: s.value,
-        category: s.category,
-        description: s.description,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-      count++;
-    }
+  const now = new Date().toISOString();
+  const toInsert = DEFAULT_SETTINGS
+    .filter((s) => !existingKeys.has(s.key))
+    .map((s) => ({
+      key: s.key,
+      value: s.value,
+      category: s.category,
+      description: s.description,
+      created_at: now,
+      updated_at: now,
+    }));
+  if (toInsert.length > 0) {
+    const { error } = await supabase.from(TABLE).insert(toInsert);
+    if (error) throw new Error(error.message);
   }
-  return count;
+  return toInsert.length;
 }
 
 // Backward-compatible service wrapper

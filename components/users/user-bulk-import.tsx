@@ -312,7 +312,7 @@ export function UserBulkImport({ open, onOpenChange }: UserBulkImportProps) {
             </DialogTitle>
             <DialogDescription>
               Import multiple users at once from a CSV or Excel file. Each user
-              will get a Firebase Auth account with login credentials.
+              will get a Supabase Auth account with login credentials.
             </DialogDescription>
           </DialogHeader>
         </div>
@@ -364,7 +364,7 @@ export function UserBulkImport({ open, onOpenChange }: UserBulkImportProps) {
             <code className="bg-muted px-1 rounded">manager</code>,{" "}
             <code className="bg-muted px-1 rounded">employee</code>. Password
             minimum is <strong>{minPwdLength}</strong> characters. Each user
-            will receive a Firebase Auth login.
+            will receive a Supabase Auth login.
           </div>
 
           {/* Upload zone */}
@@ -549,8 +549,8 @@ export function UserBulkImport({ open, onOpenChange }: UserBulkImportProps) {
                   <Progress value={importProgress} className="h-1.5" />
                   <p className="text-xs text-muted-foreground text-center">
                     Creating {validRows.length} user
-                    {validRows.length !== 1 ? "s" : ""} (Firebase Auth +
-                    Firestore)…
+                    {validRows.length !== 1 ? "s" : ""} (Supabase Auth +
+                    Database)…
                   </p>
                 </div>
               )}

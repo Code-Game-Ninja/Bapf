@@ -13,7 +13,6 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { AlertTriangle, FileText, X } from "lucide-react";
-import { Timestamp } from "firebase/firestore";
 
 /**
  * DailyReminderPopup
@@ -63,10 +62,7 @@ export function DailyReminderPopup() {
         const yesterdayPolicies = allPolicies.filter((p) => {
           const createdAt = p.createdAt;
           if (!createdAt) return false;
-          const date =
-            createdAt && typeof createdAt === "object" && "toDate" in createdAt && createdAt.toDate
-              ? createdAt.toDate()
-              : new Date(createdAt as unknown as string);
+          const date = new Date(createdAt as string);
           return date >= dayBefore && date <= dayAfter;
         });
 

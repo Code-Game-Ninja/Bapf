@@ -21,7 +21,7 @@
  * - Confidence scoring
  */
 
-import { auth } from "@/lib/firebase/client";
+import { supabase } from "@/lib/supabase/client";
 
 // Supported MIME types for extraction (PDF primary, images supported via OCR)
 export const SUPPORTED_EXTRACT_TYPES = [
@@ -986,12 +986,12 @@ export async function extractTextFromExternalAPI(file: File): Promise<string> {
  * Call the extraction API proxy and return both raw text and structured data.
  */
 async function callExtractionAPI(file: File): Promise<ExtractionResponse> {
-  // Get a fresh Firebase ID token for auth
-  const currentUser = auth.currentUser;
-  if (!currentUser) {
+  // Get the current Supabase session for auth
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) {
     throw new Error("Unauthorized — you must be signed in to extract document data.");
   }
-  const idToken = await currentUser.getIdToken(true);
+  const idToken = session.access_token;
 
   const formData = new FormData();
   formData.append("file", file);

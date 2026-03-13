@@ -1,22 +1,11 @@
 /**
- * Firestore Audit Log Service
+ * Supabase Audit Log Service
  */
 
-import {
-  collection,
-  addDoc,
-  query,
-  where,
-  orderBy,
-  limit,
-  getDocs,
-  getCountFromServer,
-  serverTimestamp,
-} from "firebase/firestore";
-import { db } from "@/lib/firebase/client";
+import { supabase } from "@/lib/supabase/client";
 import { AuditAction } from "@/lib/types";
 
-const COL = "audit_logs";
+const TBL = "audit_logs";
 
 export interface AuditLogPayload {
   action: AuditAction;
@@ -32,41 +21,41 @@ export interface AuditLogPayload {
 }
 
 export async function logAudit(payload: AuditLogPayload): Promise<void> {
-  await addDoc(collection(db, COL), {
+  const now = new Date().toISOString();
+  const { error } = await supabase.from(TBL).insert({
     ...payload,
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
+    created_at: now,
+    updated_at: now,
   });
+  if (error) throw error;
 }
 
 export async function getAuditLogsForModule(
   module: string,
   maxResults = 50
 ): Promise<unknown[]> {
-  const snap = await getDocs(
-    query(
-      collection(db, COL),
-      where("module", "==", module),
-      orderBy("createdAt", "desc"),
-      limit(maxResults)
-    )
-  );
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  const { data, error } = await supabase
+    .from(TBL)
+    .select("*")
+    .eq("module", module)
+    .order("created_at", { ascending: false })
+    .limit(maxResults);
+  if (error) throw error;
+  return data ?? [];
 }
 
 export async function getAuditLogsByUser(
   userId: string,
   maxResults = 50
 ): Promise<import("@/lib/types").AuditLog[]> {
-  const snap = await getDocs(
-    query(
-      collection(db, COL),
-      where("user_id", "==", userId),
-      orderBy("createdAt", "desc"),
-      limit(maxResults)
-    )
-  );
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() } as import("@/lib/types").AuditLog));
+  const { data, error } = await supabase
+    .from(TBL)
+    .select("*")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false })
+    .limit(maxResults);
+  if (error) throw error;
+  return (data ?? []) as import("@/lib/types").AuditLog[];
 }
 
 // Backward-compatible wrapper matching mock pattern
@@ -74,7 +63,6 @@ export const auditLogService = {
   async log(payload: AuditLogPayload): Promise<void> {
     return logAudit(payload);
   },
-  /** Convenience method: accepts positional args like the mock did */
   async logAction(
     userId: string,
     userName: string,
@@ -86,30 +74,37 @@ export const auditLogService = {
   },
   getByUser: getAuditLogsByUser,
   getStats: async () => {
-    // Use countFromServer for total (avoids fetching all docs)
-    const totalSnap = await getCountFromServer(collection(db, COL));
-    const total = totalSnap.data().count;
+    // Total count (head-only request)
+    const { count: total, error: totalErr } = await supabase
+      .from(TBL)
+      .select("*", { count: "exact", head: true });
+    if (totalErr) throw totalErr;
 
-    // Only fetch today's logs and the most recent 500 for breakdown
+    // Today's count
     const today = new Date();
     today.setHours(0, 0, 0, 0);
+    const todayIso = today.toISOString();
 
-    const todaySnap = await getDocs(
-      query(collection(db, COL), where("createdAt", ">=", today), orderBy("createdAt", "desc"))
-    );
-    const todayCount = todaySnap.size;
+    const { count: todayCount, error: todayErr } = await supabase
+      .from(TBL)
+      .select("*", { count: "exact", head: true })
+      .gte("created_at", todayIso);
+    if (todayErr) throw todayErr;
 
     // Fetch recent 500 for module/action breakdown (capped for performance)
-    const recentSnap = await getDocs(
-      query(collection(db, COL), orderBy("createdAt", "desc"), limit(500))
-    );
+    const { data: recent, error: recentErr } = await supabase
+      .from(TBL)
+      .select("module, action")
+      .order("created_at", { ascending: false })
+      .limit(500);
+    if (recentErr) throw recentErr;
+
     const byModule: Record<string, number> = {};
     const byAction: Record<string, number> = {};
-    recentSnap.docs.forEach((d) => {
-      const data = d.data();
-      if (data.module) byModule[data.module as string] = (byModule[data.module as string] || 0) + 1;
-      if (data.action) byAction[data.action as string] = (byAction[data.action as string] || 0) + 1;
+    (recent ?? []).forEach((d) => {
+      if (d.module) byModule[d.module] = (byModule[d.module] || 0) + 1;
+      if (d.action) byAction[d.action] = (byAction[d.action] || 0) + 1;
     });
-    return { total, todayCount, byModule, byAction };
+    return { total: total ?? 0, todayCount: todayCount ?? 0, byModule, byAction };
   },
 };

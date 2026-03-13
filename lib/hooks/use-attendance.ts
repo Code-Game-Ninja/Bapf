@@ -1,19 +1,12 @@
 import useSWR, { mutate } from "swr";
 import { useState, useEffect, useMemo } from "react";
-import {
-  collection,
-  query,
-  where,
-  orderBy,
-  getDocs,
-} from "firebase/firestore";
-import { db } from "@/lib/firebase/client";
 import { holidayService, earlyCheckoutService } from "@/lib/services/attendance.service";
 import { Attendance, Holiday, EarlyCheckoutRequest } from "@/lib/types";
 import { useAuth } from "@/lib/context/auth-context";
+import { supabase } from "@/lib/supabase/client";
 import { useFirestoreCollection } from "./use-firestore";
 
-// ─── Real-time Firestore hooks (onSnapshot — instant sync) ──────
+// ─── Polling query hooks ─────────────────────────────────────────
 
 export function useTodayAttendance(userId: string | null) {
   const [today, setToday] = useState(() => new Date().toISOString().split("T")[0]);
@@ -146,15 +139,18 @@ export function useMyTodayEarlyCheckout(userId: string | null) {
   return useSWR<EarlyCheckoutRequest[]>(
     userId ? `early-checkout-mine-${userId}-${today}` : null,
     async () => {
-      const snap = await getDocs(
-        query(
-          collection(db, "early_checkout_requests"),
-          where("user_id", "==", userId!),
-          where("date", "==", today),
-          orderBy("createdAt", "desc")
-        )
-      );
-      return snap.docs.map((d) => ({ id: d.id, ...d.data() } as EarlyCheckoutRequest));
+      const { data, error } = await supabase
+        .from("early_checkout_requests")
+        .select("*")
+        .eq("user_id", userId!)
+        .eq("date", today)
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return (data ?? []).map((row) => ({
+        ...row,
+        createdAt: row.created_at,
+        updatedAt: row.updated_at,
+      })) as EarlyCheckoutRequest[];
     },
     { revalidateOnFocus: false, refreshInterval: 15_000 }
   );

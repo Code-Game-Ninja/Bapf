@@ -24,8 +24,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth, isAuthError, authError } from "@/lib/api/auth-middleware";
-import { adminDb } from "@/lib/firebase/admin";
-import { FieldValue } from "firebase-admin/firestore";
+import { supabaseAdmin } from "@/lib/supabase/server";
 import { protect } from "@/lib/api/protect";
 
 // ── POST ────────────────────────────────────────────────────────────────────────────
@@ -57,36 +56,36 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Missing required field: name" }, { status: 422 });
   }
 
-  const col = adminDb.collection("customers");
-
   // 1. Search by phone
   if (body.phone) {
-    const byPhone = await col
-      .where("phone", "==", body.phone.trim())
+    const { data: byPhone } = await supabaseAdmin
+      .from("customers")
+      .select("*")
+      .eq("phone", body.phone.trim())
       .limit(1)
-      .get();
+      .single();
 
-    if (!byPhone.empty) {
-      const doc = byPhone.docs[0];
-      return NextResponse.json({ id: doc.id, ...doc.data(), found: true });
+    if (byPhone) {
+      return NextResponse.json({ ...byPhone, found: true });
     }
   }
 
   // 2. Search by email
   if (body.email) {
-    const byEmail = await col
-      .where("email", "==", body.email.trim().toLowerCase())
+    const { data: byEmail } = await supabaseAdmin
+      .from("customers")
+      .select("*")
+      .eq("email", body.email.trim().toLowerCase())
       .limit(1)
-      .get();
+      .single();
 
-    if (!byEmail.empty) {
-      const doc = byEmail.docs[0];
-      return NextResponse.json({ id: doc.id, ...doc.data(), found: true });
+    if (byEmail) {
+      return NextResponse.json({ ...byEmail, found: true });
     }
   }
 
   // 3. Create new customer
-  const now = FieldValue.serverTimestamp();
+  const now = new Date().toISOString();
 
   const payload = {
     name:          body.name.trim(),
@@ -100,22 +99,31 @@ export async function POST(req: NextRequest) {
     source:        "auto_ocr",       // distinguish from manually-entered customers
     created_by:    caller.uid,
     branch_id:     caller.branch_id ?? null,
-    createdAt:     now,
-    updatedAt:     now,
+    created_at:    now,
+    updated_at:    now,
   };
 
-  const ref = await col.add(payload);
+  const { data: inserted, error: insertError } = await supabaseAdmin
+    .from("customers")
+    .insert(payload)
+    .select()
+    .single();
+
+  if (insertError || !inserted) {
+    console.error("[customers/auto-create] Insert error:", insertError);
+    return NextResponse.json({ error: insertError?.message || "Failed to create customer" }, { status: 500 });
+  }
 
   // Audit
-  await adminDb.collection("audit_logs").add({
+  await supabaseAdmin.from("audit_logs").insert({
     action:      "customer.auto_create",
     module:      "customers",
-    description: `Auto-created customer ${body.name} from OCR extract`,
+    details: `Auto-created customer ${body.name} from OCR extract`,
     user_id:     caller.uid,
     user_name:   caller.email,
-    metadata:    { customer_id: ref.id, name: body.name, phone: body.phone ?? null, email: body.email ?? null },
-    createdAt:   now,
+    metadata:    { customer_id: inserted.id, name: body.name, phone: body.phone ?? null, email: body.email ?? null },
+    created_at:  now,
   });
 
-  return NextResponse.json({ id: ref.id, ...payload, found: false }, { status: 201 });
+  return NextResponse.json({ ...inserted, found: false }, { status: 201 });
 }

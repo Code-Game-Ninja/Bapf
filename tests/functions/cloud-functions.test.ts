@@ -1,13 +1,14 @@
 /**
- * Cloud Functions Unit Tests
+ * Archived server-job logic tests
  *
- * Tests the core business logic of:
+ * These tests preserve business-rule invariants that used to be enforced by
+ * Firebase Cloud Functions and are now implemented via Supabase SQL jobs and
+ * triggers in `supabase/migrations/001_initial_schema.sql`.
+ *
+ * Covered logic patterns:
  * - autoMarkAbsent: holiday skip, idempotency, batch creation
  * - autoArchiveExpiredPolicies: cutoff filtering, chunked batches
  * - computeDailyAggregations: stat computation, aggregation document
- *
- * We extract and test the logic patterns rather than invoking the
- * actual scheduled functions (which require the Firebase emulator).
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
