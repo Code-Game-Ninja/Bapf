@@ -41,22 +41,26 @@ export async function getUsersByRole(role: UserRole): Promise<User[]> {
 }
 
 export async function updateUser(id: string, data: Partial<User>): Promise<void> {
-  const { error } = await supabase
+  const { data: rows, error } = await supabase
     .from(TABLE)
     .update({ ...data, updated_at: new Date().toISOString() })
-    .eq("id", id);
+    .eq("id", id)
+    .select();
   if (error) throw new Error(error.message);
+  if (!rows || rows.length === 0) throw new Error("User not found");
 }
 
 export async function setUserStatus(
   uid: string,
   status: "active" | "inactive"
 ): Promise<void> {
-  const { error } = await supabase
+  const { data: rows, error } = await supabase
     .from(TABLE)
     .update({ status, updated_at: new Date().toISOString() })
-    .eq("id", uid);
+    .eq("id", uid)
+    .select();
   if (error) throw new Error(error.message);
+  if (!rows || rows.length === 0) throw new Error("User not found");
 }
 
 export async function getUserCount(): Promise<number> {
@@ -105,8 +109,16 @@ export const userService = {
     }
   },
   delete: async (id: string) => {
-    const { error } = await supabase.from(TABLE).delete().eq("id", id);
-    if (error) throw new Error(error.message);
+    const token = await getAccessToken();
+    if (!token) throw new Error("Not authenticated");
+    const res = await fetch(`/api/users/${id}`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: "Request failed" }));
+      throw new Error(err.error ?? "Failed to delete user");
+    }
   },
   count: getUserCount,
   getByRole: getUsersByRole,
@@ -143,9 +155,9 @@ export const userService = {
     }
 
     // Fallback: write profile only (no Auth account)
-    const id = (data as { uid?: string }).uid || `uid-${Date.now()}`;
+    const id = (data as { uid?: string }).uid || crypto.randomUUID();
     const payload = { ...data, id, status: data.status ?? "active", created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
-    const { error } = await supabase.from(TABLE).upsert(payload);
+    const { error } = await supabase.from(TABLE).insert(payload);
     if (error) throw new Error(error.message);
     return { ...payload } as unknown as User;
   },
@@ -179,6 +191,9 @@ export async function bulkCreateUsers(
   const token = await getAccessToken();
   if (!token) throw new Error("Not authenticated");
 
+  // Use let so we can refresh token during bulk import
+  let currentToken: string | null = token;
+
   const result: BulkUserImportResult = { created: 0, skipped: 0, errors: [] };
 
   // Deduplicate by email within file
@@ -199,9 +214,14 @@ export async function bulkCreateUsers(
   for (let i = 0; i < validRows.length; i++) {
     const row = validRows[i];
     try {
+      // Refresh token every 50 rows to avoid expiry
+      if (i > 0 && i % 50 === 0) {
+        const refreshed = await getAccessToken();
+        if (refreshed) currentToken = refreshed;
+      }
       const res = await fetch("/api/users", {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${currentToken}` },
         body: JSON.stringify({
           name: row.name,
           email: row.email.toLowerCase().trim(),

@@ -33,11 +33,13 @@ export async function getValue<V = unknown>(key: string): Promise<V | null> {
 }
 
 export async function setValue(key: string, value: unknown): Promise<void> {
-  const { error } = await supabase
+  const { data: rows, error } = await supabase
     .from(TABLE)
     .update({ value, updated_at: new Date().toISOString() })
-    .eq("key", key);
+    .eq("key", key)
+    .select();
   if (error) throw new Error(error.message);
+  if (!rows || rows.length === 0) throw new Error(`Setting not found: ${key}`);
 }
 
 export async function upsertSetting(
@@ -55,7 +57,6 @@ export async function upsertSetting(
       category,
       description,
       updated_at: now,
-      created_at: now,
     }, { onConflict: "key" });
   if (error) throw new Error(error.message);
 }

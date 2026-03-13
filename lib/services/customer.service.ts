@@ -77,11 +77,15 @@ export async function bulkCreateCustomers(
   const existingPhones = new Set<string>();
   // Supabase `in` filter supports arrays directly
   if (allPhones.length > 0) {
-    const { data: existing } = await supabase
-      .from(TABLE)
-      .select("phone")
-      .in("phone", allPhones);
-    existing?.forEach((d) => existingPhones.add(d.phone));
+    // Chunk into batches of 500 for the .in() query
+    for (let i = 0; i < allPhones.length; i += 500) {
+      const batch = allPhones.slice(i, i + 500);
+      const { data: existing } = await supabase
+        .from(TABLE)
+        .select("phone")
+        .in("phone", batch);
+      existing?.forEach((d) => existingPhones.add(d.phone));
+    }
   }
 
   const toCreate = validRows.filter((r) => {
@@ -117,7 +121,10 @@ export async function bulkCreateCustomers(
       updated_at: now,
     }));
     const { error } = await supabase.from(TABLE).insert(records);
-    if (error) throw new Error(error.message);
+    if (error) {
+      // Track partial inserts up to this point, then throw
+      throw new Error(`Chunk insert failed after ${result.created} created: ${error.message}`);
+    }
     result.created += chunk.length;
   }
 
@@ -190,16 +197,18 @@ export async function updateCustomer(
   id: string,
   data: Partial<Customer>
 ): Promise<void> {
-  const { error } = await supabase
+  const { data: rows, error } = await supabase
     .from(TABLE)
     .update({ ...stripCamelCaseKeys(data as Record<string, unknown>), updated_at: new Date().toISOString() })
-    .eq("id", id);
+    .eq("id", id)
+    .select();
   if (error) throw new Error(error.message);
+  if (!rows || rows.length === 0) throw new Error("Customer not found");
 }
 
 export async function deleteCustomer(id: string, deletedBy?: string): Promise<void> {
   // Soft delete: mark as inactive, keep data
-  const { error } = await supabase
+  const { data: rows, error } = await supabase
     .from(TABLE)
     .update({
       status: "inactive",
@@ -207,8 +216,10 @@ export async function deleteCustomer(id: string, deletedBy?: string): Promise<vo
       deleted_by: deletedBy || "",
       updated_at: new Date().toISOString(),
     })
-    .eq("id", id);
+    .eq("id", id)
+    .select();
   if (error) throw new Error(error.message);
+  if (!rows || rows.length === 0) throw new Error("Customer not found");
 }
 
 /**
@@ -312,7 +323,7 @@ export async function deleteCustomerWithCascade(
   }
 
   // 5. Finally soft-delete the customer itself
-  await supabase
+  const { error: softDelErr } = await supabase
     .from(TABLE)
     .update({
       status: "inactive",
@@ -321,6 +332,7 @@ export async function deleteCustomerWithCascade(
       updated_at: now,
     })
     .eq("id", id);
+  if (softDelErr) throw new Error(softDelErr.message);
 
   return counts;
 }
@@ -389,6 +401,7 @@ export async function createCustomerFromExtraction(
       .from(TABLE)
       .select("*")
       .eq("phone", data.customerPhone)
+      .neq("status", "inactive")
       .limit(1);
     if (byPhone && byPhone.length > 0) {
       return { customer: byPhone[0] as Customer, isNew: false };
@@ -401,6 +414,7 @@ export async function createCustomerFromExtraction(
       .from(TABLE)
       .select("*")
       .eq("email", data.customerEmail)
+      .neq("status", "inactive")
       .limit(1);
     if (byEmail && byEmail.length > 0) {
       return { customer: byEmail[0] as Customer, isNew: false };

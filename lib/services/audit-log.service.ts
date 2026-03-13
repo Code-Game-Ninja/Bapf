@@ -82,7 +82,7 @@ export const auditLogService = {
 
     // Today's count
     const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    today.setUTCHours(0, 0, 0, 0);
     const todayIso = today.toISOString();
 
     const { count: todayCount, error: todayErr } = await supabase

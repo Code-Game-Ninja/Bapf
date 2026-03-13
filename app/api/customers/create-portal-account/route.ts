@@ -107,9 +107,10 @@ export async function POST(req: NextRequest) {
     if (createError) {
       // Check if user already exists
       if (createError.message?.includes("already been registered")) {
-        // Find the existing user
-        const { data: existingUsers } = await supabaseAdmin.auth.admin.listUsers();
-        const existing = existingUsers?.users?.find((u) => u.email === email);
+        // Find existing user by email — single page lookup (sufficient for most instances)
+        let existing: { id: string; email?: string; user_metadata?: Record<string, unknown> } | undefined;
+        const { data: listData } = await supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 1000 });
+        existing = listData?.users?.find((u) => u.email === email);
 
         if (!existing) {
           return NextResponse.json(
@@ -143,7 +144,7 @@ export async function POST(req: NextRequest) {
     const now = new Date().toISOString();
 
     // Store in database (including password for admin/manager viewing in credentials page)
-    await supabaseAdmin
+    const { error: insertError } = await supabaseAdmin
       .from("customer_portal_users")
       .insert({
         customer_id: customerId,
@@ -158,6 +159,16 @@ export async function POST(req: NextRequest) {
         updated_at: now,
         created_by: caller.uid,
       });
+
+    if (insertError) {
+      console.error("[create-portal-account] DB insert failed, rolling back auth user:", insertError);
+      try {
+        await supabaseAdmin.auth.admin.deleteUser(authUserId);
+      } catch (rollbackErr) {
+        console.error("[create-portal-account] Auth user rollback failed:", rollbackErr);
+      }
+      return NextResponse.json({ error: "Failed to create portal user record" }, { status: 500 });
+    }
 
     return NextResponse.json({
       success: true,

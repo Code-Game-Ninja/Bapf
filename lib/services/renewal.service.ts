@@ -13,13 +13,15 @@ export async function createRenewal(data: Omit<Renewal, "id" | "createdAt" | "up
     .select()
     .single();
   if (error) throw error;
-  return row as Renewal;
+  return { ...row, createdAt: row.created_at, updatedAt: row.updated_at } as Renewal;
 }
 
 export async function updateRenewal(id: string, data: Partial<Renewal>): Promise<void> {
+  const { createdAt, updatedAt, ...rest } = data as Record<string, unknown>;
+  void createdAt; void updatedAt;
   const { error } = await supabase
     .from("renewals")
-    .update({ ...data, updated_at: new Date().toISOString() })
+    .update({ ...rest, updated_at: new Date().toISOString() })
     .eq("id", id);
   if (error) throw error;
 }
@@ -124,11 +126,12 @@ export const renewalService = {
     return (data ?? []) as Renewal[];
   },
   createFromPolicy: async (policy: import("@/lib/types").Policy, createdBy: string): Promise<import("@/lib/types").Renewal> => {
-    const { data: existing } = await supabase
+    const { data: existing, error: existErr } = await supabase
       .from("renewals")
       .select("id")
       .eq("policy_id", policy.id)
       .limit(1);
+    if (existErr) throw existErr;
     if (existing && existing.length > 0) throw new Error("Renewal already exists for this policy");
     return createRenewal({
       policy_id: policy.id,

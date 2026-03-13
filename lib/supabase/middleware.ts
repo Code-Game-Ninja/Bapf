@@ -33,7 +33,7 @@ export function createMiddlewareClient(req: NextRequest, res: NextResponse) {
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
 
-  createServerClient<Database>(
+  const supabase = createServerClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
@@ -53,6 +53,9 @@ export async function updateSession(request: NextRequest) {
       },
     }
   );
+
+  // Trigger session refresh so cookies are updated
+  await supabase.auth.getUser();
 
   return supabaseResponse;
 }

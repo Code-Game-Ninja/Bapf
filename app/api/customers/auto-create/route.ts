@@ -115,15 +115,19 @@ export async function POST(req: NextRequest) {
   }
 
   // Audit
-  await supabaseAdmin.from("audit_logs").insert({
-    action:      "customer.auto_create",
-    module:      "customers",
-    details: `Auto-created customer ${body.name} from OCR extract`,
-    user_id:     caller.uid,
-    user_name:   caller.email,
-    metadata:    { customer_id: inserted.id, name: body.name, phone: body.phone ?? null, email: body.email ?? null },
-    created_at:  now,
-  });
+  try {
+    await supabaseAdmin.from("audit_logs").insert({
+      action:      "customer.auto_create",
+      module:      "customers",
+      details: `Auto-created customer ${body.name} from OCR extract`,
+      user_id:     caller.uid,
+      user_name:   caller.email,
+      metadata:    { customer_id: inserted.id, name: body.name, phone: body.phone ?? null, email: body.email ?? null },
+      created_at:  now,
+    });
+  } catch (auditErr) {
+    console.error("[customers/auto-create] Audit log failed:", auditErr);
+  }
 
   return NextResponse.json({ ...inserted, found: false }, { status: 201 });
 }

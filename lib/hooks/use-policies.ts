@@ -109,11 +109,15 @@ export function usePolicies(filters?: QueryFilter[]) {
       }
     }
 
-    // Sort by createdAt descending
+    // Sort by createdAt descending — handle Firestore Timestamp, string, number
     combined.sort((a, b) => {
-      const aTime = a.createdAt ? new Date(a.createdAt).getTime() : 0;
-      const bTime = b.createdAt ? new Date(b.createdAt).getTime() : 0;
-      return bTime - aTime;
+      const toMs = (v: unknown): number => {
+        if (!v) return 0;
+        if (typeof v === "object" && v !== null && "toDate" in v && typeof (v as any).toDate === "function") return (v as any).toDate().getTime();
+        const t = new Date(v as string | number).getTime();
+        return Number.isNaN(t) ? 0 : t;
+      };
+      return toMs(b.createdAt) - toMs(a.createdAt);
     });
 
     return {

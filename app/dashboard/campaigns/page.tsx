@@ -434,10 +434,10 @@ function CampaignDialog({
           budget: campaign.budget,
           status: campaign.status || "draft",
           start_date: campaign.start_date
-            ? new Date(campaign.start_date).toISOString().split("T")[0]
+            ? new Date(typeof campaign.start_date === "object" && campaign.start_date !== null && "toDate" in campaign.start_date ? (campaign.start_date as any).toDate() : campaign.start_date).toISOString().split("T")[0]
             : "",
           end_date: campaign.end_date
-            ? new Date(campaign.end_date).toISOString().split("T")[0]
+            ? new Date(typeof campaign.end_date === "object" && campaign.end_date !== null && "toDate" in campaign.end_date ? (campaign.end_date as any).toDate() : campaign.end_date).toISOString().split("T")[0]
             : "",
         }
       : { status: "draft", budget: 0 },

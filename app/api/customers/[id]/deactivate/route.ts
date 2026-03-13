@@ -50,7 +50,7 @@ export async function POST(
       );
     }
 
-    await supabaseAdmin
+    const { error: updateError } = await supabaseAdmin
       .from("customers")
       .update({
         status: "inactive",
@@ -59,6 +59,14 @@ export async function POST(
         updated_at: now,
       })
       .eq("id", customerId);
+
+    if (updateError) {
+      console.error("[deactivate] Failed to update customer:", updateError);
+      return NextResponse.json(
+        { error: "Failed to deactivate customer" },
+        { status: 500 }
+      );
+    }
 
     // 2. Find and disable portal account
     let portalDisabled = false;
@@ -87,7 +95,7 @@ export async function POST(
       }
 
       // Mark portal user as inactive
-      await supabaseAdmin
+      const { error: portalUpdateError } = await supabaseAdmin
         .from("customer_portal_users")
         .update({
           is_active: false,
@@ -96,6 +104,14 @@ export async function POST(
           updated_at: now,
         })
         .eq("id", portalUser.id);
+
+      if (portalUpdateError) {
+        console.error("[deactivate] Failed to update portal user:", portalUpdateError);
+        return NextResponse.json(
+          { error: "Failed to deactivate portal user" },
+          { status: 500 }
+        );
+      }
     }
 
     // 3. Audit log
@@ -104,9 +120,8 @@ export async function POST(
       module: "customers",
       details: `Deactivated customer: ${customer?.name} (soft-deleted)`,
       user_id: caller.uid,
-      user_name: caller.email,
+      user_name: caller.name ?? caller.email,
       metadata: {
-        customer_id: customerId,
         customer_name: customer?.name,
         portal_disabled: portalDisabled,
       },

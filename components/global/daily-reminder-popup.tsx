@@ -60,9 +60,13 @@ export function DailyReminderPopup() {
         // Get policies created by this user yesterday
         const allPolicies = await policyService.getByAssignedTo(user.id);
         const yesterdayPolicies = allPolicies.filter((p) => {
-          const createdAt = p.createdAt;
+          const createdAt: unknown = p.createdAt;
           if (!createdAt) return false;
-          const date = new Date(createdAt as string);
+          const raw = typeof createdAt === "object" && createdAt !== null && "toDate" in createdAt && typeof (createdAt as any).toDate === "function"
+            ? (createdAt as any).toDate()
+            : createdAt instanceof Date ? createdAt : new Date(createdAt as string | number);
+          const date = raw instanceof Date ? raw : new Date(raw);
+          if (isNaN(date.getTime())) return false;
           return date >= dayBefore && date <= dayAfter;
         });
 

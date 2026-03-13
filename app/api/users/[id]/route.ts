@@ -93,12 +93,13 @@ export async function PUT(
     const authUpdates: Record<string, unknown> = {};
     if (body.email) authUpdates.email = body.email;
     if (body.password) authUpdates.password = body.password;
-    // Store role and branch_id in user_metadata
+    // Store branch_id in user_metadata
     const metadataUpdates: Record<string, unknown> = {};
     if (body.name) metadataUpdates.name = body.name;
-    if (body.role) metadataUpdates.role = body.role;
     if (body.branch_id !== undefined) metadataUpdates.branch_id = body.branch_id;
 
+    // NOTE: Auth and DB updates are non-atomic. If the DB update fails after auth
+    // succeeds, we attempt to rollback auth changes, but password changes cannot be reverted.
     if (Object.keys(authUpdates).length > 0 || Object.keys(metadataUpdates).length > 0) {
       const { error: authError } = await supabaseAdmin.auth.admin.updateUserById(userId, {
         ...authUpdates,
@@ -116,10 +117,10 @@ export async function PUT(
     // Update database profile
     const now = new Date().toISOString();
     const dbUpdates: Record<string, unknown> = { updated_at: now };
-    if (body.name) dbUpdates.name = body.name;
-    if (body.email) dbUpdates.email = body.email;
-    if (body.role) dbUpdates.role = body.role;
-    if (body.status) dbUpdates.status = body.status;
+    if (body.name !== undefined) dbUpdates.name = body.name;
+    if (body.email !== undefined) dbUpdates.email = body.email;
+    if (body.role !== undefined) dbUpdates.role = body.role;
+    if (body.status !== undefined) dbUpdates.status = body.status;
     if (body.phone !== undefined) dbUpdates.phone = body.phone;
     if (body.branch_id !== undefined) dbUpdates.branch_id = body.branch_id;
     if (body.bio !== undefined) dbUpdates.bio = body.bio;
@@ -131,6 +132,23 @@ export async function PUT(
 
     if (dbError) {
       console.error("[users PUT] DB update error:", dbError);
+      // Attempt to rollback auth changes using current DB state
+      try {
+        const { data: currentUser } = await supabaseAdmin
+          .from("users")
+          .select("name, email, status, branch_id")
+          .eq("id", userId)
+          .single();
+        if (currentUser) {
+          await supabaseAdmin.auth.admin.updateUserById(userId, {
+            ...(body.email ? { email: currentUser.email } : {}),
+            user_metadata: { name: currentUser.name, branch_id: currentUser.branch_id },
+            ...(body.status ? (currentUser.status === "inactive" ? { ban_duration: "876600h" } : { ban_duration: "none" }) : {}),
+          });
+        }
+      } catch (rollbackErr) {
+        console.error("[users PUT] Auth rollback failed — state may be inconsistent:", rollbackErr);
+      }
       return NextResponse.json({ error: dbError.message }, { status: 500 });
     }
 
@@ -178,7 +196,7 @@ export async function DELETE(
 
     if (dbError) {
       console.error("[users DELETE] DB delete error:", dbError);
-      // Auth user was already deleted, so this is a partial failure
+      return NextResponse.json({ error: "User deleted from auth but database cleanup failed" }, { status: 500 });
     }
 
     return NextResponse.json({ success: true, userId });

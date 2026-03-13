@@ -41,7 +41,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const newLocked = typeof body.lock === "boolean" ? body.lock : !policy.locked_for_employee;
   const now = new Date().toISOString();
 
-  await supabaseAdmin
+  const { error: updateError } = await supabaseAdmin
     .from("policies")
     .update({
       locked_for_employee: newLocked,
@@ -49,15 +49,24 @@ export async function POST(req: NextRequest, { params }: Params) {
     })
     .eq("id", id);
 
-  await supabaseAdmin.from("audit_logs").insert({
-    action: newLocked ? "policy.lock" : "policy.unlock",
-    module: "policies",
-    details: `${newLocked ? "Locked" : "Unlocked"} policy ${policy.policy_number} for employees`,
-    user_id: caller.uid,
-    user_name: caller.email,
-    metadata: { policy_id: id, policy_number: policy.policy_number, locked: newLocked },
-    created_at: now,
-  });
+  if (updateError) {
+    console.error("[lock] Failed to update policy:", updateError);
+    return NextResponse.json({ error: "Failed to update policy lock state" }, { status: 500 });
+  }
+
+  try {
+    await supabaseAdmin.from("audit_logs").insert({
+      action: newLocked ? "policy.lock" : "policy.unlock",
+      module: "policies",
+      details: `${newLocked ? "Locked" : "Unlocked"} policy ${policy.policy_number} for employees`,
+      user_id: caller.uid,
+      user_name: caller.name ?? caller.email,
+      metadata: { policy_id: id, policy_number: policy.policy_number, locked: newLocked },
+      created_at: now,
+    });
+  } catch (auditErr) {
+    console.error("[lock] Audit log failed:", auditErr);
+  }
 
   return NextResponse.json({ id, locked_for_employee: newLocked });
 }

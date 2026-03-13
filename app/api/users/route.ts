@@ -119,7 +119,7 @@ export async function POST(req: NextRequest) {
 
     if (authError || !authData.user) {
       console.error("[users POST] Auth error:", authError);
-      if (authError?.message?.includes("already been registered")) {
+      if (authError?.status === 422 || authError?.message?.includes("already been registered")) {
         return NextResponse.json({ error: "Email already in use" }, { status: 409 });
       }
       return NextResponse.json({ error: authError?.message || "Failed to create user" }, { status: 500 });
@@ -149,7 +149,11 @@ export async function POST(req: NextRequest) {
     if (profileError) {
       console.error("[users POST] Profile insert error:", profileError);
       // Try to clean up the auth user if profile creation fails
-      await supabaseAdmin.auth.admin.deleteUser(userId);
+      try {
+        await supabaseAdmin.auth.admin.deleteUser(userId);
+      } catch (cleanupErr) {
+        console.error("[users POST] Auth user cleanup failed:", cleanupErr);
+      }
       return NextResponse.json({ error: "Failed to create user profile" }, { status: 500 });
     }
 

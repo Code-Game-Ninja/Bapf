@@ -15,6 +15,7 @@ export interface CallerClaims {
   email: string;
   role: UserRole;
   branch_id?: string;
+  name?: string;
 }
 
 type AuthError = { error: string; status: 401 | 403 };
@@ -44,13 +45,17 @@ export async function requireAuth(
   }
 
   // Get the user's profile to check role and branch_id
-  const { data: profile } = await admin
+  const { data: profile, error: profileError } = await admin
     .from("users")
-    .select("role, branch_id")
+    .select("role, branch_id, name")
     .eq("id", user.id)
     .single();
 
-  const role = (profile?.role ?? "") as UserRole;
+  if (profileError || !profile) {
+    return { error: "Unauthorized — user profile not found", status: 401 };
+  }
+
+  const role = (profile.role ?? "") as UserRole;
 
   if (allowedRoles && !allowedRoles.includes(role)) {
     return {
@@ -64,6 +69,7 @@ export async function requireAuth(
     email: user.email ?? "",
     role,
     branch_id: profile?.branch_id ?? undefined,
+    name: (profile as Record<string, unknown>)?.name as string | undefined,
   };
 }
 

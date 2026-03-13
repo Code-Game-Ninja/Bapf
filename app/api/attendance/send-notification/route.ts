@@ -104,7 +104,14 @@ export async function POST(req: NextRequest) {
       ]);
 
     const configMap = Object.fromEntries((configs || []).map((c) => [c.key, c.value]));
-    const officeStartTime = String(configMap.office_start_time || "09:00");
+    let officeStartTime = "09:00";
+    const rawStartTime = String(configMap.office_start_time || "09:00");
+    if (/^\d{2}:\d{2}$/.test(rawStartTime)) {
+      const [h, m] = rawStartTime.split(":").map(Number);
+      if (h >= 0 && h <= 23 && m >= 0 && m <= 59) {
+        officeStartTime = rawStartTime;
+      }
+    }
     const lateThreshold = parseInt(String(configMap.late_threshold_minutes || 15), 10);
     if (configMap.company_name) setEmailCompanyName(String(configMap.company_name));
     if (configMap.company_email) setEmailCompanyEmail(String(configMap.company_email));

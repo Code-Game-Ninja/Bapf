@@ -148,6 +148,7 @@ vi.mock("@/lib/api/auth-middleware", () => ({
 vi.mock("@/lib/supabase/server", () => ({
   supabaseAdmin: {
     from: vi.fn((table: string) => createQuery(table)),
+    rpc: vi.fn(() => Promise.resolve({ data: 1, error: null })),
   },
 }));
 

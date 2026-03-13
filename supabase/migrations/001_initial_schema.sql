@@ -405,10 +405,10 @@ CREATE TABLE archives (
 CREATE INDEX idx_users_role ON users(role);
 CREATE INDEX idx_users_status ON users(status);
 CREATE INDEX idx_users_branch ON users(branch_id);
-CREATE INDEX idx_users_email ON users(email);
+-- (idx_users_email removed — UNIQUE constraint already creates an index)
 
 -- Customers
-CREATE INDEX idx_customers_uid ON customers(uid);
+-- (idx_customers_uid removed — UNIQUE constraint already creates an index)
 CREATE INDEX idx_customers_status ON customers(status);
 CREATE INDEX idx_customers_created_by ON customers(created_by);
 CREATE INDEX idx_customers_name ON customers(name);
@@ -473,7 +473,7 @@ CREATE INDEX idx_audit_logs_created ON audit_logs(created_at DESC);
 CREATE INDEX idx_holidays_date ON holidays(date);
 
 -- System Config
-CREATE INDEX idx_system_config_key ON system_config(key);
+-- (idx_system_config_key removed — UNIQUE constraint already creates an index)
 CREATE INDEX idx_system_config_category ON system_config(category);
 
 -- ──────────────────────────────────────────────────────────────
@@ -716,7 +716,8 @@ CREATE POLICY "templates_select" ON company_templates FOR SELECT TO authenticate
 CREATE POLICY "templates_all_admin" ON company_templates FOR ALL TO authenticated USING (is_admin());
 
 -- ── Counters ──
-CREATE POLICY "counters_all" ON counters FOR ALL TO authenticated USING (true);
+CREATE POLICY "counters_select" ON counters FOR SELECT TO authenticated USING (true);
+CREATE POLICY "counters_service_write" ON counters FOR ALL TO service_role USING (true);
 
 -- ── Holidays ──
 CREATE POLICY "holidays_select" ON holidays FOR SELECT TO authenticated USING (true);
@@ -727,7 +728,9 @@ CREATE POLICY "reminders_self" ON daily_reminders FOR ALL TO authenticated
   USING (user_id = auth.uid());
 
 -- ── Login Attempts ──
-CREATE POLICY "login_attempts_all" ON login_attempts FOR ALL TO authenticated USING (true);
+CREATE POLICY "login_attempts_select" ON login_attempts FOR SELECT TO authenticated USING (true);
+CREATE POLICY "login_attempts_insert_service" ON login_attempts FOR INSERT TO service_role WITH CHECK (true);
+CREATE POLICY "login_attempts_update_service" ON login_attempts FOR UPDATE TO service_role USING (true) WITH CHECK (true);
 
 -- ── Aggregations ──
 CREATE POLICY "agg_select" ON aggregations FOR SELECT TO authenticated USING (true);
@@ -1016,7 +1019,7 @@ $$ LANGUAGE plpgsql SECURITY DEFINER;
 
 SELECT cron.schedule(
   'auto-mark-absent',
-  '0 6 * * 1-6', -- Mon-Sat at 06:00 UTC (11:30 IST)
+  '30 13 * * 1-6', -- Mon-Sat at 13:30 UTC (19:00 IST)
   'SELECT job_auto_mark_absent()'
 );
 

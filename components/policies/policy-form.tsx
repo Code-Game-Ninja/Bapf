@@ -138,10 +138,10 @@ export function PolicyForm({
         customer_id: editPolicy.customer_id,
         customer_name: editPolicy.customer_name,
         start_date: editPolicy.start_date
-          ? (editPolicy.start_date as string).split("T")[0]
+          ? new Date(typeof editPolicy.start_date === "object" && editPolicy.start_date !== null && "toDate" in editPolicy.start_date ? (editPolicy.start_date as any).toDate() : editPolicy.start_date).toISOString().split("T")[0]
           : "",
         end_date: editPolicy.end_date
-          ? (editPolicy.end_date as string).split("T")[0]
+          ? new Date(typeof editPolicy.end_date === "object" && editPolicy.end_date !== null && "toDate" in editPolicy.end_date ? (editPolicy.end_date as any).toDate() : editPolicy.end_date).toISOString().split("T")[0]
           : "",
         premium_amount: editPolicy.premium_amount,
         sum_insured: editPolicy.sum_insured || 0,

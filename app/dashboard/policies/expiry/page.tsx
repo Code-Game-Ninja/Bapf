@@ -171,9 +171,10 @@ export default function PolicyExpiryPage() {
     toast.success(`Exported ${filteredPolicies.length} ${bucketInfo.label} policies`);
   };
 
-  const formatDate = (ts: Date | string) => {
-    const d = ts instanceof Date ? ts : new Date(ts);
-    return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+  const formatDate = (ts: unknown) => {
+    const raw = typeof ts === "object" && ts !== null && "toDate" in ts && typeof (ts as any).toDate === "function" ? (ts as any).toDate() : ts;
+    const d = raw instanceof Date ? raw : new Date(raw as string | number);
+    return isNaN(d.getTime()) ? "-" : d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
   };
 
   // Loading skeleton

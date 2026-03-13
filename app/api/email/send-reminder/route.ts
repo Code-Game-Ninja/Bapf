@@ -192,7 +192,7 @@ export async function POST(req: NextRequest) {
     try {
       await supabaseAdmin.from("audit_logs").insert({
         user_id: caller.uid,
-        user_name: caller.email,
+        user_name: caller.name ?? caller.email,
         action: "email_reminder",
         module: body.type === "policy_expiry" ? "policies" : "renewals",
         details: `Sent ${body.type} reminder email to ${customer.email} for policy ${policy.policy_number}`,

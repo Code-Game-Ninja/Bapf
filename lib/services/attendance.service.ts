@@ -291,7 +291,7 @@ export async function createEarlyCheckout(data: Record<string, unknown>): Promis
     .select("id")
     .single();
   if (error) throw error;
-  return { id: row.id, ...data };
+  return { id: row.id };
 }
 
 export async function updateEarlyCheckout(id: string, data: Record<string, unknown>): Promise<void> {

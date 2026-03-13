@@ -112,7 +112,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   }
 
   // 2. Mark policy verified
-  await supabaseAdmin
+  const { error: policyUpdateError } = await supabaseAdmin
     .from("policies")
     .update({
       verification_confirmed: true,
@@ -122,16 +122,25 @@ export async function POST(req: NextRequest, { params }: Params) {
     })
     .eq("id", id);
 
+  if (policyUpdateError) {
+    console.error("[verify] Failed to update policy verification:", policyUpdateError);
+    return NextResponse.json({ error: "Failed to mark policy as verified" }, { status: 500 });
+  }
+
   // 3. Audit log
-  await supabaseAdmin.from("audit_logs").insert({
-    action: "policy.verify",
-    module: "policies",
-    details: `Verified policy ${policy.policy_number}`,
-    user_id: caller.uid,
-    user_name: caller.email,
-    metadata: { policy_id: id, policy_number: policy.policy_number, log_id: logEntry?.id },
-    created_at: now,
-  });
+  try {
+    await supabaseAdmin.from("audit_logs").insert({
+      action: "policy.verify",
+      module: "policies",
+      details: `Verified policy ${policy.policy_number}`,
+      user_id: caller.uid,
+      user_name: caller.name ?? caller.email,
+      metadata: { policy_id: id, policy_number: policy.policy_number, log_id: logEntry?.id },
+      created_at: now,
+    });
+  } catch (auditErr) {
+    console.error("[verify] Audit log failed:", auditErr);
+  }
 
   return NextResponse.json({ verified: true, log_id: logEntry?.id });
 }

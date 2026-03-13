@@ -1,8 +1,12 @@
 import { createBrowserClient } from "@supabase/ssr";
 import type { Database } from "./database.types";
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "http://127.0.0.1:54321";
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "test-anon-key";
+const supabaseUrl =
+  process.env.NEXT_PUBLIC_SUPABASE_URL ??
+  (process.env.NODE_ENV === "development" ? "http://127.0.0.1:54321" : (() => { throw new Error("NEXT_PUBLIC_SUPABASE_URL is required"); })());
+const supabaseAnonKey =
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ??
+  (process.env.NODE_ENV === "development" ? "test-anon-key" : (() => { throw new Error("NEXT_PUBLIC_SUPABASE_ANON_KEY is required"); })());
 
 export function createClient() {
   return createBrowserClient<Database>(

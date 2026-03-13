@@ -108,20 +108,30 @@ export async function getRecentActivity(maxResults = 10, role?: string | null) {
       .limit(maxResults);
     if (error) throw error;
 
-    return (data ?? []).map((d) => ({
-      id: d.id,
-      icon:
-        d.action === "create"
-          ? "plus"
-          : d.action === "update"
-          ? "edit"
-          : d.action === "delete"
-          ? "trash"
-          : "info",
-      title: `${d.user_name} ${d.action}d ${d.module}`,
-      description: d.details,
-      timestamp: d.created_at ? new Date(d.created_at as string) : new Date(),
-    }));
+    return (data ?? []).map((d) => {
+      const pastTense: Record<string, string> = {
+        create: "created",
+        update: "updated",
+        delete: "deleted",
+        login: "logged into",
+        logout: "logged out of",
+      };
+      const actionText = pastTense[d.action as string] ?? d.action;
+      return {
+        id: d.id,
+        icon:
+          d.action === "create"
+            ? "plus"
+            : d.action === "update"
+            ? "edit"
+            : d.action === "delete"
+            ? "trash"
+            : "info",
+        title: `${d.user_name} ${actionText} ${d.module}`,
+        description: d.details,
+        timestamp: d.created_at ? new Date(d.created_at as string) : new Date(),
+      };
+    });
   } catch (err) {
     console.warn("[dashboard] getRecentActivity failed:", err);
     return [];

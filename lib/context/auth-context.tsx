@@ -229,7 +229,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           supabase.from("login_attempts").select("*").eq("email", emailKey).single(),
           supabase.from("system_config").select("value").eq("key", "max_login_attempts").single(),
         ]);
-        const maxAttempts = maxResult.data ? parseInt(String(maxResult.data.value), 10) : 5;
+        const parsed = maxResult.data ? parseInt(String(maxResult.data.value), 10) : NaN;
+        const maxAttempts = Number.isNaN(parsed) || parsed <= 0 ? 5 : parsed;
         const current = attemptResult.data?.count || 0;
         const lockedUntil = attemptResult.data?.locked_until;
 
@@ -256,6 +257,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       } catch (e) {
         if (e instanceof Error && e.message.includes("locked")) throw e;
+        console.error("[auth] login attempt check error:", e);
+        throw e;
       }
 
       const { data, error } = await supabase.auth.signInWithPassword({ email, password });
@@ -263,18 +266,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (error) {
         // Login failed — increment attempt counter
         try {
-          await supabase.from("login_attempts").upsert({
-            email: emailKey,
-            count: 1, // upsert default, will be incremented below
-            last_attempt: new Date().toISOString(),
-          }, { onConflict: "email" });
-          // Increment existing count
+          // Try incrementing existing row first
           const { error: rpcErr } = await supabase.rpc("increment_counter", { counter_id: emailKey, amount: 1 });
           if (rpcErr) {
-            // Fallback: just update
-            await supabase.from("login_attempts")
-              .update({ last_attempt: new Date().toISOString() })
-              .eq("email", emailKey);
+            // Row doesn't exist yet — insert with count:1
+            await supabase.from("login_attempts").upsert({
+              email: emailKey,
+              count: 1,
+              last_attempt: new Date().toISOString(),
+            }, { onConflict: "email" });
           }
         } catch { /* ignore tracking errors */ }
         throw new Error(error.message);

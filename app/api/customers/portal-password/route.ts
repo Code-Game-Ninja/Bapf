@@ -98,13 +98,17 @@ export async function POST(req: NextRequest) {
 
     // Update Supabase Auth password
     if (authUserId) {
-      await supabaseAdmin.auth.admin.updateUserById(authUserId, { password });
+      const { error: authUpdateError } = await supabaseAdmin.auth.admin.updateUserById(authUserId, { password });
+      if (authUpdateError) {
+        console.error("[portal-password] Failed to update auth password:", authUpdateError);
+        return NextResponse.json({ error: "Failed to update auth password" }, { status: 500 });
+      }
     }
 
     const now = new Date().toISOString();
 
     // Update stored password in database
-    await supabaseAdmin
+    const { error: dbUpdateError } = await supabaseAdmin
       .from("customer_portal_users")
       .update({
         portal_password: password,
@@ -114,20 +118,29 @@ export async function POST(req: NextRequest) {
       })
       .eq("id", portalUserId);
 
+    if (dbUpdateError) {
+      console.error("[portal-password] Failed to update DB password:", dbUpdateError);
+      return NextResponse.json({ error: "Failed to update password record" }, { status: 500 });
+    }
+
     // Audit log
-    await supabaseAdmin.from("audit_logs").insert({
-      action: "update",
-      module: "customers",
-      details: `Changed portal password for: ${portalUser.name} (${portalUser.email})`,
-      user_id: caller.uid,
-      user_name: caller.email,
-      metadata: {
-        portal_user_id: portalUserId,
-        customer_id: portalUser.customer_id,
-        customer_name: portalUser.name,
-      },
-      created_at: now,
-    });
+    try {
+      await supabaseAdmin.from("audit_logs").insert({
+        action: "update",
+        module: "customers",
+        details: `Changed portal password for: ${portalUser.name} (${portalUser.email})`,
+        user_id: caller.uid,
+        user_name: caller.name ?? caller.email,
+        metadata: {
+          portal_user_id: portalUserId,
+          customer_id: portalUser.customer_id,
+          customer_name: portalUser.name,
+        },
+        created_at: now,
+      });
+    } catch (auditErr) {
+      console.error("[portal-password] Audit log failed:", auditErr);
+    }
 
     return NextResponse.json({
       success: true,

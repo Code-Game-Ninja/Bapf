@@ -152,25 +152,17 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // Generate signed download URL (valid 1 hour)
-  const { data: downloadData, error: downloadError } = await supabaseAdmin.storage
-    .from(bucket)
-    .createSignedUrl(relativePath, 60 * 60);
-
-  if (downloadError || !downloadData) {
-    console.error("[upload] Failed to create signed download URL:", downloadError);
-    return NextResponse.json(
-      { error: downloadError?.message || "Failed to generate download URL" },
-      { status: 500 }
-    );
-  }
-
   const expiresAt = new Date(Date.now() + 2 * 60 * 60 * 1000); // 2 hours for upload URL
+
+  // Generate a signed download URL (valid 1 hour) — path will exist once client uploads
+  const { data: downloadData } = await supabaseAdmin.storage
+    .from(bucket)
+    .createSignedUrl(relativePath, 3600);
 
   return NextResponse.json({
     uploadUrl: uploadData.signedUrl,
+    downloadUrl: downloadData?.signedUrl ?? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/${bucket}/${relativePath}`,
     token: uploadData.token, // Supabase requires this token for the upload
-    downloadUrl: downloadData.signedUrl,
     storagePath,
     bucket,
     expiresAt: expiresAt.toISOString(),

@@ -228,7 +228,14 @@ npm test -- --reporter=verbose
 npm run build
 
 # Check bundle size
+# Bash / macOS / Linux:
 ANALYZE=true npm run build
+
+# PowerShell (Windows):
+$env:ANALYZE="true"; npm run build
+
+# Cross-platform (any OS — requires cross-env):
+npx cross-env ANALYZE=true npm run build
 ```
 
 ---
@@ -418,6 +425,8 @@ UPDATE public.users SET status = 'inactive' WHERE email = 'user@company.com';
 → You're trying to insert data as a non-admin user where a policy blocks it. Either:
 - Use the **admin** account for the action, or
 - In Supabase SQL Editor, temporarily disable RLS for testing: `ALTER TABLE tablename DISABLE ROW LEVEL SECURITY;` (re-enable after: `ENABLE ROW LEVEL SECURITY`)
+
+> ⚠️ **CRITICAL SECURITY WARNING:** Never disable RLS on a production database. Disabling RLS removes all row-level access controls, exposing every row to every authenticated user. Only use this for local development or isolated test databases. Always re-enable RLS immediately after debugging.
 
 ### Commission not auto-created when adding a policy
 → Check that a matching `commission_rules` row exists for the policy type. The trigger only creates a commission if a rule matches. Run:

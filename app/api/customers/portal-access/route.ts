@@ -57,13 +57,17 @@ export async function POST(req: NextRequest) {
 
     // Update Supabase Auth - use ban_duration for disabling
     if (authUserId) {
-      await supabaseAdmin.auth.admin.updateUserById(authUserId, {
+      const { error: authUpdateError } = await supabaseAdmin.auth.admin.updateUserById(authUserId, {
         ban_duration: isDisabling ? "876600h" : "none", // ~100 years or no ban
       });
+      if (authUpdateError) {
+        console.error("[portal-access] Failed to update auth user:", authUpdateError);
+        return NextResponse.json({ error: "Failed to update auth user" }, { status: 500 });
+      }
     }
 
     // Update database
-    await supabaseAdmin
+    const { error: dbUpdateError } = await supabaseAdmin
       .from("customer_portal_users")
       .update({
         is_active: !isDisabling,
@@ -80,21 +84,30 @@ export async function POST(req: NextRequest) {
       })
       .eq("id", portalUserId);
 
+    if (dbUpdateError) {
+      console.error("[portal-access] Failed to update portal user:", dbUpdateError);
+      return NextResponse.json({ error: "Failed to update portal user record" }, { status: 500 });
+    }
+
     // Audit log
-    await supabaseAdmin.from("audit_logs").insert({
-      action: isDisabling ? "deactivate" : "update",
-      module: "customers",
-      details: `${isDisabling ? "Disabled" : "Enabled"} portal access for: ${portalUser.name} (${portalUser.email})`,
-      user_id: caller.uid,
-      user_name: caller.email,
-      metadata: {
-        portal_user_id: portalUserId,
-        customer_id: portalUser.customer_id,
-        customer_name: portalUser.name,
-        action,
-      },
-      created_at: now,
-    });
+    try {
+      await supabaseAdmin.from("audit_logs").insert({
+        action: isDisabling ? "deactivate" : "update",
+        module: "customers",
+        details: `${isDisabling ? "Disabled" : "Enabled"} portal access for: ${portalUser.name} (${portalUser.email})`,
+        user_id: caller.uid,
+        user_name: caller.name ?? caller.email,
+        metadata: {
+          portal_user_id: portalUserId,
+          customer_id: portalUser.customer_id,
+          customer_name: portalUser.name,
+          action,
+        },
+        created_at: now,
+      });
+    } catch (auditErr) {
+      console.error("[portal-access] Audit log failed:", auditErr);
+    }
 
     return NextResponse.json({
       success: true,

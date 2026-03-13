@@ -27,7 +27,8 @@ export async function loginWithEmail(email: string, password: string): Promise<U
 }
 
 export async function logout(): Promise<void> {
-  await supabase.auth.signOut();
+  const { error } = await supabase.auth.signOut();
+  if (error) throw new Error(error.message);
 }
 
 export async function sendPasswordResetEmail(email: string): Promise<void> {

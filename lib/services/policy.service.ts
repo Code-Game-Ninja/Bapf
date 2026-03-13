@@ -103,9 +103,26 @@ export async function createPolicy(
   const now = new Date().toISOString();
   const raw = { ...data } as Record<string, unknown>;
 
-  // Map camelCase → snake_case and strip non-DB keys
+  // Map camelCase → snake_case
+  if (raw.policyType !== undefined) { raw.policy_type = raw.policyType; delete raw.policyType; }
+  if (raw.policyNumber !== undefined) { raw.policy_number = raw.policyNumber; delete raw.policyNumber; }
+  if (raw.startDate !== undefined) { raw.start_date = raw.startDate; delete raw.startDate; }
+  if (raw.endDate !== undefined) { raw.end_date = raw.endDate; delete raw.endDate; }
+  if (raw.assignedTo !== undefined) { raw.assigned_to = raw.assignedTo; delete raw.assignedTo; }
+  if (raw.premiumAmount !== undefined) { raw.premium_amount = raw.premiumAmount; delete raw.premiumAmount; }
+  if (raw.sumInsured !== undefined) { raw.sum_insured = raw.sumInsured; delete raw.sumInsured; }
+  if (raw.insurerName !== undefined) { raw.insurer_name = raw.insurerName; delete raw.insurerName; }
+  if (raw.paymentFrequency !== undefined) { raw.payment_frequency = raw.paymentFrequency; delete raw.paymentFrequency; }
+  if (raw.customerId !== undefined) { raw.customer_id = raw.customerId; delete raw.customerId; }
+  if (raw.customerName !== undefined) { raw.customer_name = raw.customerName; delete raw.customerName; }
+  if (raw.assignedToName !== undefined) { raw.assigned_to_name = raw.assignedToName; delete raw.assignedToName; }
+  if (raw.pdfUrl !== undefined) { raw.pdf_url = raw.pdfUrl; delete raw.pdfUrl; }
+  if (raw.createdBy !== undefined) { raw.created_by = raw.createdBy; delete raw.createdBy; }
+  if (raw.branchId !== undefined) { raw.branch_id = raw.branchId; delete raw.branchId; }
+  if (raw.campaignId !== undefined) { raw.campaign_id = raw.campaignId; delete raw.campaignId; }
   raw.locked_for_employee = (data as Partial<Policy>).lockedForEmployee ?? false;
   delete raw.lockedForEmployee;
+  // Strip non-DB keys
   delete raw.createdAt;
   delete raw.updatedAt;
   delete raw.deletedAt;
@@ -134,8 +151,26 @@ export async function updatePolicy(
 ): Promise<void> {
   const raw = { ...data } as Record<string, unknown>;
 
-  raw.locked_for_employee = data.lockedForEmployee;
+  // Map camelCase → snake_case (only defined values)
+  if (raw.policyType !== undefined) { raw.policy_type = raw.policyType; delete raw.policyType; }
+  if (raw.policyNumber !== undefined) { raw.policy_number = raw.policyNumber; delete raw.policyNumber; }
+  if (raw.startDate !== undefined) { raw.start_date = raw.startDate; delete raw.startDate; }
+  if (raw.endDate !== undefined) { raw.end_date = raw.endDate; delete raw.endDate; }
+  if (raw.assignedTo !== undefined) { raw.assigned_to = raw.assignedTo; delete raw.assignedTo; }
+  if (raw.premiumAmount !== undefined) { raw.premium_amount = raw.premiumAmount; delete raw.premiumAmount; }
+  if (raw.sumInsured !== undefined) { raw.sum_insured = raw.sumInsured; delete raw.sumInsured; }
+  if (raw.insurerName !== undefined) { raw.insurer_name = raw.insurerName; delete raw.insurerName; }
+  if (raw.paymentFrequency !== undefined) { raw.payment_frequency = raw.paymentFrequency; delete raw.paymentFrequency; }
+  if (raw.customerId !== undefined) { raw.customer_id = raw.customerId; delete raw.customerId; }
+  if (raw.customerName !== undefined) { raw.customer_name = raw.customerName; delete raw.customerName; }
+  if (raw.assignedToName !== undefined) { raw.assigned_to_name = raw.assignedToName; delete raw.assignedToName; }
+  if (raw.pdfUrl !== undefined) { raw.pdf_url = raw.pdfUrl; delete raw.pdfUrl; }
+  if (raw.createdBy !== undefined) { raw.created_by = raw.createdBy; delete raw.createdBy; }
+  if (raw.branchId !== undefined) { raw.branch_id = raw.branchId; delete raw.branchId; }
+  if (raw.campaignId !== undefined) { raw.campaign_id = raw.campaignId; delete raw.campaignId; }
+  if (data.lockedForEmployee !== undefined) raw.locked_for_employee = data.lockedForEmployee;
   delete raw.lockedForEmployee;
+  // Strip non-DB keys
   delete raw.createdAt;
   delete raw.updatedAt;
   delete raw.deletedAt;
@@ -216,7 +251,8 @@ export async function deletePolicyWithCascade(id: string): Promise<{
   counts.deletedRenewals = renewals;
   counts.deletedDocuments = documents;
 
-  await supabase.from(TABLE).delete().eq("id", id);
+  const { error: delErr } = await supabase.from(TABLE).delete().eq("id", id);
+  if (delErr) throw new Error(delErr.message);
 
   return counts;
 }
@@ -224,17 +260,19 @@ export async function deletePolicyWithCascade(id: string): Promise<{
 // ── Lock / Unlock ─────────────────────────────────────────────────
 
 export async function lockPolicyForEmployee(id: string): Promise<void> {
-  await supabase.from(TABLE).update({
+  const { error } = await supabase.from(TABLE).update({
     locked_for_employee: true,
     updated_at: new Date().toISOString(),
   }).eq("id", id);
+  if (error) throw new Error(error.message);
 }
 
 export async function unlockPolicyForEmployee(id: string): Promise<void> {
-  await supabase.from(TABLE).update({
+  const { error } = await supabase.from(TABLE).update({
     locked_for_employee: false,
     updated_at: new Date().toISOString(),
   }).eq("id", id);
+  if (error) throw new Error(error.message);
 }
 
 // ── Verification ──────────────────────────────────────────────────
@@ -243,12 +281,13 @@ export async function confirmPolicyVerification(
   id: string,
   userId: string
 ): Promise<void> {
-  await supabase.from(TABLE).update({
+  const { error } = await supabase.from(TABLE).update({
     verification_confirmed: true,
     verification_confirmed_by: userId,
     verification_confirmed_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
   }).eq("id", id);
+  if (error) throw new Error(error.message);
 }
 
 // ── Remark ────────────────────────────────────────────────────────
@@ -258,12 +297,13 @@ export async function updatePolicyRemark(
   remark: string,
   userId: string
 ): Promise<void> {
-  await supabase.from(TABLE).update({
+  const { error } = await supabase.from(TABLE).update({
     remark,
     remark_updated_by: userId,
     remark_updated_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
   }).eq("id", id);
+  if (error) throw new Error(error.message);
 }
 
 // ── Backward-compatible wrapper ───────────────────────────────────

@@ -192,13 +192,13 @@ export default function AttendanceDetailPage({
             {record.createdAt && (
               <InfoRow
                 label="Created"
-                value={new Date(record.createdAt).toLocaleString("en-IN")}
+                value={(() => { const d = new Date(record.createdAt); return isNaN(d.getTime()) ? "-" : d.toLocaleString("en-IN"); })()}
               />
             )}
             {record.updatedAt && (
               <InfoRow
                 label="Updated"
-                value={new Date(record.updatedAt).toLocaleString("en-IN")}
+                value={(() => { const d = new Date(record.updatedAt); return isNaN(d.getTime()) ? "-" : d.toLocaleString("en-IN"); })()}
               />
             )}
           </CardContent>

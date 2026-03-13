@@ -140,6 +140,11 @@ ON CONFLICT (id) DO NOTHING;
 -- STEP 4 — Commission Rules (all policy types)
 -- ──────────────────────────────────────────────────────────────
 
+DELETE FROM commission_rules WHERE is_active = true AND policy_type IN (
+  'motor', 'health', 'life', 'fire', 'marine', 'burglary',
+  'liability', 'workmen_compensation', 'car_ear', 'surety_bond', 'travel', 'other'
+);
+
 INSERT INTO commission_rules (policy_type, commission_type, value, min_premium, max_premium, insurer_name, is_active)
 VALUES
   -- Motor
@@ -247,7 +252,7 @@ VALUES
 ON CONFLICT (id) DO NOTHING;
 
 -- Sync customer counter
-UPDATE counters SET count = 5 WHERE id = 'customers';
+UPDATE counters SET count = (SELECT COUNT(*) FROM customers) WHERE id = 'customers';
 
 -- ──────────────────────────────────────────────────────────────
 -- STEP 6 — Sample Policies
@@ -421,6 +426,9 @@ ON CONFLICT (id) DO NOTHING;
 -- STEP 9 — Holidays (2026)
 -- ──────────────────────────────────────────────────────────────
 
+ALTER TABLE holidays DROP CONSTRAINT IF EXISTS uq_holidays_date;
+ALTER TABLE holidays ADD CONSTRAINT uq_holidays_date UNIQUE (date);
+
 INSERT INTO holidays (name, date, is_recurring)
 VALUES
   ('Republic Day',            '2026-01-26', true),
@@ -433,7 +441,7 @@ VALUES
   ('Diwali',                  '2026-10-20', false),
   ('Diwali (2nd day)',        '2026-10-21', false),
   ('Christmas',               '2026-12-25', true)
-ON CONFLICT DO NOTHING;
+ON CONFLICT (date) DO NOTHING;
 
 -- ──────────────────────────────────────────────────────────────
 -- STEP 10 — Attendance (today + last 5 working days)
@@ -466,6 +474,10 @@ ON CONFLICT (user_id, date) DO NOTHING;
 -- ──────────────────────────────────────────────────────────────
 -- STEP 11 — Sample Notifications
 -- ──────────────────────────────────────────────────────────────
+
+DELETE FROM notifications WHERE title IN (
+  'Policy Verified', 'New Commission', 'Renewal Due', 'Overdue Premium'
+);
 
 INSERT INTO notifications (user_id, title, message, type, read, link)
 VALUES
@@ -506,32 +518,36 @@ ON CONFLICT DO NOTHING;
 -- ──────────────────────────────────────────────────────────────
 
 INSERT INTO audit_logs (user_id, user_name, user_role, action, module, details, target_id, target_type)
-VALUES
+SELECT * FROM (VALUES
   (
-    '00000000-0000-0000-0000-000000000001', 'Admin User', 'admin',
-    'login', 'auth', 'Admin logged in', NULL, NULL
+    '00000000-0000-0000-0000-000000000001'::UUID, 'Admin User', 'admin',
+    'login', 'auth', 'Admin logged in', NULL::UUID, NULL::TEXT
   ),
   (
-    '00000000-0000-0000-0000-000000000002', 'Priya Sharma', 'manager',
+    '00000000-0000-0000-0000-000000000002'::UUID, 'Priya Sharma', 'manager',
     'create', 'customer', 'Created customer Arjun Mehta (C-0001)',
-    '20000000-0000-0000-0000-000000000001', 'customer'
+    '20000000-0000-0000-0000-000000000001'::UUID, 'customer'
   ),
   (
-    '00000000-0000-0000-0000-000000000002', 'Priya Sharma', 'manager',
+    '00000000-0000-0000-0000-000000000002'::UUID, 'Priya Sharma', 'manager',
     'create', 'policy', 'Created policy MOTOR-2026-0001 for Arjun Mehta',
-    '30000000-0000-0000-0000-000000000001', 'policy'
+    '30000000-0000-0000-0000-000000000001'::UUID, 'policy'
   ),
   (
-    '00000000-0000-0000-0000-000000000003', 'Rahul Verma', 'employee',
+    '00000000-0000-0000-0000-000000000003'::UUID, 'Rahul Verma', 'employee',
     'update', 'premium', 'Collected premium ₹18500 for MOTOR-2026-0001',
-    '40000000-0000-0000-0000-000000000001', 'premium'
+    '40000000-0000-0000-0000-000000000001'::UUID, 'premium'
   ),
   (
-    '00000000-0000-0000-0000-000000000001', 'Admin User', 'admin',
+    '00000000-0000-0000-0000-000000000001'::UUID, 'Admin User', 'admin',
     'update', 'policy', 'Verified policy MOTOR-2026-0001',
-    '30000000-0000-0000-0000-000000000001', 'policy'
+    '30000000-0000-0000-0000-000000000001'::UUID, 'policy'
   )
-ON CONFLICT DO NOTHING;
+) AS v(user_id, user_name, user_role, action, module, details, target_id, target_type)
+WHERE NOT EXISTS (
+  SELECT 1 FROM audit_logs a
+  WHERE a.user_id = v.user_id AND a.action = v.action AND a.module = v.module AND a.details = v.details
+);
 
 -- ──────────────────────────────────────────────────────────────
 -- STEP 13 — Verify seed completed

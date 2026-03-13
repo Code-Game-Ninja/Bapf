@@ -53,7 +53,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
 
     const now = new Date().toISOString();
     // Allow remark-only update
-    await supabaseAdmin
+    const { error: remarkError } = await supabaseAdmin
       .from("policies")
       .update({
         remark: (body.remark as string) ?? null,
@@ -62,6 +62,10 @@ export async function PUT(req: NextRequest, { params }: Params) {
         updated_at: now,
       })
       .eq("id", id);
+    if (remarkError) {
+      console.error("[policies PUT] Remark update failed:", remarkError);
+      return NextResponse.json({ error: "Failed to update remark" }, { status: 500 });
+    }
     return NextResponse.json({ id });
   }
 
@@ -103,7 +107,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (update.end_date)   update.end_date   = toISO(update.end_date);
 
   const now = new Date().toISOString();
-  await supabaseAdmin
+  const { error: updateError } = await supabaseAdmin
     .from("policies")
     .update({
       ...update,
@@ -111,16 +115,25 @@ export async function PUT(req: NextRequest, { params }: Params) {
     })
     .eq("id", id);
 
+  if (updateError) {
+    console.error("[policies PUT] Update failed:", updateError);
+    return NextResponse.json({ error: "Failed to update policy" }, { status: 500 });
+  }
+
   // Audit
-  await supabaseAdmin.from("audit_logs").insert({
-    action: "policy.update",
-    module: "policies",
-    details: `Updated policy ${policy.policy_number}`,
-    user_id: caller.uid,
-    user_name: caller.email,
-    metadata: { policy_id: id, policy_number: policy.policy_number, changed_fields: Object.keys(update) },
-    created_at: now,
-  });
+  try {
+    await supabaseAdmin.from("audit_logs").insert({
+      action: "policy.update",
+      module: "policies",
+      details: `Updated policy ${policy.policy_number}`,
+      user_id: caller.uid,
+      user_name: caller.name ?? caller.email,
+      metadata: { policy_id: id, policy_number: policy.policy_number, changed_fields: Object.keys(update) },
+      created_at: now,
+    });
+  } catch (auditErr) {
+    console.error("[policies PUT] Audit log failed:", auditErr, { id, policyNumber: policy.policy_number, caller: caller.uid });
+  }
 
   return NextResponse.json({ id });
 }
@@ -140,23 +153,32 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     return NextResponse.json({ error: "Policy not found" }, { status: 404 });
   }
 
-  await supabaseAdmin.from("policies").delete().eq("id", id);
+  const { error: deleteError } = await supabaseAdmin.from("policies").delete().eq("id", id);
+
+  if (deleteError) {
+    console.error("[policies DELETE] Delete failed:", deleteError);
+    return NextResponse.json({ error: "Failed to delete policy" }, { status: 500 });
+  }
 
   const now = new Date().toISOString();
   // Audit
-  await supabaseAdmin.from("audit_logs").insert({
-    action: "policy.delete",
-    module: "policies",
-    details: `Deleted policy ${policy.policy_number}`,
-    user_id: caller.uid,
-    user_name: caller.email,
-    metadata: {
-      policy_id: id,
-      policy_number: policy.policy_number,
-      reason: req.nextUrl.searchParams.get("reason") ?? "Admin deletion",
-    },
-    created_at: now,
-  });
+  try {
+    await supabaseAdmin.from("audit_logs").insert({
+      action: "policy.delete",
+      module: "policies",
+      details: `Deleted policy ${policy.policy_number}`,
+      user_id: caller.uid,
+      user_name: caller.name ?? caller.email,
+      metadata: {
+        policy_id: id,
+        policy_number: policy.policy_number,
+        reason: req.nextUrl.searchParams.get("reason") ?? "Admin deletion",
+      },
+      created_at: now,
+    });
+  } catch (auditErr) {
+    console.error("[policies DELETE] Audit log failed:", auditErr, { id, policyNumber: policy.policy_number, caller: caller.uid });
+  }
 
   return NextResponse.json({ deleted: true });
 }

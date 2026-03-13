@@ -46,27 +46,37 @@ async function nextPolicyNumber(type: string): Promise<string> {
   const year = new Date().getFullYear();
   const counterKey = `policy_counter_${type}_${year}`;
 
-  // Use upsert with returning to get the next number atomically
-  // First try to increment existing counter
-  const { data: existing } = await supabaseAdmin
-    .from("system_config")
-    .select("value")
-    .eq("key", counterKey)
-    .single();
+  // Atomic increment via DB function — no read-then-write race
+  const { data: nextCount, error: rpcError } = await supabaseAdmin.rpc(
+    "increment_policy_counter",
+    { counter_key: counterKey, policy_type: type, policy_year: year }
+  );
 
-  let nextCount = 1;
-  if (existing?.value && typeof existing.value === "object" && "count" in existing.value) {
-    nextCount = (existing.value as { count: number }).count + 1;
+  if (rpcError || nextCount == null) {
+    console.error("[nextPolicyNumber] RPC failed, falling back:", rpcError);
+    // Fallback: read-then-upsert (legacy, not atomic)
+    const { data: existing } = await supabaseAdmin
+      .from("system_config")
+      .select("value")
+      .eq("key", counterKey)
+      .single();
+
+    let fallbackCount = 1;
+    if (existing?.value && typeof existing.value === "object" && "count" in existing.value) {
+      fallbackCount = (existing.value as { count: number }).count + 1;
+    }
+
+    const now = new Date().toISOString();
+    await supabaseAdmin
+      .from("system_config")
+      .upsert({
+        key: counterKey,
+        value: { count: fallbackCount, type, year },
+        updated_at: now,
+      }, { onConflict: "key" });
+
+    return `${prefix}-${year}-${String(fallbackCount).padStart(4, "0")}`;
   }
-
-  const now = new Date().toISOString();
-  await supabaseAdmin
-    .from("system_config")
-    .upsert({
-      key: counterKey,
-      value: { count: nextCount, type, year },
-      updated_at: now,
-    }, { onConflict: "key" });
 
   return `${prefix}-${year}-${String(nextCount).padStart(4, "0")}`;
 }
@@ -133,18 +143,26 @@ export async function POST(req: NextRequest) {
   // Convert date strings to ISO if needed (Supabase uses string timestamps)
   const toISODate = (v: unknown): string | null => {
     if (typeof v === "string" || typeof v === "number") {
-      return new Date(v as string).toISOString();
+      const d = new Date(v as string);
+      if (isNaN(d.getTime())) return null;
+      return d.toISOString();
     }
     return null;
   };
+
+  const startDate = toISODate(body.start_date);
+  const endDate = toISODate(body.end_date);
+  if (!startDate || !endDate) {
+    return NextResponse.json({ error: "Invalid date format for start_date or end_date" }, { status: 400 });
+  }
 
   const payload = {
     policy_number: policyNumber,
     policy_type: policyType,
     customer_id: body.customer_id as string,
     customer_name: body.customer_name as string,
-    start_date: toISODate(body.start_date),
-    end_date: toISODate(body.end_date),
+    start_date: startDate,
+    end_date: endDate,
     premium_amount: Number(body.premium_amount),
     sum_insured: body.sum_insured ? Number(body.sum_insured) : null,
     insurer_name: (body.insurer_name as string) ?? null,
@@ -191,20 +209,24 @@ export async function POST(req: NextRequest) {
   }
 
   // Audit log
-  await supabaseAdmin.from("audit_logs").insert({
-    action: "policy.create",
-    module: "policies",
-    details: `Created policy ${policyNumber}`,
-    user_id: caller.uid,
-    user_name: (body.assigned_to_name as string) ?? caller.email,
-    metadata: {
-      policy_id: inserted.id,
-      policy_number: policyNumber,
-      customer_name: body.customer_name,
-      policy_type: policyType,
-    },
-    created_at: now,
-  });
+  try {
+    await supabaseAdmin.from("audit_logs").insert({
+      action: "policy.create",
+      module: "policies",
+      details: `Created policy ${policyNumber}`,
+      user_id: caller.uid,
+      user_name: caller.name ?? caller.email,
+      metadata: {
+        policy_id: inserted.id,
+        policy_number: policyNumber,
+        customer_name: body.customer_name,
+        policy_type: policyType,
+      },
+      created_at: now,
+    });
+  } catch (auditErr) {
+    console.error("[policies/POST] Audit log failed:", auditErr);
+  }
 
   return NextResponse.json({ id: inserted.id, policy_number: policyNumber }, { status: 201 });
 }

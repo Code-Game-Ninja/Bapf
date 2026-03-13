@@ -4,7 +4,7 @@
 CREATE TABLE IF NOT EXISTS public.customer_portal_users (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   customer_id UUID NOT NULL REFERENCES public.customers(id) ON DELETE CASCADE,
-  auth_user_id UUID NOT NULL,
+  auth_user_id UUID NOT NULL REFERENCES auth.users(id),
   name TEXT NOT NULL DEFAULT '',
   email TEXT NOT NULL DEFAULT '',
   phone TEXT NOT NULL DEFAULT '',
@@ -34,3 +34,8 @@ CREATE POLICY "cpu_update" ON public.customer_portal_users
 
 CREATE POLICY "cpu_delete" ON public.customer_portal_users
   FOR DELETE TO authenticated USING (true);
+
+-- Auto-update updated_at on row changes
+CREATE TRIGGER trg_customer_portal_users_updated_at
+  BEFORE UPDATE ON public.customer_portal_users
+  FOR EACH ROW EXECUTE FUNCTION update_updated_at();

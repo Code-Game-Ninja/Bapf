@@ -96,7 +96,7 @@ function splitSQL(sql) {
 }
 
 async function runStatements(client, stmts, label) {
-  let applied = 0, skipped = 0;
+  let applied = 0, skipped = 0, fatalErrors = 0;
   for (let i = 0; i < stmts.length; i++) {
     const stmt = stmts[i];
     const preview = stmt.replace(/\s+/g, " ").substring(0, 70);
@@ -111,12 +111,14 @@ async function runStatements(client, stmts, label) {
         skipped++;
         process.stdout.write(`\r   [${i+1}/${stmts.length}] (skipped existing)`);
       } else {
-        console.error(`\n\n WARNING ${label} stmt ${i+1}: ${err.message}`);
+        fatalErrors++;
+        console.error(`\n\n ERROR ${label} stmt ${i+1}: ${err.message}`);
         console.error(`   SQL: ${preview}...`);
       }
     }
   }
-  console.log(`\n\n ${label} complete: ${applied} applied, ${skipped} skipped\n`);
+  console.log(`\n\n ${label} complete: ${applied} applied, ${skipped} skipped, ${fatalErrors} errors\n`);
+  return fatalErrors;
 }
 
 async function main() {
@@ -133,7 +135,8 @@ async function main() {
   if (!password) { console.error("No password provided"); process.exit(1); }
 
   const connStr = `postgresql://postgres:${encodeURIComponent(password)}@db.${ref}.supabase.co:5432/postgres`;
-  const client = new Client({ connectionString: connStr, ssl: { rejectUnauthorized: false }, connectionTimeoutMillis: 15000 });
+  const rejectUnauthorized = process.env.DB_REJECT_UNAUTHORIZED === "true";
+  const client = new Client({ connectionString: connStr, ssl: { rejectUnauthorized }, connectionTimeoutMillis: 15000 });
 
   try {
     console.log(`\nConnecting to db.${ref}.supabase.co...`);
@@ -144,17 +147,19 @@ async function main() {
     process.exit(1);
   }
 
+  let totalFatalErrors = 0;
+
   console.log("Step 1/2 - Running schema migration...");
   const migSQL = readFileSync(join(ROOT, "supabase/migrations/001_initial_schema.sql"), "utf8");
   const migStmts = splitSQL(migSQL);
   console.log(`   Found ${migStmts.length} statements\n`);
-  await runStatements(client, migStmts, "Migration");
+  totalFatalErrors += await runStatements(client, migStmts, "Migration");
 
   console.log("Step 2/2 - Running seed data...");
   const seedSQL = readFileSync(join(ROOT, "supabase/seed.sql"), "utf8");
   const seedStmts = splitSQL(seedSQL);
   console.log(`   Found ${seedStmts.length} statements\n`);
-  await runStatements(client, seedStmts, "Seed");
+  totalFatalErrors += await runStatements(client, seedStmts, "Seed");
 
   console.log("Verification:");
   const checks = [
@@ -179,6 +184,11 @@ async function main() {
   console.log("\nRun: npm run dev  ->  http://localhost:3000\n");
 
   await client.end();
+
+  if (totalFatalErrors > 0) {
+    console.error(`\n${totalFatalErrors} fatal error(s) encountered. Exiting with code 1.\n`);
+    process.exit(1);
+  }
 }
 
 main().catch(err => { console.error("Fatal:", err.message); process.exit(1); });

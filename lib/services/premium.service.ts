@@ -78,8 +78,8 @@ export async function getPremiumStats() {
 }
 
 export async function getPremiumsByMonth(year: number, month: number): Promise<Premium[]> {
-  const start = new Date(year, month - 1, 1).toISOString();
-  const end = new Date(year, month, 1).toISOString();
+  const start = new Date(Date.UTC(year, month - 1, 1)).toISOString();
+  const end = new Date(Date.UTC(year, month, 1)).toISOString();
   const { data, error } = await supabase
     .from("premiums")
     .select("*")
@@ -121,11 +121,12 @@ export const premiumService = {
     return months;
   },
   generateForPolicy: async (policyId: string, createdBy: string): Promise<{ created: number; skipped: number }> => {
-    const { data: existing } = await supabase
+    const { data: existing, error: existErr } = await supabase
       .from("premiums")
       .select("id")
       .eq("policy_id", policyId)
       .limit(1);
+    if (existErr) throw existErr;
     if (existing && existing.length > 0) return { created: 0, skipped: 1 };
 
     const { data: polData, error: polErr } = await supabase

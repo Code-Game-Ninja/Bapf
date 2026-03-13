@@ -9,6 +9,29 @@ const DEFAULT_REFRESH_MS = 30_000; // 30s poll — balances freshness vs. reques
 // Simple in-memory cache so navigating back shows data instantly
 const queryCache = new Map<string, { data: unknown[]; ts: number }>();
 const CACHE_TTL_MS = 60_000; // serve cached data for up to 60s while revalidating
+const CACHE_MAX_ENTRIES = 100;
+
+function cacheGet(key: string) {
+  const entry = queryCache.get(key);
+  if (!entry) return undefined;
+  if (Date.now() - entry.ts > CACHE_TTL_MS) {
+    queryCache.delete(key);
+    return undefined;
+  }
+  return entry;
+}
+
+function cacheSet(key: string, data: unknown[]) {
+  if (queryCache.size >= CACHE_MAX_ENTRIES && !queryCache.has(key)) {
+    let oldestKey: string | undefined;
+    let oldestTs = Infinity;
+    for (const [k, v] of queryCache) {
+      if (v.ts < oldestTs) { oldestTs = v.ts; oldestKey = k; }
+    }
+    if (oldestKey) queryCache.delete(oldestKey);
+  }
+  queryCache.set(key, { data, ts: Date.now() });
+}
 
 // Types
 
@@ -140,12 +163,12 @@ function applyFilter(
     case "array-contains-any": {
       const arr = Array.isArray(val) ? val : [val];
       if (arr.length === 0) return queryBuilder;
-      return queryBuilder.contains(field, arr);
+      return queryBuilder.overlaps(field, arr);
     }
     case "not-in": {
       const arr = Array.isArray(val) ? val : [val];
       if (arr.length === 0) return queryBuilder;
-      return queryBuilder.not(field, "in", `(${arr.join(",")})`);
+      return queryBuilder.not(field, "in", `(${arr.map(v => typeof v === "string" ? `"${v}"` : String(v)).join(",")})`);
     }
     default:
       throw new Error(`Unsupported Supabase hook filter operator: ${filter.operator}`);
@@ -162,10 +185,9 @@ export function useFirestoreCollection<T extends { id: string }>(
 ): FirestoreCollectionResult<T> {
   const { user, loading } = useAuth();
   const filtersKey = useMemo(() => JSON.stringify(filters), [filters]);
-  const cacheKey = `${collectionName}:${filtersKey}:${sortField}:${sortDir}:${maxResults}`;
+  const cacheKey = `${key}:${collectionName}:${filtersKey}:${sortField}:${sortDir}:${maxResults}`;
 
-  // Seed state from cache for instant renders
-  const cached = queryCache.get(cacheKey);
+  const cached = cacheGet(cacheKey);
   const [data, setData] = useState<T[] | undefined>(
     cached ? (cached.data as T[]) : undefined
   );
@@ -197,8 +219,7 @@ export function useFirestoreCollection<T extends { id: string }>(
       if (isPolling && !visibleRef.current) return;
 
       setError(undefined);
-      // Only show loading spinner on first fetch, not background refreshes
-      if (!data) setIsLoading(true);
+      if (!isPolling) setIsLoading(true);
 
       try {
         // Short-circuit: if a filter guarantees zero rows, skip the network call.
@@ -234,7 +255,7 @@ export function useFirestoreCollection<T extends { id: string }>(
           const normalized = (rows ?? []).map((row) => normalizeRow<T>(row as Record<string, unknown>));
           setData(normalized);
           setIsLoading(false);
-          queryCache.set(cacheKey, { data: normalized, ts: Date.now() });
+          cacheSet(cacheKey, normalized);
         }
       } catch (err) {
         if (cancelled) return;
@@ -292,8 +313,8 @@ export function useFirestoreDoc<T extends { id: string }>(
   docId: string | null
 ): FirestoreDocResult<T> {
   const { user, loading } = useAuth();
-  const docCacheKey = `${collectionName}:doc:${docId}`;
-  const cached = queryCache.get(docCacheKey);
+  const docCacheKey = `${key}:${collectionName}:doc:${docId}`;
+  const cached = cacheGet(docCacheKey);
   const [data, setData] = useState<T | null | undefined>(
     cached ? (cached.data[0] as T) : undefined
   );
@@ -302,6 +323,8 @@ export function useFirestoreDoc<T extends { id: string }>(
   const [version, setVersion] = useState(0);
   const [pollingSuspended, setPollingSuspended] = useState(false);
   const visibleRef = useRef(true);
+  const dataRef = useRef(data);
+  dataRef.current = data;
 
   useEffect(() => {
     const handler = () => { visibleRef.current = document.visibilityState === "visible"; };
@@ -322,7 +345,7 @@ export function useFirestoreDoc<T extends { id: string }>(
     const fetchDoc = async (isPolling = false) => {
       if (isPolling && !visibleRef.current) return;
       setError(undefined);
-      if (!data) setIsLoading(true);
+      if (!dataRef.current) setIsLoading(true);
 
       try {
         const { data: row, error: queryError } = await supabase
@@ -346,7 +369,7 @@ export function useFirestoreDoc<T extends { id: string }>(
           const normalized = normalizeRow<T>((row ?? {}) as Record<string, unknown>);
           setData(normalized);
           setIsLoading(false);
-          queryCache.set(docCacheKey, { data: [normalized], ts: Date.now() });
+          cacheSet(docCacheKey, [normalized]);
         }
         consecutiveErrors = 0;
       } catch (err) {

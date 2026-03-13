@@ -67,6 +67,7 @@ export type Database = {
       next_customer_uid: AnyFunction;
       bulk_next_customer_uids: AnyFunction;
       increment_counter: AnyFunction;
+      increment_policy_counter: AnyFunction;
       auth_user_role: AnyFunction;
       is_admin: AnyFunction;
       is_admin_or_manager: AnyFunction;

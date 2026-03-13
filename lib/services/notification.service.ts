@@ -7,6 +7,14 @@ import { Notification } from "@/lib/types";
 
 const TBL = "notifications";
 
+function mapRowToNotification(row: Record<string, unknown>): Notification {
+  return {
+    ...row,
+    createdAt: row.created_at as string,
+    updatedAt: row.updated_at as string,
+  } as Notification;
+}
+
 export async function createNotification(data: Omit<Notification, "id" | "createdAt" | "updatedAt">): Promise<Notification> {
   const now = new Date().toISOString();
   const { data: row, error } = await supabase
@@ -15,7 +23,7 @@ export async function createNotification(data: Omit<Notification, "id" | "create
     .select()
     .single();
   if (error) throw error;
-  return row as Notification;
+  return mapRowToNotification(row as Record<string, unknown>);
 }
 
 export async function markNotificationRead(id: string): Promise<void> {
@@ -53,7 +61,7 @@ export async function getUserNotifications(userId: string, maxResults = 20): Pro
     .order("created_at", { ascending: false })
     .limit(maxResults);
   if (error) throw error;
-  return (data ?? []) as Notification[];
+  return (data ?? []).map((d) => mapRowToNotification(d as Record<string, unknown>));
 }
 
 export const notificationService = {
@@ -76,9 +84,12 @@ export const notificationService = {
     recipientIds: string[],
     data: Omit<Notification, "id" | "user_id" | "read" | "createdAt" | "updatedAt">
   ): Promise<void> => {
+    if (recipientIds.length === 0) return;
     const now = new Date().toISOString();
+    const { createdAt, updatedAt, ...rest } = data as Record<string, unknown>;
+    void createdAt; void updatedAt;
     const rows = recipientIds.map((uid) => ({
-      ...data,
+      ...rest,
       user_id: uid,
       read: false,
       created_at: now,

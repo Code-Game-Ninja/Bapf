@@ -299,7 +299,7 @@ export const commissionRuleService = {
       .select("is_active, status")
       .eq("id", id)
       .single();
-    if (error || !row) return;
+    if (error || !row) throw new Error(error?.message ?? "Commission rule not found");
     const current = (row.is_active as boolean) ?? (row.status === "active");
     const newActive = forceState !== undefined ? forceState : !current;
     const { error: upErr } = await supabase

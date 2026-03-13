@@ -77,7 +77,12 @@ export async function getArchivedPolicies(): Promise<Policy[]> {
   return (data ?? []) as Policy[];
 }
 
+const ALLOWED_ARCHIVE_STATUSES = new Set(["archived", "cancelled", "expired"]);
+
 export async function getArchivedByStatus(status: string): Promise<Policy[]> {
+  if (!ALLOWED_ARCHIVE_STATUSES.has(status)) {
+    throw new Error(`Invalid archive status: ${status}`);
+  }
   const { data, error } = await supabase
     .from("policies")
     .select("*")
