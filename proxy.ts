@@ -25,13 +25,13 @@ const SECURITY_HEADERS: Record<string, string> = {
   "Content-Security-Policy":
     [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline' https://apis.google.com",
+      "script-src 'self' 'unsafe-inline' https://apis.google.com https://vercel.live",
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "font-src 'self' data: https://fonts.gstatic.com",
       "img-src 'self' data: blob: https://*.supabase.co",
       "media-src 'self' data: blob:",
-      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://vision.googleapis.com https://*.ingest.sentry.io",
-      "frame-src 'self' https://*.supabase.co blob:",
+      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://vision.googleapis.com https://*.ingest.sentry.io https://vercel.live",
+      "frame-src 'self' https://*.supabase.co blob: https://vercel.live",
       "frame-ancestors 'none'",
       "base-uri 'self'",
       "form-action 'self'",
