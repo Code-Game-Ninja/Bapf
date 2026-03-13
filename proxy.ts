@@ -55,7 +55,7 @@ const PUBLIC_PATHS = ["/login", "/api/health"];
 
 /**
  * Extract Bearer token from the request.
- * Checks Authorization header first, then __session cookie.
+ * Checks Authorization header first, then Supabase auth cookie.
  */
 function getToken(request: NextRequest): string | null {
   const authHeader = request.headers.get("authorization");
@@ -63,9 +63,11 @@ function getToken(request: NextRequest): string | null {
     return authHeader.slice(7);
   }
 
-  const sessionCookie = request.cookies.get("__session");
-  if (sessionCookie?.value) {
-    return sessionCookie.value;
+  // Supabase stores auth in cookies prefixed with "sb-<project>-auth-token"
+  for (const [name, cookie] of request.cookies.getAll().map(c => [c.name, c] as const)) {
+    if (name.startsWith("sb-") && name.endsWith("-auth-token")) {
+      return cookie.value;
+    }
   }
 
   return null;

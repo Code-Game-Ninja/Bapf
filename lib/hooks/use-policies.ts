@@ -208,7 +208,7 @@ export function usePolicyCount(filters?: QueryFilter[]) {
       | undefined;
 
   return useSWR<number>(key, () => getPolicyCount(assignedTo), {
-    refreshInterval: 60000,
+    refreshInterval: 30000,
   });
 }
 

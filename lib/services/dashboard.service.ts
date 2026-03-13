@@ -61,7 +61,7 @@ async function _getDashboardStatsInner(role?: string | null) {
       supabase.from("premiums").select("amount").eq("status", "collected").limit(1000),
       supabase.from("premiums").select("amount").eq("status", "pending").limit(1000),
       supabase.from("premiums").select("*", { count: "exact", head: true }).eq("status", "overdue"),
-      supabase.from("attendance").select("*", { count: "exact", head: true }).eq("date", today).eq("status", "present"),
+      supabase.from("attendance").select("*", { count: "exact", head: true }).eq("date", today).in("status", ["present", "late", "half-day"]),
       supabase.from("attendance").select("*", { count: "exact", head: true }).eq("date", today).eq("status", "leave"),
       supabase.from("commissions").select("amount").eq("status", "paid").limit(1000),
       supabase.from("commissions").select("amount").limit(1000),
@@ -123,7 +123,7 @@ export async function getRecentActivity(maxResults = 10, role?: string | null) {
           d.action === "create"
             ? "plus"
             : d.action === "update"
-            ? "edit"
+            ? "pencil"
             : d.action === "delete"
             ? "trash"
             : "info",

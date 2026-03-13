@@ -1,14 +1,15 @@
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "./database.types";
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "http://127.0.0.1:54321";
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ??
+  (() => { throw new Error("NEXT_PUBLIC_SUPABASE_URL is required"); })();
 const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY ??
   (() => { throw new Error("SUPABASE_SERVICE_ROLE_KEY is required"); })();
 
 /**
  * Server-side Supabase client using the service_role key.
  * Bypasses RLS — use only in API routes and server actions.
- * Replaces firebase-admin (adminAuth, adminDb, adminStorage).
+ * Use only in API routes and server actions.
  */
 export function createServiceClient() {
   return createSupabaseClient<Database>(
@@ -35,5 +36,4 @@ export function getServiceClient() {
 
 export const supabaseAdmin = getServiceClient();
 
-// Alias for backward compatibility
 export const createAdminClient = createServiceClient;

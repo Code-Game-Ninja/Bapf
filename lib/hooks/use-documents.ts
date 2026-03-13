@@ -51,7 +51,7 @@ export function useDocument(id: string | null) {
   return useSWR<Document | null>(
     id ? `document-${id}` : null,
     () => (id ? documentService.getById(id) : null),
-    { revalidateOnFocus: false }
+    { revalidateOnFocus: true, refreshInterval: 60000 }
   );
 }
 

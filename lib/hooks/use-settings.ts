@@ -57,7 +57,7 @@ export function useSettings() {
   return useSWR<SystemConfig[]>(
     user ? "settings" : null,
     () => settingsService.getAll(),
-    { revalidateOnFocus: false }
+    { revalidateOnFocus: true, refreshInterval: 60000 }
   );
 }
 
@@ -65,7 +65,7 @@ export function useSettingsByCategory(category: string | null) {
   return useSWR<SystemConfig[]>(
     category ? `settings-cat-${category}` : null,
     () => (category ? settingsService.getByCategory(category) : []),
-    { revalidateOnFocus: false }
+    { revalidateOnFocus: true, refreshInterval: 60000 }
   );
 }
 
@@ -73,7 +73,7 @@ export function useSettingValue<T = string>(key: string | null) {
   return useSWR<T | null>(
     key ? `setting-val-${key}` : null,
     () => (key ? settingsService.getValue<T>(key) : null),
-    { revalidateOnFocus: false }
+    { revalidateOnFocus: true, refreshInterval: 60000 }
   );
 }
 

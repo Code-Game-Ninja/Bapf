@@ -70,7 +70,7 @@ export function useArchivedPolicies() {
   return useSWR<Policy[]>(
     user ? "archives-archived" : null,
     () => archiveService.getByStatus("archived"),
-    { revalidateOnFocus: false }
+    { revalidateOnFocus: true, refreshInterval: 60000 }
   );
 }
 
@@ -79,7 +79,7 @@ export function useCancelledPolicies() {
   return useSWR<Policy[]>(
     user ? "archives-cancelled" : null,
     () => archiveService.getByStatus("cancelled"),
-    { revalidateOnFocus: false }
+    { revalidateOnFocus: true, refreshInterval: 60000 }
   );
 }
 
@@ -88,7 +88,7 @@ export function useExpiredPolicies() {
   return useSWR<Policy[]>(
     user ? "archives-expired" : null,
     () => archiveService.getByStatus("expired"),
-    { revalidateOnFocus: false }
+    { revalidateOnFocus: true, refreshInterval: 60000 }
   );
 }
 

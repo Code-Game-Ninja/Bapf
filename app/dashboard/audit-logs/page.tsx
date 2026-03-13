@@ -65,8 +65,8 @@ import {
 import { AuditLog } from "@/lib/types";
 
 export default function AuditLogsPage() {
-  const { user: dbUser } = useAuth();
-  const isAdminOrManager = dbUser?.role === "admin" || dbUser?.role === "manager";
+  const { role } = useAuth();
+  const isAdminOrManager = role === "admin" || role === "manager";
 
   const { data: logs, isLoading } = useAuditLogs();
   const { data: stats } = useAuditStats();
@@ -91,10 +91,11 @@ export default function AuditLogsPage() {
 
   // Filter
   const filtered = (logs || []).filter((log) => {
+    const details = log.details || "";
     const matchesSearch =
       !search ||
       (log.user_name || "").toLowerCase().includes(search.toLowerCase()) ||
-      log.details.toLowerCase().includes(search.toLowerCase()) ||
+      details.toLowerCase().includes(search.toLowerCase()) ||
       log.module.toLowerCase().includes(search.toLowerCase()) ||
       log.action.toLowerCase().includes(search.toLowerCase());
 
@@ -142,7 +143,7 @@ export default function AuditLogsPage() {
     user_name: log.user_name || log.user_id,
     action: log.action,
     module: log.module,
-    details: log.details,
+    details: log.details || "",
   }));
 
   // Top actors from stats
@@ -383,7 +384,7 @@ export default function AuditLogsPage() {
                         <ModuleBadge module={log.module} />
                       </TableCell>
                       <TableCell className="text-muted-foreground text-sm max-w-[300px] truncate">
-                        {log.details}
+                        {log.details || "-"}
                       </TableCell>
                       <TableCell>
                         <Button
@@ -473,7 +474,7 @@ export default function AuditLogsPage() {
               <div>
                 <span className="text-sm text-muted-foreground block mb-1">Details</span>
                 <div className="bg-background border border-border-strong rounded-lg p-3 text-sm text-foreground whitespace-pre-wrap break-words font-mono">
-                  {selectedLog.details}
+                  {selectedLog.details || "-"}
                 </div>
               </div>
               {selectedLog.ip_address && (

@@ -43,7 +43,8 @@ export default function AttendanceDetailPage({
 
   const { data: record, isLoading } = useSWR<Attendance | null>(
     `attendance-detail-${id}`,
-    () => attendanceService.getById(id)
+    () => attendanceService.getById(id),
+    { revalidateOnFocus: true, refreshInterval: 30000 }
   );
 
   const formatTime = (ts?: string | Date | null) => {
