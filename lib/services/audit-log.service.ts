@@ -68,9 +68,10 @@ export const auditLogService = {
     userName: string,
     action: AuditAction,
     module: string,
-    details?: string
+    details?: string,
+    userRole?: string
   ): Promise<void> {
-    return logAudit({ action, module, user_id: userId, user_name: userName, details });
+    return logAudit({ action, module, user_id: userId, user_name: userName, user_role: userRole, details });
   },
   getByUser: getAuditLogsByUser,
   getStats: async () => {

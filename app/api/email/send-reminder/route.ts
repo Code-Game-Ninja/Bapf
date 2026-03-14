@@ -190,14 +190,16 @@ export async function POST(req: NextRequest) {
 
     // ── Audit log ──
     try {
-      await supabaseAdmin.from("audit_logs").insert({
+      const { error: auditError } = await supabaseAdmin.from("audit_logs").insert({
         user_id: caller.uid,
         user_name: caller.name ?? caller.email,
+        user_role: caller.role,
         action: "email_reminder",
         module: body.type === "policy_expiry" ? "policies" : "renewals",
         details: `Sent ${body.type} reminder email to ${customer.email} for policy ${policy.policy_number}`,
         created_at: new Date().toISOString(),
       });
+      if (auditError) console.error("[send-reminder] Audit log failed:", auditError);
     } catch {
       // Non-critical — don't fail the request
     }

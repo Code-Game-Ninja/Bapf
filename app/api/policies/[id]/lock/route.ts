@@ -55,15 +55,17 @@ export async function POST(req: NextRequest, { params }: Params) {
   }
 
   try {
-    await supabaseAdmin.from("audit_logs").insert({
+    const { error: auditError } = await supabaseAdmin.from("audit_logs").insert({
       action: newLocked ? "policy.lock" : "policy.unlock",
       module: "policies",
       details: `${newLocked ? "Locked" : "Unlocked"} policy ${policy.policy_number} for employees`,
       user_id: caller.uid,
       user_name: caller.name ?? caller.email,
+      user_role: caller.role,
       metadata: { policy_id: id, policy_number: policy.policy_number, locked: newLocked },
       created_at: now,
     });
+    if (auditError) console.error("[lock] Audit log failed:", auditError);
   } catch (auditErr) {
     console.error("[lock] Audit log failed:", auditErr);
   }

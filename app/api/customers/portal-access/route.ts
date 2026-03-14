@@ -91,12 +91,13 @@ export async function POST(req: NextRequest) {
 
     // Audit log
     try {
-      await supabaseAdmin.from("audit_logs").insert({
+      const { error: auditError } = await supabaseAdmin.from("audit_logs").insert({
         action: isDisabling ? "deactivate" : "update",
         module: "customers",
         details: `${isDisabling ? "Disabled" : "Enabled"} portal access for: ${portalUser.name} (${portalUser.email})`,
         user_id: caller.uid,
         user_name: caller.name ?? caller.email,
+        user_role: caller.role,
         metadata: {
           portal_user_id: portalUserId,
           customer_id: portalUser.customer_id,
@@ -105,6 +106,7 @@ export async function POST(req: NextRequest) {
         },
         created_at: now,
       });
+      if (auditError) console.error("[portal-access] Audit log failed:", auditError);
     } catch (auditErr) {
       console.error("[portal-access] Audit log failed:", auditErr);
     }

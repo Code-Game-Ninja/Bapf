@@ -129,15 +129,17 @@ export async function POST(req: NextRequest, { params }: Params) {
 
   // 3. Audit log
   try {
-    await supabaseAdmin.from("audit_logs").insert({
+    const { error: auditError } = await supabaseAdmin.from("audit_logs").insert({
       action: "policy.verify",
       module: "policies",
       details: `Verified policy ${policy.policy_number}`,
       user_id: caller.uid,
       user_name: caller.name ?? caller.email,
+      user_role: caller.role,
       metadata: { policy_id: id, policy_number: policy.policy_number, log_id: logEntry?.id },
       created_at: now,
     });
+    if (auditError) console.error("[verify] Audit log failed:", auditError);
   } catch (auditErr) {
     console.error("[verify] Audit log failed:", auditErr);
   }

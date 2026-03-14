@@ -128,12 +128,13 @@ export async function POST(req: NextRequest) {
 
     // Audit log
     try {
-      await supabaseAdmin.from("audit_logs").insert({
+      const { error: auditError } = await supabaseAdmin.from("audit_logs").insert({
         action: "update",
         module: "customers",
         details: `Changed portal password for: ${portalUser.name} (${portalUser.email})`,
         user_id: caller.uid,
         user_name: caller.name ?? caller.email,
+        user_role: caller.role,
         metadata: {
           portal_user_id: portalUserId,
           customer_id: portalUser.customer_id,
@@ -141,6 +142,7 @@ export async function POST(req: NextRequest) {
         },
         created_at: now,
       });
+      if (auditError) console.error("[portal-password] Audit log failed:", auditError);
     } catch (auditErr) {
       console.error("[portal-password] Audit log failed:", auditErr);
     }

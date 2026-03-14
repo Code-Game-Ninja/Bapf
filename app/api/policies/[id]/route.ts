@@ -122,17 +122,19 @@ export async function PUT(req: NextRequest, { params }: Params) {
 
   // Audit
   try {
-    await supabaseAdmin.from("audit_logs").insert({
+    const { error: auditError } = await supabaseAdmin.from("audit_logs").insert({
       action: "policy.update",
       module: "policies",
       details: `Updated policy ${policy.policy_number}`,
       user_id: caller.uid,
       user_name: caller.name ?? caller.email,
+      user_role: caller.role,
       metadata: { policy_id: id, policy_number: policy.policy_number, changed_fields: Object.keys(update) },
       created_at: now,
     });
+    if (auditError) console.error("[policies PUT] Audit log failed:", auditError);
   } catch (auditErr) {
-    console.error("[policies PUT] Audit log failed:", auditErr, { id, policyNumber: policy.policy_number, caller: caller.uid });
+    console.error("[policies PUT] Audit log failed:", auditErr);
   }
 
   return NextResponse.json({ id });
@@ -163,12 +165,13 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   const now = new Date().toISOString();
   // Audit
   try {
-    await supabaseAdmin.from("audit_logs").insert({
+    const { error: auditError } = await supabaseAdmin.from("audit_logs").insert({
       action: "policy.delete",
       module: "policies",
       details: `Deleted policy ${policy.policy_number}`,
       user_id: caller.uid,
       user_name: caller.name ?? caller.email,
+      user_role: caller.role,
       metadata: {
         policy_id: id,
         policy_number: policy.policy_number,
@@ -176,8 +179,9 @@ export async function DELETE(req: NextRequest, { params }: Params) {
       },
       created_at: now,
     });
+    if (auditError) console.error("[policies DELETE] Audit log failed:", auditError);
   } catch (auditErr) {
-    console.error("[policies DELETE] Audit log failed:", auditErr, { id, policyNumber: policy.policy_number, caller: caller.uid });
+    console.error("[policies DELETE] Audit log failed:", auditErr);
   }
 
   return NextResponse.json({ deleted: true });
