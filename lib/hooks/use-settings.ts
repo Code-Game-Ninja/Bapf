@@ -1,12 +1,11 @@
-import { useEffect } from "react";
 import useSWR, { mutate } from "swr";
 import { notificationService } from "@/lib/services/notification.service";
 import { settingsService } from "@/lib/services/settings.service";
 import { userService } from "@/lib/services/user.service";
-import { supabase } from "@/lib/supabase/client";
 import { Notification, SystemConfig, User } from "@/lib/types";
 import { useAuth } from "@/lib/context/auth-context";
 import { useCollection } from "./use-supabase-query";
+import { useRealtimeSubscription } from "./use-realtime";
 
 // ─── Notification hooks ────────────────────────────────────────────
 
@@ -44,20 +43,7 @@ export function useUnreadCount() {
     () => (user ? notificationService.getUnreadCount(user.id) : 0),
     { revalidateOnFocus: false }
   );
-
-  useEffect(() => {
-    if (!user) return;
-    const channel = supabase
-      .channel(`rt_notif_count_${user.id}`)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "notifications", filter: `user_id=eq.${user.id}` },
-        () => { swr.mutate(); }
-      )
-      .subscribe();
-    return () => { supabase.removeChannel(channel); };
-  }, [user]); // eslint-disable-line react-hooks/exhaustive-deps
-
+  useRealtimeSubscription(swr, "notifications");
   return swr;
 }
 
@@ -76,21 +62,7 @@ export function useSettings() {
     () => settingsService.getAll(),
     { revalidateOnFocus: true }
   );
-
-  // Real-time subscription: revalidate instantly when any setting changes
-  useEffect(() => {
-    if (!user) return;
-    const channel = supabase
-      .channel("system_config_changes")
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "system_config" },
-        () => { swr.mutate(); }
-      )
-      .subscribe();
-    return () => { supabase.removeChannel(channel); };
-  }, [user]); // eslint-disable-line react-hooks/exhaustive-deps
-
+  useRealtimeSubscription(swr, "system_config");
   return swr;
 }
 
@@ -100,20 +72,7 @@ export function useSettingsByCategory(category: string | null) {
     () => (category ? settingsService.getByCategory(category) : []),
     { revalidateOnFocus: true }
   );
-
-  useEffect(() => {
-    if (!category) return;
-    const channel = supabase
-      .channel(`rt_settings_cat_${category}`)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "system_config" },
-        () => { swr.mutate(); }
-      )
-      .subscribe();
-    return () => { supabase.removeChannel(channel); };
-  }, [category]); // eslint-disable-line react-hooks/exhaustive-deps
-
+  useRealtimeSubscription(swr, "system_config");
   return swr;
 }
 
@@ -123,20 +82,7 @@ export function useSettingValue<T = string>(key: string | null) {
     () => (key ? settingsService.getValue<T>(key) : null),
     { revalidateOnFocus: true }
   );
-
-  useEffect(() => {
-    if (!key) return;
-    const channel = supabase
-      .channel(`rt_setting_val_${key}`)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "system_config" },
-        () => { swr.mutate(); }
-      )
-      .subscribe();
-    return () => { supabase.removeChannel(channel); };
-  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
-
+  useRealtimeSubscription(swr, "system_config");
   return swr;
 }
 
@@ -186,20 +132,7 @@ export function useUser(id: string | null) {
     () => (id ? userService.getById(id) : null),
     { revalidateOnFocus: false }
   );
-
-  useEffect(() => {
-    if (!id) return;
-    const channel = supabase
-      .channel(`rt_user_${id}`)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "users", filter: `id=eq.${id}` },
-        () => { swr.mutate(); }
-      )
-      .subscribe();
-    return () => { supabase.removeChannel(channel); };
-  }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
-
+  useRealtimeSubscription(swr, "users");
   return swr;
 }
 

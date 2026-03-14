@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useAuth } from "@/lib/context/auth-context";
 import { supabase } from "@/lib/supabase/client";
+import { useRealtimeTable } from "./use-realtime";
 
 const FALLBACK_POLL_MS = 300_000; // 5min safety-net poll; Realtime handles instant updates
 
@@ -308,18 +309,9 @@ export function useCollection<T extends { id: string }>(
   }, [key, collectionName, cacheKey, sortField, sortDir, maxResults, version, user, loading, pollingSuspended]);
 
   // Realtime subscription — refetch instantly on any INSERT/UPDATE/DELETE
-  useEffect(() => {
-    if (!key || !user) return;
-    const channel = supabase
-      .channel(`rt_${collectionName}_${key}`)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: collectionName },
-        () => { setVersion((v) => v + 1); }
-      )
-      .subscribe();
-    return () => { supabase.removeChannel(channel); };
-  }, [key, collectionName, user]);
+  useRealtimeTable(key && user ? collectionName : null, () => {
+    setVersion((v) => v + 1);
+  });
 
   const mutate = useCallback(() => {
     queryCache.delete(cacheKey);
@@ -438,18 +430,9 @@ export function useDoc<T extends { id: string }>(
   }, [key, collectionName, docId, version, user, loading, pollingSuspended]);
 
   // Realtime subscription — refetch instantly when this doc's table changes
-  useEffect(() => {
-    if (!key || !docId || !user) return;
-    const channel = supabase
-      .channel(`rt_doc_${collectionName}_${docId}`)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: collectionName, filter: `id=eq.${docId}` },
-        () => { setVersion((v) => v + 1); }
-      )
-      .subscribe();
-    return () => { supabase.removeChannel(channel); };
-  }, [key, collectionName, docId, user]);
+  useRealtimeTable(key && docId && user ? collectionName : null, () => {
+    setVersion((v) => v + 1);
+  });
 
   const mutate = useCallback(() => {
     queryCache.delete(docCacheKey);
