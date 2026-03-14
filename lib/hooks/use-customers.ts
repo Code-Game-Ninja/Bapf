@@ -7,6 +7,7 @@ import {
   useDoc,
   QueryFilter as RTFilter,
 } from "./use-supabase-query";
+import { useRealtimeSubscription } from "./use-realtime";
 
 // Same interface: re-export QueryFilter type for consumers
 export type { RTFilter as QueryFilter };
@@ -28,10 +29,8 @@ export function useCustomers(filters?: RTFilter[]) {
   );
 
   // Filter out soft-deleted (inactive) customers on the client side
-  // This handles both new documents with status="inactive" and legacy docs without status field
   const activeData = result.data
     ?.filter((c) => !c.status || c.status === "active")
-    // Deduplicate by UID — if two docs share the same UID keep the first
     .filter(((seenUIDs: Set<string>) => (c: Customer) => {
       if (!c.uid) return true;
       if (seenUIDs.has(c.uid)) return false;
@@ -78,13 +77,15 @@ export function useCustomerSearch(query: string) {
 
 export function useCustomerCount() {
   const { user } = useAuth();
-  return useSWR<number>(user ? "customer-count" : null, () => getCustomerCount(), {
-    refreshInterval: 60000,
-  });
+  const swr = useSWR<number>(
+    user ? "customer-count" : null,
+    () => getCustomerCount(),
+  );
+  useRealtimeSubscription(swr, "customers");
+  return swr;
 }
 
 export function invalidateCustomers() {
-  // Invalidate SWR caches (search, count). Polling handles the rest automatically.
   mutate((key) => typeof key === "string" && key.startsWith("customer"), undefined, {
     revalidate: true,
   });

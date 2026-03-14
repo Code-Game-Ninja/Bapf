@@ -8,40 +8,32 @@ import {
   useDoc,
   QueryFilter,
 } from "./use-supabase-query";
+import { useRealtimeSubscription } from "./use-realtime";
 
 // ─── Real-time hooks ───────────────────────────────────────────────
 
-/**
- * Fetch policies with role-based visibility:
- * - Admin / Manager → see ALL policies
- * - Employee → see policies assigned to them OR created by them
- */
 export function usePolicies(filters?: QueryFilter[]) {
   const { user, role } = useAuth();
   const isEmployee = role === "employee";
 
-  // ── Filters for "assigned to me" (employee) ──
   const assignedFilters = useMemo(() => {
     if (!isEmployee || !user) return undefined;
     const base: QueryFilter[] = filters || [];
     return [...base, { field: "assigned_to", operator: "==" as const, value: user.id }];
   }, [filters, isEmployee, user]);
 
-  // ── Filters for "created by me" (employee) ──
   const createdFilters = useMemo(() => {
     if (!isEmployee || !user) return undefined;
     const base: QueryFilter[] = filters || [];
     return [...base, { field: "created_by", operator: "==" as const, value: user.id }];
   }, [filters, isEmployee, user]);
 
-  // ── Filters for admin/manager (all or with passed filters) ──
   const adminFilters = useMemo(() => {
     if (isEmployee) return undefined;
     const base: QueryFilter[] = filters || [];
     return base.length > 0 ? base : undefined;
   }, [filters, isEmployee]);
 
-  // ── Keys ──
   const assignedKey = useMemo(() => {
     if (!user || !isEmployee) return null;
     const parts = ["policies", `assigned-${user.id}`];
@@ -64,7 +56,6 @@ export function usePolicies(filters?: QueryFilter[]) {
     return parts.join("-");
   }, [user, isEmployee, filters]);
 
-  // ── Queries ──
   const assigned = useCollection<Policy>(
     assignedKey,
     "policies",
@@ -89,14 +80,12 @@ export function usePolicies(filters?: QueryFilter[]) {
     "desc"
   );
 
-  // ── Merge & deduplicate for employees ──
   const merged = useMemo(() => {
     if (!isEmployee) return admin;
 
     const assignedData = assigned.data ?? [];
     const createdData = created.data ?? [];
 
-    // Deduplicate by id
     const seen = new Set<string>();
     const combined: Policy[] = [];
     for (const p of [...assignedData, ...createdData]) {
@@ -106,7 +95,6 @@ export function usePolicies(filters?: QueryFilter[]) {
       }
     }
 
-    // Sort by created_at descending
     combined.sort((a, b) => {
       const toMs = (v: unknown): number => {
         if (!v) return 0;
@@ -163,21 +151,25 @@ export function usePoliciesByAssignee(userId: string | null) {
 export function useExpiryBuckets() {
   const { user, role } = useAuth();
   const assignedTo = role === "employee" ? user?.id : undefined;
-  return useSWR(
+  const swr = useSWR(
     user ? `policy-expiry-buckets${assignedTo ? `-${assignedTo}` : ""}` : null,
     () => getExpiryBuckets(assignedTo),
-    { revalidateOnFocus: false, refreshInterval: 60000 }
+    { revalidateOnFocus: false }
   );
+  useRealtimeSubscription(swr, "policies");
+  return swr;
 }
 
 export function useWeeklyExpiring(weeksAhead: number = 4) {
   const { user, role } = useAuth();
   const assignedTo = role === "employee" ? user?.id : undefined;
-  return useSWR<Policy[]>(
+  const swr = useSWR<Policy[]>(
     user ? `policies-weekly-${weeksAhead}${assignedTo ? `-${assignedTo}` : ""}` : null,
     () => getWeeklyExpiring(weeksAhead, assignedTo),
-    { revalidateOnFocus: false, refreshInterval: 60000 }
+    { revalidateOnFocus: false }
   );
+  useRealtimeSubscription(swr, "policies");
+  return swr;
 }
 
 export function usePolicyCount(filters?: QueryFilter[]) {
@@ -203,9 +195,9 @@ export function usePolicyCount(filters?: QueryFilter[]) {
       | string
       | undefined;
 
-  return useSWR<number>(key, () => getPolicyCount(assignedTo), {
-    refreshInterval: 30000,
-  });
+  const swr = useSWR<number>(key, () => getPolicyCount(assignedTo));
+  useRealtimeSubscription(swr, "policies");
+  return swr;
 }
 
 export function invalidatePolicies() {

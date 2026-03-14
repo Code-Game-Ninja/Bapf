@@ -3,6 +3,7 @@ import { auditLogService } from "@/lib/services/audit-log.service";
 import { AuditLog } from "@/lib/types";
 import { useAuth } from "@/lib/context/auth-context";
 import { useCollection } from "./use-supabase-query";
+import { useRealtimeSubscription } from "./use-realtime";
 
 export function useAuditLogs(limit?: number) {
   const { user } = useAuth();
@@ -48,11 +49,13 @@ export function useAuditLogsByModule(module: string | null) {
 
 export function useAuditStats() {
   const { user } = useAuth();
-  return useSWR(
+  const swr = useSWR(
     user ? "audit-stats" : null,
     () => auditLogService.getStats(),
-    { revalidateOnFocus: false, refreshInterval: 60000 }
+    { revalidateOnFocus: false }
   );
+  useRealtimeSubscription(swr, "audit_logs");
+  return swr;
 }
 
 export function invalidateAuditLogs() {

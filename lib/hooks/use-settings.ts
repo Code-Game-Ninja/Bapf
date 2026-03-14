@@ -39,11 +39,26 @@ export function useUnreadNotifications() {
 
 export function useUnreadCount() {
   const { user } = useAuth();
-  return useSWR<number>(
+  const swr = useSWR<number>(
     user ? `notifications-unread-count-${user.id}` : null,
     () => (user ? notificationService.getUnreadCount(user.id) : 0),
-    { revalidateOnFocus: false, refreshInterval: 30000 }
+    { revalidateOnFocus: false }
   );
+
+  useEffect(() => {
+    if (!user) return;
+    const channel = supabase
+      .channel(`rt_notif_count_${user.id}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "notifications", filter: `user_id=eq.${user.id}` },
+        () => { swr.mutate(); }
+      )
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [user]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return swr;
 }
 
 export function invalidateNotifications() {
@@ -80,19 +95,49 @@ export function useSettings() {
 }
 
 export function useSettingsByCategory(category: string | null) {
-  return useSWR<SystemConfig[]>(
+  const swr = useSWR<SystemConfig[]>(
     category ? `settings-cat-${category}` : null,
     () => (category ? settingsService.getByCategory(category) : []),
-    { revalidateOnFocus: true, refreshInterval: 60000 }
+    { revalidateOnFocus: true }
   );
+
+  useEffect(() => {
+    if (!category) return;
+    const channel = supabase
+      .channel(`rt_settings_cat_${category}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "system_config" },
+        () => { swr.mutate(); }
+      )
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [category]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return swr;
 }
 
 export function useSettingValue<T = string>(key: string | null) {
-  return useSWR<T | null>(
+  const swr = useSWR<T | null>(
     key ? `setting-val-${key}` : null,
     () => (key ? settingsService.getValue<T>(key) : null),
-    { revalidateOnFocus: true, refreshInterval: 60000 }
+    { revalidateOnFocus: true }
   );
+
+  useEffect(() => {
+    if (!key) return;
+    const channel = supabase
+      .channel(`rt_setting_val_${key}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "system_config" },
+        () => { swr.mutate(); }
+      )
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return swr;
 }
 
 export function invalidateSettings() {
@@ -136,11 +181,26 @@ export function useUsersByRole(role: string | null) {
 }
 
 export function useUser(id: string | null) {
-  return useSWR<User | null>(
+  const swr = useSWR<User | null>(
     id ? `user-${id}` : null,
     () => (id ? userService.getById(id) : null),
     { revalidateOnFocus: false }
   );
+
+  useEffect(() => {
+    if (!id) return;
+    const channel = supabase
+      .channel(`rt_user_${id}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "users", filter: `id=eq.${id}` },
+        () => { swr.mutate(); }
+      )
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return swr;
 }
 
 export function invalidateUsers() {

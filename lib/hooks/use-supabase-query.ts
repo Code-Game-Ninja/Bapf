@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useAuth } from "@/lib/context/auth-context";
 import { supabase } from "@/lib/supabase/client";
 
-const DEFAULT_REFRESH_MS = 30_000; // 30s poll — balances freshness vs. request volume
+const FALLBACK_POLL_MS = 300_000; // 5min safety-net poll; Realtime handles instant updates
 
 // Simple in-memory cache so navigating back shows data instantly
 const queryCache = new Map<string, { data: unknown[]; ts: number }>();
@@ -298,7 +298,7 @@ export function useCollection<T extends { id: string }>(
     };
 
     void fetchCollection(false);
-    const intervalId = window.setInterval(() => fetchCollection(true), DEFAULT_REFRESH_MS);
+    const intervalId = window.setInterval(() => fetchCollection(true), FALLBACK_POLL_MS);
 
     return () => {
       cancelled = true;
@@ -306,6 +306,20 @@ export function useCollection<T extends { id: string }>(
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, collectionName, cacheKey, sortField, sortDir, maxResults, version, user, loading, pollingSuspended]);
+
+  // Realtime subscription — refetch instantly on any INSERT/UPDATE/DELETE
+  useEffect(() => {
+    if (!key || !user) return;
+    const channel = supabase
+      .channel(`rt_${collectionName}_${key}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: collectionName },
+        () => { setVersion((v) => v + 1); }
+      )
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [key, collectionName, user]);
 
   const mutate = useCallback(() => {
     queryCache.delete(cacheKey);
@@ -415,13 +429,27 @@ export function useDoc<T extends { id: string }>(
     };
 
     void fetchDoc(false);
-    const intervalId = window.setInterval(() => fetchDoc(true), DEFAULT_REFRESH_MS);
+    const intervalId = window.setInterval(() => fetchDoc(true), FALLBACK_POLL_MS);
 
     return () => {
       cancelled = true;
       window.clearInterval(intervalId);
     };
   }, [key, collectionName, docId, version, user, loading, pollingSuspended]);
+
+  // Realtime subscription — refetch instantly when this doc's table changes
+  useEffect(() => {
+    if (!key || !docId || !user) return;
+    const channel = supabase
+      .channel(`rt_doc_${collectionName}_${docId}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: collectionName, filter: `id=eq.${docId}` },
+        () => { setVersion((v) => v + 1); }
+      )
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [key, collectionName, docId, user]);
 
   const mutate = useCallback(() => {
     queryCache.delete(docCacheKey);

@@ -1,39 +1,48 @@
 import useSWR from "swr";
 import { dashboardService } from "@/lib/services/dashboard.service";
 import { useAuth } from "@/lib/context/auth-context";
+import { useRealtimeSubscription } from "./use-realtime";
 
 export function useDashboardStats() {
   const { user, role } = useAuth();
-  return useSWR(
+  const swr = useSWR(
     user ? `dashboard-stats-${role}` : null,
     () => dashboardService.getStats(role),
-    { revalidateOnFocus: false, refreshInterval: 60000 }
+    { revalidateOnFocus: false }
   );
+  useRealtimeSubscription(swr, "policies");
+  return swr;
 }
 
 export function useRecentActivity(limit?: number) {
   const { user, role } = useAuth();
-  return useSWR(
+  const swr = useSWR(
     user && (role === "admin" || role === "manager") ? "dashboard-recent-activity" : null,
     () => dashboardService.getRecentActivity(limit, role),
-    { revalidateOnFocus: false, refreshInterval: 30000 }
+    { revalidateOnFocus: false }
   );
+  useRealtimeSubscription(swr, "audit_logs");
+  return swr;
 }
 
 export function useUpcomingRenewals() {
   const { user } = useAuth();
-  return useSWR(
+  const swr = useSWR(
     user ? "dashboard-upcoming-renewals" : null,
     () => dashboardService.getUpcomingRenewals(),
-    { revalidateOnFocus: false, refreshInterval: 60000 }
+    { revalidateOnFocus: false }
   );
+  useRealtimeSubscription(swr, "renewals");
+  return swr;
 }
 
 export function useOverdueItems() {
   const { user, role } = useAuth();
-  return useSWR(
+  const swr = useSWR(
     user ? `dashboard-overdue-items-${role}` : null,
     () => dashboardService.getOverdueItems(role),
-    { revalidateOnFocus: false, refreshInterval: 60000 }
+    { revalidateOnFocus: false }
   );
+  useRealtimeSubscription(swr, "premiums");
+  return swr;
 }

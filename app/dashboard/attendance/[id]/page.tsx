@@ -7,6 +7,7 @@ import { format } from "date-fns";
 import { useAuth } from "@/lib/context/auth-context";
 import { useAppSettings } from "@/lib/context/app-settings-context";
 import { attendanceService } from "@/lib/services/attendance.service";
+import { useRealtimeSubscription } from "@/lib/hooks/use-realtime";
 import { Attendance } from "@/lib/types";
 import {
   Card,
@@ -41,11 +42,13 @@ export default function AttendanceDetailPage({
   const router = useRouter();
   const isAdminOrManager = dbUser?.role === "admin" || dbUser?.role === "manager";
 
-  const { data: record, isLoading } = useSWR<Attendance | null>(
+  const attendanceSwr = useSWR<Attendance | null>(
     `attendance-detail-${id}`,
     () => attendanceService.getById(id),
-    { revalidateOnFocus: true, refreshInterval: 30000 }
+    { revalidateOnFocus: true }
   );
+  useRealtimeSubscription(attendanceSwr, "attendance", `id=eq.${id}`);
+  const { data: record, isLoading } = attendanceSwr;
 
   const formatTime = (ts?: string | Date | null) => {
     if (!ts) return "—";

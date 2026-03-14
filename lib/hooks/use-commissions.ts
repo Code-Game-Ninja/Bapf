@@ -3,6 +3,7 @@ import { commissionService, commissionRuleService } from "@/lib/services/commiss
 import { Commission, CommissionRule, CommissionStatus } from "@/lib/types";
 import { useAuth } from "@/lib/context/auth-context";
 import { useCollection, useDoc } from "./use-supabase-query";
+import { useRealtimeSubscription } from "./use-realtime";
 
 function useIsAllowed() {
   const { user, role } = useAuth();
@@ -70,38 +71,45 @@ export function useCommissionRules() {
 
 export function useCommissionStats() {
   const { allowed } = useIsAllowed();
-  return useSWR(
+  const swr = useSWR(
     allowed ? "commission-stats" : null,
     () => commissionService.getStats(),
-    { revalidateOnFocus: false, refreshInterval: 60000 }
+    { revalidateOnFocus: false }
   );
+  useRealtimeSubscription(swr, "commissions");
+  return swr;
 }
 
 export function useUserCommissionSummary(userId: string | null) {
   const { allowed } = useIsAllowed();
-  return useSWR(
+  const swr = useSWR(
     allowed && userId ? `commission-user-summary-${userId}` : null,
     () => (userId ? commissionService.getUserSummary(userId) : null),
-    { revalidateOnFocus: false, refreshInterval: 60000 }
+    { revalidateOnFocus: false }
   );
+  useRealtimeSubscription(swr, "commissions", userId ? `user_id=eq.${userId}` : undefined);
+  return swr;
 }
 
 export function useCommissionCount() {
   const { allowed } = useIsAllowed();
-  return useSWR<number>(
+  const swr = useSWR<number>(
     allowed ? "commission-count" : null,
     () => commissionService.count(),
-    { refreshInterval: 60000 }
   );
+  useRealtimeSubscription(swr, "commissions");
+  return swr;
 }
 
 export function useCommissionRulesGrouped() {
   const { user } = useAuth();
-  return useSWR<Record<string, CommissionRule[]>>(
+  const swr = useSWR<Record<string, CommissionRule[]>>(
     user ? "commission-rules-grouped" : null,
     () => commissionRuleService.getActiveGrouped(),
-    { revalidateOnFocus: false, refreshInterval: 60000 }
+    { revalidateOnFocus: false }
   );
+  useRealtimeSubscription(swr, "commission_rules");
+  return swr;
 }
 
 export function invalidateCommissions() {

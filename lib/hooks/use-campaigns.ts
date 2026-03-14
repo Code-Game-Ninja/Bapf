@@ -3,6 +3,7 @@ import { campaignService, archiveService } from "@/lib/services/campaign.service
 import { Campaign, Policy } from "@/lib/types";
 import { useAuth } from "@/lib/context/auth-context";
 import { useCollection } from "./use-supabase-query";
+import { useRealtimeSubscription } from "./use-realtime";
 
 // ─── Campaign hooks ────────────────────────────────────────────────
 
@@ -30,20 +31,24 @@ export function useCampaignsByStatus(status: string | null) {
 
 export function useCampaign(id: string | null) {
   const { user } = useAuth();
-  return useSWR<Campaign | null>(
+  const swr = useSWR<Campaign | null>(
     user && id ? `campaign-${id}` : null,
     () => (id ? campaignService.getById(id) : null),
     { revalidateOnFocus: false }
   );
+  useRealtimeSubscription(swr, "campaigns", id ? `id=eq.${id}` : undefined);
+  return swr;
 }
 
 export function useCampaignStats() {
   const { user } = useAuth();
-  return useSWR(
+  const swr = useSWR(
     user ? "campaign-stats" : null,
     () => campaignService.getStats(),
-    { revalidateOnFocus: false, refreshInterval: 60000 }
+    { revalidateOnFocus: false }
   );
+  useRealtimeSubscription(swr, "campaigns");
+  return swr;
 }
 
 export function invalidateCampaigns() {
@@ -58,47 +63,57 @@ export function invalidateCampaigns() {
 
 export function useArchives() {
   const { user } = useAuth();
-  return useSWR<Policy[]>(
+  const swr = useSWR<Policy[]>(
     user ? "archives" : null,
     () => archiveService.getAll(),
-    { revalidateOnFocus: false, refreshInterval: 60000 }
+    { revalidateOnFocus: false }
   );
+  useRealtimeSubscription(swr, "policies");
+  return swr;
 }
 
 export function useArchivedPolicies() {
   const { user } = useAuth();
-  return useSWR<Policy[]>(
+  const swr = useSWR<Policy[]>(
     user ? "archives-archived" : null,
     () => archiveService.getByStatus("archived"),
-    { revalidateOnFocus: true, refreshInterval: 60000 }
+    { revalidateOnFocus: true }
   );
+  useRealtimeSubscription(swr, "policies");
+  return swr;
 }
 
 export function useCancelledPolicies() {
   const { user } = useAuth();
-  return useSWR<Policy[]>(
+  const swr = useSWR<Policy[]>(
     user ? "archives-cancelled" : null,
     () => archiveService.getByStatus("cancelled"),
-    { revalidateOnFocus: true, refreshInterval: 60000 }
+    { revalidateOnFocus: true }
   );
+  useRealtimeSubscription(swr, "policies");
+  return swr;
 }
 
 export function useExpiredPolicies() {
   const { user } = useAuth();
-  return useSWR<Policy[]>(
+  const swr = useSWR<Policy[]>(
     user ? "archives-expired" : null,
     () => archiveService.getByStatus("expired"),
-    { revalidateOnFocus: true, refreshInterval: 60000 }
+    { revalidateOnFocus: true }
   );
+  useRealtimeSubscription(swr, "policies");
+  return swr;
 }
 
 export function useArchiveStats() {
   const { user } = useAuth();
-  return useSWR(
+  const swr = useSWR(
     user ? "archive-stats" : null,
     () => archiveService.getStats(),
-    { revalidateOnFocus: false, refreshInterval: 60000 }
+    { revalidateOnFocus: false }
   );
+  useRealtimeSubscription(swr, "policies");
+  return swr;
 }
 
 export function invalidateArchives() {

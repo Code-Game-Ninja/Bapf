@@ -3,6 +3,7 @@ import { renewalService } from "@/lib/services/renewal.service";
 import { Renewal, RenewalStatus } from "@/lib/types";
 import { useAuth } from "@/lib/context/auth-context";
 import { useCollection, useDoc } from "./use-supabase-query";
+import { useRealtimeSubscription } from "./use-realtime";
 
 // ─── Real-time hooks ───────────────────────────────────────────────
 
@@ -42,47 +43,56 @@ export function useRenewalsByPolicy(policyId: string | null) {
 
 export function useRenewalsDueWithin(days: number) {
   const { user } = useAuth();
-  return useSWR<Renewal[]>(
+  const swr = useSWR<Renewal[]>(
     user ? `renewals-due-${days}` : null,
     () => renewalService.getDueWithinDays(days),
-    { revalidateOnFocus: false, refreshInterval: 60000 }
+    { revalidateOnFocus: false }
   );
+  useRealtimeSubscription(swr, "renewals");
+  return swr;
 }
 
 export function useOverdueRenewals() {
   const { user } = useAuth();
-  return useSWR<Renewal[]>(
+  const swr = useSWR<Renewal[]>(
     user ? "renewals-overdue" : null,
     () => renewalService.getOverdue(),
-    { revalidateOnFocus: false, refreshInterval: 60000 }
+    { revalidateOnFocus: false }
   );
+  useRealtimeSubscription(swr, "renewals");
+  return swr;
 }
 
 export function useRenewalCalendar(year: number, month: number) {
   const { user } = useAuth();
-  return useSWR<Record<string, Renewal[]>>(
+  const swr = useSWR<Record<string, Renewal[]>>(
     user ? `renewals-calendar-${year}-${month}` : null,
     () => renewalService.getGroupedByMonth(year, month),
-    { revalidateOnFocus: false, refreshInterval: 60000 }
+    { revalidateOnFocus: false }
   );
+  useRealtimeSubscription(swr, "renewals");
+  return swr;
 }
 
 export function useRenewalStats() {
   const { user } = useAuth();
-  return useSWR(
+  const swr = useSWR(
     user ? "renewal-stats" : null,
     () => renewalService.getStats(),
-    { revalidateOnFocus: false, refreshInterval: 60000 }
+    { revalidateOnFocus: false }
   );
+  useRealtimeSubscription(swr, "renewals");
+  return swr;
 }
 
 export function useRenewalCount() {
   const { user } = useAuth();
-  return useSWR<number>(
+  const swr = useSWR<number>(
     user ? "renewal-count" : null,
     () => renewalService.count(),
-    { refreshInterval: 60000 }
   );
+  useRealtimeSubscription(swr, "renewals");
+  return swr;
 }
 
 export function invalidateRenewals() {

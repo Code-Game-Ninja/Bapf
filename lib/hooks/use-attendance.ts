@@ -5,6 +5,7 @@ import { Attendance, Holiday, EarlyCheckoutRequest } from "@/lib/types";
 import { useAuth } from "@/lib/context/auth-context";
 import { supabase } from "@/lib/supabase/client";
 import { useCollection } from "./use-supabase-query";
+import { useRealtimeSubscription } from "./use-realtime";
 
 // ─── Polling query hooks ─────────────────────────────────────────
 
@@ -105,16 +106,16 @@ export function useTodayStats() {
 
 export function useHolidays(year: number) {
   const { user } = useAuth();
-  return useSWR<Holiday[]>(
+  const swr = useSWR<Holiday[]>(
     user ? `holidays-${year}` : null,
     () => holidayService.getByYear(year),
-    { revalidateOnFocus: false, refreshInterval: 60000 }
+    { revalidateOnFocus: false }
   );
+  useRealtimeSubscription(swr, "holidays");
+  return swr;
 }
 
 export function invalidateAttendance() {
-  // Revalidate all SWR keys starting with "attendance"
-  // Don't pass data arg — just trigger revalidation
   mutate(
     (key: unknown) => typeof key === "string" && key.startsWith("attendance")
   );
@@ -136,7 +137,7 @@ export function usePendingEarlyCheckouts() {
 export function useMyTodayEarlyCheckout(userId: string | null) {
   const [today] = useState(() => new Date().toISOString().split("T")[0]);
 
-  return useSWR<EarlyCheckoutRequest[]>(
+  const swr = useSWR<EarlyCheckoutRequest[]>(
     userId ? `early-checkout-mine-${userId}-${today}` : null,
     async () => {
       const { data, error } = await supabase
@@ -152,16 +153,20 @@ export function useMyTodayEarlyCheckout(userId: string | null) {
         updatedAt: row.updated_at,
       })) as EarlyCheckoutRequest[];
     },
-    { revalidateOnFocus: false, refreshInterval: 15_000 }
+    { revalidateOnFocus: false }
   );
+  useRealtimeSubscription(swr, "early_checkout_requests", userId ? `user_id=eq.${userId}` : undefined);
+  return swr;
 }
 
 export function useEarlyCheckoutsByDate(dateStr: string | null) {
-  return useSWR<EarlyCheckoutRequest[]>(
+  const swr = useSWR<EarlyCheckoutRequest[]>(
     dateStr ? `early-checkout-date-${dateStr}` : null,
     () => (dateStr ? earlyCheckoutService.getByDate(dateStr) : []),
-    { revalidateOnFocus: false, refreshInterval: 30000 }
+    { revalidateOnFocus: false }
   );
+  useRealtimeSubscription(swr, "early_checkout_requests");
+  return swr;
 }
 
 export function invalidateEarlyCheckouts() {

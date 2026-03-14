@@ -3,6 +3,7 @@ import { documentService } from "@/lib/services/document.service";
 import { Document } from "@/lib/types";
 import { useAuth } from "@/lib/context/auth-context";
 import { useCollection } from "./use-supabase-query";
+import { useRealtimeSubscription } from "./use-realtime";
 
 export function useDocuments() {
   const { user } = useAuth();
@@ -48,20 +49,24 @@ export function useDocumentsByType(type: string | null) {
 }
 
 export function useDocument(id: string | null) {
-  return useSWR<Document | null>(
+  const swr = useSWR<Document | null>(
     id ? `document-${id}` : null,
     () => (id ? documentService.getById(id) : null),
-    { revalidateOnFocus: true, refreshInterval: 60000 }
+    { revalidateOnFocus: true }
   );
+  useRealtimeSubscription(swr, "documents", id ? `id=eq.${id}` : undefined);
+  return swr;
 }
 
 export function useDocumentStats() {
   const { user } = useAuth();
-  return useSWR(
+  const swr = useSWR(
     user ? "document-stats" : null,
     () => documentService.getStats(),
-    { revalidateOnFocus: false, refreshInterval: 60000 }
+    { revalidateOnFocus: false }
   );
+  useRealtimeSubscription(swr, "documents");
+  return swr;
 }
 
 export function invalidateDocuments() {

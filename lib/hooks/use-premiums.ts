@@ -3,6 +3,7 @@ import { premiumService } from "@/lib/services/premium.service";
 import { Premium, PremiumStatus } from "@/lib/types";
 import { useAuth } from "@/lib/context/auth-context";
 import { useCollection, useDoc } from "./use-supabase-query";
+import { useRealtimeSubscription } from "./use-realtime";
 
 function useIsAllowed() {
   const { user, role } = useAuth();
@@ -48,38 +49,45 @@ export function usePremiumsByPolicy(policyId: string | null) {
 
 export function useOverduePremiums() {
   const { allowed } = useIsAllowed();
-  return useSWR<Premium[]>(
+  const swr = useSWR<Premium[]>(
     allowed ? "premiums-overdue" : null,
     () => premiumService.getOverdue(),
-    { revalidateOnFocus: false, refreshInterval: 60000 }
+    { revalidateOnFocus: false }
   );
+  useRealtimeSubscription(swr, "premiums");
+  return swr;
 }
 
 export function usePremiumStats() {
   const { allowed } = useIsAllowed();
-  return useSWR(
+  const swr = useSWR(
     allowed ? "premium-stats" : null,
     () => premiumService.getStats(),
-    { revalidateOnFocus: false, refreshInterval: 60000 }
+    { revalidateOnFocus: false }
   );
+  useRealtimeSubscription(swr, "premiums");
+  return swr;
 }
 
 export function usePremiumMonthlySummary(year: number) {
   const { allowed } = useIsAllowed();
-  return useSWR(
+  const swr = useSWR(
     allowed ? `premium-monthly-${year}` : null,
     () => premiumService.getMonthlySummary(year),
-    { revalidateOnFocus: false, refreshInterval: 120000 }
+    { revalidateOnFocus: false }
   );
+  useRealtimeSubscription(swr, "premiums");
+  return swr;
 }
 
 export function usePremiumCount() {
   const { allowed } = useIsAllowed();
-  return useSWR<number>(
+  const swr = useSWR<number>(
     allowed ? "premium-count" : null,
     () => premiumService.count(),
-    { refreshInterval: 60000 }
   );
+  useRealtimeSubscription(swr, "premiums");
+  return swr;
 }
 
 export function invalidatePremiums() {
