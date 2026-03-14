@@ -1,7 +1,9 @@
+import { useEffect } from "react";
 import useSWR, { mutate } from "swr";
 import { notificationService } from "@/lib/services/notification.service";
 import { settingsService } from "@/lib/services/settings.service";
 import { userService } from "@/lib/services/user.service";
+import { supabase } from "@/lib/supabase/client";
 import { Notification, SystemConfig, User } from "@/lib/types";
 import { useAuth } from "@/lib/context/auth-context";
 import { useCollection } from "./use-supabase-query";
@@ -54,11 +56,27 @@ export function invalidateNotifications() {
 
 export function useSettings() {
   const { user } = useAuth();
-  return useSWR<SystemConfig[]>(
+  const swr = useSWR<SystemConfig[]>(
     user ? "settings" : null,
     () => settingsService.getAll(),
-    { revalidateOnFocus: true, refreshInterval: 60000 }
+    { revalidateOnFocus: true }
   );
+
+  // Real-time subscription: revalidate instantly when any setting changes
+  useEffect(() => {
+    if (!user) return;
+    const channel = supabase
+      .channel("system_config_changes")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "system_config" },
+        () => { swr.mutate(); }
+      )
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [user]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return swr;
 }
 
 export function useSettingsByCategory(category: string | null) {
