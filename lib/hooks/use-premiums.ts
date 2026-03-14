@@ -2,7 +2,7 @@ import useSWR, { mutate } from "swr";
 import { premiumService } from "@/lib/services/premium.service";
 import { Premium, PremiumStatus } from "@/lib/types";
 import { useAuth } from "@/lib/context/auth-context";
-import { useFirestoreCollection, useFirestoreDoc } from "./use-firestore";
+import { useCollection, useDoc } from "./use-supabase-query";
 
 function useIsAllowed() {
   const { user, role } = useAuth();
@@ -15,7 +15,7 @@ function useIsAllowed() {
 export function usePremiums(status?: PremiumStatus) {
   const { allowed } = useIsAllowed();
   const key = status ? `premiums-status-${status}` : "premiums-all";
-  return useFirestoreCollection<Premium>(
+  return useCollection<Premium>(
     allowed ? key : null,
     "premiums",
     status ? [{ field: "status", operator: "==", value: status }] : undefined,
@@ -26,7 +26,7 @@ export function usePremiums(status?: PremiumStatus) {
 
 export function usePremium(id: string | null) {
   const { allowed } = useIsAllowed();
-  return useFirestoreDoc<Premium>(
+  return useDoc<Premium>(
     allowed && id ? `premium-${id}` : null,
     "premiums",
     id
@@ -35,7 +35,7 @@ export function usePremium(id: string | null) {
 
 export function usePremiumsByPolicy(policyId: string | null) {
   const { allowed } = useIsAllowed();
-  return useFirestoreCollection<Premium>(
+  return useCollection<Premium>(
     allowed && policyId ? `premiums-policy-${policyId}` : null,
     "premiums",
     policyId ? [{ field: "policy_id", operator: "==", value: policyId }] : undefined,

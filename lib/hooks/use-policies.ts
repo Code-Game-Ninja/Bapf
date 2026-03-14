@@ -4,13 +4,10 @@ import { getExpiryBuckets, getWeeklyExpiring, getPolicyCount } from "@/lib/servi
 import { Policy } from "@/lib/types";
 import { useAuth } from "@/lib/context/auth-context";
 import {
-  useFirestoreCollection,
-  useFirestoreDoc,
-  QueryFilter as RTFilter,
-} from "./use-firestore";
-
-// Re-export for consumers
-type QueryFilter = RTFilter;
+  useCollection,
+  useDoc,
+  QueryFilter,
+} from "./use-supabase-query";
 
 // ─── Real-time hooks ───────────────────────────────────────────────
 
@@ -26,35 +23,35 @@ export function usePolicies(filters?: QueryFilter[]) {
   // ── Filters for "assigned to me" (employee) ──
   const assignedFilters = useMemo(() => {
     if (!isEmployee || !user) return undefined;
-    const base: RTFilter[] = (filters as RTFilter[]) || [];
-    return [...base, { field: "assigned_to", operator: "==" as const, value: user.uid }];
+    const base: QueryFilter[] = filters || [];
+    return [...base, { field: "assigned_to", operator: "==" as const, value: user.id }];
   }, [filters, isEmployee, user]);
 
   // ── Filters for "created by me" (employee) ──
   const createdFilters = useMemo(() => {
     if (!isEmployee || !user) return undefined;
-    const base: RTFilter[] = (filters as RTFilter[]) || [];
-    return [...base, { field: "created_by", operator: "==" as const, value: user.uid }];
+    const base: QueryFilter[] = filters || [];
+    return [...base, { field: "created_by", operator: "==" as const, value: user.id }];
   }, [filters, isEmployee, user]);
 
   // ── Filters for admin/manager (all or with passed filters) ──
   const adminFilters = useMemo(() => {
     if (isEmployee) return undefined;
-    const base: RTFilter[] = (filters as RTFilter[]) || [];
+    const base: QueryFilter[] = filters || [];
     return base.length > 0 ? base : undefined;
   }, [filters, isEmployee]);
 
   // ── Keys ──
   const assignedKey = useMemo(() => {
     if (!user || !isEmployee) return null;
-    const parts = ["policies", `assigned-${user.uid}`];
+    const parts = ["policies", `assigned-${user.id}`];
     if (filters) parts.push(JSON.stringify(filters));
     return parts.join("-");
   }, [user, isEmployee, filters]);
 
   const createdKey = useMemo(() => {
     if (!user || !isEmployee) return null;
-    const parts = ["policies", `created-${user.uid}`];
+    const parts = ["policies", `created-${user.id}`];
     if (filters) parts.push(JSON.stringify(filters));
     return parts.join("-");
   }, [user, isEmployee, filters]);
@@ -68,27 +65,27 @@ export function usePolicies(filters?: QueryFilter[]) {
   }, [user, isEmployee, filters]);
 
   // ── Queries ──
-  const assigned = useFirestoreCollection<Policy>(
+  const assigned = useCollection<Policy>(
     assignedKey,
     "policies",
     assignedFilters,
-    "createdAt",
+    "created_at",
     "desc"
   );
 
-  const created = useFirestoreCollection<Policy>(
+  const created = useCollection<Policy>(
     createdKey,
     "policies",
     createdFilters,
-    "createdAt",
+    "created_at",
     "desc"
   );
 
-  const admin = useFirestoreCollection<Policy>(
+  const admin = useCollection<Policy>(
     adminKey,
     "policies",
     adminFilters,
-    "createdAt",
+    "created_at",
     "desc"
   );
 
@@ -109,15 +106,14 @@ export function usePolicies(filters?: QueryFilter[]) {
       }
     }
 
-    // Sort by createdAt descending — handle Firestore Timestamp, string, number
+    // Sort by created_at descending
     combined.sort((a, b) => {
       const toMs = (v: unknown): number => {
         if (!v) return 0;
-        if (typeof v === "object" && v !== null && "toDate" in v && typeof (v as any).toDate === "function") return (v as any).toDate().getTime();
         const t = new Date(v as string | number).getTime();
         return Number.isNaN(t) ? 0 : t;
       };
-      return toMs(b.createdAt) - toMs(a.createdAt);
+      return toMs(b.createdAt ?? (b as unknown as Record<string, unknown>).created_at) - toMs(a.createdAt ?? (a as unknown as Record<string, unknown>).created_at);
     });
 
     return {
@@ -133,7 +129,7 @@ export function usePolicies(filters?: QueryFilter[]) {
 
 export function usePolicy(id: string | null) {
   const { user } = useAuth();
-  return useFirestoreDoc<Policy>(
+  return useDoc<Policy>(
     user && id ? `policy-${id}` : null,
     "policies",
     id
@@ -142,22 +138,22 @@ export function usePolicy(id: string | null) {
 
 export function usePoliciesByCustomer(customerId: string | null) {
   const { user } = useAuth();
-  return useFirestoreCollection<Policy>(
+  return useCollection<Policy>(
     user && customerId ? `policies-customer-${customerId}` : null,
     "policies",
     customerId ? [{ field: "customer_id", operator: "==", value: customerId }] : undefined,
-    "createdAt",
+    "created_at",
     "desc"
   );
 }
 
 export function usePoliciesByAssignee(userId: string | null) {
   const { user } = useAuth();
-  return useFirestoreCollection<Policy>(
+  return useCollection<Policy>(
     user && userId ? `policies-assignee-${userId}` : null,
     "policies",
     userId ? [{ field: "assigned_to", operator: "==", value: userId }] : undefined,
-    "createdAt",
+    "created_at",
     "desc"
   );
 }
@@ -166,7 +162,7 @@ export function usePoliciesByAssignee(userId: string | null) {
 
 export function useExpiryBuckets() {
   const { user, role } = useAuth();
-  const assignedTo = role === "employee" ? user?.uid : undefined;
+  const assignedTo = role === "employee" ? user?.id : undefined;
   return useSWR(
     user ? `policy-expiry-buckets${assignedTo ? `-${assignedTo}` : ""}` : null,
     () => getExpiryBuckets(assignedTo),
@@ -176,7 +172,7 @@ export function useExpiryBuckets() {
 
 export function useWeeklyExpiring(weeksAhead: number = 4) {
   const { user, role } = useAuth();
-  const assignedTo = role === "employee" ? user?.uid : undefined;
+  const assignedTo = role === "employee" ? user?.id : undefined;
   return useSWR<Policy[]>(
     user ? `policies-weekly-${weeksAhead}${assignedTo ? `-${assignedTo}` : ""}` : null,
     () => getWeeklyExpiring(weeksAhead, assignedTo),
@@ -189,7 +185,7 @@ export function usePolicyCount(filters?: QueryFilter[]) {
   const effectiveFilters = useMemo(() => {
     const base: QueryFilter[] = filters || [];
     if (role === "employee" && user) {
-      return [...base, { field: "assigned_to", operator: "==" as const, value: user.uid }];
+      return [...base, { field: "assigned_to", operator: "==" as const, value: user.id }];
     }
     return base.length > 0 ? base : undefined;
   }, [filters, role, user]);
@@ -197,7 +193,7 @@ export function usePolicyCount(filters?: QueryFilter[]) {
   const key = useMemo(() => {
     if (!user) return null;
     const parts = ["policy-count"];
-    if (role === "employee") parts.push(`emp-${user.uid}`);
+    if (role === "employee") parts.push(`emp-${user.id}`);
     if (filters) parts.push(JSON.stringify(filters));
     return parts.join("-");
   }, [user, role, filters]);

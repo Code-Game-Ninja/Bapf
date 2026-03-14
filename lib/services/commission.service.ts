@@ -4,6 +4,7 @@
 
 import { supabase } from "@/lib/supabase/client";
 import { Commission, CommissionRule, CommissionStatus } from "@/lib/types";
+import { toSnakePayload } from "@/lib/helpers/object-helpers";
 
 const COMM_TBL = "commissions";
 const RULE_TBL = "commission_rules";
@@ -12,9 +13,10 @@ const RULE_TBL = "commission_rules";
 
 export async function createCommission(data: Omit<Commission, "id" | "createdAt" | "updatedAt">): Promise<Commission> {
   const now = new Date().toISOString();
+  const payload = toSnakePayload(data as Record<string, unknown>);
   const { data: row, error } = await supabase
     .from(COMM_TBL)
-    .insert({ ...data, created_at: now, updated_at: now })
+    .insert({ ...payload, created_at: now, updated_at: now })
     .select()
     .single();
   if (error) throw error;
@@ -22,9 +24,11 @@ export async function createCommission(data: Omit<Commission, "id" | "createdAt"
 }
 
 export async function updateCommission(id: string, data: Partial<Commission>): Promise<void> {
+  const payload = toSnakePayload(data as Record<string, unknown>);
+  payload.updated_at = new Date().toISOString();
   const { error } = await supabase
     .from(COMM_TBL)
-    .update({ ...data, updated_at: new Date().toISOString() })
+    .update(payload)
     .eq("id", id);
   if (error) throw error;
 }
@@ -56,7 +60,7 @@ export async function getCommissionCount(): Promise<number> {
 }
 
 export async function getCommissionStats() {
-  const { data: comms, error } = await supabase.from(COMM_TBL).select("*");
+  const { data: comms, error } = await supabase.from(COMM_TBL).select("status, amount");
   if (error) throw error;
   const all = comms ?? [];
   const pending = all.filter((c) => c.status === "pending").length;
@@ -165,6 +169,8 @@ export const commissionService = {
     let created = 0;
     let skipped = 0;
     let noRule = 0;
+    const toInsert: Record<string, unknown>[] = [];
+    const now = new Date().toISOString();
 
     for (const policy of policies) {
       if (existingPolicyIds.has(policy.id)) { skipped++; continue; }
@@ -180,26 +186,23 @@ export const commissionService = {
         return true;
       });
 
-      const now = new Date().toISOString();
-
       if (!matchingRule) {
         if (defaultRate <= 0) { noRule++; continue; }
         const premium = policy.premium_amount ?? 0;
         const amount = calcMode === "flat"
           ? defaultRate
           : Math.round((premium * defaultRate) / 100 * 100) / 100;
-        await supabase.from(COMM_TBL).insert({
+        toInsert.push({
           policy_id: policy.id,
           policy_number: policy.policy_number,
           user_id: policy.assigned_to || actorId,
           user_name: policy.assigned_to_name || actorName,
           amount,
           status: "pending" as CommissionStatus,
-          rule_id: "__default__",
+          rule_id: null,
           created_at: now,
           updated_at: now,
         });
-        created++;
         continue;
       }
 
@@ -209,7 +212,7 @@ export const commissionService = {
           ? Math.round((premium * (matchingRule.value ?? 0)) / 100 * 100) / 100
           : (matchingRule.value ?? 0);
 
-      await supabase.from(COMM_TBL).insert({
+      toInsert.push({
         policy_id: policy.id,
         policy_number: policy.policy_number,
         user_id: policy.assigned_to || actorId,
@@ -220,8 +223,15 @@ export const commissionService = {
         created_at: now,
         updated_at: now,
       });
-      created++;
     }
+
+    // Batch insert in chunks of 500
+    for (let i = 0; i < toInsert.length; i += 500) {
+      const chunk = toInsert.slice(i, i + 500);
+      const { error: insertErr } = await supabase.from(COMM_TBL).insert(chunk);
+      if (insertErr) throw insertErr;
+    }
+    created = toInsert.length;
 
     return { created, skipped, noRule };
   },
@@ -255,9 +265,11 @@ export async function createCommissionRule(data: Omit<CommissionRule, "id" | "cr
 }
 
 export async function updateCommissionRule(id: string, data: Partial<CommissionRule>): Promise<void> {
+  const payload = toSnakePayload(data as Record<string, unknown>);
+  payload.updated_at = new Date().toISOString();
   const { error } = await supabase
     .from(RULE_TBL)
-    .update({ ...data, updated_at: new Date().toISOString() })
+    .update(payload)
     .eq("id", id);
   if (error) throw error;
 }
@@ -296,15 +308,15 @@ export const commissionRuleService = {
   toggleActive: async (id: string, forceState?: boolean): Promise<void> => {
     const { data: row, error } = await supabase
       .from(RULE_TBL)
-      .select("is_active, status")
+      .select("is_active")
       .eq("id", id)
       .single();
     if (error || !row) throw new Error(error?.message ?? "Commission rule not found");
-    const current = (row.is_active as boolean) ?? (row.status === "active");
+    const current = row.is_active as boolean;
     const newActive = forceState !== undefined ? forceState : !current;
     const { error: upErr } = await supabase
       .from(RULE_TBL)
-      .update({ is_active: newActive, status: newActive ? "active" : "inactive", updated_at: new Date().toISOString() })
+      .update({ is_active: newActive, updated_at: new Date().toISOString() })
       .eq("id", id);
     if (upErr) throw upErr;
   },
@@ -330,21 +342,29 @@ export const commissionRuleService = {
       .eq("status", "pending");
     if (commErr || !commRows || commRows.length === 0) return { updated: 0, skipped: 0 };
 
+    // Batch fetch all related policies at once instead of N+1
+    const policyIds = [...new Set(commRows.map((c) => c.policy_id as string).filter(Boolean))];
+    const policyMap = new Map<string, number>();
+    for (let i = 0; i < policyIds.length; i += 500) {
+      const chunk = policyIds.slice(i, i + 500);
+      const { data: polRows } = await supabase
+        .from("policies")
+        .select("id, premium_amount")
+        .in("id", chunk);
+      for (const p of polRows ?? []) {
+        policyMap.set(p.id as string, (p.premium_amount as number) ?? 0);
+      }
+    }
+
     let updated = 0;
     let skipped = 0;
+    const now = new Date().toISOString();
 
     for (const comm of commRows) {
       const policyId = comm.policy_id as string;
-      if (!policyId) { skipped++; continue; }
+      if (!policyId || !policyMap.has(policyId)) { skipped++; continue; }
 
-      const { data: polRow } = await supabase
-        .from("policies")
-        .select("premium_amount")
-        .eq("id", policyId)
-        .single();
-      if (!polRow) { skipped++; continue; }
-
-      const premium = (polRow.premium_amount as number) ?? 0;
+      const premium = policyMap.get(policyId)!;
       const newAmount =
         rule.commission_type === "percentage"
           ? Math.round((premium * (rule.value ?? 0)) / 100 * 100) / 100
@@ -354,7 +374,7 @@ export const commissionRuleService = {
       if (newAmount !== oldAmount) {
         await supabase
           .from(COMM_TBL)
-          .update({ amount: newAmount, updated_at: new Date().toISOString() })
+          .update({ amount: newAmount, updated_at: now })
           .eq("id", comm.id);
         updated++;
       } else {

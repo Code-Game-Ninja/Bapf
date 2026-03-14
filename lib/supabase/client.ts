@@ -15,7 +15,7 @@ export function createClient() {
   );
 }
 
-// Singleton for client-side usage (replaces firebase client.ts exports)
+// Singleton for client-side usage
 let _client: ReturnType<typeof createClient> | null = null;
 
 export function getSupabaseClient() {

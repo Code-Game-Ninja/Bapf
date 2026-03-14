@@ -4,12 +4,14 @@
 
 import { supabase } from "@/lib/supabase/client";
 import { Renewal, RenewalStatus } from "@/lib/types";
+import { toSnakePayload } from "@/lib/helpers/object-helpers";
 
 export async function createRenewal(data: Omit<Renewal, "id" | "createdAt" | "updatedAt">): Promise<Renewal> {
   const now = new Date().toISOString();
+  const payload = toSnakePayload(data as Record<string, unknown>);
   const { data: row, error } = await supabase
     .from("renewals")
-    .insert({ ...data, created_at: now, updated_at: now })
+    .insert({ ...payload, created_at: now, updated_at: now })
     .select()
     .single();
   if (error) throw error;
@@ -17,11 +19,11 @@ export async function createRenewal(data: Omit<Renewal, "id" | "createdAt" | "up
 }
 
 export async function updateRenewal(id: string, data: Partial<Renewal>): Promise<void> {
-  const { createdAt, updatedAt, ...rest } = data as Record<string, unknown>;
-  void createdAt; void updatedAt;
+  const payload = toSnakePayload(data as Record<string, unknown>);
+  payload.updated_at = new Date().toISOString();
   const { error } = await supabase
     .from("renewals")
-    .update({ ...rest, updated_at: new Date().toISOString() })
+    .update(payload)
     .eq("id", id);
   if (error) throw error;
 }
@@ -159,27 +161,52 @@ export const renewalService = {
       .gte("end_date", start.toISOString())
       .lte("end_date", end.toISOString());
     if (polErr) throw polErr;
+    const allPolicies = policies ?? [];
+    if (allPolicies.length === 0) return { created: 0, skipped: 0 };
+
+    // Batch fetch existing renewals instead of N+1 per-policy lookups
+    const policyIds = allPolicies.map((p) => p.id as string);
+    const existingPolicyIds = new Set<string>();
+    for (let i = 0; i < policyIds.length; i += 500) {
+      const chunk = policyIds.slice(i, i + 500);
+      const { data: existingRows } = await supabase
+        .from("renewals")
+        .select("policy_id")
+        .in("policy_id", chunk);
+      for (const row of existingRows ?? []) {
+        existingPolicyIds.add(row.policy_id as string);
+      }
+    }
+
     let created = 0;
     let skipped = 0;
-    for (const pol of policies ?? []) {
-      const { data: existing } = await supabase
-        .from("renewals")
-        .select("id")
-        .eq("policy_id", pol.id)
-        .limit(1);
-      if (existing && existing.length > 0) { skipped++; continue; }
-      await createRenewal({
+    const now = new Date().toISOString();
+    const toInsert: Record<string, unknown>[] = [];
+
+    for (const pol of allPolicies) {
+      if (existingPolicyIds.has(pol.id)) { skipped++; continue; }
+      toInsert.push({
         policy_id: pol.id,
         policy_number: pol.policy_number,
         customer_id: pol.customer_id,
         customer_name: pol.customer_name,
         due_date: pol.end_date,
-        status: "due" as RenewalStatus,
+        status: "due",
         created_by: createdBy,
         updated_by: createdBy,
-      } as unknown as Omit<import("@/lib/types").Renewal, "id" | "createdAt" | "updatedAt">);
-      created++;
+        created_at: now,
+        updated_at: now,
+      });
     }
+
+    // Batch insert in chunks of 500
+    for (let i = 0; i < toInsert.length; i += 500) {
+      const chunk = toInsert.slice(i, i + 500);
+      const { error: insertErr } = await supabase.from("renewals").insert(chunk);
+      if (insertErr) throw insertErr;
+    }
+    created = toInsert.length;
+
     return { created, skipped };
   },
 };

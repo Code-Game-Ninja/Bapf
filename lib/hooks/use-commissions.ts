@@ -2,7 +2,7 @@ import useSWR, { mutate } from "swr";
 import { commissionService, commissionRuleService } from "@/lib/services/commission.service";
 import { Commission, CommissionRule, CommissionStatus } from "@/lib/types";
 import { useAuth } from "@/lib/context/auth-context";
-import { useFirestoreCollection, useFirestoreDoc } from "./use-firestore";
+import { useCollection, useDoc } from "./use-supabase-query";
 
 function useIsAllowed() {
   const { user, role } = useAuth();
@@ -15,7 +15,7 @@ function useIsAllowed() {
 export function useCommissions(status?: CommissionStatus) {
   const { allowed } = useIsAllowed();
   const key = status ? `commissions-status-${status}` : "commissions-all";
-  return useFirestoreCollection<Commission>(
+  return useCollection<Commission>(
     allowed ? key : null,
     "commissions",
     status ? [{ field: "status", operator: "==", value: status }] : undefined,
@@ -26,7 +26,7 @@ export function useCommissions(status?: CommissionStatus) {
 
 export function useCommission(id: string | null) {
   const { allowed } = useIsAllowed();
-  return useFirestoreDoc<Commission>(
+  return useDoc<Commission>(
     allowed && id ? `commission-${id}` : null,
     "commissions",
     id
@@ -35,7 +35,7 @@ export function useCommission(id: string | null) {
 
 export function useCommissionsByPolicy(policyId: string | null) {
   const { allowed } = useIsAllowed();
-  return useFirestoreCollection<Commission>(
+  return useCollection<Commission>(
     allowed && policyId ? `commissions-policy-${policyId}` : null,
     "commissions",
     policyId ? [{ field: "policy_id", operator: "==", value: policyId }] : undefined,
@@ -46,7 +46,7 @@ export function useCommissionsByPolicy(policyId: string | null) {
 
 export function useCommissionsByUser(userId: string | null) {
   const { allowed } = useIsAllowed();
-  return useFirestoreCollection<Commission>(
+  return useCollection<Commission>(
     allowed && userId ? `commissions-user-${userId}` : null,
     "commissions",
     userId ? [{ field: "user_id", operator: "==", value: userId }] : undefined,
@@ -57,7 +57,7 @@ export function useCommissionsByUser(userId: string | null) {
 
 export function useCommissionRules() {
   const { user } = useAuth();
-  return useFirestoreCollection<CommissionRule>(
+  return useCollection<CommissionRule>(
     user ? "commission-rules" : null,
     "commission_rules",
     undefined,

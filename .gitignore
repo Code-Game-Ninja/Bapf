@@ -12,6 +12,8 @@
 
 # testing
 /coverage
+/playwright-report/
+/test-results/
 
 # next.js
 /.next/
@@ -36,9 +38,7 @@ yarn-error.log*
 .env.local
 .env.testing
 .env.production
-
-# firebase service account keys
-*-firebase-adminsdk-*.json
+.env*.local
 
 # test pdf files
 /pdf
@@ -50,20 +50,9 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-#agent
+# agent
 .agent
 .agent/*
-# firebase
-/functions/node_modules
-/functions/lib
-/functions/.env.local
-/functions/.env.testing
-/functions/.env.production
-/functions/.firebaserc
-# local firestore emulators
-/firestore-debug.log
-/firestore-emulator-debug.log
-.vercel
-.env*.local
 
+# supabase
 supabase/.temp/

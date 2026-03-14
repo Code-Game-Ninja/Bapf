@@ -1,6 +1,6 @@
 /**
  * lib/services/index.ts
- * Barrel re-export for all real Firestore service wrappers.
+ * Barrel re-export for all Supabase service wrappers.
  *
  * Drop-in replacement for "@/lib/services":
  *   Change:  import { ... } from "@/lib/services"

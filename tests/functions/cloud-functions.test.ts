@@ -1,9 +1,8 @@
 /**
  * Archived server-job logic tests
  *
- * These tests preserve business-rule invariants that used to be enforced by
- * Firebase Cloud Functions and are now implemented via Supabase SQL jobs and
- * triggers in `supabase/migrations/001_initial_schema.sql`.
+ * These tests preserve business-rule invariants that are now implemented via
+ * Supabase SQL jobs and triggers in `supabase/migrations/001_initial_schema.sql`.
  *
  * Covered logic patterns:
  * - autoMarkAbsent: holiday skip, idempotency, batch creation
@@ -128,7 +127,7 @@ describe("autoArchiveExpiredPolicies logic", () => {
     const policiesCount = 10;
     const batchOps = policiesCount * 2; // update + audit log
     expect(batchOps).toBe(20);
-    expect(batchOps).toBeLessThanOrEqual(500); // Firestore batch limit
+    expect(batchOps).toBeLessThanOrEqual(500); // batch limit
   });
 });
 

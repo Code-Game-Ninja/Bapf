@@ -261,18 +261,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             const mins = Math.ceil((lockTime.getTime() - Date.now()) / 60000);
             throw new Error(`Account locked due to too many failed attempts. Try again in ${mins} minute(s).`);
           }
-          // Lock expired — reset (fire-and-forget)
-          supabase.from("login_attempts").update({ count: 0, locked_until: null }).eq("email", emailKey).then();
+          // Lock expired — reset via SECURITY DEFINER RPC (fire-and-forget)
+          supabase.rpc("clear_login_attempts", { attempt_email: emailKey }).then();
         }
 
         if (current >= maxAttempts && maxAttempts > 0) {
-          // Lock for 15 minutes
-          const lockUntil = new Date(Date.now() + 15 * 60 * 1000).toISOString();
-          supabase.from("login_attempts").upsert({
-            email: emailKey,
-            count: current,
-            locked_until: lockUntil,
-          }, { onConflict: "email" }).then();
+          // Track attempt to trigger lock via SECURITY DEFINER RPC
+          supabase.rpc("track_login_attempt", { attempt_email: emailKey }).then();
           throw new Error("Account locked due to too many failed attempts. Try again in 15 minutes.");
         }
       } catch (e) {
@@ -284,18 +279,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { data, error } = await supabase.auth.signInWithPassword({ email, password });
 
       if (error) {
-        // Login failed — increment attempt counter (fire-and-forget)
-        Promise.resolve(supabase.rpc("increment_counter", { counter_id: emailKey, amount: 1 }))
-          .then(({ error: rpcErr }) => {
-            if (rpcErr) {
-              supabase.from("login_attempts").upsert({
-                email: emailKey,
-                count: 1,
-                last_attempt: new Date().toISOString(),
-              }, { onConflict: "email" }).then(() => {});
-            }
-          })
-          .catch(() => {});
+        // Login failed — track attempt via SECURITY DEFINER RPC (fire-and-forget)
+        supabase.rpc("track_login_attempt", { attempt_email: emailKey }).catch(() => {});
         throw new Error(error.message);
       }
 
@@ -312,11 +297,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       // Login succeeded — reset attempt counter and update lastLoginAt (fire-and-forget)
       Promise.all([
-        supabase.from("login_attempts").upsert({
-          email: emailKey,
-          count: 0,
-          locked_until: null,
-        }, { onConflict: "email" }),
+        supabase.rpc("clear_login_attempts", { attempt_email: emailKey }),
         supabase.from("users").update({
           last_login_at: new Date().toISOString(),
         }).eq("id", data.user.id),

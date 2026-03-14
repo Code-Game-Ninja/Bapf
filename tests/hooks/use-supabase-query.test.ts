@@ -74,9 +74,9 @@ vi.mock("@/lib/supabase/client", () => ({
   },
 }));
 
-import { useFirestoreCollection, useFirestoreDoc } from "@/lib/hooks/use-firestore";
+import { useCollection, useDoc } from "@/lib/hooks/use-supabase-query";
 
-describe("useFirestoreCollection", () => {
+describe("useCollection", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     state.collectionRows = [];
@@ -91,7 +91,7 @@ describe("useFirestoreCollection", () => {
 
   it("starts in loading state when key is provided", () => {
     const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const { result, unmount } = renderHook(() => useFirestoreCollection("test-key", "policies"));
+    const { result, unmount } = renderHook(() => useCollection("test-key", "policies"));
     expect(result.current.isLoading).toBe(true);
     expect(result.current.data).toBeUndefined();
     expect(result.current.error).toBeUndefined();
@@ -100,7 +100,7 @@ describe("useFirestoreCollection", () => {
   });
 
   it("is disabled when key is null", () => {
-    const { result } = renderHook(() => useFirestoreCollection(null, "policies"));
+    const { result } = renderHook(() => useCollection(null, "policies"));
     expect(result.current.isLoading).toBe(false);
     expect(result.current.data).toBeUndefined();
     expect(result.current.error).toBeUndefined();
@@ -112,7 +112,7 @@ describe("useFirestoreCollection", () => {
       { id: "doc-2", name: "Policy 2" },
     ];
 
-    const { result } = renderHook(() => useFirestoreCollection("test-key", "policies"));
+    const { result } = renderHook(() => useCollection("test-key", "policies"));
 
     await waitFor(() => {
       expect(result.current.isLoading).toBe(false);
@@ -126,7 +126,7 @@ describe("useFirestoreCollection", () => {
       { id: "doc-1", created_at: "2026-03-12T00:00:00.000Z", updated_at: "2026-03-13T00:00:00.000Z" },
     ];
 
-    const { result } = renderHook(() => useFirestoreCollection("test-key", "policies"));
+    const { result } = renderHook(() => useCollection("test-key", "policies"));
 
     await waitFor(() => {
       expect(result.current.data?.[0].createdAt).toBe("2026-03-12T00:00:00.000Z");
@@ -139,7 +139,7 @@ describe("useFirestoreCollection", () => {
     state.collectionError = error;
     vi.spyOn(console, "error").mockImplementation(() => undefined);
 
-    const { result } = renderHook(() => useFirestoreCollection("test-key", "policies"));
+    const { result } = renderHook(() => useCollection("test-key", "policies"));
 
     await waitFor(() => {
       expect(result.current.isLoading).toBe(false);
@@ -149,7 +149,7 @@ describe("useFirestoreCollection", () => {
 
   it("mutate triggers a refetch", async () => {
     state.collectionRows = [{ id: "doc-1", name: "Policy 1" }];
-    const { result } = renderHook(() => useFirestoreCollection("test-key", "policies"));
+    const { result } = renderHook(() => useCollection("test-key", "policies"));
 
     await waitFor(() => {
       expect(result.current.data).toHaveLength(1);
@@ -170,7 +170,7 @@ describe("useFirestoreCollection", () => {
   });
 });
 
-describe("useFirestoreDoc", () => {
+describe("useDoc", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     state.collectionRows = [];
@@ -181,7 +181,7 @@ describe("useFirestoreDoc", () => {
 
   it("starts in loading state when key and docId are provided", () => {
     const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const { result, unmount } = renderHook(() => useFirestoreDoc("test-key", "policies", "doc-1"));
+    const { result, unmount } = renderHook(() => useDoc("test-key", "policies", "doc-1"));
     expect(result.current.isLoading).toBe(true);
     expect(result.current.data).toBeUndefined();
     unmount();
@@ -189,13 +189,13 @@ describe("useFirestoreDoc", () => {
   });
 
   it("is disabled when key is null", () => {
-    const { result } = renderHook(() => useFirestoreDoc(null, "policies", "doc-1"));
+    const { result } = renderHook(() => useDoc(null, "policies", "doc-1"));
     expect(result.current.isLoading).toBe(false);
     expect(result.current.data).toBeUndefined();
   });
 
   it("is disabled when docId is null", () => {
-    const { result } = renderHook(() => useFirestoreDoc("test-key", "policies", null));
+    const { result } = renderHook(() => useDoc("test-key", "policies", null));
     expect(result.current.isLoading).toBe(false);
     expect(result.current.data).toBeUndefined();
   });
@@ -203,7 +203,7 @@ describe("useFirestoreDoc", () => {
   it("delivers document data from Supabase", async () => {
     state.documentRow = { id: "doc-1", name: "Test Policy" };
 
-    const { result } = renderHook(() => useFirestoreDoc("test-key", "policies", "doc-1"));
+    const { result } = renderHook(() => useDoc("test-key", "policies", "doc-1"));
 
     await waitFor(() => {
       expect(result.current.isLoading).toBe(false);
@@ -223,7 +223,7 @@ describe("useFirestoreDoc", () => {
     error.code = "PGRST116";
     state.documentError = error;
 
-    const { result } = renderHook(() => useFirestoreDoc("test-key", "policies", "missing"));
+    const { result } = renderHook(() => useDoc("test-key", "policies", "missing"));
 
     await waitFor(() => {
       expect(result.current.isLoading).toBe(false);
@@ -236,7 +236,7 @@ describe("useFirestoreDoc", () => {
     state.documentError = error;
     vi.spyOn(console, "error").mockImplementation(() => undefined);
 
-    const { result } = renderHook(() => useFirestoreDoc("test-key", "policies", "doc-1"));
+    const { result } = renderHook(() => useDoc("test-key", "policies", "doc-1"));
 
     await waitFor(() => {
       expect(result.current.isLoading).toBe(false);

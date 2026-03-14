@@ -7,6 +7,7 @@
 import { supabase } from "@/lib/supabase/client";
 import { User, UserRole } from "@/lib/types";
 import { getAccessToken } from "./auth.service";
+import { toSnakePayload } from "@/lib/helpers/object-helpers";
 
 const TABLE = "users";
 
@@ -41,9 +42,11 @@ export async function getUsersByRole(role: UserRole): Promise<User[]> {
 }
 
 export async function updateUser(id: string, data: Partial<User>): Promise<void> {
+  const payload = toSnakePayload(data as Record<string, unknown>);
+  payload.updated_at = new Date().toISOString();
   const { data: rows, error } = await supabase
     .from(TABLE)
-    .update({ ...data, updated_at: new Date().toISOString() })
+    .update(payload)
     .eq("id", id)
     .select();
   if (error) throw new Error(error.message);

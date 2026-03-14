@@ -58,13 +58,13 @@ async function _getDashboardStatsInner(role?: string | null) {
       allCommRes,
       overdueRenRes,
     ] = await Promise.all([
-      supabase.from("premiums").select("amount").eq("status", "collected").limit(1000),
-      supabase.from("premiums").select("amount").eq("status", "pending").limit(1000),
+      supabase.from("premiums").select("amount").eq("status", "collected"),
+      supabase.from("premiums").select("amount").eq("status", "pending"),
       supabase.from("premiums").select("*", { count: "exact", head: true }).eq("status", "overdue"),
       supabase.from("attendance").select("*", { count: "exact", head: true }).eq("date", today).in("status", ["present", "late", "half-day"]),
       supabase.from("attendance").select("*", { count: "exact", head: true }).eq("date", today).eq("status", "leave"),
-      supabase.from("commissions").select("amount").eq("status", "paid").limit(1000),
-      supabase.from("commissions").select("amount").limit(1000),
+      supabase.from("commissions").select("amount").eq("status", "paid"),
+      supabase.from("commissions").select("amount"),
       supabase.from("renewals").select("*", { count: "exact", head: true }).in("status", ["due", "contacted"]).lte("due_date", nowIso),
     ]);
 
@@ -103,7 +103,7 @@ export async function getRecentActivity(maxResults = 10, role?: string | null) {
   try {
     const { data, error } = await supabase
       .from("audit_logs")
-      .select("*")
+      .select("id, action, module, user_name, details, created_at")
       .order("created_at", { ascending: false })
       .limit(maxResults);
     if (error) throw error;

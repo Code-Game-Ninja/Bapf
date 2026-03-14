@@ -4,7 +4,7 @@ import { holidayService, earlyCheckoutService } from "@/lib/services/attendance.
 import { Attendance, Holiday, EarlyCheckoutRequest } from "@/lib/types";
 import { useAuth } from "@/lib/context/auth-context";
 import { supabase } from "@/lib/supabase/client";
-import { useFirestoreCollection } from "./use-firestore";
+import { useCollection } from "./use-supabase-query";
 
 // ─── Polling query hooks ─────────────────────────────────────────
 
@@ -23,7 +23,7 @@ export function useTodayAttendance(userId: string | null) {
     return () => clearTimeout(timer);
   }, [today]);
 
-  return useFirestoreCollection<Attendance>(
+  return useCollection<Attendance>(
     userId ? `attendance-today-${userId}-${today}` : null,
     "attendance",
     userId
@@ -51,7 +51,7 @@ export function useTodayAllAttendance() {
     return () => clearTimeout(timer);
   }, [today]);
 
-  return useFirestoreCollection<Attendance>(
+  return useCollection<Attendance>(
     user ? `attendance-today-all-${today}` : null,
     "attendance",
     [{ field: "date", operator: "==", value: today }]
@@ -59,7 +59,7 @@ export function useTodayAllAttendance() {
 }
 
 export function useAttendanceByDate(dateStr: string | null) {
-  return useFirestoreCollection<Attendance>(
+  return useCollection<Attendance>(
     dateStr ? `attendance-date-${dateStr}` : null,
     "attendance",
     dateStr ? [{ field: "date", operator: "==", value: dateStr }] : undefined
@@ -73,7 +73,7 @@ export function useUserMonthAttendance(
 ) {
   const start = `${year}-${String(month).padStart(2, "0")}-01`;
   const end = `${year}-${String(month).padStart(2, "0")}-31`;
-  return useFirestoreCollection<Attendance>(
+  return useCollection<Attendance>(
     userId ? `attendance-user-${userId}-${year}-${month}` : null,
     "attendance",
     userId
@@ -124,7 +124,7 @@ export function invalidateAttendance() {
 
 export function usePendingEarlyCheckouts() {
   const { user } = useAuth();
-  return useFirestoreCollection<EarlyCheckoutRequest>(
+  return useCollection<EarlyCheckoutRequest>(
     user ? "early-checkout-pending" : null,
     "early_checkout_requests",
     [{ field: "status", operator: "==", value: "pending" }],

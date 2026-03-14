@@ -114,19 +114,23 @@ export async function POST(
       }
     }
 
-    // 3. Audit log
-    await supabaseAdmin.from("audit_logs").insert({
-      action: "deactivate",
-      module: "customers",
-      details: `Deactivated customer: ${customer?.name} (soft-deleted)`,
-      user_id: caller.uid,
-      user_name: caller.name ?? caller.email,
-      metadata: {
-        customer_name: customer?.name,
-        portal_disabled: portalDisabled,
-      },
-      created_at: now,
-    });
+    // 3. Audit log (best-effort — don't fail the request if logging fails)
+    try {
+      await supabaseAdmin.from("audit_logs").insert({
+        action: "deactivate",
+        module: "customers",
+        details: `Deactivated customer: ${customer?.name} (soft-deleted)`,
+        user_id: caller.uid,
+        user_name: caller.name ?? caller.email,
+        metadata: {
+          customer_name: customer?.name,
+          portal_disabled: portalDisabled,
+        },
+        created_at: now,
+      });
+    } catch (auditErr) {
+      console.error("[deactivate] Failed to write audit log:", auditErr);
+    }
 
     return NextResponse.json({
       success: true,

@@ -46,8 +46,8 @@ import {
 import { Label } from "@/components/ui/label";
 
 import {
-  useFirestoreCollection,
-} from "@/lib/hooks/use-firestore";
+  useCollection,
+} from "@/lib/hooks/use-supabase-query";
 import { useCustomers } from "@/lib/hooks/use-customers";
 import type { Customer } from "@/lib/types";
 
@@ -89,7 +89,7 @@ export default function CustomerCredentialsPage() {
 function CredentialsList() {
   const { session } = useAuth();
   const { data: portalUsers, isLoading } =
-    useFirestoreCollection<PortalUser>(
+    useCollection<PortalUser>(
       "portal-users-all",
       "customer_portal_users",
       undefined,

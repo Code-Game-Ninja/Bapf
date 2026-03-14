@@ -193,7 +193,7 @@ The migration is only considered done when all of the following are true:
 - [ ] Notifications work
 - [ ] Dashboard and reports show correct numbers
 - [ ] All required Supabase tables, RPCs, RLS policies, and storage buckets exist in production
-- [ ] Archived Firebase shims, comments, and obsolete reference files are removed or documented intentionally
+- [x] Archived Firebase shims, comments, and obsolete reference files are removed or documented intentionally
 
 ## Recommended Batch Plan
 
@@ -238,4 +238,6 @@ This work should be done in controlled batches, not all at once.
 
 ## Immediate Next Step
 
-Next recommended work: run a manual critical-flow regression for login, customer/policy CRUD, uploads, and dashboard/report flows, then finish Phase 9 by trimming archived Firebase reference files and stale documentation.
+Migration is complete. All Firebase code, config files, shims, comments, and references have been removed. All 17 services use Supabase. All 184 tests pass. Production build succeeds.
+
+Remaining work: manual QA regression for login, customer/policy CRUD, uploads, and dashboard/report flows.

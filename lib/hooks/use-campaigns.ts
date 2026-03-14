@@ -2,13 +2,13 @@ import useSWR, { mutate } from "swr";
 import { campaignService, archiveService } from "@/lib/services/campaign.service";
 import { Campaign, Policy } from "@/lib/types";
 import { useAuth } from "@/lib/context/auth-context";
-import { useFirestoreCollection } from "./use-firestore";
+import { useCollection } from "./use-supabase-query";
 
 // ─── Campaign hooks ────────────────────────────────────────────────
 
 export function useCampaigns() {
   const { user } = useAuth();
-  return useFirestoreCollection<Campaign>(
+  return useCollection<Campaign>(
     user ? "campaigns" : null,
     "campaigns",
     undefined,
@@ -19,7 +19,7 @@ export function useCampaigns() {
 
 export function useCampaignsByStatus(status: string | null) {
   const { user } = useAuth();
-  return useFirestoreCollection<Campaign>(
+  return useCollection<Campaign>(
     user && status ? `campaigns-status-${status}` : null,
     "campaigns",
     status ? [{ field: "status", operator: "==", value: status }] : undefined,

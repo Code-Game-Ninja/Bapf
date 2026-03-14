@@ -308,10 +308,10 @@ export const earlyCheckoutService= {
   submitRequest: (data: Record<string, unknown>) =>
     createEarlyCheckout({ ...data, status: "pending" }),
   approve: async (id: string, approvedBy: string): Promise<void> => {
-    await updateEarlyCheckout(id, { status: "approved", approved_by: approvedBy, approved_at: new Date().toISOString() });
+    await updateEarlyCheckout(id, { status: "approved", reviewed_by: approvedBy, reviewed_at: new Date().toISOString() });
   },
   reject: async (id: string, rejectedBy: string, reason?: string): Promise<void> => {
-    const update: Record<string, unknown> = { status: "rejected", rejected_by: rejectedBy, rejected_at: new Date().toISOString() };
+    const update: Record<string, unknown> = { status: "rejected", reviewed_by: rejectedBy, reviewed_at: new Date().toISOString() };
     if (reason) update.review_note = reason;
     await updateEarlyCheckout(id, update);
   },

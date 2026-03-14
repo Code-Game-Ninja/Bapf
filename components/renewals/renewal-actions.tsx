@@ -272,7 +272,7 @@ export function RenewalQuickActions({
     return null; // No actions for terminal states
   }
 
-  // Only admin/manager can update renewals (matches Firestore rules)
+  // Only admin/manager can update renewals (matches RLS policies)
   if (!canUpdate) return null;
 
   return (

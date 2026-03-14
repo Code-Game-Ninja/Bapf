@@ -1,7 +1,7 @@
 /**
  * Forbidden Attempt Logger
  *
- * Logs unauthorized access attempts to the audit_logs Firestore collection.
+ * Logs unauthorized access attempts to the audit_logs table.
  * Call from API routes or client-side guards when access is denied.
  */
 

@@ -1,7 +1,7 @@
 /**
  * Tests for lib/utils/policy.ts
  */
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import {
   getDaysUntilExpiry,
   getPolicyExpiryBucket,
@@ -9,23 +9,6 @@ import {
   getISOWeekRange,
   EXPIRY_BUCKETS,
 } from "@/lib/helpers/policy";
-
-// Mock Firebase Timestamp as a class so instanceof works
-vi.mock("firebase/firestore", () => {
-  class MockTimestamp {
-    _date: Date;
-    constructor(date: Date) {
-      this._date = date;
-    }
-    toDate() {
-      return this._date;
-    }
-    static fromDate(d: Date) {
-      return new MockTimestamp(d);
-    }
-  }
-  return { Timestamp: MockTimestamp };
-});
 
 describe("getDaysUntilExpiry", () => {
   it("returns negative for past dates", () => {

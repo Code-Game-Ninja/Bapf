@@ -2,11 +2,11 @@ import useSWR, { mutate } from "swr";
 import { documentService } from "@/lib/services/document.service";
 import { Document } from "@/lib/types";
 import { useAuth } from "@/lib/context/auth-context";
-import { useFirestoreCollection } from "./use-firestore";
+import { useCollection } from "./use-supabase-query";
 
 export function useDocuments() {
   const { user } = useAuth();
-  return useFirestoreCollection<Document>(
+  return useCollection<Document>(
     user ? "documents" : null,
     "documents",
     undefined,
@@ -16,7 +16,7 @@ export function useDocuments() {
 }
 
 export function usePolicyDocuments(policyId: string | null) {
-  return useFirestoreCollection<Document>(
+  return useCollection<Document>(
     policyId ? `documents-policy-${policyId}` : null,
     "documents",
     policyId ? [{ field: "policy_id", operator: "==", value: policyId }] : undefined,
@@ -26,7 +26,7 @@ export function usePolicyDocuments(policyId: string | null) {
 }
 
 export function useCustomerDocuments(customerId: string | null) {
-  return useFirestoreCollection<Document>(
+  return useCollection<Document>(
     customerId ? `documents-customer-${customerId}` : null,
     "documents",
     customerId
@@ -38,7 +38,7 @@ export function useCustomerDocuments(customerId: string | null) {
 }
 
 export function useDocumentsByType(type: string | null) {
-  return useFirestoreCollection<Document>(
+  return useCollection<Document>(
     type ? `documents-type-${type}` : null,
     "documents",
     type ? [{ field: "document_type", operator: "==", value: type }] : undefined,

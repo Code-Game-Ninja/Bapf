@@ -11,6 +11,8 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
+import { createServerClient } from "@supabase/ssr";
+import type { Database } from "@/lib/supabase/database.types";
 
 // ---- Security Headers ----
 
@@ -82,7 +84,7 @@ function applySecurityHeaders(response: NextResponse): NextResponse {
 
 // ---- Proxy (Next.js 16 convention) ----
 
-export default function proxy(request: NextRequest) {
+export default async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // ---- Root redirect ----
@@ -96,11 +98,6 @@ export default function proxy(request: NextRequest) {
     );
   }
 
-  // Skip public paths
-  if (PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(p + "/"))) {
-    return applySecurityHeaders(NextResponse.next());
-  }
-
   // Skip static assets and Next.js internals
   if (
     pathname.startsWith("/_next") ||
@@ -108,6 +105,39 @@ export default function proxy(request: NextRequest) {
     pathname.includes(".")
   ) {
     return NextResponse.next();
+  }
+
+  // ---- Refresh Supabase session (keeps auth cookies alive) ----
+  let supabaseResponse = NextResponse.next({ request });
+  try {
+    const supabase = createServerClient<Database>(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      {
+        cookies: {
+          getAll() {
+            return request.cookies.getAll();
+          },
+          setAll(cookiesToSet) {
+            cookiesToSet.forEach(({ name, value }) =>
+              request.cookies.set(name, value)
+            );
+            supabaseResponse = NextResponse.next({ request });
+            cookiesToSet.forEach(({ name, value, options }) =>
+              supabaseResponse.cookies.set(name, value, options)
+            );
+          },
+        },
+      }
+    );
+    await supabase.auth.getUser();
+  } catch {
+    // Non-fatal — continue even if session refresh fails
+  }
+
+  // Skip public paths
+  if (PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(p + "/"))) {
+    return applySecurityHeaders(supabaseResponse);
   }
 
   // ---- All API routes require a Bearer token (catch-all) ----
@@ -121,7 +151,7 @@ export default function proxy(request: NextRequest) {
         )
       );
     }
-    return applySecurityHeaders(NextResponse.next());
+    return applySecurityHeaders(supabaseResponse);
   }
 
   // ---- Dashboard pages ----
@@ -129,11 +159,11 @@ export default function proxy(request: NextRequest) {
   // No server-side cookie check — avoids redirect loops when cookie is
   // not yet available after login.
   if (pathname.startsWith("/dashboard")) {
-    return applySecurityHeaders(NextResponse.next());
+    return applySecurityHeaders(supabaseResponse);
   }
 
   // ---- All other routes: just apply headers ----
-  return applySecurityHeaders(NextResponse.next());
+  return applySecurityHeaders(supabaseResponse);
 }
 
 // ---- Matcher ----

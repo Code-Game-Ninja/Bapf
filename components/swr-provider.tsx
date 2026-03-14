@@ -6,7 +6,7 @@ import { useAuth } from "@/lib/context/auth-context";
 /**
  * Global SWR configuration — wraps the app to provide:
  * - Retry with exponential back-off on transient network errors
- * - Graceful handling of Firestore "client is offline" errors
+ * - Graceful handling of "client is offline" errors
  * - Pauses all fetches when the user is not authenticated
  */
 export function SWRProvider({ children }: { children: React.ReactNode }) {
@@ -25,12 +25,13 @@ export function SWRProvider({ children }: { children: React.ReactNode }) {
           const msg = error?.message || "";
           if (msg.includes("permission") || msg.includes("Unauthorized")) return;
 
-          // Retry on "client is offline" and generic network errors
+          // Retry on network/fetch errors
           const isOffline =
-            msg.includes("client is offline") ||
-            msg.includes("Failed to get document") ||
             msg.includes("Failed to fetch") ||
-            msg.includes("network");
+            msg.includes("FetchError") ||
+            msg.includes("TypeError") ||
+            msg.includes("network") ||
+            msg.includes("ECONNREFUSED");
 
           if (isOffline || retryCount < 3) {
             const delay = Math.min(1000 * 2 ** retryCount, 10000);

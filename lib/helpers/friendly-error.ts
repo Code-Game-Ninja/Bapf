@@ -1,5 +1,5 @@
 /**
- * Maps raw Firestore / network error messages to user-friendly text.
+ * Maps raw Supabase / network error messages to user-friendly text.
  * Use this in catch blocks instead of showing err.message directly.
  */
 export function friendlyError(err: unknown, fallback = "Something went wrong"): string {

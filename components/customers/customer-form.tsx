@@ -179,7 +179,7 @@ export function CustomerForm({
             toast.info("Portal account already exists for this customer");
           }
         } catch {
-          // Non-critical — customer was still created in Firestore
+          // Non-critical — customer was still created in the database
           console.warn("[customer-form] Portal account creation failed");
         }
       }

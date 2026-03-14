@@ -4,6 +4,7 @@
 
 import { supabase } from "@/lib/supabase/client";
 import { Campaign, Policy } from "@/lib/types";
+import { toSnakePayload } from "@/lib/helpers/object-helpers";
 
 // ── Campaign ─────────────────────────────────────────────────────
 
@@ -18,9 +19,10 @@ export async function getCampaignById(id: string): Promise<Campaign | null> {
 
 export async function createCampaign(data: Omit<Campaign, "id" | "createdAt" | "updatedAt">): Promise<Campaign> {
   const now = new Date().toISOString();
+  const payload = toSnakePayload(data as Record<string, unknown>);
   const { data: row, error } = await supabase
     .from("campaigns")
-    .insert({ ...data, created_at: now, updated_at: now })
+    .insert({ ...payload, created_at: now, updated_at: now })
     .select()
     .single();
   if (error) throw error;
@@ -28,9 +30,11 @@ export async function createCampaign(data: Omit<Campaign, "id" | "createdAt" | "
 }
 
 export async function updateCampaign(id: string, data: Partial<Campaign>): Promise<void> {
+  const payload = toSnakePayload(data as Record<string, unknown>);
+  payload.updated_at = new Date().toISOString();
   const { error } = await supabase
     .from("campaigns")
-    .update({ ...data, updated_at: new Date().toISOString() })
+    .update(payload)
     .eq("id", id);
   if (error) throw error;
 }

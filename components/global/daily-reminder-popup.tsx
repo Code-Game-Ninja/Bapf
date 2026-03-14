@@ -17,7 +17,7 @@ import { AlertTriangle, FileText, X } from "lucide-react";
 /**
  * DailyReminderPopup
  * Shows once per day on first login if the user (employee/manager) uploaded
- * zero policies yesterday. Dismissable once per day — tracked in Firestore.
+ * zero policies yesterday. Dismissable once per day — tracked in the database.
  * Admins are excluded.
  */
 export function DailyReminderPopup() {
@@ -33,7 +33,7 @@ export function DailyReminderPopup() {
       return;
     }
 
-    // Defer to avoid the initial burst of Firestore reads during auth hydration
+    // Defer to avoid the initial burst of reads during auth hydration
     await new Promise((r) => setTimeout(r, 3000));
 
     const today = new Date();

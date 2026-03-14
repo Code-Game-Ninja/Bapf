@@ -1,6 +1,5 @@
 /**
  * Supabase Auth Service
- * Replaces Firebase auth.service.ts
  */
 
 import { supabase } from "@/lib/supabase/client";

@@ -4,13 +4,13 @@ import { settingsService } from "@/lib/services/settings.service";
 import { userService } from "@/lib/services/user.service";
 import { Notification, SystemConfig, User } from "@/lib/types";
 import { useAuth } from "@/lib/context/auth-context";
-import { useFirestoreCollection } from "./use-firestore";
+import { useCollection } from "./use-supabase-query";
 
 // ─── Notification hooks ────────────────────────────────────────────
 
 export function useNotifications() {
   const { user } = useAuth();
-  return useFirestoreCollection<Notification>(
+  return useCollection<Notification>(
     user ? `notifications-${user.id}` : null,
     "notifications",
     user ? [{ field: "user_id", operator: "==", value: user.id }] : undefined,
@@ -21,7 +21,7 @@ export function useNotifications() {
 
 export function useUnreadNotifications() {
   const { user } = useAuth();
-  return useFirestoreCollection<Notification>(
+  return useCollection<Notification>(
     user ? `notifications-unread-${user.id}` : null,
     "notifications",
     user
@@ -87,7 +87,7 @@ export function invalidateSettings() {
 
 export function useUsers() {
   const { user } = useAuth();
-  return useFirestoreCollection<User>(
+  return useCollection<User>(
     user ? "users" : null,
     "users",
     undefined,
@@ -98,7 +98,7 @@ export function useUsers() {
 
 export function useActiveUsers() {
   const { user } = useAuth();
-  return useFirestoreCollection<User>(
+  return useCollection<User>(
     user ? "users-active" : null,
     "users",
     [{ field: "status", operator: "==", value: "active" }],
@@ -108,7 +108,7 @@ export function useActiveUsers() {
 }
 
 export function useUsersByRole(role: string | null) {
-  return useFirestoreCollection<User>(
+  return useCollection<User>(
     role ? `users-role-${role}` : null,
     "users",
     role ? [{ field: "role", operator: "==", value: role }] : undefined,

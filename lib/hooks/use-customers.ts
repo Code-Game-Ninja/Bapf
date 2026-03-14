@@ -3,15 +3,15 @@ import { searchCustomers, getCustomerCount } from "@/lib/services/customer.servi
 import { Customer } from "@/lib/types";
 import { useAuth } from "@/lib/context/auth-context";
 import {
-  useFirestoreCollection,
-  useFirestoreDoc,
+  useCollection,
+  useDoc,
   QueryFilter as RTFilter,
-} from "./use-firestore";
+} from "./use-supabase-query";
 
 // Same interface: re-export QueryFilter type for consumers
 export type { RTFilter as QueryFilter };
 
-// ─── Real-time hooks (mock onSnapshot) ─────────────────────────────
+// ─── Real-time hooks ─────────────────────────────────────────────
 
 export function useCustomers(filters?: RTFilter[]) {
   const { user } = useAuth();
@@ -19,7 +19,7 @@ export function useCustomers(filters?: RTFilter[]) {
     ? `customers-${JSON.stringify(filters)}`
     : "customers-all";
 
-  const result = useFirestoreCollection<Customer>(
+  const result = useCollection<Customer>(
     user ? key : null,
     "customers",
     filters,
@@ -46,7 +46,7 @@ export function useCustomers(filters?: RTFilter[]) {
 }
 
 export function useCustomer(id: string | null) {
-  return useFirestoreDoc<Customer>(
+  return useDoc<Customer>(
     id ? `customer-${id}` : null,
     "customers",
     id
@@ -54,7 +54,7 @@ export function useCustomer(id: string | null) {
 }
 
 export function useCustomerByUID(uid: string | null) {
-  const result = useFirestoreCollection<Customer>(
+  const result = useCollection<Customer>(
     uid ? `customer-uid-${uid}` : null,
     "customers",
     uid ? [{ field: "uid", operator: "==", value: uid }] : undefined
@@ -84,7 +84,7 @@ export function useCustomerCount() {
 }
 
 export function invalidateCustomers() {
-  // Invalidate SWR caches (search, count). Firestore onSnapshot handles the rest automatically.
+  // Invalidate SWR caches (search, count). Polling handles the rest automatically.
   mutate((key) => typeof key === "string" && key.startsWith("customer"), undefined, {
     revalidate: true,
   });

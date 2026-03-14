@@ -4,12 +4,14 @@
 
 import { supabase } from "@/lib/supabase/client";
 import { Premium, PremiumStatus } from "@/lib/types";
+import { toSnakePayload } from "@/lib/helpers/object-helpers";
 
 export async function createPremium(data: Omit<Premium, "id" | "createdAt" | "updatedAt">): Promise<Premium> {
   const now = new Date().toISOString();
+  const payload = toSnakePayload(data as Record<string, unknown>);
   const { data: row, error } = await supabase
     .from("premiums")
-    .insert({ ...data, created_at: now, updated_at: now })
+    .insert({ ...payload, created_at: now, updated_at: now })
     .select()
     .single();
   if (error) throw error;
@@ -17,9 +19,11 @@ export async function createPremium(data: Omit<Premium, "id" | "createdAt" | "up
 }
 
 export async function updatePremium(id: string, data: Partial<Premium>): Promise<void> {
+  const payload = toSnakePayload(data as Record<string, unknown>);
+  payload.updated_at = new Date().toISOString();
   const { error } = await supabase
     .from("premiums")
-    .update({ ...data, updated_at: new Date().toISOString() })
+    .update(payload)
     .eq("id", id);
   if (error) throw error;
 }
@@ -54,7 +58,7 @@ export async function getPremiumCount(): Promise<number> {
 }
 
 export async function getPremiumStats() {
-  const { data: premiums, error } = await supabase.from("premiums").select("*");
+  const { data: premiums, error } = await supabase.from("premiums").select("status, amount");
   if (error) throw error;
   const all = premiums ?? [];
   const totalAmount = all.reduce((s, p) => s + ((p.amount as number) || 0), 0);

@@ -2,14 +2,14 @@ import useSWR, { mutate } from "swr";
 import { renewalService } from "@/lib/services/renewal.service";
 import { Renewal, RenewalStatus } from "@/lib/types";
 import { useAuth } from "@/lib/context/auth-context";
-import { useFirestoreCollection, useFirestoreDoc } from "./use-firestore";
+import { useCollection, useDoc } from "./use-supabase-query";
 
 // ─── Real-time hooks ───────────────────────────────────────────────
 
 export function useRenewals(status?: RenewalStatus) {
   const { user } = useAuth();
   const key = status ? `renewals-status-${status}` : "renewals-all";
-  return useFirestoreCollection<Renewal>(
+  return useCollection<Renewal>(
     user ? key : null,
     "renewals",
     status ? [{ field: "status", operator: "==", value: status }] : undefined,
@@ -20,7 +20,7 @@ export function useRenewals(status?: RenewalStatus) {
 
 export function useRenewal(id: string | null) {
   const { user } = useAuth();
-  return useFirestoreDoc<Renewal>(
+  return useDoc<Renewal>(
     user && id ? `renewal-${id}` : null,
     "renewals",
     id
@@ -29,7 +29,7 @@ export function useRenewal(id: string | null) {
 
 export function useRenewalsByPolicy(policyId: string | null) {
   const { user } = useAuth();
-  return useFirestoreCollection<Renewal>(
+  return useCollection<Renewal>(
     user && policyId ? `renewals-policy-${policyId}` : null,
     "renewals",
     policyId ? [{ field: "policy_id", operator: "==", value: policyId }] : undefined,

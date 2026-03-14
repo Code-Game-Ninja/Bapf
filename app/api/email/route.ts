@@ -154,13 +154,18 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const info = await getTransporter().sendMail({
-    from: process.env.SMTP_FROM ?? process.env.SMTP_USER,
-    to: Array.isArray(body.to) ? body.to.join(", ") : body.to,
-    subject,
-    html: html || undefined,
-    text: text || undefined,
-  });
+  try {
+    const info = await getTransporter().sendMail({
+      from: process.env.SMTP_FROM ?? process.env.SMTP_USER,
+      to: Array.isArray(body.to) ? body.to.join(", ") : body.to,
+      subject,
+      html: html || undefined,
+      text: text || undefined,
+    });
 
-  return NextResponse.json({ messageId: info.messageId, accepted: info.accepted });
+    return NextResponse.json({ messageId: info.messageId, accepted: info.accepted });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Failed to send email";
+    return NextResponse.json({ error: msg }, { status: 502 });
+  }
 }

@@ -15,6 +15,8 @@ DROP INDEX IF EXISTS idx_system_config_key;
 -- ──────────────────────────────────────────────────────────────
 
 DROP POLICY IF EXISTS "counters_all" ON counters;
+DROP POLICY IF EXISTS "counters_select" ON counters;
+DROP POLICY IF EXISTS "counters_service_write" ON counters;
 CREATE POLICY "counters_select" ON counters FOR SELECT TO authenticated USING (true);
 CREATE POLICY "counters_service_write" ON counters FOR ALL TO service_role USING (true);
 
@@ -24,6 +26,9 @@ CREATE POLICY "counters_service_write" ON counters FOR ALL TO service_role USING
 -- ──────────────────────────────────────────────────────────────
 
 DROP POLICY IF EXISTS "login_attempts_all" ON login_attempts;
+DROP POLICY IF EXISTS "login_attempts_select" ON login_attempts;
+DROP POLICY IF EXISTS "login_attempts_insert_service" ON login_attempts;
+DROP POLICY IF EXISTS "login_attempts_update_service" ON login_attempts;
 CREATE POLICY "login_attempts_select" ON login_attempts FOR SELECT TO authenticated USING (true);
 CREATE POLICY "login_attempts_insert_service" ON login_attempts FOR INSERT TO service_role WITH CHECK (true);
 CREATE POLICY "login_attempts_update_service" ON login_attempts FOR UPDATE TO service_role USING (true) WITH CHECK (true);
@@ -49,6 +54,7 @@ ALTER TABLE holidays ADD CONSTRAINT uq_holidays_date UNIQUE (date);
 -- 6. Add updated_at trigger for customer_portal_users (from 002)
 -- ──────────────────────────────────────────────────────────────
 
+DROP TRIGGER IF EXISTS trg_customer_portal_users_updated_at ON customer_portal_users;
 CREATE TRIGGER trg_customer_portal_users_updated_at
   BEFORE UPDATE ON customer_portal_users
   FOR EACH ROW EXECUTE FUNCTION update_updated_at();
@@ -57,6 +63,8 @@ CREATE TRIGGER trg_customer_portal_users_updated_at
 -- 7. Add FK on customer_portal_users.auth_user_id → auth.users(id)
 -- ──────────────────────────────────────────────────────────────
 
+ALTER TABLE customer_portal_users
+  DROP CONSTRAINT IF EXISTS fk_cpu_auth_user_id;
 ALTER TABLE customer_portal_users
   ADD CONSTRAINT fk_cpu_auth_user_id FOREIGN KEY (auth_user_id) REFERENCES auth.users(id);
 

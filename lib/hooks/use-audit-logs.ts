@@ -2,11 +2,11 @@ import useSWR, { mutate } from "swr";
 import { auditLogService } from "@/lib/services/audit-log.service";
 import { AuditLog } from "@/lib/types";
 import { useAuth } from "@/lib/context/auth-context";
-import { useFirestoreCollection } from "./use-firestore";
+import { useCollection } from "./use-supabase-query";
 
 export function useAuditLogs(limit?: number) {
   const { user } = useAuth();
-  return useFirestoreCollection<AuditLog>(
+  return useCollection<AuditLog>(
     user ? "audit-logs" : null,
     "audit_logs",
     undefined,
@@ -17,7 +17,7 @@ export function useAuditLogs(limit?: number) {
 }
 
 export function useAuditLogsByUser(userId: string | null) {
-  return useFirestoreCollection<AuditLog>(
+  return useCollection<AuditLog>(
     userId ? `audit-logs-user-${userId}` : null,
     "audit_logs",
     userId ? [{ field: "user_id", operator: "==", value: userId }] : undefined,
@@ -27,7 +27,7 @@ export function useAuditLogsByUser(userId: string | null) {
 }
 
 export function useAuditLogsByAction(action: string | null) {
-  return useFirestoreCollection<AuditLog>(
+  return useCollection<AuditLog>(
     action ? `audit-logs-action-${action}` : null,
     "audit_logs",
     action ? [{ field: "action", operator: "==", value: action }] : undefined,
@@ -37,7 +37,7 @@ export function useAuditLogsByAction(action: string | null) {
 }
 
 export function useAuditLogsByModule(module: string | null) {
-  return useFirestoreCollection<AuditLog>(
+  return useCollection<AuditLog>(
     module ? `audit-logs-module-${module}` : null,
     "audit_logs",
     module ? [{ field: "module", operator: "==", value: module }] : undefined,

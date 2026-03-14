@@ -26,7 +26,7 @@ A tab is production ready only when all conditions pass:
 
 Current baseline in code:
 
-- Collection hooks poll every 30 seconds by default via `useFirestoreCollection`.
+- Collection hooks poll every 30 seconds by default via `useCollection` (from `use-supabase-query.ts`).
 - Dashboard summary hooks use `useSWR` with 30-60 second refresh windows.
 - Some detail widgets manually call mutate/invalidate after write actions.
 
@@ -130,8 +130,8 @@ For each domain table, validate both values and joins:
 
 - [x] `npm run build` (pass)
 - [x] `npm run lint` (completed with warnings, no blocking errors)
-- [x] `npm run test` (139/139 tests passing)
-- [ ] `npm run test:e2e` or Playwright critical flow
+- [x] `npm run test` (184/184 tests passing)
+- [ ] `npm run test:e2e` or Playwright critical flow (currently failing in customer create step)
 
 ### Manual Smoke
 
@@ -159,6 +159,32 @@ Do not ship until all pass:
 - Fixed: Dashboard present count now includes late and half-day.
 - Verified: No dashboard route appears to use mock or hardcoded dataset sources.
 - Verified: Dashboard routes are primarily powered by Supabase via hooks/services.
+- Fixed: Settings hooks now auto-refresh and revalidate on focus.
+- Fixed: Archive status hooks now auto-refresh and revalidate on focus.
+- Fixed: Document detail hook now auto-refreshes and revalidates on focus.
+- Fixed: Attendance detail route now refreshes every 30s and revalidates on focus.
+- Fixed: Policy count refresh cadence aligned with policy list cadence.
+- Evidence: Playwright critical flow now executes against local app and authenticates successfully.
+- Finding: Critical flow fails on customer creation verification; downstream tests are skipped due serial mode.
+
+## Phase 2 Execution Evidence
+
+Executed commands:
+
+- `npx playwright install chromium` (success)
+- `npx playwright test e2e/critical-flow.spec.ts`
+
+Observed results:
+
+- Login test: pass
+- Customers page navigation/open-create-form test: pass
+- Create customer test: fail (expected created customer confirmation not found)
+- Remaining tests: not executed because suite is serial and stopped on failure
+
+Current status:
+
+- Critical-flow E2E suite is not yet release-ready.
+- Dashboard production-readiness manual verification is partially complete via automation evidence but blocked at customer-create path.
 
 ## Static Audit Summary (Route-Level)
 
@@ -177,11 +203,12 @@ Primary stale-data risks to fix before production:
 
 ## Priority Blockers (P0/P1)
 
-- [ ] P0: Add refresh interval and/or focus revalidation for settings data hooks.
-- [ ] P0: Add refresh interval for archive data hooks.
-- [ ] P1: Add refresh interval for document detail hook.
-- [ ] P1: Add refresh interval for attendance detail hook.
-- [ ] P1: Align policy count refresh cadence with policy list cadence.
+- [x] P0: Add refresh interval and/or focus revalidation for settings data hooks.
+- [x] P0: Add refresh interval for archive data hooks.
+- [x] P1: Add refresh interval for document detail hook.
+- [x] P1: Add refresh interval for attendance detail hook.
+- [x] P1: Align policy count refresh cadence with policy list cadence.
+- [ ] P0: Fix customer creation E2E flow (or product flow) so critical-flow suite can complete end-to-end.
 
 ## Lint Hardening Backlog (Pre-Release)
 

@@ -14,7 +14,7 @@ import { setSessionTimeoutMinutes } from "@/lib/context/auth-context";
 import { setWhatsAppCompanyName } from "@/lib/helpers/whatsapp";
 
 // ---- Types ----
-// Keys MUST match exactly what the Settings page writes to Firestore (system_config collection).
+// Keys MUST match exactly what the Settings page writes to the settings table.
 
 export interface AppSettings {
   // General
@@ -80,14 +80,14 @@ export interface AppSettings {
 }
 
 const DEFAULT_SETTINGS: AppSettings = {
-  // General
-  company_name: "BP & AF Insurance Broker Pvt. Ltd.",
-  company_email: "info@bpaf.in",
-  company_phone: "+91 22 1234 5678",
-  currency: "INR",
+  // General — aligned with settings.service.ts seed values
+  company_name: "BAPF Insurance",
+  company_email: "admin@bpaf.com",
+  company_phone: "+92-300-0000000",
+  currency: "PKR",
   date_format: "DD/MM/YYYY",
-  timezone: "Asia/Kolkata",
-  financial_year_start: "04-01",
+  timezone: "Asia/Karachi",
+  financial_year_start: "01-07",
 
   // Policy
   policy_number_prefix: "POL",
@@ -103,43 +103,43 @@ const DEFAULT_SETTINGS: AppSettings = {
   half_day_hours: 4,
   early_checkout_enabled: true,
   auto_checkout_time: "20:00",
-  working_days: "mon,tue,wed,thu,fri,sat",
+  working_days: "Mon,Tue,Wed,Thu,Fri,Sat",
 
   // Branches
   default_branch: "main",
-  multi_branch_enabled: false,
+  multi_branch_enabled: true,
 
   // Notifications
   push_notifications_enabled: true,
-  email_notifications_enabled: false,
+  email_notifications_enabled: true,
   daily_summary_email: false,
   notification_retention_days: 90,
 
   // Commissions
   default_commission_rate: 10,
   commission_payout_day: 1,
-  commission_calculation_mode: "net_premium",
+  commission_calculation_mode: "premium_based",
 
   // Holidays
-  auto_mark_holiday_absent: true,
+  auto_mark_holiday_absent: false,
   carry_forward_leaves: false,
 
   // Security
-  session_timeout_minutes: 30,
+  session_timeout_minutes: 60,
   max_login_attempts: 5,
   password_min_length: 6,
   enforce_2fa: false,
   max_file_size_mb: 50,
 
   // Dropdowns
-  policy_types: "Life,Health,Motor,Property,Travel",
-  payment_modes: "Cash,Cheque,Bank Transfer,Online",
-  relation_types: "Self,Spouse,Child,Parent,Sibling",
+  policy_types: "Life,Health,Motor,Property,Travel,Fire,Marine,Liability",
+  payment_modes: "Cash,Cheque,Bank Transfer,Online,Credit Card",
+  relation_types: "Self,Spouse,Child,Parent,Sibling,Other",
 
   // Company Templates
-  welcome_message: "",
-  policy_email_template: "",
-  renewal_email_template: "",
+  welcome_message: "Welcome to BAPF Insurance Management System",
+  policy_email_template: "Dear {customer_name}, your policy {policy_number} has been issued successfully.",
+  renewal_email_template: "Dear {customer_name}, your policy {policy_number} is due for renewal on {expiry_date}.",
 };
 
 interface AppSettingsContextType {
@@ -181,7 +181,7 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
   const settings = useMemo<AppSettings>(() => {
     if (!rawSettings || rawSettings.length === 0) return DEFAULT_SETTINGS;
 
-    // Build a key→value lookup from Firestore docs
+    // Build a key→value lookup from settings rows
     const map: Record<string, unknown> = {};
     for (const s of rawSettings) {
       map[s.key] = s.value;

@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useAuth } from "@/lib/context/auth-context";
@@ -51,14 +51,14 @@ export interface QueryFilter {
   value: unknown;
 }
 
-interface FirestoreCollectionResult<T> {
+interface CollectionResult<T> {
   data: T[] | undefined;
   error: Error | undefined;
   isLoading: boolean;
   mutate: () => void;
 }
 
-interface FirestoreDocResult<T> {
+interface DocResult<T> {
   data: T | null | undefined;
   error: Error | undefined;
   isLoading: boolean;
@@ -168,21 +168,25 @@ function applyFilter(
     case "not-in": {
       const arr = Array.isArray(val) ? val : [val];
       if (arr.length === 0) return queryBuilder;
-      return queryBuilder.not(field, "in", `(${arr.map(v => typeof v === "string" ? `"${v}"` : String(v)).join(",")})`);
+      // Escape double-quotes in string values to prevent PostgREST filter injection
+      const escaped = arr.map(v =>
+        typeof v === "string" ? `"${v.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"` : String(v)
+      );
+      return queryBuilder.not(field, "in", `(${escaped.join(",")})`);
     }
     default:
       throw new Error(`Unsupported Supabase hook filter operator: ${filter.operator}`);
   }
 }
 
-export function useFirestoreCollection<T extends { id: string }>(
+export function useCollection<T extends { id: string }>(
   key: string | null,
   collectionName: string,
   filters?: QueryFilter[],
   sortField?: string,
   sortDir?: "asc" | "desc",
   maxResults?: number
-): FirestoreCollectionResult<T> {
+): CollectionResult<T> {
   const { user, loading } = useAuth();
   const filtersKey = useMemo(() => JSON.stringify(filters), [filters]);
   const cacheKey = `${key}:${collectionName}:${filtersKey}:${sortField}:${sortDir}:${maxResults}`;
@@ -205,9 +209,13 @@ export function useFirestoreCollection<T extends { id: string }>(
   }, []);
 
   useEffect(() => {
-    if (!key || loading || !user || pollingSuspended) {
+    // No key or no user → clear data. Polling suspended → keep stale data visible.
+    if (!key || loading || !user) {
       setData(undefined);
       setIsLoading(loading);
+      return;
+    }
+    if (pollingSuspended) {
       return;
     }
 
@@ -307,11 +315,11 @@ export function useFirestoreCollection<T extends { id: string }>(
   return { data, error, isLoading, mutate };
 }
 
-export function useFirestoreDoc<T extends { id: string }>(
+export function useDoc<T extends { id: string }>(
   key: string | null,
   collectionName: string,
   docId: string | null
-): FirestoreDocResult<T> {
+): DocResult<T> {
   const { user, loading } = useAuth();
   const docCacheKey = `${key}:${collectionName}:doc:${docId}`;
   const cached = cacheGet(docCacheKey);
@@ -333,9 +341,13 @@ export function useFirestoreDoc<T extends { id: string }>(
   }, []);
 
   useEffect(() => {
-    if (!key || !docId || loading || !user || pollingSuspended) {
+    // No key/docId/user → clear data. Polling suspended → keep stale data visible.
+    if (!key || !docId || loading || !user) {
       setData(undefined);
       setIsLoading(loading);
+      return;
+    }
+    if (pollingSuspended) {
       return;
     }
 

@@ -5,6 +5,7 @@
 
 import { supabase } from "@/lib/supabase/client";
 import { Policy, ExpiryBucket } from "@/lib/types";
+import { toSnakePayload } from "@/lib/helpers/object-helpers";
 
 const TABLE = "policies";
 
@@ -101,42 +102,11 @@ export async function createPolicy(
   data: Omit<Policy, "id" | "createdAt" | "updatedAt">
 ): Promise<Policy> {
   const now = new Date().toISOString();
-  const raw = { ...data } as Record<string, unknown>;
-
-  // Map camelCase → snake_case
-  if (raw.policyType !== undefined) { raw.policy_type = raw.policyType; delete raw.policyType; }
-  if (raw.policyNumber !== undefined) { raw.policy_number = raw.policyNumber; delete raw.policyNumber; }
-  if (raw.startDate !== undefined) { raw.start_date = raw.startDate; delete raw.startDate; }
-  if (raw.endDate !== undefined) { raw.end_date = raw.endDate; delete raw.endDate; }
-  if (raw.assignedTo !== undefined) { raw.assigned_to = raw.assignedTo; delete raw.assignedTo; }
-  if (raw.premiumAmount !== undefined) { raw.premium_amount = raw.premiumAmount; delete raw.premiumAmount; }
-  if (raw.sumInsured !== undefined) { raw.sum_insured = raw.sumInsured; delete raw.sumInsured; }
-  if (raw.insurerName !== undefined) { raw.insurer_name = raw.insurerName; delete raw.insurerName; }
-  if (raw.paymentFrequency !== undefined) { raw.payment_frequency = raw.paymentFrequency; delete raw.paymentFrequency; }
-  if (raw.customerId !== undefined) { raw.customer_id = raw.customerId; delete raw.customerId; }
-  if (raw.customerName !== undefined) { raw.customer_name = raw.customerName; delete raw.customerName; }
-  if (raw.assignedToName !== undefined) { raw.assigned_to_name = raw.assignedToName; delete raw.assignedToName; }
-  if (raw.pdfUrl !== undefined) { raw.pdf_url = raw.pdfUrl; delete raw.pdfUrl; }
-  if (raw.createdBy !== undefined) { raw.created_by = raw.createdBy; delete raw.createdBy; }
-  if (raw.branchId !== undefined) { raw.branch_id = raw.branchId; delete raw.branchId; }
-  if (raw.campaignId !== undefined) { raw.campaign_id = raw.campaignId; delete raw.campaignId; }
-  raw.locked_for_employee = (data as Partial<Policy>).lockedForEmployee ?? false;
-  delete raw.lockedForEmployee;
-  // Strip non-DB keys
-  delete raw.createdAt;
-  delete raw.updatedAt;
-  delete raw.deletedAt;
-  delete raw.id;
-
-  const payload = {
-    ...raw,
-    created_at: now,
-    updated_at: now,
-  };
+  const payload = toSnakePayload(data as Record<string, unknown>, { stripKeys: ["id", "createdAt", "updatedAt", "deletedAt"] });
 
   const { data: created, error } = await supabase
     .from(TABLE)
-    .insert(payload)
+    .insert({ ...payload, created_at: now, updated_at: now })
     .select()
     .single();
   if (error) throw new Error(error.message);
@@ -149,37 +119,8 @@ export async function updatePolicy(
   id: string,
   data: Partial<Policy>
 ): Promise<void> {
-  const raw = { ...data } as Record<string, unknown>;
-
-  // Map camelCase → snake_case (only defined values)
-  if (raw.policyType !== undefined) { raw.policy_type = raw.policyType; delete raw.policyType; }
-  if (raw.policyNumber !== undefined) { raw.policy_number = raw.policyNumber; delete raw.policyNumber; }
-  if (raw.startDate !== undefined) { raw.start_date = raw.startDate; delete raw.startDate; }
-  if (raw.endDate !== undefined) { raw.end_date = raw.endDate; delete raw.endDate; }
-  if (raw.assignedTo !== undefined) { raw.assigned_to = raw.assignedTo; delete raw.assignedTo; }
-  if (raw.premiumAmount !== undefined) { raw.premium_amount = raw.premiumAmount; delete raw.premiumAmount; }
-  if (raw.sumInsured !== undefined) { raw.sum_insured = raw.sumInsured; delete raw.sumInsured; }
-  if (raw.insurerName !== undefined) { raw.insurer_name = raw.insurerName; delete raw.insurerName; }
-  if (raw.paymentFrequency !== undefined) { raw.payment_frequency = raw.paymentFrequency; delete raw.paymentFrequency; }
-  if (raw.customerId !== undefined) { raw.customer_id = raw.customerId; delete raw.customerId; }
-  if (raw.customerName !== undefined) { raw.customer_name = raw.customerName; delete raw.customerName; }
-  if (raw.assignedToName !== undefined) { raw.assigned_to_name = raw.assignedToName; delete raw.assignedToName; }
-  if (raw.pdfUrl !== undefined) { raw.pdf_url = raw.pdfUrl; delete raw.pdfUrl; }
-  if (raw.createdBy !== undefined) { raw.created_by = raw.createdBy; delete raw.createdBy; }
-  if (raw.branchId !== undefined) { raw.branch_id = raw.branchId; delete raw.branchId; }
-  if (raw.campaignId !== undefined) { raw.campaign_id = raw.campaignId; delete raw.campaignId; }
-  if (data.lockedForEmployee !== undefined) raw.locked_for_employee = data.lockedForEmployee;
-  delete raw.lockedForEmployee;
-  // Strip non-DB keys
-  delete raw.createdAt;
-  delete raw.updatedAt;
-  delete raw.deletedAt;
-  delete raw.id;
-
-  const payload = {
-    ...raw,
-    updated_at: new Date().toISOString(),
-  };
+  const payload = toSnakePayload(data as Record<string, unknown>, { stripKeys: ["id", "createdAt", "updatedAt", "deletedAt"] });
+  payload.updated_at = new Date().toISOString();
 
   const { error } = await supabase
     .from(TABLE)
@@ -314,23 +255,21 @@ export const policyService = {
     _sortField?: string,
     _sortDir?: string
   ): Promise<Policy[]> => {
-    const { data, error } = await supabase.from(TABLE).select("*");
-    if (error) throw new Error(error.message);
-    let results = (data ?? []) as Policy[];
+    let q = supabase.from(TABLE).select("*");
     if (filters) {
-      results = results.filter((item) =>
-        filters.every((f) => {
-          const val = (item as unknown as Record<string, unknown>)[f.field];
-          switch (f.operator) {
-            case "==": return val === f.value;
-            case "!=": return val !== f.value;
-            case "in": return Array.isArray(f.value) && (f.value as unknown[]).includes(val);
-            default: return true;
-          }
-        })
-      );
+      for (const f of filters) {
+        switch (f.operator) {
+          case "==": q = q.eq(f.field, f.value); break;
+          case "!=": q = q.neq(f.field, f.value); break;
+          case "in": if (Array.isArray(f.value)) q = q.in(f.field, f.value); break;
+          default: break;
+        }
+      }
     }
-    return results;
+    q = q.order("created_at", { ascending: false });
+    const { data, error } = await q;
+    if (error) throw new Error(error.message);
+    return (data ?? []) as Policy[];
   },
   getById: async (id: string): Promise<Policy | null> => {
     const { data, error } = await supabase.from(TABLE).select("*").eq("id", id).single();

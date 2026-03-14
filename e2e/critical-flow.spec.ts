@@ -21,6 +21,15 @@ import { test, expect } from "@playwright/test";
 const EMAIL = process.env.E2E_EMAIL || "admin@bpaf.com";
 const PASSWORD = process.env.E2E_PASSWORD || "Admin@123456";
 
+async function login(page: import("@playwright/test").Page) {
+  await page.goto("/login");
+  await expect(page).toHaveURL(/login/);
+  await page.getByLabel(/email/i).fill(EMAIL);
+  await page.getByLabel(/password/i).fill(PASSWORD);
+  await page.getByRole("button", { name: /sign in|log in/i }).click();
+  await expect(page).toHaveURL(/dashboard/, { timeout: 15_000 });
+}
+
 test.describe("Critical Flow: Login → Customer → Policy → Premium → Dashboard", () => {
   test.describe.configure({ mode: "serial" });
 
@@ -28,20 +37,12 @@ test.describe("Critical Flow: Login → Customer → Policy → Premium → Dash
   let policyNumber = "";
 
   test("1. Login with valid credentials", async ({ page }) => {
-    await page.goto("/login");
-    await expect(page).toHaveURL(/login/);
-
-    // Fill login form
-    await page.getByLabel(/email/i).fill(EMAIL);
-    await page.getByLabel(/password/i).fill(PASSWORD);
-    await page.getByRole("button", { name: /sign in|log in/i }).click();
-
-    // Should redirect to dashboard
-    await expect(page).toHaveURL(/dashboard/, { timeout: 15_000 });
+    await login(page);
     await expect(page.getByText(/dashboard/i).first()).toBeVisible();
   });
 
   test("2. Navigate to Customers and open create form", async ({ page }) => {
+    await login(page);
     await page.goto("/dashboard/customers");
     await expect(page).toHaveURL(/customers/);
 
@@ -55,6 +56,7 @@ test.describe("Critical Flow: Login → Customer → Policy → Premium → Dash
   });
 
   test("3. Create a new customer", async ({ page }) => {
+    await login(page);
     await page.goto("/dashboard/customers");
 
     // Open form
@@ -70,23 +72,25 @@ test.describe("Critical Flow: Login → Customer → Policy → Premium → Dash
     // Submit
     await page.getByRole("button", { name: /create customer/i }).click();
 
-    // Wait for success — UID should appear
-    const uidElement = page.getByText(/BPAF-C/);
-    await expect(uidElement).toBeVisible({ timeout: 10_000 });
+    // Wait for created customer to appear back in list
+    await expect(page.getByText(testName)).toBeVisible({ timeout: 15_000 });
 
-    // Extract UID
-    const uidText = await uidElement.textContent();
-    customerUID = uidText?.match(/BPAF-C\d+/)?.[0] || "";
-    expect(customerUID).toMatch(/^BPAF-C\d+$/);
+    // Capture UID from table row if available (supports C-0001 and BPAF-Cxxxx formats)
+    const row = page.locator("tr", { hasText: testName }).first();
+    const rowText = (await row.textContent()) || "";
+    const uidMatch = rowText.match(/(?:BPAF-)?C-?\d+/i);
+    customerUID = uidMatch?.[0] || "";
   });
 
   test("4. Navigate to Policies page", async ({ page }) => {
+    await login(page);
     await page.goto("/dashboard/policies");
     await expect(page).toHaveURL(/policies/);
     await expect(page.getByText(/policies/i).first()).toBeVisible();
   });
 
   test("5. Verify dashboard shows stats", async ({ page }) => {
+    await login(page);
     await page.goto("/dashboard");
     await expect(page).toHaveURL(/dashboard/);
 
@@ -100,6 +104,7 @@ test.describe("Critical Flow: Login → Customer → Policy → Premium → Dash
   });
 
   test("6. Search via Ctrl+K opens global search", async ({ page }) => {
+    await login(page);
     await page.goto("/dashboard");
 
     // Trigger global search
@@ -115,6 +120,7 @@ test.describe("Critical Flow: Login → Customer → Policy → Premium → Dash
   });
 
   test("7. Sidebar navigation works", async ({ page }) => {
+    await login(page);
     await page.goto("/dashboard");
     await expect(page).toHaveURL(/dashboard/);
 

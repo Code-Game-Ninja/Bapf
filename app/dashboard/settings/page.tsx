@@ -215,7 +215,7 @@ function CategoryForm({
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
 
-  // Sync form state from Firestore data
+  // Sync form state from database
   useEffect(() => {
     const init: Record<string, string> = {};
     for (const f of fields) {

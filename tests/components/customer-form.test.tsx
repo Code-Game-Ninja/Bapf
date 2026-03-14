@@ -16,12 +16,9 @@ const mockUpdate = vi.fn().mockResolvedValue(undefined);
 const mockEmailExists = vi.fn().mockResolvedValue(false);
 const mockPhoneExists = vi.fn().mockResolvedValue(false);
 
-// Mock the Firebase client to prevent initialization errors
-vi.mock("@/lib/firebase/client", () => ({
-  db: {},
-  auth: {},
-  storage: {},
-  app: {},
+// Mock the Supabase client to prevent initialization errors
+vi.mock("@/lib/supabase/client", () => ({
+  supabase: { from: vi.fn() },
 }));
 
 vi.mock("@/lib/services/customer.service", () => ({
