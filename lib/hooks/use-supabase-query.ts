@@ -6,6 +6,7 @@ import { supabase } from "@/lib/supabase/client";
 import { useRealtimeTable } from "./use-realtime";
 
 const FALLBACK_POLL_MS = 300_000; // 5min safety-net poll; Realtime handles instant updates
+const RT_DEBOUNCE_MS = 500; // debounce Realtime events to prevent cascade refetches
 
 // Simple in-memory cache so navigating back shows data instantly
 const queryCache = new Map<string, { data: unknown[]; ts: number }>();
@@ -201,6 +202,7 @@ export function useCollection<T extends { id: string }>(
   const [version, setVersion] = useState(0);
   const [pollingSuspended, setPollingSuspended] = useState(false);
   const visibleRef = useRef(true);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Track tab visibility — pause polling when hidden
   useEffect(() => {
@@ -210,13 +212,18 @@ export function useCollection<T extends { id: string }>(
   }, []);
 
   useEffect(() => {
-    // No key or no user → clear data. Polling suspended → keep stale data visible.
-    if (!key || loading || !user) {
+    // key is null → hook is disabled, clear data
+    if (!key) {
       setData(undefined);
-      setIsLoading(loading);
+      setIsLoading(false);
       return;
     }
+
+    // Auth still loading → wait without wiping data (keep stale data visible)
+    if (loading || !user) return;
+
     if (pollingSuspended) {
+      setIsLoading(false); // don't leave stuck in loading state
       return;
     }
 
@@ -228,7 +235,7 @@ export function useCollection<T extends { id: string }>(
       if (isPolling && !visibleRef.current) return;
 
       setError(undefined);
-      if (!isPolling) setIsLoading(true);
+      if (!isPolling && !data) setIsLoading(true);
 
       try {
         // Short-circuit: if a filter guarantees zero rows, skip the network call.
@@ -308,10 +315,20 @@ export function useCollection<T extends { id: string }>(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, collectionName, cacheKey, sortField, sortDir, maxResults, version, user, loading, pollingSuspended]);
 
-  // Realtime subscription — refetch instantly on any INSERT/UPDATE/DELETE
+  // Realtime subscription — debounced to prevent cascade refetches
   useRealtimeTable(key && user ? collectionName : null, () => {
-    setVersion((v) => v + 1);
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      setVersion((v) => v + 1);
+    }, RT_DEBOUNCE_MS);
   });
+
+  // Cleanup debounce on unmount
+  useEffect(() => {
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
+  }, []);
 
   const mutate = useCallback(() => {
     queryCache.delete(cacheKey);
@@ -339,6 +356,7 @@ export function useDoc<T extends { id: string }>(
   const visibleRef = useRef(true);
   const dataRef = useRef(data);
   dataRef.current = data;
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     const handler = () => { visibleRef.current = document.visibilityState === "visible"; };
@@ -347,13 +365,18 @@ export function useDoc<T extends { id: string }>(
   }, []);
 
   useEffect(() => {
-    // No key/docId/user → clear data. Polling suspended → keep stale data visible.
-    if (!key || !docId || loading || !user) {
+    // key/docId is null → hook is disabled, clear data
+    if (!key || !docId) {
       setData(undefined);
-      setIsLoading(loading);
+      setIsLoading(false);
       return;
     }
+
+    // Auth still loading → wait without wiping data
+    if (loading || !user) return;
+
     if (pollingSuspended) {
+      setIsLoading(false);
       return;
     }
 
@@ -429,10 +452,19 @@ export function useDoc<T extends { id: string }>(
     };
   }, [key, collectionName, docId, version, user, loading, pollingSuspended]);
 
-  // Realtime subscription — refetch instantly when this doc's table changes
+  // Realtime subscription — debounced
   useRealtimeTable(key && docId && user ? collectionName : null, () => {
-    setVersion((v) => v + 1);
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      setVersion((v) => v + 1);
+    }, RT_DEBOUNCE_MS);
   });
+
+  useEffect(() => {
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
+  }, []);
 
   const mutate = useCallback(() => {
     queryCache.delete(docCacheKey);
