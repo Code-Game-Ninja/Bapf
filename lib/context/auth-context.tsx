@@ -280,7 +280,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       if (error) {
         // Login failed — track attempt via SECURITY DEFINER RPC (fire-and-forget)
-        supabase.rpc("track_login_attempt", { attempt_email: emailKey }).catch(() => {});
+        supabase.rpc("track_login_attempt", { attempt_email: emailKey }).then();
         throw new Error(error.message);
       }
 

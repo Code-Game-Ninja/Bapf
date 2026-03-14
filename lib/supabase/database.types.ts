@@ -80,6 +80,8 @@ export type Database = {
       job_auto_mark_absent: AnyFunction;
       job_weekly_aggregation: AnyFunction;
       job_monthly_report: AnyFunction;
+      track_login_attempt: AnyFunction;
+      clear_login_attempts: AnyFunction;
     };
     Enums: {
       user_role: "admin" | "manager" | "employee";
@@ -100,7 +102,7 @@ export type Database = {
         | "other";
       payment_frequency: "annual" | "semi-annual" | "quarterly" | "monthly" | "single";
       renewal_status: "due" | "contacted" | "renewed" | "lost";
-      premium_status: "pending" | "collected" | "overdue";
+      premium_status: "pending" | "collected" | "overdue" | "cancelled";
       commission_status: "pending" | "approved" | "paid" | "rejected";
       commission_type: "percentage" | "flat";
       attendance_status: "present" | "absent" | "half-day" | "late" | "leave";
