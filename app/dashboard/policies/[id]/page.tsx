@@ -310,7 +310,7 @@ export default function PolicyDetailPage() {
             </Button>
           )}
 
-          {/* Edit — Admin/Manager only (Firestore rule: isAdminOrManager) */}
+          {/* Edit — Admin/Manager only */}
           {isAdminOrManager && (
             <Button
               size="sm"

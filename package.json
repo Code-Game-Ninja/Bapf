@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "cross-env NODE_OPTIONS=--max-old-space-size=8192 next dev",
+    "dev:local": "bash scripts/dev-local.sh",
     "dev:all": "concurrently --kill-others --prefix-colors \"blue,green\" --names \"admin,customer\" \"cross-env NODE_OPTIONS=--max-old-space-size=8192 next dev\" \"cd ../bapf-customer-portal && npm run dev\"",
     "build": "next build",
     "start": "next start",

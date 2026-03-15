@@ -155,7 +155,6 @@ export function CustomerForm({
         // Auto-create customer portal account
         try {
           const token = session?.access_token;
-          console.log("[customer-form] Portal account: token present?", !!token, "token length:", token?.length);
           if (!token) throw new Error("No auth token available");
           const portalRes = await fetch("/api/customers/create-portal-account", {
             method: "POST",
