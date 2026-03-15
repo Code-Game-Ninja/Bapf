@@ -117,9 +117,9 @@ export const attendanceService = {
         status,
         updated_at: nowIso,
       };
-      if (existing.source === "auto_system") {
+      if (existing.source === "system") {
         updateData.source = "manual";
-        updateData.marked_by = userName;
+        updateData.marked_by = userId;
       }
       const { error } = await supabase
         .from("attendance")

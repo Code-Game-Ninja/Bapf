@@ -213,7 +213,7 @@ export async function deleteCustomer(id: string, deletedBy?: string): Promise<vo
     .update({
       status: "inactive",
       deleted_at: new Date().toISOString(),
-      deleted_by: deletedBy || "",
+      deleted_by: deletedBy || null,
       updated_at: new Date().toISOString(),
     })
     .eq("id", id)
@@ -328,7 +328,7 @@ export async function deleteCustomerWithCascade(
     .update({
       status: "inactive",
       deleted_at: now,
-      deleted_by: deletedBy || "",
+      deleted_by: deletedBy || null,
       updated_at: now,
     })
     .eq("id", id);

@@ -29,9 +29,9 @@ async function requireAdmin(req: NextRequest) {
       .from("users")
       .select("role")
       .eq("id", user.id)
-      .single();
+      .maybeSingle();
 
-    if (profile?.role !== "admin") {
+    if (!profile || profile.role !== "admin") {
       return { error: "Forbidden — admin only", status: 403 };
     }
     return { uid: user.id };
@@ -66,7 +66,7 @@ export async function POST(req: NextRequest) {
       .from("system_config")
       .select("value")
       .eq("key", "password_min_length")
-      .single();
+      .maybeSingle();
     if (data?.value) {
       minPasswordLength = parseInt(String(data.value), 10) || 6;
     }
@@ -96,10 +96,13 @@ export async function POST(req: NextRequest) {
         .from("system_config")
         .select("value")
         .eq("key", "default_branch")
-        .single();
+        .maybeSingle();
       if (data?.value) {
         const val = String(data.value).trim();
-        if (val) effectiveBranchId = val;
+        // Only use if it looks like a UUID (branches.id is UUID)
+        if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val)) {
+          effectiveBranchId = val;
+        }
       }
     } catch { /* ignore */ }
   }

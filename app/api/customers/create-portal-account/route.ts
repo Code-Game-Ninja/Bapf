@@ -83,7 +83,7 @@ export async function POST(req: NextRequest) {
       .select("id")
       .eq("customer_id", customerId)
       .limit(1)
-      .single();
+      .maybeSingle();
 
     if (existingPortal) {
       return NextResponse.json(

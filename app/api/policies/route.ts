@@ -24,7 +24,7 @@ async function getPolicyPrefix(): Promise<string> {
     .from("system_config")
     .select("value")
     .eq("key", "policy_number_prefix")
-    .single();
+    .maybeSingle();
   if (data?.value && typeof data.value === "string" && data.value.trim()) {
     return data.value.trim().toUpperCase();
   }
@@ -36,7 +36,7 @@ async function isAutoGenerateEnabled(): Promise<boolean> {
     .from("system_config")
     .select("value")
     .eq("key", "auto_generate_policy_number")
-    .single();
+    .maybeSingle();
   if (data?.value === "false") return false;
   return true;
 }
@@ -59,7 +59,7 @@ async function nextPolicyNumber(type: string): Promise<string> {
       .from("system_config")
       .select("value")
       .eq("key", counterKey)
-      .single();
+      .maybeSingle();
 
     let fallbackCount = 1;
     if (existing?.value && typeof existing.value === "object" && "count" in existing.value) {
@@ -72,6 +72,7 @@ async function nextPolicyNumber(type: string): Promise<string> {
       .upsert({
         key: counterKey,
         value: { count: fallbackCount, type, year },
+        category: "counters",
         updated_at: now,
       }, { onConflict: "key" });
 
@@ -188,7 +189,7 @@ export async function POST(req: NextRequest) {
     risk_location: (body.risk_location as string) ?? null,
     marine_policy_type: (body.marine_policy_type as string) ?? null,
     liability_type: (body.liability_type as string) ?? null,
-    policy_tenure: body.policy_tenure ? Number(body.policy_tenure) : null,
+    policy_tenure: body.policy_tenure ? String(body.policy_tenure) : null,
     project_name: (body.project_name as string) ?? null,
     project_location: (body.project_location as string) ?? null,
     principal: (body.principal as string) ?? null,

@@ -63,7 +63,7 @@ export async function POST(req: NextRequest) {
       .select("*")
       .eq("phone", body.phone.trim())
       .limit(1)
-      .single();
+      .maybeSingle();
 
     if (byPhone) {
       return NextResponse.json({ ...byPhone, found: true });
@@ -77,7 +77,7 @@ export async function POST(req: NextRequest) {
       .select("*")
       .eq("email", body.email.trim().toLowerCase())
       .limit(1)
-      .single();
+      .maybeSingle();
 
     if (byEmail) {
       return NextResponse.json({ ...byEmail, found: true });
@@ -87,18 +87,24 @@ export async function POST(req: NextRequest) {
   // 3. Create new customer
   const now = new Date().toISOString();
 
+  // Generate uid via RPC
+  const { data: uid, error: uidError } = await supabaseAdmin.rpc("next_customer_uid");
+  if (uidError || !uid) {
+    console.error("[customers/auto-create] UID generation failed:", uidError);
+    return NextResponse.json({ error: "Failed to generate customer ID" }, { status: 500 });
+  }
+
   const payload = {
+    uid,
     name:          body.name.trim(),
-    email:         body.email?.trim().toLowerCase() ?? null,
-    phone:         body.phone?.trim() ?? null,
+    email:         body.email?.trim().toLowerCase() || "N/A",
+    phone:         body.phone?.trim() || "N/A",
     address:       body.address?.trim() ?? null,
     city:          body.city?.trim() ?? null,
     state:         body.state?.trim() ?? null,
     pincode:       body.pincode?.trim() ?? null,
     status:        "active",
-    source:        "auto_ocr",       // distinguish from manually-entered customers
     created_by:    caller.uid,
-    branch_id:     caller.branch_id ?? null,
     created_at:    now,
     updated_at:    now,
   };

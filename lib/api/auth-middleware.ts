@@ -49,7 +49,7 @@ export async function requireAuth(
     .from("users")
     .select("role, branch_id, name")
     .eq("id", user.id)
-    .single();
+    .maybeSingle();
 
   if (profileError || !profile) {
     return { error: "Unauthorized — user profile not found", status: 401 };

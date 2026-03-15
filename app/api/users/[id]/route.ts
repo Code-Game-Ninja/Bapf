@@ -22,9 +22,9 @@ async function requireAdmin(req: NextRequest) {
       .from("users")
       .select("role")
       .eq("id", user.id)
-      .single();
+      .maybeSingle();
 
-    if (profile?.role !== "admin") return { error: "Forbidden", status: 403 };
+    if (!profile || profile.role !== "admin") return { error: "Forbidden", status: 403 };
     return { callerUid: user.id };
   } catch {
     return { error: "Unauthorized — invalid token", status: 401 };
@@ -54,7 +54,7 @@ export async function PUT(
       .from("system_config")
       .select("value")
       .eq("key", "password_min_length")
-      .single();
+      .maybeSingle();
     if (data?.value) {
       minPasswordLength = parseInt(String(data.value), 10) || 6;
     }
