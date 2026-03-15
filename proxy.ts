@@ -16,6 +16,13 @@ import type { Database } from "@/lib/supabase/database.types";
 
 // ---- Security Headers ----
 
+// Derive CSP origins from the configured Supabase URL (works for both cloud and self-hosted)
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
+const supabaseOrigin = supabaseUrl ? ` ${supabaseUrl.replace(/\/$/, "")}` : "";
+const supabaseWs = supabaseUrl
+  ? ` ${supabaseUrl.replace(/^http/, "ws").replace(/\/$/, "")}`
+  : "";
+
 const SECURITY_HEADERS: Record<string, string> = {
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
@@ -30,10 +37,10 @@ const SECURITY_HEADERS: Record<string, string> = {
       "script-src 'self' 'unsafe-inline' https://apis.google.com https://vercel.live",
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "font-src 'self' data: https://fonts.gstatic.com",
-      "img-src 'self' data: blob: https://*.supabase.co",
+      `img-src 'self' data: blob: https://*.supabase.co${supabaseOrigin}`,
       "media-src 'self' data: blob:",
-      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://vision.googleapis.com https://*.ingest.sentry.io https://vercel.live",
-      "frame-src 'self' https://*.supabase.co blob: https://vercel.live",
+      `connect-src 'self' https://*.supabase.co wss://*.supabase.co https://vision.googleapis.com https://*.ingest.sentry.io https://vercel.live${supabaseOrigin}${supabaseWs}`,
+      `frame-src 'self' https://*.supabase.co blob: https://vercel.live${supabaseOrigin}`,
       "frame-ancestors 'none'",
       "base-uri 'self'",
       "form-action 'self'",

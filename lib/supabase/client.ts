@@ -11,7 +11,33 @@ const supabaseAnonKey =
 export function createClient() {
   return createBrowserClient<Database>(
     supabaseUrl,
-    supabaseAnonKey
+    supabaseAnonKey,
+    {
+      auth: {
+        // Prevent orphaned Web Lock warnings from React Strict Mode
+        // double-mounting by using a shorter timeout with graceful fallback.
+        lock:
+          typeof navigator !== "undefined" && navigator.locks
+            ? async <R>(name: string, acquireTimeout: number, fn: () => Promise<R>): Promise<R> => {
+                const timeout = Math.min(acquireTimeout, 3000);
+                const ac = new AbortController();
+                const timer = setTimeout(() => ac.abort(), timeout);
+                try {
+                  return await navigator.locks.request(
+                    name,
+                    { signal: ac.signal },
+                    async () => fn()
+                  );
+                } catch {
+                  // Lock contention or abort — run callback directly to avoid hanging
+                  return await fn();
+                } finally {
+                  clearTimeout(timer);
+                }
+              }
+            : undefined,
+      },
+    }
   );
 }
 

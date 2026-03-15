@@ -84,8 +84,8 @@ export const attendanceService = {
     let status: AttendanceStatus = "present";
     try {
       const [startRes, thresholdRes] = await Promise.all([
-        supabase.from("system_config").select("value").eq("key", "office_start_time").single(),
-        supabase.from("system_config").select("value").eq("key", "late_threshold_minutes").single(),
+        supabase.from("system_config").select("value").eq("key", "office_start_time").maybeSingle(),
+        supabase.from("system_config").select("value").eq("key", "late_threshold_minutes").maybeSingle(),
       ]);
       const officeStart = startRes.data ? String(startRes.data.value) : "09:00";
       const thresholdMin = thresholdRes.data ? parseInt(String(thresholdRes.data.value), 10) : 15;
@@ -156,8 +156,8 @@ export const attendanceService = {
     if (worked_hours !== undefined) {
       try {
         const [fullDayRes, halfDayRes] = await Promise.all([
-          supabase.from("system_config").select("value").eq("key", "full_day_hours").single(),
-          supabase.from("system_config").select("value").eq("key", "half_day_hours").single(),
+          supabase.from("system_config").select("value").eq("key", "full_day_hours").maybeSingle(),
+          supabase.from("system_config").select("value").eq("key", "half_day_hours").maybeSingle(),
         ]);
         const fullDayHrs = fullDayRes.data ? parseFloat(String(fullDayRes.data.value)) : 8;
         const halfDayHrs = halfDayRes.data ? parseFloat(String(halfDayRes.data.value)) : 4;

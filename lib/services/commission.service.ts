@@ -147,8 +147,8 @@ export const commissionService = {
     let calcMode = "premium_based";
     try {
       const [defRes, modeRes] = await Promise.all([
-        supabase.from("system_config").select("value").eq("key", "default_commission_rate").single(),
-        supabase.from("system_config").select("value").eq("key", "commission_calculation_mode").single(),
+        supabase.from("system_config").select("value").eq("key", "default_commission_rate").maybeSingle(),
+        supabase.from("system_config").select("value").eq("key", "commission_calculation_mode").maybeSingle(),
       ]);
       if (defRes.data) {
         const v = parseFloat(String(defRes.data.value));

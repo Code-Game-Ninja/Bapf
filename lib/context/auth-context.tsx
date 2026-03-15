@@ -163,18 +163,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // ---- Supabase Auth state listener ----
 
-  useEffect(() => {
-    setUser(null);
-    setSession(null);
-    setLoading(true);
+  // Track whether the initial session has been handled to avoid
+  // duplicate profile loads from getSession() + onAuthStateChange INITIAL_SESSION
+  const initializedRef = useRef(false);
 
-    // Get initial session
-    supabase.auth.getSession().then(async ({ data: { session: initialSession } }) => {
+  useEffect(() => {
+    let cancelled = false;         // React Strict Mode unmount guard
+    initializedRef.current = false;
+
+    async function handleSession(s: Session | null) {
+      if (cancelled) return;
       try {
-        if (initialSession?.user) {
-          const profile = await loadUserProfile(initialSession.user.id, initialSession.user.email);
+        if (s?.user) {
+          const profile = await loadUserProfile(s.user.id, s.user.email);
+          if (cancelled) return;
           if (profile && profile.status === "active") {
-            setSession(initialSession);
+            setSession(s);
             setUser(profile);
             startSessionTimer();
           } else {
@@ -184,45 +188,57 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             setSession(null);
             setUser(null);
           }
-        }
-      } catch (err) {
-        console.warn("[auth] getSession error:", err);
-      }
-      setLoading(false);
-    });
-
-    // Listen for auth state changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (event, newSession) => {
-        try {
-          if (newSession?.user) {
-            // Skip profile check during active login — login() handles it
-            if (loginInProgressRef.current) return;
-            const profile = await loadUserProfile(newSession.user.id, newSession.user.email);
-            if (profile && profile.status === "active") {
-              setSession(newSession);
-              setUser(profile);
-              startSessionTimer();
-            } else {
-              await supabase.auth.signOut();
-              setSession(null);
-              setUser(null);
-            }
-          } else {
-            clearTimers();
-            setSession(null);
-            setUser(null);
-          }
-        } catch (err) {
-          console.warn("[auth] onAuthStateChange error:", err);
+        } else {
+          clearTimers();
           setSession(null);
           setUser(null);
         }
-        setLoading(false);
+      } catch (err) {
+        console.warn("[auth] session error:", err);
+        if (!cancelled) {
+          setSession(null);
+          setUser(null);
+        }
+      }
+      if (!cancelled) setLoading(false);
+    }
+
+    // Listen for auth state changes — this also fires INITIAL_SESSION
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      async (event, newSession) => {
+        if (cancelled) return;
+
+        // Mark initialized on INITIAL_SESSION so getSession() fallback is skipped
+        if (event === "INITIAL_SESSION") {
+          initializedRef.current = true;
+        }
+
+        // Skip during active login — login() handles state directly
+        if (loginInProgressRef.current) {
+          if (!initializedRef.current) setLoading(false);
+          return;
+        }
+
+        await handleSession(newSession);
       }
     );
 
-    return () => subscription.unsubscribe();
+    // Fallback: if onAuthStateChange hasn't fired INITIAL_SESSION within 3s,
+    // resolve via getSession() to prevent infinite loading
+    const fallbackTimer = setTimeout(async () => {
+      if (!initializedRef.current && !cancelled) {
+        console.debug("[auth] INITIAL_SESSION not received — fallback via getSession()");
+        initializedRef.current = true;
+        const { data: { session: s } } = await supabase.auth.getSession();
+        await handleSession(s);
+      }
+    }, 3000);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(fallbackTimer);
+      subscription.unsubscribe();
+    };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- Login ----
