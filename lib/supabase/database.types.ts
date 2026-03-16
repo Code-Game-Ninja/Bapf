@@ -58,6 +58,9 @@ export type Database = {
       reports: AnyTable;
       archives: AnyTable;
       customer_portal_users: AnyTable;
+      sales_leads: AnyTable;
+      lead_timeline: AnyTable;
+      lead_documents: AnyTable;
     };
     Views: {
       [key: string]: never;
@@ -82,6 +85,9 @@ export type Database = {
       job_monthly_report: AnyFunction;
       track_login_attempt: AnyFunction;
       clear_login_attempts: AnyFunction;
+      next_lead_uid: AnyFunction;
+      bulk_next_lead_uids: AnyFunction;
+      trg_lead_status_change: AnyFunction;
     };
     Enums: {
       user_role: "admin" | "manager" | "employee";
@@ -108,6 +114,9 @@ export type Database = {
       attendance_status: "present" | "absent" | "half-day" | "late" | "leave";
       early_checkout_status: "pending" | "approved" | "rejected";
       campaign_status: "draft" | "active" | "completed";
+      lead_status: "new" | "contacted" | "follow_up" | "interested" | "not_interested" | "converted" | "lost";
+      lead_source: "referral" | "walk_in" | "online" | "telecall" | "social_media" | "agent" | "other";
+      lead_priority: "low" | "medium" | "high" | "urgent";
     };
     CompositeTypes: {
       [key: string]: never;

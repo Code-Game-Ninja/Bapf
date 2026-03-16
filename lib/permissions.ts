@@ -13,6 +13,7 @@ export type AppModule =
   | "documents"
   | "notifications"
   | "campaigns"
+  | "sales-leads"
   | "reports"
   | "audit-logs"
   | "archives"
@@ -39,6 +40,7 @@ const PERMISSIONS: Record<UserRole, Partial<Record<AppModule, Action[]>>> = {
     documents: ["view", "create", "edit", "delete", "export"],
     notifications: ["view", "create", "edit", "delete", "broadcast"],
     campaigns: ["view", "create", "edit", "delete", "export"],
+    "sales-leads": ["view", "create", "edit", "delete", "export"],
     reports: ["view", "export"],
     "audit-logs": ["view", "export"],
     archives: ["view", "export"],
@@ -57,6 +59,7 @@ const PERMISSIONS: Record<UserRole, Partial<Record<AppModule, Action[]>>> = {
     documents: ["view", "create", "edit", "delete", "export"],
     notifications: ["view", "edit", "delete", "broadcast"],
     campaigns: ["view", "create", "edit", "export"],
+    "sales-leads": ["view", "create", "edit", "export"],
     reports: ["view", "export"],
     "audit-logs": ["view", "export"],
     archives: ["view", "export", "restore"],
@@ -70,6 +73,7 @@ const PERMISSIONS: Record<UserRole, Partial<Record<AppModule, Action[]>>> = {
     attendance: ["view", "create", "edit"],
     documents: ["view", "create"],
     notifications: ["view", "edit", "delete"],
+    "sales-leads": ["view", "create", "edit"],
     archives: ["view"],
     profile: ["view", "edit"],
   },
@@ -133,6 +137,7 @@ const ALL_MENU_ITEMS: (MenuItemConfig & { roles: UserRole[] })[] = [
   { label: "Documents", href: "/dashboard/documents", icon: "FolderOpen", roles: ["admin", "manager", "employee"] },
   { label: "Notifications", href: "/dashboard/notifications", icon: "Bell", roles: ["admin", "manager", "employee"] },
   { label: "Campaigns", href: "/dashboard/campaigns", icon: "Megaphone", roles: ["admin", "manager"] },
+  { label: "Sales Leads", href: "/dashboard/sales-leads", icon: "Target", roles: ["admin", "manager", "employee"] },
   { label: "Reports", href: "/dashboard/reports", icon: "BarChart3", roles: ["admin", "manager"] },
   { label: "Audit Logs", href: "/dashboard/audit-logs", icon: "Shield", roles: ["admin", "manager"] },
   { label: "Archives", href: "/dashboard/archives", icon: "Archive", roles: ["admin", "manager", "employee"] },

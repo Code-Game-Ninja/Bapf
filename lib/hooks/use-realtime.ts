@@ -21,6 +21,7 @@ const ALL_TABLES = [
   "commissions", "commission_rules", "attendance", "early_checkout_requests",
   "notifications", "audit_logs", "holidays", "documents", "branches",
   "campaigns", "daily_reminders", "customer_portal_users", "system_config",
+  "sales_leads", "lead_timeline", "lead_documents",
 ];
 
 function ensureChannel() {
