@@ -92,7 +92,12 @@ export async function POST(req: NextRequest) {
       status: parsed.data.status || "new",
       notes: parsed.data.notes || null,
       follow_up_date: parsed.data.follow_up_date || null,
+      meeting_date: parsed.data.meeting_date || null,
       branch_id: (body.branch_id as string) || null,
+      poc_name: parsed.data.poc_name || null,
+      location: parsed.data.location || null,
+      client_type: parsed.data.client_type || null,
+      estimated_value: parsed.data.estimated_value ?? null,
       created_by: caller.uid,
       created_by_name: caller.name ?? caller.email,
       created_at: now,
@@ -121,7 +126,7 @@ export async function POST(req: NextRequest) {
       updated_at: now,
     });
 
-    // Audit log (best-effort)
+     // Audit log (best-effort)
     try {
       await supabaseAdmin.from("audit_logs").insert({
         action: "create",
@@ -134,6 +139,24 @@ export async function POST(req: NextRequest) {
       });
     } catch (auditErr) {
       console.error("[leads/POST] Audit log failed:", auditErr);
+    }
+
+    // Notify the assigned employee (skip self-assignment)
+    if (parsed.data.assigned_to !== caller.uid) {
+      try {
+        await supabaseAdmin.from("notifications").insert({
+          user_id: parsed.data.assigned_to,
+          title: "New Lead Assigned",
+          message: `Lead ${lead_number} — ${parsed.data.customer_name} has been assigned to you by ${caller.name ?? caller.email}`,
+          type: "lead_assignment",
+          link: `/dashboard/sales-leads/${created.id}`,
+          read: false,
+          created_at: now,
+          updated_at: now,
+        });
+      } catch (notifErr) {
+        console.error("[leads/POST] Notification failed:", notifErr);
+      }
     }
 
     return NextResponse.json(created, { status: 201 });

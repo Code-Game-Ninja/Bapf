@@ -101,6 +101,16 @@ Studio will be at `http://localhost:3001` (login: `admin` / your `DASHBOARD_PASS
 
 ## Step 3 — Run Database Migrations
 
+### Option A: One Command (Recommended for newcomers)
+
+```bash
+npm run db:push
+```
+
+This automatically runs all 17 migrations + seed data in order, then verifies the setup. It reads your `.env.local` for connection details. You'll be prompted for the database password (default: `postgres` for local Docker).
+
+### Option B: Manual (pipe each migration)
+
 Pipe each migration file into the Supabase PostgreSQL container:
 
 ```bash
@@ -116,6 +126,12 @@ cat supabase/migrations/008_fix_jsonb_boolean_values.sql | docker exec -i supaba
 cat supabase/migrations/009_fix_auth_user_role.sql | docker exec -i supabase-db psql -U postgres -d postgres
 cat supabase/migrations/010_enable_realtime_settings.sql | docker exec -i supabase-db psql -U postgres -d postgres
 cat supabase/migrations/011_enable_realtime_all_tables.sql | docker exec -i supabase-db psql -U postgres -d postgres
+cat supabase/migrations/012_sales_leads.sql | docker exec -i supabase-db psql -U postgres -d postgres
+cat supabase/migrations/013_sales_leads_enhancements.sql | docker exec -i supabase-db psql -U postgres -d postgres
+cat supabase/migrations/014_fix_lead_uid_security.sql | docker exec -i supabase-db psql -U postgres -d postgres
+cat supabase/migrations/015_fix_documents_rls.sql | docker exec -i supabase-db psql -U postgres -d postgres
+cat supabase/migrations/016_sales_leads_bugfixes.sql | docker exec -i supabase-db psql -U postgres -d postgres
+cat supabase/migrations/017_lead_reminders.sql | docker exec -i supabase-db psql -U postgres -d postgres
 ```
 
 ### Seed Sample Data
@@ -128,6 +144,7 @@ This creates:
 - 3 users (admin, manager, employee)
 - 1 branch, 5 customers, 5 policies, 5 premiums
 - Commission rules, holidays, attendance records, notifications
+- 5 sample sales leads, 12 timeline entries, 4 reminders
 
 ---
 
@@ -238,7 +255,7 @@ bapf/
 │   ├── supabase/           # Supabase client (browser + server)
 │   └── types/              # TypeScript type definitions
 ├── supabase/
-│   ├── migrations/         # SQL migrations (001-011)
+│   ├── migrations/         # SQL migrations (001-017)
 │   └── seed.sql            # Sample data
 ├── scripts/
 │   └── dev-local.js        # One-command startup script

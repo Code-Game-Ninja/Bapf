@@ -6,9 +6,10 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, Plus, Save } from "lucide-react";
 import { toast } from "sonner";
 
-import { createLead, updateLead, checkDuplicateLead } from "@/lib/services/lead.service";
+import { updateLead, checkDuplicateLead } from "@/lib/services/lead.service";
 import { auditLogService } from "@/lib/services/audit-log.service";
 import { useAuth } from "@/lib/context/auth-context";
+import { getAccessToken } from "@/lib/services/auth.service";
 import { invalidateLeads } from "@/lib/hooks/use-leads";
 import { useActiveUsers } from "@/lib/hooks/use-settings";
 import { friendlyError } from "@/lib/helpers/friendly-error";
@@ -18,6 +19,7 @@ import {
   LEAD_SOURCE_OPTIONS,
   LEAD_PRIORITY_OPTIONS,
   LEAD_STATUS_OPTIONS,
+  CLIENT_TYPE_OPTIONS,
 } from "@/lib/validations/lead";
 import { SalesLead } from "@/lib/types";
 
@@ -76,6 +78,11 @@ export function LeadForm({ open, onOpenChange, editData, onSuccess }: LeadFormPr
       status: "new",
       notes: "",
       follow_up_date: "",
+      meeting_date: "",
+      poc_name: "",
+      location: "",
+      client_type: "individual",
+      estimated_value: 0,
     },
   });
 
@@ -93,6 +100,11 @@ export function LeadForm({ open, onOpenChange, editData, onSuccess }: LeadFormPr
         status: editData?.status || "new",
         notes: editData?.notes || "",
         follow_up_date: editData?.follow_up_date || "",
+        meeting_date: editData?.meeting_date || "",
+        poc_name: editData?.poc_name || "",
+        location: editData?.location || "",
+        client_type: editData?.client_type || "individual",
+        estimated_value: editData?.estimated_value || 0,
       });
       setDuplicateWarning(null);
     }
@@ -136,6 +148,11 @@ export function LeadForm({ open, onOpenChange, editData, onSuccess }: LeadFormPr
           status: data.status || editData.status,
           notes: data.notes || null,
           follow_up_date: data.follow_up_date || null,
+          meeting_date: data.meeting_date || null,
+          poc_name: data.poc_name || null,
+          location: data.location || null,
+          client_type: data.client_type || editData.client_type,
+          estimated_value: data.estimated_value || 0,
         });
         await auditLogService.logAction(
           user.id,
@@ -149,8 +166,17 @@ export function LeadForm({ open, onOpenChange, editData, onSuccess }: LeadFormPr
         onOpenChange(false);
         onSuccess?.(editData);
       } else {
-        const result = await createLead(
-          {
+        // Create via API route (handles notifications, audit, RLS bypass)
+        const token = await getAccessToken();
+        if (!token) throw new Error("Not authenticated");
+
+        const apiRes = await fetch("/api/leads", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
             customer_name: data.customer_name,
             mobile: data.mobile,
             alt_mobile: data.alt_mobile || undefined,
@@ -162,18 +188,21 @@ export function LeadForm({ open, onOpenChange, editData, onSuccess }: LeadFormPr
             status: data.status,
             notes: data.notes || undefined,
             follow_up_date: data.follow_up_date || undefined,
+            meeting_date: data.meeting_date || undefined,
+            poc_name: data.poc_name || undefined,
+            location: data.location || undefined,
+            client_type: data.client_type || undefined,
+            estimated_value: data.estimated_value || undefined,
             branch_id: user.branch_id,
-          },
-          user.id,
-          user.name
-        );
-        await auditLogService.logAction(
-          user.id,
-          user.name,
-          "create",
-          "sales-leads",
-          `Created lead: ${result.lead_number} — ${data.customer_name}`
-        );
+          }),
+        });
+
+        if (!apiRes.ok) {
+          const errBody = await apiRes.json().catch(() => null);
+          throw new Error(errBody?.error || "Failed to create lead");
+        }
+
+        const result = await apiRes.json();
         toast.success(`Lead created — ${result.lead_number}`);
         invalidateLeads();
         onOpenChange(false);
@@ -194,7 +223,7 @@ export function LeadForm({ open, onOpenChange, editData, onSuccess }: LeadFormPr
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="sm:max-w-[580px] max-h-[90vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-[640px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="font-cabin uppercase tracking-wider">
             {isEdit ? "Edit Lead" : "Add New Lead"}
@@ -281,6 +310,83 @@ export function LeadForm({ open, onOpenChange, editData, onSuccess }: LeadFormPr
                 </FormItem>
               )}
             />
+
+            {/* POC Name + Location */}
+            <div className="grid grid-cols-2 gap-3">
+              <FormField
+                control={form.control}
+                name="poc_name"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>POC Name</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Point of contact" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="location"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Location</FormLabel>
+                    <FormControl>
+                      <Input placeholder="City / Area" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            {/* Client Type + Estimated Value */}
+            <div className="grid grid-cols-2 gap-3">
+              <FormField
+                control={form.control}
+                name="client_type"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Client Type</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select type" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {CLIENT_TYPE_OPTIONS.map((o) => (
+                          <SelectItem key={o.value} value={o.value}>
+                            {o.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="estimated_value"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Estimated Value</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="number"
+                        min={0}
+                        placeholder="0"
+                        {...field}
+                        onChange={(e) => field.onChange(e.target.valueAsNumber || 0)}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
 
             {/* Source + Priority */}
             <div className="grid grid-cols-2 gap-3">
@@ -395,13 +501,28 @@ export function LeadForm({ open, onOpenChange, editData, onSuccess }: LeadFormPr
                   <FormItem className={isEdit ? "" : "col-span-2"}>
                     <FormLabel>Follow-Up Date</FormLabel>
                     <FormControl>
-                      <Input type="date" {...field} />
+                      <Input type="date" {...field} value={field.value ?? ""} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
               />
             </div>
+
+            {/* Meeting Date */}
+            <FormField
+              control={form.control}
+              name="meeting_date"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Date of Meeting</FormLabel>
+                  <FormControl>
+                    <Input type="date" {...field} value={field.value ?? ""} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
 
             {/* Notes */}
             <FormField

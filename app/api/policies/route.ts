@@ -231,5 +231,24 @@ export async function POST(req: NextRequest) {
     console.error("[policies/POST] Audit log failed:", auditErr);
   }
 
+  // Notify the assigned employee (skip self-assignment)
+  const assignedTo = body.assigned_to as string;
+  if (assignedTo && assignedTo !== caller.uid) {
+    try {
+      await supabaseAdmin.from("notifications").insert({
+        user_id: assignedTo,
+        title: "New Policy Assigned",
+        message: `Policy ${policyNumber} for ${body.customer_name} has been assigned to you by ${caller.name ?? caller.email}`,
+        type: "assignment",
+        link: `/dashboard/policies/${inserted.id}`,
+        read: false,
+        created_at: now,
+        updated_at: now,
+      });
+    } catch (notifErr) {
+      console.error("[policies/POST] Notification failed:", notifErr);
+    }
+  }
+
   return NextResponse.json({ id: inserted.id, policy_number: policyNumber }, { status: 201 });
 }

@@ -14,6 +14,8 @@ import {
   UserCheck,
   Loader2,
   CalendarClock,
+  X,
+  MessageCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
@@ -24,14 +26,16 @@ import { useLeads, invalidateLeads } from "@/lib/hooks/use-leads";
 import { useActiveUsers } from "@/lib/hooks/use-settings";
 import { deleteLead } from "@/lib/services/lead.service";
 import { auditLogService } from "@/lib/services/audit-log.service";
-import { SalesLead, LeadStatus, LeadSource, LeadPriority } from "@/lib/types";
+import { SalesLead, LeadStatus, LeadSource, LeadPriority, ClientType } from "@/lib/types";
 import { staggerContainer, staggerItem } from "@/lib/helpers/animations";
 import { useIsMobile } from "@/lib/hooks/use-media-query";
 import {
   LEAD_STATUS_OPTIONS,
   LEAD_SOURCE_OPTIONS,
   LEAD_PRIORITY_OPTIONS,
+  CLIENT_TYPE_OPTIONS,
 } from "@/lib/validations/lead";
+import { generateLeadWhatsAppLink } from "@/lib/helpers/whatsapp";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -88,6 +92,12 @@ export default function SalesLeadsPage() {
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [sourceFilter, setSourceFilter] = useState<string>("all");
   const [priorityFilter, setPriorityFilter] = useState<string>("all");
+  const [clientTypeFilter, setClientTypeFilter] = useState<string>("all");
+  const [salespersonFilter, setSalespersonFilter] = useState<string>("all");
+  const [dateFrom, setDateFrom] = useState<string>("");
+  const [dateTo, setDateTo] = useState<string>("");
+  const [estValueMin, setEstValueMin] = useState<string>("");
+  const [estValueMax, setEstValueMax] = useState<string>("");
   const [formOpen, setFormOpen] = useState(false);
   const [editLead, setEditLead] = useState<SalesLead | null>(null);
   const [deletingLead, setDeletingLead] = useState<SalesLead | null>(null);
@@ -106,7 +116,9 @@ export default function SalesLeadsPage() {
           lead.lead_number.toLowerCase().includes(q) ||
           lead.mobile.includes(q) ||
           lead.email?.toLowerCase().includes(q) ||
-          lead.assigned_to_name?.toLowerCase().includes(q);
+          lead.assigned_to_name?.toLowerCase().includes(q) ||
+          lead.poc_name?.toLowerCase().includes(q) ||
+          lead.location?.toLowerCase().includes(q);
         if (!matchesSearch) return false;
       }
       // Status filter
@@ -115,9 +127,35 @@ export default function SalesLeadsPage() {
       if (sourceFilter !== "all" && lead.source !== sourceFilter) return false;
       // Priority filter
       if (priorityFilter !== "all" && lead.priority !== priorityFilter) return false;
+      // Client type filter
+      if (clientTypeFilter !== "all" && lead.client_type !== clientTypeFilter) return false;
+      // Salesperson filter
+      if (salespersonFilter !== "all" && lead.assigned_to !== salespersonFilter) return false;
+      // Date range filter (on lead_date)
+      if (dateFrom && lead.lead_date && lead.lead_date < dateFrom) return false;
+      if (dateTo && lead.lead_date && lead.lead_date > dateTo) return false;
+      // Estimated value range filter
+      if (estValueMin && (lead.estimated_value ?? 0) < parseFloat(estValueMin)) return false;
+      if (estValueMax && (lead.estimated_value ?? 0) > parseFloat(estValueMax)) return false;
       return true;
     });
-  }, [leads, searchQuery, statusFilter, sourceFilter, priorityFilter]);
+  }, [leads, searchQuery, statusFilter, sourceFilter, priorityFilter, clientTypeFilter, salespersonFilter, dateFrom, dateTo, estValueMin, estValueMax]);
+
+  const hasActiveFilters = statusFilter !== "all" || sourceFilter !== "all" || priorityFilter !== "all" || clientTypeFilter !== "all" || salespersonFilter !== "all" || dateFrom || dateTo || estValueMin || estValueMax;
+
+  const clearAllFilters = () => {
+    setStatusFilter("all");
+    setSourceFilter("all");
+    setPriorityFilter("all");
+    setClientTypeFilter("all");
+    setSalespersonFilter("all");
+    setDateFrom("");
+    setDateTo("");
+    setEstValueMin("");
+    setEstValueMax("");
+    setSearchQuery("");
+    setCurrentPage(1);
+  };
 
   // Pagination
   const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
@@ -185,52 +223,127 @@ export default function SalesLeadsPage() {
       </div>
 
       {/* Search + Filters */}
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1 max-w-md">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+      <div className="space-y-3">
+        {/* Row 1: Search + primary filters */}
+        <div className="flex flex-col sm:flex-row gap-3">
+          <div className="relative flex-1 max-w-md">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+            <Input
+              placeholder="Search name, lead #, phone, POC, location..."
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="pl-10"
+            />
+          </div>
+          <Select value={statusFilter} onValueChange={(v) => { setStatusFilter(v); setCurrentPage(1); }}>
+            <SelectTrigger className="w-[150px]">
+              <SelectValue placeholder="Status" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Status</SelectItem>
+              {LEAD_STATUS_OPTIONS.map((o) => (
+                <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={sourceFilter} onValueChange={(v) => { setSourceFilter(v); setCurrentPage(1); }}>
+            <SelectTrigger className="w-[150px]">
+              <SelectValue placeholder="Source" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Sources</SelectItem>
+              {LEAD_SOURCE_OPTIONS.map((o) => (
+                <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={priorityFilter} onValueChange={(v) => { setPriorityFilter(v); setCurrentPage(1); }}>
+            <SelectTrigger className="w-[140px]">
+              <SelectValue placeholder="Priority" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Priority</SelectItem>
+              {LEAD_PRIORITY_OPTIONS.map((o) => (
+                <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        {/* Row 2: Additional filters */}
+        <div className="flex flex-col sm:flex-row gap-3">
+          <Select value={clientTypeFilter} onValueChange={(v) => { setClientTypeFilter(v); setCurrentPage(1); }}>
+            <SelectTrigger className="w-[150px]">
+              <SelectValue placeholder="Client Type" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Types</SelectItem>
+              {CLIENT_TYPE_OPTIONS.map((o) => (
+                <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {role !== "employee" && users && (
+            <Select value={salespersonFilter} onValueChange={(v) => { setSalespersonFilter(v); setCurrentPage(1); }}>
+              <SelectTrigger className="w-[170px]">
+                <SelectValue placeholder="Salesperson" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Salespersons</SelectItem>
+                {users.map((u) => (
+                  <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+          <div className="flex items-center gap-2">
+            <Input
+              type="date"
+              value={dateFrom}
+              onChange={(e) => { setDateFrom(e.target.value); setCurrentPage(1); }}
+              className="w-[150px]"
+              placeholder="From"
+            />
+            <span className="text-muted-foreground text-xs">to</span>
+            <Input
+              type="date"
+              value={dateTo}
+              onChange={(e) => { setDateTo(e.target.value); setCurrentPage(1); }}
+              className="w-[150px]"
+              placeholder="To"
+            />
+          </div>
+          {hasActiveFilters && (
+            <Button variant="ghost" size="sm" onClick={clearAllFilters} className="gap-1 text-muted-foreground hover:text-foreground">
+              <X className="w-3.5 h-3.5" /> Clear filters
+            </Button>
+          )}
+        </div>
+
+        {/* Row 3: Estimated Value range */}
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="text-xs text-muted-foreground font-medium">Est. Value:</span>
           <Input
-            placeholder="Search by name, lead #, phone..."
-            value={searchQuery}
-            onChange={(e) => {
-              setSearchQuery(e.target.value);
-              setCurrentPage(1);
-            }}
-            className="pl-10"
+            type="number"
+            min={0}
+            value={estValueMin}
+            onChange={(e) => { setEstValueMin(e.target.value); setCurrentPage(1); }}
+            className="w-[120px] text-xs"
+            placeholder="Min ₹"
+          />
+          <span className="text-muted-foreground text-xs">–</span>
+          <Input
+            type="number"
+            min={0}
+            value={estValueMax}
+            onChange={(e) => { setEstValueMax(e.target.value); setCurrentPage(1); }}
+            className="w-[120px] text-xs"
+            placeholder="Max ₹"
           />
         </div>
-        <Select value={statusFilter} onValueChange={(v) => { setStatusFilter(v); setCurrentPage(1); }}>
-          <SelectTrigger className="w-[150px]">
-            <SelectValue placeholder="Status" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All Status</SelectItem>
-            {LEAD_STATUS_OPTIONS.map((o) => (
-              <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select value={sourceFilter} onValueChange={(v) => { setSourceFilter(v); setCurrentPage(1); }}>
-          <SelectTrigger className="w-[150px]">
-            <SelectValue placeholder="Source" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All Sources</SelectItem>
-            {LEAD_SOURCE_OPTIONS.map((o) => (
-              <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select value={priorityFilter} onValueChange={(v) => { setPriorityFilter(v); setCurrentPage(1); }}>
-          <SelectTrigger className="w-[140px]">
-            <SelectValue placeholder="Priority" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All Priority</SelectItem>
-            {LEAD_PRIORITY_OPTIONS.map((o) => (
-              <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
       </div>
 
       {/* Loading skeleton */}
@@ -303,9 +416,9 @@ export default function SalesLeadsPage() {
                 <LeadSourceBadge source={lead.source} />
               </div>
               <div className="grid grid-cols-1 gap-1.5 text-sm text-muted-foreground">
-                <div className="flex items-center gap-2">
+                <a href={`tel:${lead.mobile}`} className="flex items-center gap-2 text-primary">
                   <Phone className="w-3.5 h-3.5" /> {lead.mobile}
-                </div>
+                </a>
                 <div className="flex items-center gap-2">
                   <UserCheck className="w-3.5 h-3.5" /> {lead.assigned_to_name || "Unassigned"}
                 </div>
@@ -315,6 +428,23 @@ export default function SalesLeadsPage() {
                     {format(new Date(lead.follow_up_date), "dd MMM yyyy")}
                   </div>
                 )}
+              </div>
+              {/* Quick action buttons */}
+              <div className="flex gap-2 pt-1">
+                <a
+                  href={generateLeadWhatsAppLink({ customerName: lead.customer_name, customerPhone: lead.mobile, messageType: "thank_you" })}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-xs text-green-500 bg-green-500/10 px-2.5 py-1.5 rounded-md"
+                >
+                  <MessageCircle className="w-3.5 h-3.5" /> WhatsApp
+                </a>
+                <a
+                  href={`tel:${lead.mobile}`}
+                  className="inline-flex items-center gap-1.5 text-xs text-blue-500 bg-blue-500/10 px-2.5 py-1.5 rounded-md"
+                >
+                  <Phone className="w-3.5 h-3.5" /> Call
+                </a>
               </div>
             </motion.div>
           ))}

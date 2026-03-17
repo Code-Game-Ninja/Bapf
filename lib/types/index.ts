@@ -352,9 +352,10 @@ export interface ExpiryBucket {
 
 // ---- 15. SALES LEAD ----
 
-export type LeadStatus = "new" | "contacted" | "follow_up" | "interested" | "not_interested" | "converted" | "lost";
+export type LeadStatus = "new" | "contacted" | "follow_up" | "interested" | "meeting_done" | "proposal_sent" | "negotiation" | "not_interested" | "converted" | "lost";
 export type LeadSource = "referral" | "walk_in" | "online" | "telecall" | "social_media" | "agent" | "other";
 export type LeadPriority = "low" | "medium" | "high" | "urgent";
+export type ClientType = "individual" | "corporate" | "sme" | "government" | "contractor" | "manufacturer" | "transporter" | "trader" | "other";
 
 export interface SalesLead extends BaseDocument {
   lead_number: string;
@@ -370,6 +371,11 @@ export interface SalesLead extends BaseDocument {
   status: LeadStatus;
   notes?: string;
   follow_up_date?: string;
+  meeting_date?: string;
+  poc_name?: string;
+  location?: string;
+  client_type?: ClientType;
+  estimated_value?: number;
   branch_id?: string;
   converted_customer_id?: string;
   converted_at?: string;
@@ -386,6 +392,7 @@ export interface LeadTimeline extends BaseDocument {
   description: string;
   old_value?: string;
   new_value?: string;
+  next_action?: string;
   performed_by: string;
   performed_by_name?: string;
   metadata?: Record<string, unknown>;
@@ -399,4 +406,14 @@ export interface LeadDocument extends BaseDocument {
   file_size?: number;
   document_type?: string;
   uploaded_by: string;
+}
+
+export interface LeadReminder extends BaseDocument {
+  lead_id: string;
+  reminder_type: "call" | "meeting" | "document" | "proposal" | "other";
+  reminder_date: string;
+  note?: string;
+  status: "pending" | "done" | "snoozed";
+  created_by: string;
+  created_by_name?: string;
 }

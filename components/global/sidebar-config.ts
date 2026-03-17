@@ -14,6 +14,7 @@ import {
   UserCog,
   Settings,
   Wallet,
+  Target,
 } from "lucide-react";
 import type { UserRole } from "@/lib/types";
 
@@ -70,6 +71,12 @@ export const menuItems: MenuItem[] = [
     label: "Attendance",
     href: "/dashboard/attendance",
     icon: Clock,
+    roles: ["admin", "manager", "employee"],
+  },
+  {
+    label: "Sales Leads",
+    href: "/dashboard/sales-leads",
+    icon: Target,
     roles: ["admin", "manager", "employee"],
   },
   {

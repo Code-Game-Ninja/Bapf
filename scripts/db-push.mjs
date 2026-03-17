@@ -5,7 +5,7 @@
  * Usage:  npm run db:push
  */
 
-import { readFileSync } from "fs";
+import { readFileSync, readdirSync } from "fs";
 import { createInterface } from "readline";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
@@ -122,8 +122,11 @@ async function runStatements(client, stmts, label) {
 }
 
 async function main() {
-  const ref = getProjectRef();
-  if (!ref) { console.error("NEXT_PUBLIC_SUPABASE_URL not set"); process.exit(1); }
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
+  if (!supabaseUrl) { console.error("NEXT_PUBLIC_SUPABASE_URL not set"); process.exit(1); }
+
+  const ref = getProjectRef(); // null for local
+  const isLocal = !ref; // true when URL is localhost / not *.supabase.co
 
   let rawValue = process.env.SUPABASE_DB_PASSWORD;
   if (!rawValue) {
@@ -134,12 +137,25 @@ async function main() {
   const password = parsePassword(rawValue);
   if (!password) { console.error("No password provided"); process.exit(1); }
 
-  const connStr = `postgresql://postgres:${encodeURIComponent(password)}@db.${ref}.supabase.co:5432/postgres`;
-  const rejectUnauthorized = process.env.DB_REJECT_UNAUTHORIZED === "true";
-  const client = new Client({ connectionString: connStr, ssl: { rejectUnauthorized }, connectionTimeoutMillis: 15000 });
+  let connStr, clientOpts;
+  if (isLocal) {
+    // Local Supabase Docker: Postgres on localhost:5432 (or custom DB_PORT)
+    const dbHost = process.env.DB_HOST || "localhost";
+    const dbPort = process.env.DB_PORT || "5432";
+    connStr = `postgresql://postgres:${encodeURIComponent(password)}@${dbHost}:${dbPort}/postgres`;
+    clientOpts = { connectionString: connStr, connectionTimeoutMillis: 15000 };
+  } else {
+    // Supabase Cloud
+    connStr = `postgresql://postgres:${encodeURIComponent(password)}@db.${ref}.supabase.co:5432/postgres`;
+    const rejectUnauthorized = process.env.DB_REJECT_UNAUTHORIZED === "true";
+    clientOpts = { connectionString: connStr, ssl: { rejectUnauthorized }, connectionTimeoutMillis: 15000 };
+  }
+
+  const client = new Client(clientOpts);
+  const displayHost = isLocal ? `localhost` : `db.${ref}.supabase.co`;
 
   try {
-    console.log(`\nConnecting to db.${ref}.supabase.co...`);
+    console.log(`\nConnecting to ${displayHost}...`);
     await client.connect();
     console.log("Connected\n");
   } catch (err) {
@@ -149,11 +165,22 @@ async function main() {
 
   let totalFatalErrors = 0;
 
-  console.log("Step 1/2 - Running schema migration...");
-  const migSQL = readFileSync(join(ROOT, "supabase/migrations/001_initial_schema.sql"), "utf8");
-  const migStmts = splitSQL(migSQL);
-  console.log(`   Found ${migStmts.length} statements\n`);
-  totalFatalErrors += await runStatements(client, migStmts, "Migration");
+  // ── Run ALL migrations in order ──────────────────────────────
+  const migrationsDir = join(ROOT, "supabase/migrations");
+  const migrationFiles = readdirSync(migrationsDir)
+    .filter(f => f.endsWith(".sql"))
+    .sort(); // alphabetical sort ensures 001, 002, ..., 012 order
+
+  console.log(`Step 1/2 - Running ${migrationFiles.length} schema migrations...\n`);
+
+  for (let m = 0; m < migrationFiles.length; m++) {
+    const file = migrationFiles[m];
+    console.log(`  [${m + 1}/${migrationFiles.length}] ${file}`);
+    const migSQL = readFileSync(join(migrationsDir, file), "utf8");
+    const migStmts = splitSQL(migSQL);
+    console.log(`   Found ${migStmts.length} statements`);
+    totalFatalErrors += await runStatements(client, migStmts, file);
+  }
 
   console.log("Step 2/2 - Running seed data...");
   const seedSQL = readFileSync(join(ROOT, "supabase/seed.sql"), "utf8");
@@ -170,6 +197,8 @@ async function main() {
     { label: "Commissions",      q: "SELECT COUNT(*) FROM commissions" },
     { label: "Commission Rules", q: "SELECT COUNT(*) FROM commission_rules" },
     { label: "Notifications",    q: "SELECT COUNT(*) FROM notifications" },
+    { label: "Sales Leads",      q: "SELECT COUNT(*) FROM sales_leads" },
+    { label: "Lead Reminders",   q: "SELECT COUNT(*) FROM lead_reminders" },
   ];
   for (const { label, q } of checks) {
     try { const r = await client.query(q); console.log(`   ${label.padEnd(20)} ${r.rows[0].count} rows`); }

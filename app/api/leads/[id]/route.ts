@@ -8,6 +8,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAuth, isAuthError, authError } from "@/lib/api/auth-middleware";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { protect } from "@/lib/api/protect";
+import { leadUpdateSchema } from "@/lib/validations/lead";
 
 // ── GET ──────────────────────────────────────────────────────────
 
@@ -78,6 +79,15 @@ export async function PUT(
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
 
+  // Validate body against update schema
+  const parsed = leadUpdateSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "Validation failed", details: parsed.error.flatten().fieldErrors },
+      { status: 400 }
+    );
+  }
+
   try {
     // Verify lead exists and check access
     const { data: existing, error: fetchErr } = await supabaseAdmin
@@ -94,22 +104,10 @@ export async function PUT(
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    // Strip fields that should not be updated directly
-    const {
-      id: _id,
-      lead_number: _ln,
-      created_by: _cb,
-      created_by_name: _cbn,
-      created_at: _ca,
-      deleted_at: _da,
-      deleted_by: _db,
-      ...updateData
-    } = body;
-
     const now = new Date().toISOString();
     const { data: updated, error: updateErr } = await supabaseAdmin
       .from("sales_leads")
-      .update({ ...updateData, updated_at: now })
+      .update({ ...parsed.data, updated_at: now })
       .eq("id", id)
       .select()
       .single();
@@ -132,6 +130,64 @@ export async function PUT(
       });
     } catch (auditErr) {
       console.error("[leads/PUT] Audit log failed:", auditErr);
+    }
+
+    // Notify new assignee if lead was reassigned
+    const newAssignee = parsed.data.assigned_to as string | undefined;
+    if (newAssignee && newAssignee !== existing.assigned_to && newAssignee !== caller.uid) {
+      try {
+        await supabaseAdmin.from("notifications").insert({
+          user_id: newAssignee,
+          title: "Lead Reassigned to You",
+          message: `Lead ${existing.lead_number} — ${updated.customer_name ?? existing.customer_name} has been reassigned to you by ${caller.name ?? caller.email}`,
+          type: "lead_assignment",
+          link: `/dashboard/sales-leads/${id}`,
+          read: false,
+          created_at: now,
+          updated_at: now,
+        });
+      } catch (notifErr) {
+        console.error("[leads/PUT] Notification failed:", notifErr);
+      }
+    }
+
+    // Notify assigned person when status changes (if they didn't make the change)
+    const newStatus = parsed.data.status as string | undefined;
+    const assignedTo = (newAssignee ?? existing.assigned_to) as string;
+    if (newStatus && newStatus !== existing.status && assignedTo && assignedTo !== caller.uid) {
+      try {
+        await supabaseAdmin.from("notifications").insert({
+          user_id: assignedTo,
+          title: "Lead Status Updated",
+          message: `Lead ${existing.lead_number} — ${existing.customer_name} status changed to "${newStatus.replace("_", " ")}" by ${caller.name ?? caller.email}`,
+          type: "lead_status",
+          link: `/dashboard/sales-leads/${id}`,
+          read: false,
+          created_at: now,
+          updated_at: now,
+        });
+      } catch (notifErr) {
+        console.error("[leads/PUT] Status notification failed:", notifErr);
+      }
+    }
+
+    // Notify assigned person when follow-up date is set/changed
+    const newFollowUpDate = parsed.data.follow_up_date as string | undefined;
+    if (newFollowUpDate && newFollowUpDate !== existing.follow_up_date && assignedTo) {
+      try {
+        await supabaseAdmin.from("notifications").insert({
+          user_id: assignedTo,
+          title: "Follow-Up Scheduled",
+          message: `Follow-up for lead ${existing.lead_number} — ${existing.customer_name} set to ${newFollowUpDate} by ${caller.name ?? caller.email}`,
+          type: "lead_follow_up",
+          link: `/dashboard/sales-leads/${id}`,
+          read: false,
+          created_at: now,
+          updated_at: now,
+        });
+      } catch (notifErr) {
+        console.error("[leads/PUT] Follow-up notification failed:", notifErr);
+      }
     }
 
     return NextResponse.json(updated);

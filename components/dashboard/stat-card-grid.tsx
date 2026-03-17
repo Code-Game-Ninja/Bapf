@@ -7,6 +7,7 @@ import {
   Users,
   CalendarClock,
   DollarSign,
+  Target,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -28,6 +29,7 @@ interface StatCardGridProps {
     activePolicies: number;
     totalPolicies: number;
     totalCustomers: number;
+    activeLeads: number;
     pendingRenewals: number;
     overdueRenewals: number;
     amountCollected: number;
@@ -57,6 +59,15 @@ export function StatCardGrid({ stats, loading }: StatCardGridProps) {
       href: "/dashboard/customers",
     },
     {
+      label: "Active Leads",
+      value: stats?.activeLeads ?? "—",
+      total: "",
+      icon: Target,
+      color: "text-orange-400",
+      bg: "bg-orange-500/10",
+      href: "/dashboard/sales-leads",
+    },
+    {
       label: "Pending Renewals",
       value: stats?.pendingRenewals ?? "—",
       total: stats?.overdueRenewals ? `${stats.overdueRenewals} overdue` : "",
@@ -82,7 +93,7 @@ export function StatCardGrid({ stats, loading }: StatCardGridProps) {
       variants={staggerContainer}
       initial="initial"
       animate="animate"
-      className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
+      className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4"
     >
       {statCards.map((item) => {
         const Icon = item.icon;

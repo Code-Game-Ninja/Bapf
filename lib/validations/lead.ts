@@ -42,6 +42,9 @@ export const leadSchema = z.object({
       "contacted",
       "follow_up",
       "interested",
+      "meeting_done",
+      "proposal_sent",
+      "negotiation",
       "not_interested",
       "converted",
       "lost",
@@ -53,9 +56,43 @@ export const leadSchema = z.object({
     .optional()
     .or(z.literal("")),
   follow_up_date: z.string().optional().or(z.literal("")),
+  meeting_date: z.string().optional().or(z.literal("")).or(z.null()),
+  poc_name: z
+    .string()
+    .max(100, "POC name must be under 100 characters")
+    .optional()
+    .or(z.literal("")),
+  location: z
+    .string()
+    .max(150, "Location must be under 150 characters")
+    .optional()
+    .or(z.literal("")),
+  client_type: z
+    .enum(["individual", "corporate", "sme", "government", "contractor", "manufacturer", "transporter", "trader", "other"])
+    .optional(),
+  estimated_value: z
+    .number()
+    .min(0, "Estimated value cannot be negative")
+    .max(99999999999999, "Value too large")
+    .optional()
+    .or(z.nan().transform(() => 0)),
 });
 
 export type LeadFormData = z.infer<typeof leadSchema>;
+
+/**
+ * Zod schema for updating a lead (partial — all fields optional)
+ */
+export const leadUpdateSchema = leadSchema.partial().extend({
+  assigned_to_name: z.string().optional().or(z.literal("")),
+  branch_id: z.string().uuid().optional().or(z.literal("")).or(z.null()),
+  converted_customer_id: z.string().uuid().optional().or(z.null()),
+  converted_at: z.string().optional().or(z.null()),
+  lead_score: z.number().int().min(0).max(100).optional(),
+  lead_date: z.string().optional(),
+});
+
+export type LeadUpdateData = z.infer<typeof leadUpdateSchema>;
 
 /**
  * Zod schema for adding a note to a lead timeline
@@ -100,7 +137,25 @@ export const LEAD_STATUS_OPTIONS: { value: string; label: string }[] = [
   { value: "contacted", label: "Contacted" },
   { value: "follow_up", label: "Follow-Up" },
   { value: "interested", label: "Interested" },
+  { value: "meeting_done", label: "Meeting Done" },
+  { value: "proposal_sent", label: "Proposal Sent" },
+  { value: "negotiation", label: "Negotiation" },
   { value: "not_interested", label: "Not Interested" },
   { value: "converted", label: "Converted" },
   { value: "lost", label: "Lost" },
+];
+
+/**
+ * Client type labels for display
+ */
+export const CLIENT_TYPE_OPTIONS: { value: string; label: string }[] = [
+  { value: "individual", label: "Individual / Professional" },
+  { value: "corporate", label: "Corporate Office" },
+  { value: "sme", label: "SME Business" },
+  { value: "contractor", label: "Contractor / Infrastructure" },
+  { value: "manufacturer", label: "Manufacturer" },
+  { value: "transporter", label: "Transporter" },
+  { value: "trader", label: "Trader" },
+  { value: "government", label: "Government" },
+  { value: "other", label: "Other" },
 ];

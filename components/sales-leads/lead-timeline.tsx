@@ -78,6 +78,11 @@ export function LeadTimelineView({ timeline, isLoading }: LeadTimelineViewProps)
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm text-foreground">{entry.description}</p>
+                  {entry.next_action && (
+                    <p className="text-xs text-primary bg-primary/10 rounded px-2 py-0.5 mt-1.5 inline-block">
+                      Next: {entry.next_action}
+                    </p>
+                  )}
                   <div className="flex items-center gap-2 mt-1">
                     <span className="text-xs text-muted-foreground">
                       {entry.performed_by_name || "System"}

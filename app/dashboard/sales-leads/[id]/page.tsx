@@ -16,6 +16,11 @@ import {
   Loader2,
   RefreshCw,
   UserPlus,
+  MapPin,
+  Building2,
+  IndianRupee,
+  User,
+  MessageCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 import { format } from "date-fns";
@@ -25,10 +30,18 @@ import { deleteLead } from "@/lib/services/lead.service";
 import { auditLogService } from "@/lib/services/audit-log.service";
 import { useAuth } from "@/lib/context/auth-context";
 import { pageTransition } from "@/lib/helpers/animations";
+import { formatCurrency } from "@/lib/utils";
+import { sendLeadWhatsApp, LeadMessageType } from "@/lib/helpers/whatsapp";
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Separator } from "@/components/ui/separator";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -46,6 +59,8 @@ import { LeadAddNote } from "@/components/sales-leads/lead-add-note";
 import { LeadScheduleFollowUp } from "@/components/sales-leads/lead-schedule-followup";
 import { LeadReassignDialog } from "@/components/sales-leads/lead-reassign-dialog";
 import { LeadConvertDialog } from "@/components/sales-leads/lead-convert-dialog";
+import { LeadDocumentsPanel } from "@/components/sales-leads/lead-documents-panel";
+import { LeadRemindersPanel } from "@/components/sales-leads/lead-reminders-panel";
 
 export default function LeadDetailPage() {
   const params = useParams();
@@ -64,6 +79,16 @@ export default function LeadDetailPage() {
   const canEdit = role === "admin" || role === "manager" || role === "employee";
   const canDelete = role === "admin";
   const canReassign = role === "admin" || role === "manager";
+
+  const handleWhatsApp = (messageType: LeadMessageType) => {
+    if (!lead) return;
+    sendLeadWhatsApp({
+      customerName: lead.customer_name,
+      customerPhone: lead.mobile,
+      salespersonName: user?.name,
+      messageType,
+    });
+  };
 
   const handleDelete = async () => {
     if (!lead || !user) return;
@@ -130,7 +155,30 @@ export default function LeadDetailPage() {
           <ArrowLeft className="w-4 h-4" />
           Sales Leads
         </Button>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          {lead.status !== "converted" && lead.status !== "lost" && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" className="gap-2 text-green-500 hover:text-green-500 border-green-500/30">
+                  <MessageCircle className="w-4 h-4" /> WhatsApp
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => handleWhatsApp("thank_you")}>
+                  Thank You
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleWhatsApp("follow_up")}>
+                  Follow-Up
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleWhatsApp("meeting_invite")}>
+                  Meeting Invite
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleWhatsApp("proposal")}>
+                  Send Proposal
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
           {lead.status !== "converted" && lead.status !== "lost" && canEdit && (
             <Button variant="outline" onClick={() => setConvertOpen(true)} className="gap-2 text-emerald-500 hover:text-emerald-500 border-emerald-500/30">
               <UserPlus className="w-4 h-4" /> Convert
@@ -189,9 +237,20 @@ export default function LeadDetailPage() {
 
             {/* Details grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <DetailRow icon={Phone} label="Mobile" value={lead.mobile} />
-              {lead.alt_mobile && <DetailRow icon={Phone} label="Alt Mobile" value={lead.alt_mobile} />}
-              {lead.email && <DetailRow icon={Mail} label="Email" value={lead.email} />}
+              <DetailRow icon={Phone} label="Mobile" value={lead.mobile} href={`tel:${lead.mobile}`} />
+              {lead.alt_mobile && <DetailRow icon={Phone} label="Alt Mobile" value={lead.alt_mobile} href={`tel:${lead.alt_mobile}`} />}
+              {lead.email && <DetailRow icon={Mail} label="Email" value={lead.email} href={`mailto:${lead.email}`} />}
+              {lead.poc_name && <DetailRow icon={User} label="POC Name" value={lead.poc_name} />}
+              {lead.location && <DetailRow icon={MapPin} label="Location" value={lead.location} />}
+              {lead.client_type && lead.client_type !== "individual" && (
+                <DetailRow icon={Building2} label="Client Type" value={lead.client_type.replace("_", " ").replace(/\b\w/g, (c) => c.toUpperCase())} />
+              )}
+              {lead.client_type === "individual" && (
+                <DetailRow icon={Building2} label="Client Type" value="Individual" />
+              )}
+              {(lead.estimated_value ?? 0) > 0 && (
+                <DetailRow icon={IndianRupee} label="Est. Value" value={formatCurrency(lead.estimated_value!)} />
+              )}
               <DetailRow icon={UserCheck} label="Assigned To" value={lead.assigned_to_name || "—"} />
               <DetailRow icon={Calendar} label="Lead Date" value={lead.lead_date ? format(new Date(lead.lead_date), "dd MMM yyyy") : "—"} />
               {lead.follow_up_date && (
@@ -199,6 +258,13 @@ export default function LeadDetailPage() {
                   icon={CalendarClock}
                   label="Follow-Up"
                   value={format(new Date(lead.follow_up_date), "dd MMM yyyy")}
+                />
+              )}
+              {lead.meeting_date && (
+                <DetailRow
+                  icon={CalendarClock}
+                  label="Meeting Date"
+                  value={format(new Date(lead.meeting_date), "dd MMM yyyy")}
                 />
               )}
               <DetailRow icon={Calendar} label="Created" value={createdDate} />
@@ -236,6 +302,12 @@ export default function LeadDetailPage() {
 
           {/* Timeline */}
           <LeadTimelineView timeline={timeline} isLoading={!timeline} />
+
+          {/* Documents */}
+          <LeadDocumentsPanel leadId={lead.id} onSuccess={refreshData} />
+
+          {/* Reminders */}
+          <LeadRemindersPanel leadId={lead.id} />
         </div>
       </div>
 
@@ -295,23 +367,31 @@ function DetailRow({
   icon: Icon,
   label,
   value,
+  href,
   className,
 }: {
   icon: React.ComponentType<{ className?: string }>;
   label: string;
   value: string;
+  href?: string;
   className?: string;
 }) {
   return (
     <div className={`flex items-start gap-3 ${className || ""}`}>
-      <div className="w-8 h-8 rounded-lg bg-muted/50 flex items-center justify-center flex-shrink-0 mt-0.5">
+      <div className="w-8 h-8 rounded-lg bg-muted/50 flex items-center justify-center shrink-0 mt-0.5">
         <Icon className="w-4 h-4 text-muted-foreground" />
       </div>
       <div>
         <p className="text-xs text-muted-foreground uppercase tracking-wider font-cabin">
           {label}
         </p>
-        <p className="text-sm text-foreground mt-0.5">{value}</p>
+        {href ? (
+          <a href={href} className="text-sm text-primary hover:underline mt-0.5 inline-block">
+            {value}
+          </a>
+        ) : (
+          <p className="text-sm text-foreground mt-0.5">{value}</p>
+        )}
       </div>
     </div>
   );

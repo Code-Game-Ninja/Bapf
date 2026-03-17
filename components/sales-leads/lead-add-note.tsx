@@ -3,13 +3,13 @@
 import { useState } from "react";
 import { Loader2, Send } from "lucide-react";
 import { toast } from "sonner";
-
-import { addTimelineEntry } from "@/lib/services/lead.service";
-import { useAuth } from "@/lib/context/auth-context";
+import { getAccessToken } from "@/lib/services/auth.service";
 import { invalidateLeads } from "@/lib/hooks/use-leads";
 
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 interface LeadAddNoteProps {
   leadId: string;
@@ -17,23 +17,31 @@ interface LeadAddNoteProps {
 }
 
 export function LeadAddNote({ leadId, onSuccess }: LeadAddNoteProps) {
-  const { user } = useAuth();
   const [note, setNote] = useState("");
+  const [nextAction, setNextAction] = useState("");
   const [saving, setSaving] = useState(false);
 
   const handleSubmit = async () => {
-    if (!note.trim() || !user) return;
+    if (!note.trim()) return;
     setSaving(true);
     try {
-      await addTimelineEntry(
-        leadId,
-        "note_added",
-        note.trim(),
-        user.id,
-        user.name
-      );
+      const token = await getAccessToken();
+      if (!token) throw new Error("Not authenticated");
+
+      const res = await fetch(`/api/leads/${leadId}/timeline`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          action: "note_added",
+          description: note.trim(),
+          next_action: nextAction.trim() || undefined,
+        }),
+      });
+      if (!res.ok) throw new Error("Failed to add note");
+
       toast.success("Note added");
       setNote("");
+      setNextAction("");
       invalidateLeads();
       onSuccess?.();
     } catch {
@@ -55,6 +63,14 @@ export function LeadAddNote({ leadId, onSuccess }: LeadAddNoteProps) {
         rows={3}
         className="mb-3"
       />
+      <div className="mb-3">
+        <Label className="text-xs text-muted-foreground mb-1.5 block">Next Action (optional)</Label>
+        <Input
+          placeholder="e.g. Call back on Friday, Send proposal..."
+          value={nextAction}
+          onChange={(e) => setNextAction(e.target.value)}
+        />
+      </div>
       <div className="flex justify-end">
         <Button
           size="sm"

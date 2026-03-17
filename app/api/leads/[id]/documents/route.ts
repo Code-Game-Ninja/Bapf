@@ -8,6 +8,21 @@ import { requireAuth, isAuthError, authError } from "@/lib/api/auth-middleware";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { protect } from "@/lib/api/protect";
 
+// ── helpers ─────────────────────────────────────────────────────
+async function verifyLeadAccess(leadId: string, caller: { uid: string; role: string }) {
+  if (caller.role !== "employee") return null;
+  const { data } = await supabaseAdmin
+    .from("sales_leads")
+    .select("assigned_to")
+    .eq("id", leadId)
+    .maybeSingle();
+  if (!data) return NextResponse.json({ error: "Lead not found" }, { status: 404 });
+  if (data.assigned_to !== caller.uid) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+  return null;
+}
+
 // ── GET ──────────────────────────────────────────────────────────
 
 export async function GET(
@@ -24,6 +39,10 @@ export async function GET(
   if (!leadId) {
     return NextResponse.json({ error: "Missing lead ID" }, { status: 400 });
   }
+
+  // Employee can only access their assigned leads
+  const accessDenied = await verifyLeadAccess(leadId, caller);
+  if (accessDenied) return accessDenied;
 
   try {
     const { data, error } = await supabaseAdmin
@@ -61,6 +80,10 @@ export async function POST(
     return NextResponse.json({ error: "Missing lead ID" }, { status: 400 });
   }
 
+  // Employee can only upload to their assigned leads
+  const accessDenied = await verifyLeadAccess(leadId, caller);
+  if (accessDenied) return accessDenied;
+
   let body: Record<string, unknown>;
   try {
     body = await req.json();
@@ -75,6 +98,14 @@ export async function POST(
   if (!file_name || !file_path || !file_url) {
     return NextResponse.json(
       { error: "file_name, file_path, and file_url are required" },
+      { status: 400 }
+    );
+  }
+
+  // Prevent stored XSS via javascript: URIs
+  if (!/^https?:\/\//i.test(file_url)) {
+    return NextResponse.json(
+      { error: "file_url must be a valid HTTP(S) URL" },
       { status: 400 }
     );
   }

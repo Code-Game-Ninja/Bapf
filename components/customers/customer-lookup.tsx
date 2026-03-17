@@ -24,12 +24,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
+import { CustomerForm } from "@/components/customers/customer-form";
 
 export function CustomerLookup() {
   const router = useRouter();
   const [uidInput, setUidInput] = useState("");
   const [searchUID, setSearchUID] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [formOpen, setFormOpen] = useState(false);
 
   const { data: customer, isLoading, error } = useCustomerByUID(searchUID);
   const { data: linkedPolicies } = usePoliciesByCustomer(customer?.id ?? null);
@@ -73,7 +75,7 @@ export function CustomerLookup() {
           variant="outline"
           size="sm"
           className="mt-3 gap-1.5"
-          onClick={() => router.push("/dashboard/customers")}
+          onClick={() => setFormOpen(true)}
         >
           <Plus className="h-4 w-4" />
           Create Customer
@@ -259,6 +261,12 @@ export function CustomerLookup() {
         )}
       </AnimatePresence>
       </div>
+
+      {/* Customer creation form dialog */}
+      <CustomerForm
+        open={formOpen}
+        onOpenChange={setFormOpen}
+      />
     </div>
   );
 }

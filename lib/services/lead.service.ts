@@ -4,7 +4,7 @@
  */
 
 import { supabase } from "@/lib/supabase/client";
-import { SalesLead, LeadTimeline, LeadDocument, LeadStatus } from "@/lib/types";
+import { SalesLead, LeadTimeline, LeadDocument, LeadReminder, LeadStatus } from "@/lib/types";
 
 const TABLE = "sales_leads";
 const TIMELINE_TABLE = "lead_timeline";
@@ -71,6 +71,10 @@ export async function createLead(
     notes?: string;
     follow_up_date?: string;
     branch_id?: string;
+    poc_name?: string;
+    location?: string;
+    client_type?: string;
+    estimated_value?: number;
   },
   createdBy: string,
   createdByName?: string
@@ -93,6 +97,10 @@ export async function createLead(
     notes: leadData.notes || null,
     follow_up_date: leadData.follow_up_date || null,
     branch_id: leadData.branch_id || null,
+    poc_name: leadData.poc_name || null,
+    location: leadData.location || null,
+    client_type: leadData.client_type || "individual",
+    estimated_value: leadData.estimated_value || 0,
     created_by: createdBy,
     created_by_name: createdByName || null,
     created_at: now,
@@ -507,6 +515,88 @@ export async function bulkCreateLeads(
   return result;
 }
 
+// ── Reminders ───────────────────────────────────────────────────
+
+const REMINDERS_TABLE = "lead_reminders";
+
+export async function getLeadReminders(leadId: string): Promise<LeadReminder[]> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data, error } = await (supabase.from(REMINDERS_TABLE) as any)
+    .select("*")
+    .eq("lead_id", leadId)
+    .order("reminder_date", { ascending: true });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as LeadReminder[];
+}
+
+export async function createLeadReminder(
+  leadId: string,
+  reminder: {
+    reminder_type: LeadReminder["reminder_type"];
+    reminder_date: string;
+    note?: string;
+  },
+  createdBy: string,
+  createdByName?: string
+): Promise<LeadReminder> {
+  const now = new Date().toISOString();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data, error } = await (supabase.from(REMINDERS_TABLE) as any)
+    .insert({
+      lead_id: leadId,
+      reminder_type: reminder.reminder_type,
+      reminder_date: reminder.reminder_date,
+      note: reminder.note || null,
+      status: "pending",
+      created_by: createdBy,
+      created_by_name: createdByName || null,
+      created_at: now,
+      updated_at: now,
+    })
+    .select()
+    .single();
+  if (error) throw new Error(error.message);
+  return data as LeadReminder;
+}
+
+export async function updateReminderStatus(
+  reminderId: string,
+  status: LeadReminder["status"]
+): Promise<void> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { error } = await (supabase.from(REMINDERS_TABLE) as any)
+    .update({ status, updated_at: new Date().toISOString() })
+    .eq("id", reminderId);
+  if (error) throw new Error(error.message);
+}
+
+export async function deleteLeadReminder(reminderId: string): Promise<void> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { error } = await (supabase.from(REMINDERS_TABLE) as any)
+    .delete()
+    .eq("id", reminderId);
+  if (error) throw new Error(error.message);
+}
+
+export async function getUpcomingReminders(userId?: string): Promise<LeadReminder[]> {
+  const today = new Date().toISOString().split("T")[0];
+  const weekAhead = new Date(Date.now() + 7 * 86400000).toISOString().split("T")[0];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let query = (supabase.from(REMINDERS_TABLE) as any)
+    .select("*")
+    .eq("status", "pending")
+    .gte("reminder_date", today)
+    .lte("reminder_date", weekAhead)
+    .order("reminder_date", { ascending: true })
+    .limit(20);
+  if (userId) {
+    query = query.eq("created_by", userId);
+  }
+  const { data, error } = await query;
+  if (error) throw new Error(error.message);
+  return (data ?? []) as LeadReminder[];
+}
+
 // ── Backward-compatible wrapper ─────────────────────────────────
 
 export const leadService = {
@@ -529,4 +619,9 @@ export const leadService = {
   convert: convertLead,
   checkDuplicate: checkDuplicateLead,
   bulkCreate: bulkCreateLeads,
+  getReminders: getLeadReminders,
+  createReminder: createLeadReminder,
+  updateReminderStatus,
+  deleteReminder: deleteLeadReminder,
+  getUpcomingReminders,
 };

@@ -53,6 +53,7 @@ const ALLOWED_PATH_PREFIXES = [
   "documents/",
   "customers/",
   "profiles/",
+  "leads/",
   "temp/",
 ];
 
@@ -73,6 +74,9 @@ function getBucketAndPath(storagePath: string): { bucket: string; path: string }
     return { bucket: "avatars", path: storagePath.slice("profiles/".length) };
   }
   if (storagePath.startsWith("customers/")) {
+    return { bucket: "documents", path: storagePath };
+  }
+  if (storagePath.startsWith("leads/")) {
     return { bucket: "documents", path: storagePath };
   }
   if (storagePath.startsWith("temp/")) {

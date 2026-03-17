@@ -44,6 +44,7 @@ export async function POST(req: NextRequest) {
     const externalRes = await fetch(EXTERNAL_API_URL, {
       method: "POST",
       body: externalForm,
+      signal: AbortSignal.timeout(60_000), // 60s timeout for OCR processing
     });
 
     if (!externalRes.ok) {

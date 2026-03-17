@@ -1,6 +1,8 @@
 import useSWR, { mutate } from "swr";
-import { searchLeads, getLeadCount, getTodayFollowUps, getOverdueFollowUps } from "@/lib/services/lead.service";
-import { SalesLead, LeadTimeline, LeadDocument } from "@/lib/types";
+import {
+  searchLeads, getLeadCount, getTodayFollowUps, getOverdueFollowUps,
+} from "@/lib/services/lead.service";
+import { SalesLead, LeadTimeline, LeadDocument, LeadReminder } from "@/lib/types";
 import { useAuth } from "@/lib/context/auth-context";
 import {
   useCollection,
@@ -99,6 +101,19 @@ export function useOverdueFollowUps(userId?: string) {
     user ? `lead-followups-overdue-${userId || "all"}` : null,
     () => getOverdueFollowUps(userId),
     { revalidateOnFocus: true, refreshInterval: 300_000 }
+  );
+}
+
+export function useLeadReminders(leadId: string | null) {
+  const { user } = useAuth();
+  return useSWR<LeadReminder[]>(
+    user && leadId ? `lead-reminders-${leadId}` : null,
+    async () => {
+      const res = await fetch(`/api/leads/${leadId}/reminders`);
+      if (!res.ok) throw new Error("Failed to fetch reminders");
+      return res.json();
+    },
+    { revalidateOnFocus: false }
   );
 }
 
