@@ -23,6 +23,12 @@ const supabaseWs = supabaseUrl
   ? ` ${supabaseUrl.replace(/^http/, "ws").replace(/\/$/, "")}`
   : "";
 
+// In development, allow local Supabase IP (192.168.29.126)
+const isDev = process.env.NODE_ENV === "development";
+const localSupabaseConnect = isDev
+  ? " http://192.168.29.126 ws://192.168.29.126"
+  : "";
+
 const SECURITY_HEADERS: Record<string, string> = {
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
@@ -39,7 +45,7 @@ const SECURITY_HEADERS: Record<string, string> = {
       "font-src 'self' data: https://fonts.gstatic.com",
       `img-src 'self' data: blob: https://*.supabase.co${supabaseOrigin}`,
       "media-src 'self' data: blob:",
-      `connect-src 'self' https://*.supabase.co wss://*.supabase.co https://vision.googleapis.com https://*.ingest.sentry.io https://vercel.live${supabaseOrigin}${supabaseWs}`,
+      `connect-src 'self' https://*.supabase.co wss://*.supabase.co https://vision.googleapis.com https://*.ingest.sentry.io https://vercel.live${supabaseOrigin}${supabaseWs}${localSupabaseConnect}`,
       `frame-src 'self' https://*.supabase.co blob: https://vercel.live${supabaseOrigin}`,
       "frame-ancestors 'none'",
       "base-uri 'self'",
