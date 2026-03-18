@@ -18,7 +18,16 @@ const ALLOWED_HOSTS = new Set<string>(
     "localhost:3001",
     // User-defined canonical URL (highest priority — set this in Vercel env vars)
     process.env.NEXT_PUBLIC_APP_URL
-      ? new URL(process.env.NEXT_PUBLIC_APP_URL).host
+      ? (() => {
+          try {
+            const url = process.env.NEXT_PUBLIC_APP_URL.includes("://")
+              ? new URL(process.env.NEXT_PUBLIC_APP_URL)
+              : new URL(`https://${process.env.NEXT_PUBLIC_APP_URL}`);
+            return url.host;
+          } catch {
+            return process.env.NEXT_PUBLIC_APP_URL;
+          }
+        })()
       : null,
     // Vercel system env vars (automatically injected at build/runtime)
     // VERCEL_URL          = unique URL for this specific deployment (may vary per deploy)
@@ -51,8 +60,9 @@ export function csrfProtection(request: NextRequest): NextResponse | null {
   // Check Origin header first (most reliable)
   const origin = request.headers.get("origin");
   if (origin) {
+    let originHost = "unknown";
     try {
-      const originHost = new URL(origin).host;
+      originHost = new URL(origin).host;
       if (ALLOWED_HOSTS.has(originHost)) {
         return null; // Allowed origin
       }
@@ -61,7 +71,7 @@ export function csrfProtection(request: NextRequest): NextResponse | null {
     }
 
     return NextResponse.json(
-      { error: "Forbidden — invalid request origin" },
+      { error: `Forbidden — invalid request origin: ${originHost}` },
       { status: 403 }
     );
   }
@@ -69,8 +79,9 @@ export function csrfProtection(request: NextRequest): NextResponse | null {
   // If no Origin, check Referer (backup — some browsers strip Origin on same-site)
   const referer = request.headers.get("referer");
   if (referer) {
+    let refererHost = "unknown";
     try {
-      const refererHost = new URL(referer).host;
+      refererHost = new URL(referer).host;
       if (ALLOWED_HOSTS.has(refererHost)) {
         return null; // Allowed referer
       }
@@ -79,7 +90,7 @@ export function csrfProtection(request: NextRequest): NextResponse | null {
     }
 
     return NextResponse.json(
-      { error: "Forbidden — invalid request origin" },
+      { error: `Forbidden — invalid request origin (via referer): ${refererHost}` },
       { status: 403 }
     );
   }
