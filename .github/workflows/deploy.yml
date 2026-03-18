@@ -1,0 +1,14 @@
+name: Deploy BAPF
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: self-hosted
+
+    steps:
+      - name: Deploy on server
+        run: /opt/apps/Bapf/deploy.sh
