@@ -51,3 +51,6 @@ export { dashboardService } from "./dashboard.service";
 
 // ── Reports ───────────────────────────────────────────────────────
 export { reportsService } from "./reports.service";
+
+// ── Sales Leads ──────────────────────────────────────────────────
+export { leadService } from "./lead.service";

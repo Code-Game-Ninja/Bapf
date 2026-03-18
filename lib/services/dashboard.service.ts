@@ -11,7 +11,7 @@ export async function getDashboardStats(role?: string | null) {
   } catch (err) {
     console.warn("[dashboard] getStats failed:", err);
     return {
-      totalPolicies: 0, activePolicies: 0, totalCustomers: 0, totalPremiums: 0,
+      totalPolicies: 0, activePolicies: 0, totalCustomers: 0, activeLeads: 0, totalPremiums: 0,
       collectedPremiums: 0, pendingRenewals: 0, totalCommissions: 0,
       expiringThisWeek: 0, presentToday: 0, onLeaveToday: 0,
       totalCommissionEarned: 0, premiumOverdue: 0, amountCollected: 0,
@@ -34,9 +34,11 @@ async function _getDashboardStatsInner(role?: string | null) {
     supabase.from("renewals").select("*", { count: "exact", head: true }).in("status", ["due", "contacted"]),
     supabase.from("policies").select("*", { count: "exact", head: true })
       .eq("status", "active").gte("end_date", nowIso).lte("end_date", weekAheadIso),
+    supabase.from("sales_leads").select("*", { count: "exact", head: true })
+      .is("deleted_at", null).not("status", "in", '("converted","lost")'),
   ]);
 
-  const [totalPolicies, activePolicies, totalCustomers, pendingRenewals, expiringThisWeek] = baseCounts;
+  const [totalPolicies, activePolicies, totalCustomers, pendingRenewals, expiringThisWeek, activeLeadsRes] = baseCounts;
 
   let collectedAmount = 0;
   let pendingAmount = 0;
@@ -82,6 +84,7 @@ async function _getDashboardStatsInner(role?: string | null) {
     totalPolicies: totalPolicies.count ?? 0,
     activePolicies: activePolicies.count ?? 0,
     totalCustomers: totalCustomers.count ?? 0,
+    activeLeads: activeLeadsRes.count ?? 0,
     totalPremiums: collectedAmount + pendingAmount,
     collectedPremiums: collectedAmount,
     pendingRenewals: pendingRenewals.count ?? 0,

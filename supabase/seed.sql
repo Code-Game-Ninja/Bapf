@@ -1,7 +1,7 @@
 -- ============================================================
 -- BP & AF Insurance Broker — Supabase Seed Data
--- Run AFTER 001_initial_schema.sql in Supabase SQL Editor
--- Creates: 3 auth users + branch + commission rules + sample data
+-- Run AFTER all migrations (001-017) in Supabase SQL Editor
+-- Creates: 3 auth users + branch + commission rules + sample data + sales leads
 --
 -- Default credentials:
 --   Admin:    admin@bpaf.com      / Admin@123456
@@ -514,6 +514,242 @@ VALUES
 ON CONFLICT DO NOTHING;
 
 -- ──────────────────────────────────────────────────────────────
+-- STEP 11B — Sample Sales Leads
+-- ──────────────────────────────────────────────────────────────
+
+-- Reset lead counter to 0 before seeding
+UPDATE counters SET count = 0 WHERE id = 'leads';
+
+INSERT INTO sales_leads (
+  id, lead_number, lead_date, customer_name, mobile, alt_mobile, email,
+  source, assigned_to, assigned_to_name, priority, status,
+  notes, follow_up_date, meeting_date,
+  poc_name, location, client_type, estimated_value,
+  branch_id, created_by, created_by_name,
+  created_at, updated_at
+)
+VALUES
+  -- Lead 1: New corporate lead assigned to employee
+  (
+    '60000000-0000-0000-0000-000000000001',
+    'L-0001', '2026-03-10',
+    'Tata Motors Ltd', '9876543210', NULL, 'fleet@tatamotors.com',
+    'referral', '00000000-0000-0000-0000-000000000003', 'Rahul Verma',
+    'high', 'interested',
+    'Fleet insurance for 50 vehicles. Decision expected by April.',
+    '2026-03-20', '2026-03-18',
+    'Amit Deshmukh', 'Pune', 'corporate', 2500000.00,
+    '10000000-0000-0000-0000-000000000001',
+    '00000000-0000-0000-0000-000000000002', 'Priya Sharma',
+    NOW() - INTERVAL '7 days', NOW() - INTERVAL '1 day'
+  ),
+  -- Lead 2: SME walk-in, follow-up needed
+  (
+    '60000000-0000-0000-0000-000000000002',
+    'L-0002', '2026-03-12',
+    'Raj Enterprises', '9876501234', '9876505678', 'raj@rajenterprises.in',
+    'walk_in', '00000000-0000-0000-0000-000000000003', 'Rahul Verma',
+    'medium', 'follow_up',
+    'Needs fire + burglary insurance for warehouse.',
+    '2026-03-19', NULL,
+    'Rajesh Gupta', 'Mumbai', 'sme', 450000.00,
+    '10000000-0000-0000-0000-000000000001',
+    '00000000-0000-0000-0000-000000000003', 'Rahul Verma',
+    NOW() - INTERVAL '5 days', NOW() - INTERVAL '2 days'
+  ),
+  -- Lead 3: Individual, new lead from online
+  (
+    '60000000-0000-0000-0000-000000000003',
+    'L-0003', '2026-03-15',
+    'Neha Kapoor', '8899776655', NULL, 'neha.kapoor@gmail.com',
+    'online', '00000000-0000-0000-0000-000000000003', 'Rahul Verma',
+    'low', 'new',
+    'Enquired about health insurance for family of 4.',
+    NULL, NULL,
+    NULL, 'Thane', 'individual', 35000.00,
+    '10000000-0000-0000-0000-000000000001',
+    '00000000-0000-0000-0000-000000000002', 'Priya Sharma',
+    NOW() - INTERVAL '2 days', NOW() - INTERVAL '2 days'
+  ),
+  -- Lead 4: Converted lead
+  (
+    '60000000-0000-0000-0000-000000000004',
+    'L-0004', '2026-02-20',
+    'Manoj Patil', '9988776655', NULL, 'manoj.patil@email.com',
+    'telecall', '00000000-0000-0000-0000-000000000003', 'Rahul Verma',
+    'medium', 'converted',
+    'Motor insurance converted. Policy MOTOR-2026-0001.',
+    NULL, '2026-03-01',
+    NULL, 'Nashik', 'individual', 18500.00,
+    '10000000-0000-0000-0000-000000000001',
+    '00000000-0000-0000-0000-000000000002', 'Priya Sharma',
+    NOW() - INTERVAL '25 days', NOW() - INTERVAL '10 days'
+  ),
+  -- Lead 5: Contractor lead, proposal sent
+  (
+    '60000000-0000-0000-0000-000000000005',
+    'L-0005', '2026-03-14',
+    'Sharma Construction Pvt Ltd', '9123456789', NULL, 'info@sharmaconstruction.co.in',
+    'agent', '00000000-0000-0000-0000-000000000003', 'Rahul Verma',
+    'urgent', 'proposal_sent',
+    'CAR/EAR policy for highway project worth ₹50Cr. Agent: Krishnan.',
+    '2026-03-22', '2026-03-16',
+    'Vikram Sharma', 'Nagpur', 'contractor', 1200000.00,
+    '10000000-0000-0000-0000-000000000001',
+    '00000000-0000-0000-0000-000000000001', 'Admin User',
+    NOW() - INTERVAL '3 days', NOW() - INTERVAL '1 day'
+  )
+ON CONFLICT (id) DO NOTHING;
+
+-- Sync lead counter
+UPDATE counters SET count = GREATEST(
+  (SELECT COUNT(*) FROM sales_leads WHERE deleted_at IS NULL),
+  COALESCE((SELECT count FROM counters WHERE id = 'leads'), 0)
+) WHERE id = 'leads';
+
+-- Lead Timeline entries
+INSERT INTO lead_timeline (
+  id, lead_id, action, description, next_action,
+  performed_by, performed_by_name,
+  created_at, updated_at
+)
+VALUES
+  -- L-0001 timeline
+  (
+    '61000000-0000-0000-0000-000000000001',
+    '60000000-0000-0000-0000-000000000001',
+    'created', 'Lead L-0001 created for Tata Motors Ltd', NULL,
+    '00000000-0000-0000-0000-000000000002', 'Priya Sharma',
+    NOW() - INTERVAL '7 days', NOW() - INTERVAL '7 days'
+  ),
+  (
+    '61000000-0000-0000-0000-000000000002',
+    '60000000-0000-0000-0000-000000000001',
+    'status_change', 'Status changed from new to contacted', 'Schedule meeting with fleet manager',
+    '00000000-0000-0000-0000-000000000003', 'Rahul Verma',
+    NOW() - INTERVAL '5 days', NOW() - INTERVAL '5 days'
+  ),
+  (
+    '61000000-0000-0000-0000-000000000003',
+    '60000000-0000-0000-0000-000000000001',
+    'note_added', 'Spoke with Amit Deshmukh. They need comprehensive fleet insurance for 50 commercial vehicles.', 'Prepare proposal by Friday',
+    '00000000-0000-0000-0000-000000000003', 'Rahul Verma',
+    NOW() - INTERVAL '3 days', NOW() - INTERVAL '3 days'
+  ),
+  (
+    '61000000-0000-0000-0000-000000000004',
+    '60000000-0000-0000-0000-000000000001',
+    'status_change', 'Status changed from contacted to interested', NULL,
+    '00000000-0000-0000-0000-000000000003', 'Rahul Verma',
+    NOW() - INTERVAL '1 day', NOW() - INTERVAL '1 day'
+  ),
+  -- L-0002 timeline
+  (
+    '61000000-0000-0000-0000-000000000005',
+    '60000000-0000-0000-0000-000000000002',
+    'created', 'Lead L-0002 created for Raj Enterprises', NULL,
+    '00000000-0000-0000-0000-000000000003', 'Rahul Verma',
+    NOW() - INTERVAL '5 days', NOW() - INTERVAL '5 days'
+  ),
+  (
+    '61000000-0000-0000-0000-000000000006',
+    '60000000-0000-0000-0000-000000000002',
+    'follow_up_scheduled', 'Follow-up scheduled for 19 Mar 2026', 'Call to confirm warehouse visit',
+    '00000000-0000-0000-0000-000000000003', 'Rahul Verma',
+    NOW() - INTERVAL '3 days', NOW() - INTERVAL '3 days'
+  ),
+  -- L-0003 timeline
+  (
+    '61000000-0000-0000-0000-000000000007',
+    '60000000-0000-0000-0000-000000000003',
+    'created', 'Lead L-0003 created for Neha Kapoor', NULL,
+    '00000000-0000-0000-0000-000000000002', 'Priya Sharma',
+    NOW() - INTERVAL '2 days', NOW() - INTERVAL '2 days'
+  ),
+  -- L-0004 timeline
+  (
+    '61000000-0000-0000-0000-000000000008',
+    '60000000-0000-0000-0000-000000000004',
+    'created', 'Lead L-0004 created for Manoj Patil', NULL,
+    '00000000-0000-0000-0000-000000000002', 'Priya Sharma',
+    NOW() - INTERVAL '25 days', NOW() - INTERVAL '25 days'
+  ),
+  (
+    '61000000-0000-0000-0000-000000000009',
+    '60000000-0000-0000-0000-000000000004',
+    'converted', 'Lead converted to customer', NULL,
+    '00000000-0000-0000-0000-000000000003', 'Rahul Verma',
+    NOW() - INTERVAL '10 days', NOW() - INTERVAL '10 days'
+  ),
+  -- L-0005 timeline
+  (
+    '61000000-0000-0000-0000-000000000010',
+    '60000000-0000-0000-0000-000000000005',
+    'created', 'Lead L-0005 created for Sharma Construction Pvt Ltd', NULL,
+    '00000000-0000-0000-0000-000000000001', 'Admin User',
+    NOW() - INTERVAL '3 days', NOW() - INTERVAL '3 days'
+  ),
+  (
+    '61000000-0000-0000-0000-000000000011',
+    '60000000-0000-0000-0000-000000000005',
+    'note_added', 'CAR/EAR policy for ₹50Cr highway project. Agent Krishnan introduced the lead.', 'Send proposal document',
+    '00000000-0000-0000-0000-000000000003', 'Rahul Verma',
+    NOW() - INTERVAL '2 days', NOW() - INTERVAL '2 days'
+  ),
+  (
+    '61000000-0000-0000-0000-000000000012',
+    '60000000-0000-0000-0000-000000000005',
+    'status_change', 'Status changed from new to proposal_sent', NULL,
+    '00000000-0000-0000-0000-000000000003', 'Rahul Verma',
+    NOW() - INTERVAL '1 day', NOW() - INTERVAL '1 day'
+  )
+ON CONFLICT (id) DO NOTHING;
+
+-- Sample Lead Reminders
+INSERT INTO lead_reminders (
+  id, lead_id, reminder_type, reminder_date, note, status,
+  created_by, created_by_name, created_at, updated_at
+)
+VALUES
+  (
+    '62000000-0000-0000-0000-000000000001',
+    '60000000-0000-0000-0000-000000000001',
+    'meeting', CURRENT_DATE + INTERVAL '1 day',
+    'Meeting with Tata Motors fleet manager at Pune office',
+    'pending',
+    '00000000-0000-0000-0000-000000000003', 'Rahul Verma',
+    NOW() - INTERVAL '1 day', NOW() - INTERVAL '1 day'
+  ),
+  (
+    '62000000-0000-0000-0000-000000000002',
+    '60000000-0000-0000-0000-000000000002',
+    'call', CURRENT_DATE,
+    'Call Rajesh Gupta to schedule warehouse visit',
+    'pending',
+    '00000000-0000-0000-0000-000000000003', 'Rahul Verma',
+    NOW() - INTERVAL '2 days', NOW() - INTERVAL '2 days'
+  ),
+  (
+    '62000000-0000-0000-0000-000000000003',
+    '60000000-0000-0000-0000-000000000005',
+    'proposal', CURRENT_DATE + INTERVAL '3 days',
+    'Follow up on CAR/EAR proposal with Vikram Sharma',
+    'pending',
+    '00000000-0000-0000-0000-000000000003', 'Rahul Verma',
+    NOW() - INTERVAL '1 day', NOW() - INTERVAL '1 day'
+  ),
+  (
+    '62000000-0000-0000-0000-000000000004',
+    '60000000-0000-0000-0000-000000000004',
+    'document', CURRENT_DATE - INTERVAL '5 days',
+    'Collect RC copies from Manoj Patil',
+    'done',
+    '00000000-0000-0000-0000-000000000003', 'Rahul Verma',
+    NOW() - INTERVAL '12 days', NOW() - INTERVAL '5 days'
+  )
+ON CONFLICT (id) DO NOTHING;
+
+-- ──────────────────────────────────────────────────────────────
 -- STEP 12 — Sample Audit Logs
 -- ──────────────────────────────────────────────────────────────
 
@@ -561,6 +797,8 @@ DECLARE
   premium_count    INTEGER;
   commission_count INTEGER;
   rule_count       INTEGER;
+  lead_count       INTEGER;
+  reminder_count   INTEGER;
 BEGIN
   SELECT COUNT(*) INTO user_count       FROM public.users;
   SELECT COUNT(*) INTO customer_count   FROM customers;
@@ -568,6 +806,8 @@ BEGIN
   SELECT COUNT(*) INTO premium_count    FROM premiums;
   SELECT COUNT(*) INTO commission_count FROM commissions;
   SELECT COUNT(*) INTO rule_count       FROM commission_rules;
+  SELECT COUNT(*) INTO lead_count       FROM sales_leads;
+  SELECT COUNT(*) INTO reminder_count   FROM lead_reminders;
 
   RAISE NOTICE '==============================================';
   RAISE NOTICE 'SEED COMPLETE';
@@ -577,6 +817,8 @@ BEGIN
   RAISE NOTICE '  Premiums:         %', premium_count;
   RAISE NOTICE '  Commissions:      % (auto via trigger)', commission_count;
   RAISE NOTICE '  Commission Rules: %', rule_count;
+  RAISE NOTICE '  Sales Leads:      %', lead_count;
+  RAISE NOTICE '  Lead Reminders:   %', reminder_count;
   RAISE NOTICE '==============================================';
   RAISE NOTICE 'Login credentials:';
   RAISE NOTICE '  admin@bpaf.com    / Admin@123456   (role: admin)';

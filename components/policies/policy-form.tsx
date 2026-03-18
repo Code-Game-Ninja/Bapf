@@ -201,11 +201,12 @@ export function PolicyForm({
       setIsExtracting(true);
 
       try {
-        // Compress file before upload (images → JPEG, PDFs → stripped)
-        const compressed = await compressFile(file);
+        // Compress file and extract data in parallel (they are independent)
+        const [compressed, data] = await Promise.all([
+          compressFile(file),
+          extractPolicyDataFromFile(file),
+        ]);
         setUploadedFile(compressed);
-
-        const data = await extractPolicyDataFromFile(file);
         setExtractedData(data);
 
         // Auto-fill form
@@ -332,18 +333,34 @@ export function PolicyForm({
 
     setIsAutoCreating(true);
     try {
-      const { customer, isNew } = await customerService.createCustomerFromExtraction(
-        {
-          customerName: extractedData.customerName,
-          customerPhone: extractedData.customerPhone,
-          customerEmail: extractedData.customerEmail,
-          customerAddress: extractedData.customerAddress,
-          customerCity: extractedData.customerCity || null,
-          customerState: extractedData.customerState || null,
-          customerPincode: extractedData.customerPincode || null,
+      const token = await getAccessToken();
+      if (!token) throw new Error("Not authenticated");
+
+      const apiRes = await fetch("/api/customers/auto-create", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
         },
-        user.uid
-      );
+        body: JSON.stringify({
+          name: extractedData.customerName || "Unknown Customer",
+          phone: extractedData.customerPhone || undefined,
+          email: extractedData.customerEmail || undefined,
+          address: extractedData.customerAddress || undefined,
+          city: extractedData.customerCity || undefined,
+          state: extractedData.customerState || undefined,
+          pincode: extractedData.customerPincode || undefined,
+        }),
+      });
+
+      if (!apiRes.ok) {
+        const errBody = await apiRes.json().catch(() => null);
+        throw new Error(errBody?.error || "Failed to auto-create customer");
+      }
+
+      const result = await apiRes.json();
+      const isNew = !result.found;
+      const customer = result as Customer;
 
       // Set customer in form
       setSelectedCustomer(customer);
@@ -358,12 +375,6 @@ export function PolicyForm({
 
       if (isNew) {
         toast.success(`Customer "${customer.name}" (${customer.uid}) created automatically from document`);
-
-        // Audit log
-        auditLogService.logAction(
-          user.uid, user.name || "", "create", "customers",
-          `Auto-created customer ${customer.uid} (${customer.name}) from policy document scan`
-        ).catch(() => {});
       } else {
         toast.info(`Existing customer "${customer.name}" (${customer.uid}) linked from document`);
       }

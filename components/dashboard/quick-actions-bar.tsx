@@ -7,6 +7,7 @@ import {
   DollarSign,
   BarChart3,
   Shield,
+  Target,
 } from "lucide-react";
 import {
   Card,
@@ -23,6 +24,7 @@ export function QuickActionsBar({ isAdmin }: QuickActionsBarProps) {
   const quickActions = [
     { label: "Add Customer", icon: Users, href: "/dashboard/customers", color: "text-green-400" },
     { label: "New Policy", icon: FileText, href: "/dashboard/policies", color: "text-blue-400" },
+    { label: "New Lead", icon: Target, href: "/dashboard/sales-leads", color: "text-orange-400" },
   ];
 
   // Only admin/manager can access premiums and reports

@@ -18,6 +18,8 @@ import { UpcomingRenewalsWidget } from "@/components/dashboard/upcoming-renewals
 import { OverdueAlerts } from "@/components/dashboard/overdue-alerts";
 import { MiniStat } from "@/components/dashboard/mini-stat";
 import { AttendanceWidget } from "@/components/dashboard/attendance-widget";
+import { LeadFollowUpWidget } from "@/components/dashboard/follow-up-widget";
+import { LeadsPipelineWidget } from "@/components/dashboard/leads-pipeline-widget";
 
 export default function DashboardPage() {
   const { user: dbUser, role } = useAuth();
@@ -76,6 +78,8 @@ export default function DashboardPage() {
 
         <div className="space-y-4">
           <AttendanceWidget />
+          <LeadFollowUpWidget />
+          <LeadsPipelineWidget />
           <QuickActionsBar isAdmin={isAdminOrManager} />
           <UpcomingRenewalsWidget upcoming={upcoming} />
           <OverdueAlerts overdue={overdue} />

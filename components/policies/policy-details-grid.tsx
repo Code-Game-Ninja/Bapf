@@ -81,7 +81,7 @@ export function PolicyDetailsGrid({ isEdit, campaigns, users, showAssignTo }: Po
                     <SelectValue placeholder="Select type" />
                   </SelectTrigger>
                 </FormControl>
-                <SelectContent>
+                <SelectContent position="popper" className="max-h-60">
                   {policyTypes.map((t) => (
                     <SelectItem key={t.value} value={t.value}>
                       {t.label}
@@ -188,7 +188,7 @@ export function PolicyDetailsGrid({ isEdit, campaigns, users, showAssignTo }: Po
                     <SelectValue placeholder="Select insurer" />
                   </SelectTrigger>
                 </FormControl>
-                <SelectContent>
+                <SelectContent position="popper" className="max-h-60">
                   {SUPPORTED_INSURERS.map((ins) => (
                     <SelectItem key={ins} value={ins}>
                       {ins}
@@ -214,7 +214,7 @@ export function PolicyDetailsGrid({ isEdit, campaigns, users, showAssignTo }: Po
                     <SelectValue placeholder="Select frequency" />
                   </SelectTrigger>
                 </FormControl>
-                <SelectContent>
+                <SelectContent position="popper" className="max-h-60">
                   {PAYMENT_FREQUENCIES.map((f) => (
                     <SelectItem key={f.value} value={f.value}>
                       {f.label}
@@ -247,7 +247,7 @@ export function PolicyDetailsGrid({ isEdit, campaigns, users, showAssignTo }: Po
                       <SelectValue placeholder="Link to campaign" />
                     </SelectTrigger>
                   </FormControl>
-                  <SelectContent>
+                  <SelectContent position="popper" className="max-h-60">
                     <SelectItem value="__none__">No Campaign</SelectItem>
                     {campaigns
                       .filter((c) => c.status === "active" || c.status === "draft")
@@ -289,7 +289,7 @@ export function PolicyDetailsGrid({ isEdit, campaigns, users, showAssignTo }: Po
                       <SelectValue placeholder="Select employee" />
                     </SelectTrigger>
                   </FormControl>
-                  <SelectContent>
+                  <SelectContent position="popper" className="max-h-60">
                     {users.map((u) => (
                       <SelectItem key={u.id} value={u.id}>
                         {u.name} ({u.role})
@@ -343,7 +343,7 @@ export function PolicyDetailsGrid({ isEdit, campaigns, users, showAssignTo }: Po
                             <SelectValue placeholder={fieldDef.placeholder || "Select..."} />
                           </SelectTrigger>
                         </FormControl>
-                        <SelectContent>
+                        <SelectContent position="popper" className="max-h-60">
                           {fieldDef.options.map((opt) => (
                             <SelectItem key={opt.value} value={opt.value}>
                               {opt.label}

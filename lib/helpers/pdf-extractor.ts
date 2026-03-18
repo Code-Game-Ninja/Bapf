@@ -1002,6 +1002,7 @@ async function callExtractionAPI(file: File): Promise<ExtractionResponse> {
       Authorization: `Bearer ${idToken}`,
     },
     body: formData,
+    signal: AbortSignal.timeout(90_000), // 90s client-side timeout (server has 60s)
   });
 
   if (!response.ok) {

@@ -21,7 +21,7 @@ export type CommissionType = "percentage" | "flat";
 
 export type AttendanceStatus = "present" | "absent" | "half-day" | "late" | "leave";
 
-export type NotificationType = "policy_expiry" | "renewal" | "assignment" | "attendance" | "commission" | "system";
+export type NotificationType = "policy_expiry" | "renewal" | "assignment" | "attendance" | "commission" | "system" | "lead_assignment" | "lead_follow_up" | "lead_status";
 
 export type AuditAction =
   | "create"
@@ -348,4 +348,72 @@ export interface ExpiryBucket {
   label: string;
   count: number;
   policies: Policy[];
+}
+
+// ---- 15. SALES LEAD ----
+
+export type LeadStatus = "new" | "contacted" | "follow_up" | "interested" | "meeting_done" | "proposal_sent" | "negotiation" | "not_interested" | "converted" | "lost";
+export type LeadSource = "referral" | "walk_in" | "online" | "telecall" | "social_media" | "agent" | "other";
+export type LeadPriority = "low" | "medium" | "high" | "urgent";
+export type ClientType = "individual" | "corporate" | "sme" | "government" | "contractor" | "manufacturer" | "transporter" | "trader" | "other";
+
+export interface SalesLead extends BaseDocument {
+  lead_number: string;
+  lead_date: string;
+  customer_name: string;
+  mobile: string;
+  alt_mobile?: string;
+  email?: string;
+  source: LeadSource;
+  assigned_to: string; // FK → User.id
+  assigned_to_name?: string;
+  priority: LeadPriority;
+  status: LeadStatus;
+  notes?: string;
+  follow_up_date?: string;
+  meeting_date?: string;
+  poc_name?: string;
+  location?: string;
+  client_type?: ClientType;
+  estimated_value?: number;
+  branch_id?: string;
+  converted_customer_id?: string;
+  converted_at?: string;
+  lead_score?: number;
+  created_by: string; // FK → User.id
+  created_by_name?: string;
+  deleted_at?: string;
+  deleted_by?: string;
+}
+
+export interface LeadTimeline extends BaseDocument {
+  lead_id: string;
+  action: string;
+  description: string;
+  old_value?: string;
+  new_value?: string;
+  next_action?: string;
+  performed_by: string;
+  performed_by_name?: string;
+  metadata?: Record<string, unknown>;
+}
+
+export interface LeadDocument extends BaseDocument {
+  lead_id: string;
+  file_name: string;
+  file_path: string;
+  file_url: string;
+  file_size?: number;
+  document_type?: string;
+  uploaded_by: string;
+}
+
+export interface LeadReminder extends BaseDocument {
+  lead_id: string;
+  reminder_type: "call" | "meeting" | "document" | "proposal" | "other";
+  reminder_date: string;
+  note?: string;
+  status: "pending" | "done" | "snoozed";
+  created_by: string;
+  created_by_name?: string;
 }

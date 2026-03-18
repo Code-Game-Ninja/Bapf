@@ -136,3 +136,104 @@ export function generateBatchLinks(
     phone: r.customerPhone,
   }));
 }
+
+// ── Lead-specific WhatsApp helpers ──────────────────────────────
+
+export type LeadMessageType = "thank_you" | "follow_up" | "meeting_invite" | "proposal";
+
+export interface LeadWhatsAppData {
+  customerName: string;
+  customerPhone: string;
+  salespersonName?: string;
+  messageType?: LeadMessageType;
+  customMessage?: string;
+}
+
+const LEAD_TEMPLATES: Record<LeadMessageType, (data: LeadWhatsAppData) => string> = {
+  thank_you: (d) =>
+    [
+      `Dear ${d.customerName},`,
+      ``,
+      `Thank you for your time and interest in our insurance services.`,
+      d.salespersonName
+        ? `I'm ${d.salespersonName} from ${_waCompanyName}, and I'll be assisting you.`
+        : `We at ${_waCompanyName} look forward to serving you.`,
+      ``,
+      `Please feel free to reach out if you have any questions. We're here to help you find the best coverage for your needs.`,
+      ``,
+      `Warm regards,`,
+      d.salespersonName || _waCompanyName,
+      _waCompanyName,
+    ].join("\n"),
+
+  follow_up: (d) =>
+    [
+      `Dear ${d.customerName},`,
+      ``,
+      `This is a friendly follow-up regarding our recent conversation about insurance solutions.`,
+      ``,
+      `I wanted to check if you had any questions or if there's anything else I can help you with.`,
+      ``,
+      `Looking forward to hearing from you.`,
+      ``,
+      `Best regards,`,
+      d.salespersonName || _waCompanyName,
+      _waCompanyName,
+    ].join("\n"),
+
+  meeting_invite: (d) =>
+    [
+      `Dear ${d.customerName},`,
+      ``,
+      `Thank you for showing interest in our insurance services.`,
+      ``,
+      `I'd like to schedule a meeting to discuss your requirements in detail and present the best options for you.`,
+      ``,
+      `Could you please share a convenient date and time?`,
+      ``,
+      `Best regards,`,
+      d.salespersonName || _waCompanyName,
+      _waCompanyName,
+    ].join("\n"),
+
+  proposal: (d) =>
+    [
+      `Dear ${d.customerName},`,
+      ``,
+      `Thank you for considering ${_waCompanyName} for your insurance needs.`,
+      ``,
+      `I've prepared a proposal based on our discussion. I'll share the details shortly.`,
+      ``,
+      `Please review and let me know if you'd like any modifications or have questions.`,
+      ``,
+      `Best regards,`,
+      d.salespersonName || _waCompanyName,
+      _waCompanyName,
+    ].join("\n"),
+};
+
+/**
+ * Generate a lead-specific WhatsApp message
+ */
+export function generateLeadMessage(data: LeadWhatsAppData): string {
+  if (data.customMessage) return data.customMessage;
+  const type = data.messageType || "thank_you";
+  return LEAD_TEMPLATES[type](data);
+}
+
+/**
+ * Generate a WhatsApp deep-link for a lead
+ */
+export function generateLeadWhatsAppLink(data: LeadWhatsAppData): string {
+  const phone = formatIndianPhone(data.customerPhone);
+  const message = generateLeadMessage(data);
+  return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
+}
+
+/**
+ * Open WhatsApp for a lead in a new tab
+ */
+export function sendLeadWhatsApp(data: LeadWhatsAppData): void {
+  const url = generateLeadWhatsAppLink(data);
+  window.open(url, "_blank", "noopener,noreferrer");
+}

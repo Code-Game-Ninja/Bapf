@@ -488,18 +488,77 @@ export const customerService = {
   }, createdBy: string) =>
     createCustomerFromExtraction(data as Parameters<typeof createCustomerFromExtraction>[0], createdBy),
   findMatchingCustomers: async (name: string, phone: string, email: string): Promise<Customer[]> => {
+    const results: Customer[] = [];
+    const seenIds = new Set<string>();
+    const addUnique = (c: Customer) => {
+      if (seenIds.has(c.id) || c.status === "inactive") return;
+      seenIds.add(c.id);
+      results.push(c);
+    };
+
+    // Normalize phone: strip spaces, dashes, dots, and leading +91/0
+    const normalizePhone = (p: string) =>
+      p.replace(/[\s\-\.\(\)]/g, "").replace(/^(\+91|91|0)/, "");
+
+    // 1. Phone match (exact + normalized)
     if (phone) {
-      const { data } = await supabase.from(TABLE).select("*").eq("phone", phone).limit(5);
-      if (data && data.length > 0) return data as Customer[];
+      const cleaned = normalizePhone(phone);
+      const { data } = await supabase
+        .from(TABLE).select("*")
+        .or(`phone.eq.${phone},phone.eq.${cleaned}`)
+        .neq("status", "inactive")
+        .limit(5);
+      (data ?? []).forEach((d) => addUnique(d as Customer));
+      // Also try: DB phone normalized matches cleaned input
+      if (results.length === 0 && cleaned.length >= 7) {
+        const { data: likeData } = await supabase
+          .from(TABLE).select("*")
+          .ilike("phone", `%${cleaned.slice(-10)}`)
+          .neq("status", "inactive")
+          .limit(5);
+        (likeData ?? []).forEach((d) => addUnique(d as Customer));
+      }
+      if (results.length > 0) return results;
     }
+
+    // 2. Email match (case-insensitive)
     if (email) {
-      const { data } = await supabase.from(TABLE).select("*").eq("email", email).limit(5);
-      if (data && data.length > 0) return data as Customer[];
+      const { data } = await supabase
+        .from(TABLE).select("*")
+        .ilike("email", email.trim())
+        .neq("status", "inactive")
+        .limit(5);
+      (data ?? []).forEach((d) => addUnique(d as Customer));
+      if (results.length > 0) return results;
     }
+
+    // 3. Name match (contains, not just prefix)
     if (name) {
-      return searchCustomers(name);
+      // Try contains match first (more flexible than prefix)
+      const { data: containsData } = await supabase
+        .from(TABLE).select("*")
+        .ilike("name", `%${name}%`)
+        .neq("status", "inactive")
+        .order("name")
+        .limit(10);
+      (containsData ?? []).forEach((d) => addUnique(d as Customer));
+
+      // Also try matching with first significant word (for long OCR names)
+      if (results.length === 0 && name.includes(" ")) {
+        const firstWord = name.split(/\s+/)[0];
+        if (firstWord.length >= 3) {
+          const { data: wordData } = await supabase
+            .from(TABLE).select("*")
+            .ilike("name", `%${firstWord}%`)
+            .neq("status", "inactive")
+            .order("name")
+            .limit(10);
+          (wordData ?? []).forEach((d) => addUnique(d as Customer));
+        }
+      }
     }
-    return [];
+
+    return results;
   },
   phoneExists: async (phone: string, excludeId?: string): Promise<boolean> => {
     const { data } = await supabase.from(TABLE).select("id").eq("phone", phone).limit(2);
