@@ -23,10 +23,10 @@ const supabaseWs = supabaseUrl
   ? ` ${supabaseUrl.replace(/^http/, "ws").replace(/\/$/, "")}`
   : "";
 
-// In development, allow local Supabase IP (192.168.29.126)
+// In development, allow local Supabase (localhost:8000 and IP)
 const isDev = process.env.NODE_ENV === "development";
 const localSupabaseConnect = isDev
-  ? " http://192.168.29.126 ws://192.168.29.126"
+  ? " http://localhost http://localhost:8000 ws://localhost ws://localhost:8000 http://192.168.29.126 ws://192.168.29.126"
   : "";
 
 const SECURITY_HEADERS: Record<string, string> = {
