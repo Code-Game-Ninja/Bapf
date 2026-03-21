@@ -23,10 +23,10 @@ const supabaseWs = supabaseUrl
   ? ` ${supabaseUrl.replace(/^http/, "ws").replace(/\/$/, "")}`
   : "";
 
-// In development, allow local Supabase (localhost:8000 and IP)
+// In development, allow local Supabase and production domain
 const isDev = process.env.NODE_ENV === "development";
 const localSupabaseConnect = isDev
-  ? " http://localhost http://localhost:8000 ws://localhost ws://localhost:8000 http://192.168.29.126 ws://192.168.29.126"
+  ? " http://localhost http://localhost:8000 ws://localhost ws://localhost:8000 http://192.168.29.126 ws://192.168.29.126 https://app.bpaf.in wss://app.bpaf.in"
   : "";
 
 const SECURITY_HEADERS: Record<string, string> = {

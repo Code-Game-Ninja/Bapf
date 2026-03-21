@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 // ============================================================
 // BAPF — One-Command Local Startup
-// Starts self-hosted Supabase (Docker) + Next.js dev server
+// Starts:
+//   1. Self-hosted Supabase (Docker) - localhost:8000
+//   2. Admin Portal (Next.js) - localhost:3000
+//   3. Customer Portal (Next.js) - localhost:3001
 // Usage: npm run dev:local
 // Works on Windows, macOS, and Linux (no bash required)
 // ============================================================
@@ -115,35 +118,33 @@ async function main() {
   console.log("");
   console.log("==========================================");
   console.log("  Services:");
-  console.log("    App:     http://localhost:3000");
-  console.log("    API:     http://localhost:8000");
-  console.log("    Studio:  http://localhost:3001");
-  console.log("    DB:      localhost:5432");
+  console.log("    Admin Portal:    http://localhost:3000");
+  console.log("    Customer Portal: http://localhost:3001");
+  console.log("    Supabase API:    http://localhost:8000");
+  console.log("    Supabase Studio: http://localhost:8001");
+  console.log("    DB:              localhost:5432");
   console.log("");
-  console.log("  Login:  admin@bpaf.com / Admin@123456");
+  console.log("  Admin Login: admin@bpaf.com / Admin@123456");
   console.log("==========================================");
   console.log("");
 
-  // Step 6: Start Next.js dev server (inherits stdio for live output)
-  log("[...]", "Starting Next.js dev server...");
+  // Step 6: Start both Next.js dev servers using concurrently
+  log("[...]", "Starting Admin Portal and Customer Portal...");
   console.log("");
 
-  var nextDev = spawn("npx", ["next", "dev"], {
+  var devAll = spawn("npm", ["run", "dev:all"], {
     cwd: path.resolve(__dirname, ".."),
     stdio: "inherit",
     shell: true,
-    env: Object.assign({}, process.env, {
-      NODE_OPTIONS: "--max-old-space-size=8192",
-    }),
   });
 
-  nextDev.on("close", function (code) {
+  devAll.on("close", function (code) {
     process.exit(code || 0);
   });
 
   // Forward signals for clean shutdown
-  process.on("SIGINT", function () { nextDev.kill("SIGINT"); });
-  process.on("SIGTERM", function () { nextDev.kill("SIGTERM"); });
+  process.on("SIGINT", function () { devAll.kill("SIGINT"); });
+  process.on("SIGTERM", function () { devAll.kill("SIGTERM"); });
 }
 
 main().catch(function (err) {

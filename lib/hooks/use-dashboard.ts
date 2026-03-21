@@ -16,9 +16,10 @@ export function useDashboardStats() {
 
 export function useRecentActivity(limit?: number) {
   const { user, role } = useAuth();
+  const userId = user?.id;
   const swr = useSWR(
-    user && (role === "admin" || role === "manager") ? "dashboard-recent-activity" : null,
-    () => dashboardService.getRecentActivity(limit, role),
+    user ? `dashboard-recent-activity-${role}-${userId}` : null,
+    () => dashboardService.getRecentActivity(limit, role, userId),
     { revalidateOnFocus: false }
   );
   useRealtimeSubscription(swr, "audit_logs");

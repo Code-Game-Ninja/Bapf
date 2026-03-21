@@ -100,15 +100,33 @@ async function _getDashboardStatsInner(role?: string | null) {
   };
 }
 
-export async function getRecentActivity(maxResults = 10, role?: string | null) {
-  if (role !== "admin" && role !== "manager") return [];
-
+export async function getRecentActivity(maxResults = 10, role?: string | null, userId?: string | null) {
   try {
-    const { data, error } = await supabase
+    let query = supabase
       .from("audit_logs")
-      .select("id, action, module, user_name, details, created_at")
+      .select("id, action, module, user_name, user_id, user_role, details, created_at")
       .order("created_at", { ascending: false })
       .limit(maxResults);
+
+    // Role-based filtering:
+    // - Employee: Only their own activities
+    // - Manager: Their own + all employees' activities
+    // - Admin: Their own + all managers' + all employees' activities (NOT other admins)
+    if (role === "employee" && userId) {
+      // Employee sees only their own activities
+      query = query.eq("user_id", userId);
+    } else if (role === "manager" && userId) {
+      // Manager sees their own + all employee activities
+      query = query.or(`user_id.eq.${userId},user_role.eq.employee`);
+    } else if (role === "admin" && userId) {
+      // Admin sees their own + all manager + all employee activities (NOT other admins)
+      query = query.or(`user_id.eq.${userId},user_role.in.(employee,manager)`);
+    } else {
+      // Fallback - no data if no valid role/userId
+      return [];
+    }
+
+    const { data, error } = await query;
     if (error) throw error;
 
     return (data ?? []).map((d) => {
@@ -201,7 +219,7 @@ export async function getOverdueItems(role?: string | null) {
 // Backward-compatible service wrapper
 export const dashboardService = {
   getStats: (role?: string | null) => getDashboardStats(role),
-  getRecentActivity: (maxResults?: number, role?: string | null) => getRecentActivity(maxResults, role),
+  getRecentActivity: (maxResults?: number, role?: string | null, userId?: string | null) => getRecentActivity(maxResults, role, userId),
   getUpcomingRenewals,
   getOverdueItems: (role?: string | null) => getOverdueItems(role),
 };
