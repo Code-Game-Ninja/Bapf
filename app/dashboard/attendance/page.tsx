@@ -315,6 +315,7 @@ export default function AttendancePage() {
       {isAdminOrManager && pendingEarlyCheckouts && pendingEarlyCheckouts.length > 0 && (
         <EarlyCheckoutRequestsPanel
           requests={pendingEarlyCheckouts}
+          adminId={dbUser?.id || ""}
           adminName={dbUser?.name || dbUser?.email || ""}
         />
       )}
@@ -536,6 +537,7 @@ export default function AttendancePage() {
                               <div className="flex items-center gap-1">
                                 <OverrideDialog
                                   attendance={record}
+                                  adminId={dbUser?.id || ""}
                                   adminName={
                                     dbUser?.name || dbUser?.email || ""
                                   }

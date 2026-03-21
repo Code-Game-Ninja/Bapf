@@ -223,11 +223,13 @@ export function CheckInOutButton({
 
 interface OverrideDialogProps {
   attendance: Attendance;
+  adminId: string;
   adminName: string;
 }
 
 export function OverrideDialog({
   attendance,
+  adminId,
   adminName,
 }: OverrideDialogProps) {
   const [open, setOpen] = useState(false);
@@ -253,13 +255,13 @@ export function OverrideDialog({
       await attendanceService.overrideStatus(
         attendance.id,
         data.status as AttendanceStatus,
-        adminName,
+        adminId,
         data.reason
       );
       toast.success("Attendance status overridden");
       invalidateAttendance();
       auditLogService.logAction(
-        attendance.user_id, adminName, "update", "attendance",
+        adminId, adminName, "update", "attendance",
         `Admin override: ${attendance.user_name} status changed to ${data.status} (reason: ${data.reason})`
       ).catch(() => {});
       setOpen(false);

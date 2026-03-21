@@ -218,7 +218,7 @@ export interface EarlyCheckoutRequest extends BaseDocument {
   date: string; // ISO date
   reason: string;
   status: EarlyCheckoutStatus;
-  reviewed_by?: string; // Admin/Manager name
+  reviewed_by?: string; // Admin/Manager UUID
   reviewed_at?: string;
   review_note?: string;
 }

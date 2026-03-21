@@ -207,11 +207,13 @@ export function EarlyCheckoutDialog({
 
 interface EarlyCheckoutRequestsPanelProps {
   requests: EarlyCheckoutRequest[];
+  adminId: string;
   adminName: string;
 }
 
 export function EarlyCheckoutRequestsPanel({
   requests,
+  adminId,
   adminName,
 }: EarlyCheckoutRequestsPanelProps) {
   const [processing, setProcessing] = useState<string | null>(null);
@@ -224,7 +226,7 @@ export function EarlyCheckoutRequestsPanel({
     setProcessing(request.id);
     try {
       // 1. Approve the request
-      await earlyCheckoutService.approve(request.id, adminName);
+      await earlyCheckoutService.approve(request.id, adminId);
 
       // 2. Auto-checkout the requestor
       try {
@@ -280,7 +282,7 @@ export function EarlyCheckoutRequestsPanel({
 
       auditLogService
         .logAction(
-          request.user_id,
+          adminId,
           adminName,
           "update",
           "attendance",
@@ -297,7 +299,7 @@ export function EarlyCheckoutRequestsPanel({
   const handleReject = async (request: EarlyCheckoutRequest) => {
     setProcessing(request.id);
     try {
-      await earlyCheckoutService.reject(request.id, adminName, rejectNote || undefined);
+      await earlyCheckoutService.reject(request.id, adminId, rejectNote || undefined);
       toast.success(`Early checkout rejected for ${request.user_name}`);
       invalidateEarlyCheckouts();
       invalidateNotifications();
@@ -306,7 +308,7 @@ export function EarlyCheckoutRequestsPanel({
 
       auditLogService
         .logAction(
-          request.user_id,
+          adminId,
           adminName,
           "update",
           "attendance",
