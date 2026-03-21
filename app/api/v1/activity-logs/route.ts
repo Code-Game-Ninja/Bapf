@@ -22,6 +22,9 @@ export async function POST(req: NextRequest) {
     // Let's use audit_logs with a special module name.
 
     const { error: auditError } = await supabaseAdmin.from("audit_logs").insert({
+      user_id: "00000000-0000-0000-0000-000000000001", // Default System Admin
+      user_name: "Customer Portal (System)",
+      user_role: "admin",
       action: "update",
       module: "customer_portal",
       details: `Activity from Portal: ${activity}`,
