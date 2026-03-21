@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useRouter } from "next/navigation";
 import { use } from "react";
@@ -114,6 +114,7 @@ export default function AttendanceDetailPage({
         {isAdminOrManager && (
           <OverrideDialog
             attendance={record}
+            adminId={dbUser?.id || ""}
             adminName={dbUser?.name || dbUser?.email || ""}
           />
         )}

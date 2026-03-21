@@ -174,9 +174,9 @@ export const attendanceService = {
       .eq("id", record.id);
     if (error) throw error;
   },
-  overrideStatus: async (id: string, status: string, _overrideBy?: string, _reason?: string): Promise<void> => {
+  overrideStatus: async (id: string, status: string, adminId?: string, _reason?: string): Promise<void> => {
     const update: Record<string, unknown> = { status, updated_at: new Date().toISOString() };
-    if (_overrideBy) update.override_by = _overrideBy;
+    if (adminId) update.override_by = adminId;
     if (_reason) update.override_reason = _reason;
     const { error } = await supabase.from("attendance").update(update).eq("id", id);
     if (error) throw error;
@@ -307,11 +307,11 @@ export const earlyCheckoutService= {
   update: updateEarlyCheckout,
   submitRequest: (data: Record<string, unknown>) =>
     createEarlyCheckout({ ...data, status: "pending" }),
-  approve: async (id: string, approvedBy: string): Promise<void> => {
-    await updateEarlyCheckout(id, { status: "approved", reviewed_by: approvedBy, reviewed_at: new Date().toISOString() });
+  approve: async (id: string, adminId: string): Promise<void> => {
+    await updateEarlyCheckout(id, { status: "approved", reviewed_by: adminId, reviewed_at: new Date().toISOString() });
   },
-  reject: async (id: string, rejectedBy: string, reason?: string): Promise<void> => {
-    const update: Record<string, unknown> = { status: "rejected", reviewed_by: rejectedBy, reviewed_at: new Date().toISOString() };
+  reject: async (id: string, adminId: string, reason?: string): Promise<void> => {
+    const update: Record<string, unknown> = { status: "rejected", reviewed_by: adminId, reviewed_at: new Date().toISOString() };
     if (reason) update.review_note = reason;
     await updateEarlyCheckout(id, update);
   },
