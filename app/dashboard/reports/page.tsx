@@ -63,6 +63,14 @@ import {
   Shield,
 } from "lucide-react";
 
+const REPORT_TABS = [
+  { value: "policies", label: "Policies", icon: FileText },
+  { value: "premiums", label: "Premiums", icon: DollarSign },
+  { value: "renewals", label: "Renewals", icon: CalendarClock },
+  { value: "customers", label: "Customers", icon: Users },
+  { value: "attendance", label: "Attendance", icon: Clock },
+];
+
 export default function ReportsPage() {
   const { user: dbUser } = useAuth();
   const { settings } = useAppSettings();
@@ -73,6 +81,7 @@ export default function ReportsPage() {
   const now = new Date();
   const [attYear, setAttYear] = useState(now.getFullYear());
   const [attMonth, setAttMonth] = useState(now.getMonth() + 1);
+  const [activeTab, setActiveTab] = useState("policies");
 
   // Executive summary
   const { data: exec, isLoading: execLoading } = useExecutiveSummary();
@@ -145,7 +154,7 @@ export default function ReportsPage() {
           <Loader2 className="h-8 w-8 animate-spin text-primary" />
         </div>
       ) : exec ? (
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
           <KPICard
             label="Total Policies"
             value={exec.totalPolicies}
@@ -182,43 +191,55 @@ export default function ReportsPage() {
       ) : null}
 
       {/* Tabs */}
-      <Tabs defaultValue="policies" className="space-y-4">
-        <TabsList className="bg-card-elevated border border-border-strong flex-wrap h-auto gap-1 p-1">
-          <TabsTrigger
-            value="policies"
-            className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
-          >
-            <FileText className="h-4 w-4 mr-1.5" />
-            Policies
-          </TabsTrigger>
-          <TabsTrigger
-            value="premiums"
-            className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
-          >
-            <DollarSign className="h-4 w-4 mr-1.5" />
-            Premiums
-          </TabsTrigger>
-          <TabsTrigger
-            value="renewals"
-            className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
-          >
-            <CalendarClock className="h-4 w-4 mr-1.5" />
-            Renewals
-          </TabsTrigger>
-          <TabsTrigger
-            value="customers"
-            className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
-          >
-            <Users className="h-4 w-4 mr-1.5" />
-            Customers
-          </TabsTrigger>
-          <TabsTrigger
-            value="attendance"
-            className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
-          >
-            <Clock className="h-4 w-4 mr-1.5" />
-            Attendance
-          </TabsTrigger>
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
+        {/* Mobile: Dropdown selector */}
+        <div className="sm:hidden">
+          <Select value={activeTab} onValueChange={setActiveTab}>
+            <SelectTrigger className="w-full bg-background border-border-strong">
+              <SelectValue>
+                {(() => {
+                  const tab = REPORT_TABS.find((t) => t.value === activeTab);
+                  const Icon = tab?.icon || FileText;
+                  return (
+                    <span className="flex items-center gap-2">
+                      <Icon className="h-4 w-4" />
+                      {tab?.label || activeTab}
+                    </span>
+                  );
+                })()}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent className="bg-card-elevated border-border-strong">
+              {REPORT_TABS.map((t) => {
+                const Icon = t.icon;
+                return (
+                  <SelectItem key={t.value} value={t.value}>
+                    <span className="flex items-center gap-2">
+                      <Icon className="h-4 w-4" />
+                      {t.label}
+                    </span>
+                  </SelectItem>
+                );
+              })}
+            </SelectContent>
+          </Select>
+        </div>
+
+        {/* Desktop: Tab list */}
+        <TabsList className="hidden sm:flex bg-card-elevated border border-border-strong flex-wrap h-auto gap-1 p-1">
+          {REPORT_TABS.map((t) => {
+            const Icon = t.icon;
+            return (
+              <TabsTrigger
+                key={t.value}
+                value={t.value}
+                className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+              >
+                <Icon className="h-4 w-4 mr-1.5" />
+                {t.label}
+              </TabsTrigger>
+            );
+          })}
         </TabsList>
 
         {/* ---- Policies Tab ---- */}
@@ -340,12 +361,12 @@ export default function ReportsPage() {
 
         {/* ---- Attendance Tab ---- */}
         <TabsContent value="attendance" className="space-y-4">
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <Select
               value={String(attYear)}
               onValueChange={(v) => setAttYear(Number(v))}
             >
-              <SelectTrigger className="w-[100px] bg-background border-border-strong text-foreground">
+              <SelectTrigger className="w-full sm:w-[100px] bg-background border-border-strong text-foreground">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="bg-card-elevated border-border-strong">
@@ -362,7 +383,7 @@ export default function ReportsPage() {
               value={String(attMonth)}
               onValueChange={(v) => setAttMonth(Number(v))}
             >
-              <SelectTrigger className="w-[130px] bg-background border-border-strong text-foreground">
+              <SelectTrigger className="w-full sm:w-[130px] bg-background border-border-strong text-foreground">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="bg-card-elevated border-border-strong">

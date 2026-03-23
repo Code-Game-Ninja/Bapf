@@ -338,7 +338,7 @@ function FieldRenderer({
             value={value}
             onChange={(e) => onChange(e.target.value)}
             placeholder={field.placeholder}
-            className={`${inputCls} max-w-md`}
+            className={`${inputCls} w-full sm:max-w-md`}
           />
         </div>
       );
@@ -348,7 +348,7 @@ function FieldRenderer({
         <div className="grid gap-2">
           <Label className="text-foreground font-medium">{field.label}</Label>
           <p className="text-muted-foreground text-sm -mt-1">{field.description}</p>
-          <div className="flex items-center gap-2 max-w-xs">
+          <div className="flex items-center gap-2 w-full sm:max-w-xs">
             <Input
               type="number"
               value={value}
@@ -373,7 +373,7 @@ function FieldRenderer({
             type="time"
             value={value}
             onChange={(e) => onChange(e.target.value)}
-            className={`${inputCls} max-w-[180px]`}
+            className={`${inputCls} w-full sm:max-w-[180px]`}
           />
         </div>
       );
@@ -384,7 +384,7 @@ function FieldRenderer({
           <Label className="text-foreground font-medium">{field.label}</Label>
           <p className="text-muted-foreground text-sm -mt-1">{field.description}</p>
           <Select value={value} onValueChange={onChange}>
-            <SelectTrigger className={`${inputCls} max-w-md`}>
+            <SelectTrigger className={`${inputCls} w-full sm:max-w-md`}>
               <SelectValue placeholder="Select..." />
             </SelectTrigger>
             <SelectContent className="bg-card-elevated border-border-strong">
@@ -400,7 +400,7 @@ function FieldRenderer({
 
     case "switch":
       return (
-        <div className="flex items-center justify-between max-w-lg rounded-lg border border-border-strong p-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 w-full sm:max-w-lg rounded-lg border border-border-strong p-4">
           <div className="space-y-0.5">
             <Label className="text-foreground font-medium">{field.label}</Label>
             <p className="text-muted-foreground text-sm">{field.description}</p>
@@ -421,7 +421,7 @@ function FieldRenderer({
             value={value}
             onChange={(e) => onChange(e.target.value)}
             rows={3}
-            className={`${inputCls} max-w-xl`}
+            className={`${inputCls} w-full sm:max-w-xl`}
           />
         </div>
       );
@@ -554,7 +554,46 @@ export default function SettingsPage() {
 
       {/* Tabs */}
       <Tabs value={tab} onValueChange={setTab}>
-        <TabsList className="bg-background border border-border-strong flex-wrap h-auto gap-1 p-1">
+        {/* Mobile: Dropdown selector */}
+        <div className="sm:hidden mb-4">
+          <Select value={tab} onValueChange={setTab}>
+            <SelectTrigger className="w-full bg-background border-border-strong">
+              <SelectValue>
+                {(() => {
+                  const Icon = CATEGORY_ICONS[tab] || Settings;
+                  const cat = SETTINGS_CATEGORIES.find((c) => c.value === tab);
+                  return (
+                    <span className="flex items-center gap-2">
+                      <Icon className="h-4 w-4" />
+                      {cat?.label || tab}
+                    </span>
+                  );
+                })()}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent className="bg-card-elevated border-border-strong">
+              {SETTINGS_CATEGORIES.map((c) => {
+                const Icon = CATEGORY_ICONS[c.value] || Settings;
+                return (
+                  <SelectItem key={c.value} value={c.value}>
+                    <span className="flex items-center gap-2">
+                      <Icon className="h-4 w-4" />
+                      {c.label}
+                      {catCounts[c.value] > 0 && (
+                        <Badge variant="secondary" className="ml-1.5 h-5 text-xs bg-skeleton text-foreground">
+                          {catCounts[c.value]}
+                        </Badge>
+                      )}
+                    </span>
+                  </SelectItem>
+                );
+              })}
+            </SelectContent>
+          </Select>
+        </div>
+
+        {/* Desktop: Tab list */}
+        <TabsList className="hidden sm:flex bg-background border border-border-strong flex-wrap h-auto gap-1 p-1">
           {SETTINGS_CATEGORIES.map((c) => {
             const Icon = CATEGORY_ICONS[c.value] || Settings;
             return (

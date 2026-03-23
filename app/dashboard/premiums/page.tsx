@@ -189,7 +189,7 @@ export default function PremiumsPage() {
       {/* Header */}
       <motion.div
         variants={staggerItem}
-        className="flex items-center justify-between"
+        className="flex flex-col sm:flex-row sm:items-center justify-between gap-4"
       >
         <div>
           <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
@@ -201,7 +201,7 @@ export default function PremiumsPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <ExportButton
             data={filtered.map((p) => ({
               period: p.period || "",
@@ -227,8 +227,8 @@ export default function PremiumsPage() {
             onClick={() => setShowChart(!showChart)}
             className="border-secondary text-foreground"
           >
-            <BarChart3 className="h-4 w-4 mr-1" />
-            {showChart ? "Hide" : "Show"} Chart
+            <BarChart3 className="h-4 w-4 sm:mr-1" />
+            <span className="hidden sm:inline">{showChart ? "Hide" : "Show"} Chart</span>
           </Button>
 
           {isAdminOrManager && (
@@ -238,11 +238,11 @@ export default function PremiumsPage() {
               className="bg-primary text-primary-foreground hover:bg-primary/90"
             >
               {generating ? (
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                <Loader2 className="h-4 w-4 sm:mr-2 animate-spin" />
               ) : (
-                <RefreshCw className="h-4 w-4 mr-2" />
+                <RefreshCw className="h-4 w-4 sm:mr-2" />
               )}
-              Auto-Generate
+              <span className="hidden sm:inline">Auto-Generate</span>
             </Button>
           )}
         </div>

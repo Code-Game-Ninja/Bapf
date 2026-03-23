@@ -253,7 +253,7 @@ export function LeadForm({ open, onOpenChange, editData, onSuccess }: LeadFormPr
             />
 
             {/* Mobile + Alt Mobile */}
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <FormField
                 control={form.control}
                 name="mobile"
@@ -312,7 +312,7 @@ export function LeadForm({ open, onOpenChange, editData, onSuccess }: LeadFormPr
             />
 
             {/* POC Name + Location */}
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <FormField
                 control={form.control}
                 name="poc_name"
@@ -342,7 +342,7 @@ export function LeadForm({ open, onOpenChange, editData, onSuccess }: LeadFormPr
             </div>
 
             {/* Client Type + Estimated Value */}
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <FormField
                 control={form.control}
                 name="client_type"
@@ -389,7 +389,7 @@ export function LeadForm({ open, onOpenChange, editData, onSuccess }: LeadFormPr
             </div>
 
             {/* Source + Priority */}
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <FormField
                 control={form.control}
                 name="source"
@@ -467,7 +467,7 @@ export function LeadForm({ open, onOpenChange, editData, onSuccess }: LeadFormPr
             />
 
             {/* Status (edit mode only) + Follow-Up Date */}
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {isEdit && (
                 <FormField
                   control={form.control}

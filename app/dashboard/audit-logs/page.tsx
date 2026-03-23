@@ -222,7 +222,7 @@ export default function AuditLogsPage() {
             <CardTitle className="text-foreground text-sm">Action Breakdown</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="flex flex-wrap gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2">
               {Object.entries(stats.byAction)
                 .sort(([, a], [, b]) => b - a)
                 .map(([action, count]) => {
@@ -230,15 +230,15 @@ export default function AuditLogsPage() {
                   return (
                     <div
                       key={action}
-                      className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border-strong bg-background"
+                      className="flex items-center gap-2 px-3 py-2 rounded-lg border border-border-strong bg-background"
                     >
-                      <ActionIcon action={action} className="h-3.5 w-3.5" />
-                      <span className="text-foreground text-sm">
+                      <ActionIcon action={action} className="h-3.5 w-3.5 shrink-0" />
+                      <span className="text-foreground text-sm truncate">
                         {cfg?.label || action}
                       </span>
                       <Badge
                         variant="secondary"
-                        className="h-5 text-xs bg-skeleton text-foreground"
+                        className="h-5 text-xs bg-skeleton text-foreground ml-auto shrink-0"
                       >
                         {count}
                       </Badge>
@@ -252,8 +252,9 @@ export default function AuditLogsPage() {
 
       {/* Filters */}
       <div className="flex flex-col gap-3">
-        <div className="flex flex-col sm:flex-row gap-3">
-          <div className="relative flex-1">
+        {/* Search + Action Filter + Module Filter */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="relative sm:col-span-2">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
               placeholder="Search by user, details, module..."
@@ -263,7 +264,7 @@ export default function AuditLogsPage() {
             />
           </div>
           <Select value={actionFilter} onValueChange={(v) => handleFilterChange(setActionFilter, v)}>
-            <SelectTrigger className="w-[160px] bg-background border-border-strong text-foreground">
+            <SelectTrigger className="w-full bg-background border-border-strong text-foreground">
               <SelectValue placeholder="All Actions" />
             </SelectTrigger>
             <SelectContent className="bg-card-elevated border-border-strong">
@@ -282,7 +283,7 @@ export default function AuditLogsPage() {
             </SelectContent>
           </Select>
           <Select value={moduleFilter} onValueChange={(v) => handleFilterChange(setModuleFilter, v)}>
-            <SelectTrigger className="w-[160px] bg-background border-border-strong text-foreground">
+            <SelectTrigger className="w-full bg-background border-border-strong text-foreground">
               <SelectValue placeholder="All Modules" />
             </SelectTrigger>
             <SelectContent className="bg-card-elevated border-border-strong">
@@ -301,14 +302,15 @@ export default function AuditLogsPage() {
             </SelectContent>
           </Select>
         </div>
-        <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center">
-          <div className="flex items-center gap-2">
-            <CalendarDays className="h-4 w-4 text-muted-foreground" />
+        {/* Date Range + Export */}
+        <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+          <div className="flex items-center gap-2 flex-wrap">
+            <CalendarDays className="h-4 w-4 text-muted-foreground hidden sm:block" />
             <Input
               type="date"
               value={dateFrom}
               onChange={(e) => { setDateFrom(e.target.value); setPage(1); }}
-              className="w-[160px] bg-background border-border-strong text-foreground text-sm"
+              className="flex-1 sm:flex-none sm:w-[140px] bg-background border-border-strong text-foreground text-sm"
               placeholder="From"
             />
             <span className="text-muted-foreground text-sm">to</span>
@@ -316,7 +318,7 @@ export default function AuditLogsPage() {
               type="date"
               value={dateTo}
               onChange={(e) => { setDateTo(e.target.value); setPage(1); }}
-              className="w-[160px] bg-background border-border-strong text-foreground text-sm"
+              className="flex-1 sm:flex-none sm:w-[140px] bg-background border-border-strong text-foreground text-sm"
               placeholder="To"
             />
             {(dateFrom || dateTo) && (
@@ -325,9 +327,7 @@ export default function AuditLogsPage() {
               </Button>
             )}
           </div>
-          <div className="sm:ml-auto">
-            <ExportButton data={exportData} columns={exportColumns} filename="audit-logs" />
-          </div>
+          <ExportButton data={exportData} columns={exportColumns} filename="audit-logs" />
         </div>
       </div>
 
@@ -350,58 +350,106 @@ export default function AuditLogsPage() {
               <p className="text-muted-foreground">No audit logs found</p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow className="border-border-strong">
-                    <TableHead className="text-muted-foreground w-[50px]" />
-                    <TableHead className="text-muted-foreground">Timestamp</TableHead>
-                    <TableHead className="text-muted-foreground">User</TableHead>
-                    <TableHead className="text-muted-foreground">Action</TableHead>
-                    <TableHead className="text-muted-foreground">Module</TableHead>
-                    <TableHead className="text-muted-foreground">Details</TableHead>
-                    <TableHead className="text-muted-foreground w-[50px]" />
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {paginated.map((log) => (
-                    <TableRow key={log.id} className="border-border-strong hover:bg-background">
-                      <TableCell>
-                        <ActionIcon action={log.action} />
-                      </TableCell>
-                      <TableCell>
-                        {log.createdAt && (
-                          <LogTimestamp timestamp={log.createdAt} />
-                        )}
-                      </TableCell>
-                      <TableCell className="text-foreground text-sm font-medium">
-                        {log.user_name || log.user_id}
-                      </TableCell>
-                      <TableCell>
-                        <ActionBadge action={log.action} />
-                      </TableCell>
-                      <TableCell>
-                        <ModuleBadge module={log.module} />
-                      </TableCell>
-                      <TableCell className="text-muted-foreground text-sm max-w-[300px] truncate">
-                        {log.details || "-"}
-                      </TableCell>
-                      <TableCell>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                          aria-label="View log details"
-                          onClick={() => setSelectedLog(log)}
-                        >
-                          <Eye className="h-4 w-4" />
-                        </Button>
-                      </TableCell>
+            <>
+              {/* Desktop Table */}
+              <div className="hidden md:block overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="border-border-strong">
+                      <TableHead className="text-muted-foreground w-[50px]" />
+                      <TableHead className="text-muted-foreground">Timestamp</TableHead>
+                      <TableHead className="text-muted-foreground">User</TableHead>
+                      <TableHead className="text-muted-foreground">Action</TableHead>
+                      <TableHead className="text-muted-foreground">Module</TableHead>
+                      <TableHead className="text-muted-foreground">Details</TableHead>
+                      <TableHead className="text-muted-foreground w-[50px]" />
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
+                  </TableHeader>
+                  <TableBody>
+                    {paginated.map((log) => (
+                      <TableRow key={log.id} className="border-border-strong hover:bg-background">
+                        <TableCell>
+                          <ActionIcon action={log.action} />
+                        </TableCell>
+                        <TableCell>
+                          {log.createdAt && (
+                            <LogTimestamp timestamp={log.createdAt} />
+                          )}
+                        </TableCell>
+                        <TableCell className="text-foreground text-sm font-medium">
+                          {log.user_name || log.user_id}
+                        </TableCell>
+                        <TableCell>
+                          <ActionBadge action={log.action} />
+                        </TableCell>
+                        <TableCell>
+                          <ModuleBadge module={log.module} />
+                        </TableCell>
+                        <TableCell className="text-muted-foreground text-sm max-w-[300px] truncate">
+                          {log.details || "-"}
+                        </TableCell>
+                        <TableCell>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                            aria-label="View log details"
+                            onClick={() => setSelectedLog(log)}
+                          >
+                            <Eye className="h-4 w-4" />
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+
+              {/* Mobile Cards */}
+              <div className="md:hidden divide-y divide-border-strong">
+                {paginated.map((log) => (
+                  <div key={log.id} className="p-4 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <ActionIcon action={log.action} />
+                        <ActionBadge action={log.action} />
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                        onClick={() => setSelectedLog(log)}
+                      >
+                        <Eye className="h-4 w-4" />
+                      </Button>
+                    </div>
+                    <div className="space-y-2 pt-1">
+                      <div className="flex items-center justify-between text-sm">
+                        <span className="text-muted-foreground">User</span>
+                        <span className="text-foreground font-medium truncate max-w-[60%]">
+                          {log.user_name || log.user_id}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between text-sm">
+                        <span className="text-muted-foreground">Module</span>
+                        <ModuleBadge module={log.module} />
+                      </div>
+                      {log.createdAt && (
+                        <div className="flex items-center justify-between text-sm">
+                          <span className="text-muted-foreground">Time</span>
+                          <LogTimestamp timestamp={log.createdAt} />
+                        </div>
+                      )}
+                    </div>
+                    {log.details && (
+                      <p className="text-xs text-muted-foreground line-clamp-2 pt-2 border-t border-border-strong/50">
+                        {log.details}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </>
           )}
         </CardContent>
       </Card>

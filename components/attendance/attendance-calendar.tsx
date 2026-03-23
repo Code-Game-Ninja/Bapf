@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Attendance, Holiday } from "@/lib/types";
 import { ATTENDANCE_STATUSES } from "@/lib/validations/attendance";
 import { CalendarDays } from "lucide-react";
+import { useIsMobile } from "@/lib/hooks/use-media-query";
 
 interface AttendanceCalendarProps {
   year: number;
@@ -19,6 +20,7 @@ export function AttendanceCalendar({
   records,
   holidays = [],
 }: AttendanceCalendarProps) {
+  const isMobile = useIsMobile();
   const calendarData = useMemo(() => {
     // Build map of date â†’ attendance
     const attendanceMap: Record<string, Attendance> = {};
@@ -85,7 +87,9 @@ export function AttendanceCalendar({
     return weeks;
   }, [year, month, records, holidays]);
 
-  const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const dayNames = isMobile
+    ? ["S", "M", "T", "W", "T", "F", "S"]
+    : ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const monthName = new Date(year, month - 1).toLocaleDateString("en-IN", {
     month: "long",
     year: "numeric",
@@ -124,12 +128,12 @@ export function AttendanceCalendar({
             <div key={wi} className="grid grid-cols-7 gap-1">
               {week.map((cell, ci) =>
                 !cell ? (
-                  <div key={ci} className="h-10" />
+                  <div key={ci} className="h-8 sm:h-10" />
                 ) : (
                   <div
                     key={ci}
                     className={`
-                      h-10 rounded-md flex flex-col items-center justify-center text-xs relative
+                      h-8 sm:h-10 rounded-md flex flex-col items-center justify-center text-xs relative
                       ${cell.isToday ? "ring-1 ring-primary" : ""}
                       ${cell.isWeekend ? "bg-background/50" : "bg-background"}
                       ${cell.isHoliday ? "bg-[#60a5fa]/10" : ""}

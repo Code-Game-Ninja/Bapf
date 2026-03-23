@@ -226,7 +226,7 @@ export default function SalesLeadsPage() {
       <div className="space-y-3">
         {/* Row 1: Search + primary filters */}
         <div className="flex flex-col sm:flex-row gap-3">
-          <div className="relative flex-1 max-w-md">
+          <div className="relative flex-1 sm:max-w-md">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input
               placeholder="Search name, lead #, phone, POC, location..."
@@ -239,7 +239,7 @@ export default function SalesLeadsPage() {
             />
           </div>
           <Select value={statusFilter} onValueChange={(v) => { setStatusFilter(v); setCurrentPage(1); }}>
-            <SelectTrigger className="w-[150px]">
+            <SelectTrigger className="w-full sm:w-[150px]">
               <SelectValue placeholder="Status" />
             </SelectTrigger>
             <SelectContent>
@@ -250,7 +250,7 @@ export default function SalesLeadsPage() {
             </SelectContent>
           </Select>
           <Select value={sourceFilter} onValueChange={(v) => { setSourceFilter(v); setCurrentPage(1); }}>
-            <SelectTrigger className="w-[150px]">
+            <SelectTrigger className="w-full sm:w-[150px]">
               <SelectValue placeholder="Source" />
             </SelectTrigger>
             <SelectContent>
@@ -261,7 +261,7 @@ export default function SalesLeadsPage() {
             </SelectContent>
           </Select>
           <Select value={priorityFilter} onValueChange={(v) => { setPriorityFilter(v); setCurrentPage(1); }}>
-            <SelectTrigger className="w-[140px]">
+            <SelectTrigger className="w-full sm:w-[140px]">
               <SelectValue placeholder="Priority" />
             </SelectTrigger>
             <SelectContent>
@@ -276,7 +276,7 @@ export default function SalesLeadsPage() {
         {/* Row 2: Additional filters */}
         <div className="flex flex-col sm:flex-row gap-3">
           <Select value={clientTypeFilter} onValueChange={(v) => { setClientTypeFilter(v); setCurrentPage(1); }}>
-            <SelectTrigger className="w-[150px]">
+            <SelectTrigger className="w-full sm:w-[150px]">
               <SelectValue placeholder="Client Type" />
             </SelectTrigger>
             <SelectContent>
@@ -288,7 +288,7 @@ export default function SalesLeadsPage() {
           </Select>
           {role !== "employee" && users && (
             <Select value={salespersonFilter} onValueChange={(v) => { setSalespersonFilter(v); setCurrentPage(1); }}>
-              <SelectTrigger className="w-[170px]">
+              <SelectTrigger className="w-full sm:w-[170px]">
                 <SelectValue placeholder="Salesperson" />
               </SelectTrigger>
               <SelectContent>
@@ -299,12 +299,12 @@ export default function SalesLeadsPage() {
               </SelectContent>
             </Select>
           )}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-1 sm:flex-none">
             <Input
               type="date"
               value={dateFrom}
               onChange={(e) => { setDateFrom(e.target.value); setCurrentPage(1); }}
-              className="w-[150px]"
+              className="flex-1 sm:w-[150px]"
               placeholder="From"
             />
             <span className="text-muted-foreground text-xs">to</span>
@@ -312,7 +312,7 @@ export default function SalesLeadsPage() {
               type="date"
               value={dateTo}
               onChange={(e) => { setDateTo(e.target.value); setCurrentPage(1); }}
-              className="w-[150px]"
+              className="flex-1 sm:w-[150px]"
               placeholder="To"
             />
           </div>
@@ -325,13 +325,13 @@ export default function SalesLeadsPage() {
 
         {/* Row 3: Estimated Value range */}
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-xs text-muted-foreground font-medium">Est. Value:</span>
+          <span className="text-xs text-muted-foreground font-medium whitespace-nowrap">Est. Value:</span>
           <Input
             type="number"
             min={0}
             value={estValueMin}
             onChange={(e) => { setEstValueMin(e.target.value); setCurrentPage(1); }}
-            className="w-[120px] text-xs"
+            className="w-[100px] sm:w-[120px] text-xs"
             placeholder="Min ₹"
           />
           <span className="text-muted-foreground text-xs">–</span>
@@ -340,7 +340,7 @@ export default function SalesLeadsPage() {
             min={0}
             value={estValueMax}
             onChange={(e) => { setEstValueMax(e.target.value); setCurrentPage(1); }}
-            className="w-[120px] text-xs"
+            className="w-[100px] sm:w-[120px] text-xs"
             placeholder="Max ₹"
           />
         </div>
