@@ -122,30 +122,37 @@ export default async function proxy(request: NextRequest) {
 
   // ---- Refresh Supabase session (keeps auth cookies alive) ----
   let supabaseResponse = NextResponse.next({ request });
-  try {
-    const supabase = createServerClient<Database>(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-      {
-        cookies: {
-          getAll() {
-            return request.cookies.getAll();
+  const token = getToken(request);
+
+  // Skip getUser() for static-like paths or if no token exists (unless it's the root)
+  const shouldVerify = pathname === "/" || (token && !pathname.startsWith("/dashboard") && !pathname.startsWith("/api/"));
+
+  if (shouldVerify) {
+    try {
+      const supabase = createServerClient<Database>(
+        process.env.NEXT_PUBLIC_SUPABASE_URL!,
+        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+        {
+          cookies: {
+            getAll() {
+              return request.cookies.getAll();
+            },
+            setAll(cookiesToSet) {
+              cookiesToSet.forEach(({ name, value }) =>
+                request.cookies.set(name, value)
+              );
+              supabaseResponse = NextResponse.next({ request });
+              cookiesToSet.forEach(({ name, value, options }) =>
+                supabaseResponse.cookies.set(name, value, { ...options, secure: false })
+              );
+            },
           },
-          setAll(cookiesToSet) {
-            cookiesToSet.forEach(({ name, value }) =>
-              request.cookies.set(name, value)
-            );
-            supabaseResponse = NextResponse.next({ request });
-            cookiesToSet.forEach(({ name, value, options }) =>
-              supabaseResponse.cookies.set(name, value, { ...options, secure: false })
-            );
-          },
-        },
-      }
-    );
-    await supabase.auth.getUser();
-  } catch {
-    // Non-fatal — continue even if session refresh fails
+        }
+      );
+      await supabase.auth.getUser();
+    } catch {
+      // Non-fatal — continue even if session refresh fails
+    }
   }
 
   // Skip public paths
