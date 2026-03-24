@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { format } from "date-fns";
-import { Clock, LogIn, LogOut, Loader2, CalendarDays } from "lucide-react";
+import { Clock, LogIn, LogOut, Loader2, CalendarDays, ClockArrowDown } from "lucide-react";
 import {
   Card,
   CardContent,
@@ -18,6 +18,7 @@ import { auditLogService } from "@/lib/services/audit-log.service";
 
 import {
   useTodayAttendance,
+  useMyTodayEarlyCheckout,
   invalidateAttendance,
 } from "@/lib/hooks/use-attendance";
 import { toast } from "sonner";
@@ -40,11 +41,20 @@ export function AttendanceWidget() {
   const { data: todayRecords, isLoading, mutate: revalidate } = useTodayAttendance(
     dbUser?.id || null
   );
+  const { data: earlyCheckoutRequests } = useMyTodayEarlyCheckout(dbUser?.id || null);
   const todayRecord = todayRecords?.[0] ?? null;
   const [loading, setLoading] = useState(false);
 
   const isCheckedIn = !!todayRecord?.check_in;
   const isCheckedOut = !!todayRecord?.check_out;
+
+  // Check if there's a pending early checkout request
+  const pendingEarlyCheckout = earlyCheckoutRequests?.find(
+    (req) => req.status === "pending"
+  );
+  const approvedEarlyCheckout = earlyCheckoutRequests?.find(
+    (req) => req.status === "approved"
+  );
 
   const handleAction = async () => {
     if (!dbUser) return;
@@ -151,6 +161,36 @@ export function AttendanceWidget() {
               <LogOut className="h-4 w-4 mr-2" />
               Day Complete
             </Button>
+          ) : isCheckedIn && pendingEarlyCheckout ? (
+            <div className="flex flex-col items-end gap-1">
+              <Badge variant="outline" className="text-[10px] px-2 py-0.5 border-amber-500 text-amber-500">
+                <ClockArrowDown className="h-3 w-3 mr-1" />
+                Early Leave Pending
+              </Badge>
+              <span className="text-[10px] text-muted-foreground">
+                {pendingEarlyCheckout.requested_time}
+              </span>
+            </div>
+          ) : isCheckedIn && approvedEarlyCheckout && !isCheckedOut ? (
+            <div className="flex flex-col items-end gap-1">
+              <Badge variant="outline" className="text-[10px] px-2 py-0.5 border-green-500 text-green-500">
+                <ClockArrowDown className="h-3 w-3 mr-1" />
+                Early Leave Approved
+              </Badge>
+              <Button
+                onClick={handleAction}
+                disabled={loading}
+                variant="destructive"
+                size="sm"
+              >
+                {loading ? (
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                ) : (
+                  <LogOut className="h-4 w-4 mr-2" />
+                )}
+                Check Out
+              </Button>
+            </div>
           ) : (
             <Button
               onClick={handleAction}
