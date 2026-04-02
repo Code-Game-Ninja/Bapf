@@ -564,6 +564,123 @@ const TEMPLATES = {
       </div>
     `,
   }),
+
+  /**
+   * KYC Document Request email
+   */
+  kycReminder: (data: {
+    customerName: string;
+    portalUrl: string;
+    senderName: string;
+  }) => ({
+    subject: `Action Required: Please Upload Your KYC Documents`,
+    html: `
+      <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e5e5e5; border-radius: 8px; overflow: hidden;">
+        <div style="background: #161616; padding: 24px 32px;">
+          <h1 style="color: #EEAE9D; margin: 0; font-size: 24px;">${co()}</h1>
+        </div>
+        <div style="padding: 32px;">
+          <h2 style="color: #f59e0b; margin: 0 0 16px;">&#9888; KYC Documents Required</h2>
+          <p style="color: #5D5D5D; line-height: 1.6;">
+            Dear <strong>${esc(data.customerName)}</strong>,
+          </p>
+          <p style="color: #5D5D5D; line-height: 1.6;">
+            We noticed that your latest KYC (Know Your Customer) documents are missing or require an update.
+            Ensuring your KYC is up to date is essential for uninterrupted service and compliance.
+          </p>
+          <p style="color: #5D5D5D; line-height: 1.6;">
+            Please log in to your Customer Portal to upload your documents securely.
+          </p>
+          <div style="margin: 24px 0;">
+            <a href="${esc(data.portalUrl)}" style="background: #EEAE9D; color: #161616; padding: 12px 24px; border-radius: 6px; text-decoration: none; font-weight: 600; display: inline-block;">
+              Upload KYC Now
+            </a>
+          </div>
+          <p style="color: #9ca3af; font-size: 13px; line-height: 1.6;">
+            If you have any questions, please contact our support team or reach out directly to <strong>${esc(data.senderName)}</strong>.
+          </p>
+        </div>
+        ${emailFooter()}
+      </div>
+    `,
+  }),
+
+  /**
+   * Alert sent to original email when Customer login gets modified
+   */
+  emailChangedOld: (data: {
+    customerName: string;
+    oldEmail: string;
+    newEmail: string;
+  }) => ({
+    subject: `Security Alert: Your Login ID has been Changed`,
+    html: `
+      <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e5e5e5; border-radius: 8px; overflow: hidden;">
+        <div style="background: #161616; padding: 24px 32px;">
+          <h1 style="color: #EEAE9D; margin: 0; font-size: 24px;">${co()}</h1>
+        </div>
+        <div style="padding: 32px;">
+          <h2 style="color: #ef4444; margin: 0 0 16px;">&#128274; Login Email Changed</h2>
+          <p style="color: #5D5D5D; line-height: 1.6;">
+            Dear <strong>${esc(data.customerName)}</strong>,
+          </p>
+          <p style="color: #5D5D5D; line-height: 1.6;">
+            The email address associated with your Customer Portal login has just been updated by an administrator.
+          </p>
+          <table style="width: 100%; border-collapse: collapse; margin: 16px 0;">
+            <tr>
+              <td style="padding: 8px 12px; background: #f9f9f9; color: #5D5D5D; border: 1px solid #e5e5e5; width: 40%;">Previous Email</td>
+              <td style="padding: 8px 12px; border: 1px solid #e5e5e5; color: #ef4444; font-weight: 600; text-decoration: line-through;">${esc(data.oldEmail)}</td>
+            </tr>
+            <tr>
+              <td style="padding: 8px 12px; background: #f9f9f9; color: #5D5D5D; border: 1px solid #e5e5e5;">New Email</td>
+              <td style="padding: 8px 12px; border: 1px solid #e5e5e5; color: #10b981; font-weight: 600;">${esc(data.newEmail)}</td>
+            </tr>
+          </table>
+          <p style="color: #5D5D5D; line-height: 1.6;">
+            If you requested this change, no further action is needed. However, if you did not request or authorize this change, please contact our support team immediately.
+          </p>
+        </div>
+        ${emailFooter()}
+      </div>
+    `,
+  }),
+
+  /**
+   * Alert sent to new email when Customer login gets modified
+   */
+  emailChangedNew: (data: {
+    customerName: string;
+    newEmail: string;
+    portalUrl: string;
+  }) => ({
+    subject: `Your Login Credentials have been Updated`,
+    html: `
+      <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e5e5e5; border-radius: 8px; overflow: hidden;">
+        <div style="background: #161616; padding: 24px 32px;">
+          <h1 style="color: #EEAE9D; margin: 0; font-size: 24px;">${co()}</h1>
+        </div>
+        <div style="padding: 32px;">
+          <h2 style="color: #161616; margin: 0 0 16px;">Login Email Updated</h2>
+          <p style="color: #5D5D5D; line-height: 1.6;">
+            Dear <strong>${esc(data.customerName)}</strong>,
+          </p>
+          <p style="color: #5D5D5D; line-height: 1.6;">
+            Your portal login details have been updated by an administrator. This email address (<strong>${esc(data.newEmail)}</strong>) will now be used as your Login ID for the Customer Portal.
+          </p>
+          <p style="color: #5D5D5D; line-height: 1.6;">
+            If you do not know your password, please use the <strong>Forgot Password</strong> option on the login screen, or contact your agent or administrator for your new credentials.
+          </p>
+          <div style="margin: 24px 0;">
+            <a href="${esc(data.portalUrl)}" style="background: #EEAE9D; color: #161616; padding: 12px 24px; border-radius: 6px; text-decoration: none; font-weight: 600; display: inline-block;">
+              Go to Customer Portal
+            </a>
+          </div>
+        </div>
+        ${emailFooter()}
+      </div>
+    `,
+  }),
 };
 
 // ---- Email Service ----
@@ -743,6 +860,21 @@ class EmailService {
 
   async sendEarlyCheckoutNotice(to: string, data: Parameters<typeof TEMPLATES.earlyCheckoutNotice>[0]) {
     const { subject, html } = TEMPLATES.earlyCheckoutNotice(data);
+    return this.send({ to, subject, html });
+  }
+
+  async sendKycReminder(to: string, data: Parameters<typeof TEMPLATES.kycReminder>[0]) {
+    const { subject, html } = TEMPLATES.kycReminder(data);
+    return this.send({ to, subject, html });
+  }
+
+  async sendEmailChangedOld(to: string, data: Parameters<typeof TEMPLATES.emailChangedOld>[0]) {
+    const { subject, html } = TEMPLATES.emailChangedOld(data);
+    return this.send({ to, subject, html });
+  }
+
+  async sendEmailChangedNew(to: string, data: Parameters<typeof TEMPLATES.emailChangedNew>[0]) {
+    const { subject, html } = TEMPLATES.emailChangedNew(data);
     return this.send({ to, subject, html });
   }
 

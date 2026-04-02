@@ -53,6 +53,10 @@ import {
   Stamp,
   DatabaseZap,
   RotateCcw,
+  Briefcase,
+  Stethoscope,
+  Receipt,
+  ShieldCheck,
 } from "lucide-react";
 
 // ─── Field type definitions ────────────────────────────────────────
@@ -108,6 +112,24 @@ const CATEGORY_FIELDS: Record<string, SettingFieldDef[]> = {
     { key: "auto_generate_policy_number", label: "Auto-Generate Policy Numbers", type: "switch", description: "Automatically assign sequential policy numbers when creating new policies" },
     { key: "renewal_reminder_days", label: "Renewal Reminder (Days)", type: "number", description: "How many days before expiry to send renewal reminder notifications", min: 1, max: 365, suffix: "days" },
     { key: "policy_expiry_warning_days", label: "Expiry Warning (Days)", type: "number", description: "How many days before expiry to start showing warning indicators", min: 1, max: 365, suffix: "days" },
+  ],
+
+  proposals: [
+    { key: "proposal_prefix", label: "Proposal Prefix", type: "text", description: "Prefix added to auto-generated proposal numbers (e.g. PRP-00001)", placeholder: "PRP" },
+    { key: "proposal_validity_days", label: "Proposal Validity", type: "number", description: "How long new proposals remain valid before expiring", min: 1, max: 365, suffix: "days" },
+  ],
+
+  claims: [
+    { key: "claim_sla_days", label: "Claim SLA Target", type: "number", description: "Target number of days for resolving and settling claims", min: 1, max: 90, suffix: "days" },
+  ],
+
+  invoices: [
+    { key: "invoice_prefix", label: "Invoice Prefix", type: "text", description: "Prefix added to auto-generated invoices (e.g. INV-00001)", placeholder: "INV" },
+    { key: "default_invoice_due_days", label: "Default Payment Terms", type: "number", description: "Default number of days until invoices are marked overdue", min: 0, max: 90, suffix: "days" },
+  ],
+
+  kyc: [
+    { key: "auto_verify_kyc_low_risk", label: "Auto-Verify Low Risk", type: "switch", description: "Automatically verify incoming KYC documents that meet low-risk criteria" },
   ],
 
   attendance: [
@@ -175,6 +197,10 @@ const CATEGORY_FIELDS: Record<string, SettingFieldDef[]> = {
 const CATEGORY_DESCRIPTIONS: Record<string, string> = {
   general: "Company information, branding, currency, and regional defaults",
   policy: "Policy numbering, renewal alerts, and expiry warning thresholds",
+  proposals: "Quotation and proposal settings, including validity periods",
+  claims: "Service Level Agreements (SLAs) and claim assignment rules",
+  invoices: "Financial settings, invoice generation, and payment terms",
+  kyc: "Document verification rules and compliance settings",
   attendance: "Office hours, late marking, checkout rules, and working days",
   branches: "Branch management and multi-branch configuration",
   notifications: "Notification channels, retention, and delivery preferences",
@@ -188,6 +214,10 @@ const CATEGORY_DESCRIPTIONS: Record<string, string> = {
 const CATEGORY_ICONS: Record<string, React.ElementType> = {
   general: Building2,
   policy: FileText,
+  proposals: Briefcase,
+  claims: Stethoscope,
+  invoices: Receipt,
+  kyc: ShieldCheck,
   attendance: CalendarDays,
   branches: GitBranch,
   notifications: Bell,

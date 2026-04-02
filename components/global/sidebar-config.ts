@@ -13,8 +13,17 @@ import {
   Shield,
   UserCog,
   Settings,
-  Wallet,
   Target,
+  FileCheck,
+  ShieldAlert,
+  Receipt,
+  BookOpen,
+  MessageSquare,
+  TrendingUp,
+  UsersRound,
+  ClipboardList,
+  FileSearch,
+  GitBranch,
 } from "lucide-react";
 import type { UserRole } from "@/lib/types";
 
@@ -40,8 +49,15 @@ export const menuItems: MenuItem[] = [
     roles: ["admin", "manager", "employee"],
     children: [
       { label: "All Customers", href: "/dashboard/customers" },
+      { label: "KYC Documents", href: "/dashboard/kyc", roles: ["admin", "manager"] },
       { label: "Portal Credentials", href: "/dashboard/customers/credentials", roles: ["admin"] },
     ],
+  },
+  {
+    label: "Proposals",
+    href: "/dashboard/proposals",
+    icon: GitBranch,
+    roles: ["admin", "manager", "employee"],
   },
   {
     label: "Policies",
@@ -52,7 +68,14 @@ export const menuItems: MenuItem[] = [
       { label: "All Policies", href: "/dashboard/policies" },
       { label: "Expiry View", href: "/dashboard/policies/expiry" },
       { label: "Weekly View", href: "/dashboard/policies/weekly" },
+      { label: "Endorsements", href: "/dashboard/endorsements" },
     ],
+  },
+  {
+    label: "Claims",
+    href: "/dashboard/claims",
+    icon: ShieldAlert,
+    roles: ["admin", "manager", "employee"],
   },
   {
     label: "Renewals",
@@ -66,7 +89,16 @@ export const menuItems: MenuItem[] = [
     icon: DollarSign,
     roles: ["admin", "manager"],
   },
-  // { label: "Commissions", href: "/dashboard/commissions", icon: Wallet, roles: ["admin", "manager"] }, -- temporarily disabled
+  {
+    label: "Invoices",
+    href: "/dashboard/invoices",
+    icon: Receipt,
+    roles: ["admin", "manager"],
+    children: [
+      { label: "All Invoices", href: "/dashboard/invoices" },
+      { label: "Ledger", href: "/dashboard/invoices/ledger", roles: ["admin"] },
+    ],
+  },
   {
     label: "Attendance",
     href: "/dashboard/attendance",
@@ -86,6 +118,12 @@ export const menuItems: MenuItem[] = [
     roles: ["admin", "manager", "employee"],
   },
   {
+    label: "Communications",
+    href: "/dashboard/communications",
+    icon: MessageSquare,
+    roles: ["admin", "manager"],
+  },
+  {
     label: "Notifications",
     href: "/dashboard/notifications",
     icon: Bell,
@@ -98,10 +136,32 @@ export const menuItems: MenuItem[] = [
     roles: ["admin", "manager"],
   },
   {
+    label: "Performance",
+    href: "/dashboard/performance",
+    icon: TrendingUp,
+    roles: ["admin", "manager"],
+  },
+  {
+    label: "Team",
+    href: "/dashboard/team",
+    icon: UsersRound,
+    roles: ["admin", "manager"],
+  },
+  {
     label: "Reports",
     href: "/dashboard/reports",
     icon: BarChart3,
     roles: ["admin", "manager"],
+    children: [
+      { label: "Business Reports", href: "/dashboard/reports" },
+      { label: "IRDA Reports", href: "/dashboard/irda" },
+    ],
+  },
+  {
+    label: "SOP",
+    href: "/dashboard/sop",
+    icon: BookOpen,
+    roles: ["admin", "manager", "employee"],
   },
   {
     label: "Audit Logs",

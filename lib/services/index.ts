@@ -54,3 +54,33 @@ export { reportsService } from "./reports.service";
 
 // ── Sales Leads ──────────────────────────────────────────────────
 export { leadService } from "./lead.service";
+
+// ── Proposals ────────────────────────────────────────────────────
+export { proposalService } from "./proposal.service";
+
+// ── Claims ───────────────────────────────────────────────────────
+export { claimService } from "./claim.service";
+
+// ── Invoices & Ledger ────────────────────────────────────────────
+export { invoiceService, ledgerService } from "./invoice.service";
+
+// ── KYC Documents ────────────────────────────────────────────────
+export { kycService } from "./kyc.service";
+
+// ── Endorsements ─────────────────────────────────────────────────
+export { endorsementService } from "./endorsement.service";
+
+// ── SOPs ─────────────────────────────────────────────────────────
+export { sopService } from "./sop.service";
+
+// ── Communications ───────────────────────────────────────────────
+export { communicationService } from "./communication.service";
+
+// ── Performance & Analytics ──────────────────────────────────────
+export { performanceService } from "./performance.service";
+
+// ── IRDA Reports ─────────────────────────────────────────────────
+export { irdaService } from "./irda.service";
+
+// ── Pending Data ─────────────────────────────────────────────────
+export { pendingDataService } from "./pending-data.service";

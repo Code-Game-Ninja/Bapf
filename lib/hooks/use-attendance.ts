@@ -73,7 +73,9 @@ export function useUserMonthAttendance(
   userId: string | null, year: number, month: number
 ) {
   const start = `${year}-${String(month).padStart(2, "0")}-01`;
-  const end = `${year}-${String(month).padStart(2, "0")}-31`;
+  // Get the actual last day of the month (handles Feb, Apr, Jun, Sep, Nov correctly)
+  const lastDay = new Date(year, month, 0).getDate(); // month is 1-indexed, so month+1-1=month gives last day
+  const end = `${year}-${String(month).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
   return useCollection<Attendance>(
     userId ? `attendance-user-${userId}-${year}-${month}` : null,
     "attendance",

@@ -75,12 +75,49 @@ export async function getUserCount(): Promise<number> {
   return count ?? 0;
 }
 
+// Assign/unassign employee to manager
+export async function assignToManager(userId: string, managerId: string | null): Promise<void> {
+  const { error } = await supabase
+    .from(TABLE)
+    .update({ mapped_manager_id: managerId, updated_at: new Date().toISOString() })
+    .eq("id", userId);
+  if (error) throw new Error(error.message);
+}
+
+// Get employees by manager
+export async function getEmployeesByManager(managerId: string): Promise<User[]> {
+  const { data, error } = await supabase
+    .from(TABLE)
+    .select("*")
+    .eq("mapped_manager_id", managerId)
+    .eq("status", "active")
+    .order("name", { ascending: true });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as User[];
+}
+
+// Get unassigned employees (no manager)
+export async function getUnassignedEmployees(): Promise<User[]> {
+  const { data, error } = await supabase
+    .from(TABLE)
+    .select("*")
+    .is("mapped_manager_id", null)
+    .in("role", ["employee", "manager"])
+    .eq("status", "active")
+    .order("name", { ascending: true });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as User[];
+}
+
 // Backward-compatible service wrapper
 export const userService = {
   getAll: getAllUsers,
   getById: getUserById,
   getByUid: getUserById,
   update: updateUser,
+  assignToManager,
+  getEmployeesByManager,
+  getUnassignedEmployees,
   /**
    * Update a user via the Admin SDK API route (PUT /api/users/[id]).
    */

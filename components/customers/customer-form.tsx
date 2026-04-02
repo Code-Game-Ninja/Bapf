@@ -123,7 +123,21 @@ export function CustomerForm({
       };
 
       if (isEdit && editData) {
-        await customerService.update(editData.id, cleanData);
+        const token = session?.access_token;
+        const res = await fetch(`/api/customers/${editData.id}/update`, {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify(cleanData),
+        });
+
+        if (!res.ok) {
+           const errData = await res.json();
+           throw new Error(errData.error || "Failed to update customer");
+        }
+
         await auditLogService.logAction(
           user.id,
           user.name,

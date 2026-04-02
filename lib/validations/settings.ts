@@ -89,6 +89,10 @@ export type SendNotificationFormData = z.infer<typeof sendNotificationSchema>;
 export const SETTINGS_CATEGORIES = [
   { value: "general", label: "General" },
   { value: "policy", label: "Policy" },
+  { value: "proposals", label: "Proposals" },
+  { value: "claims", label: "Claims" },
+  { value: "invoices", label: "Invoices" },
+  { value: "kyc", label: "KYC" },
   { value: "attendance", label: "Attendance" },
   { value: "branches", label: "Branches" },
   { value: "notifications", label: "Notifications" },

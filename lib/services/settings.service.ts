@@ -98,6 +98,20 @@ export const DEFAULT_SETTINGS: DefaultSetting[] = [
   { key: "policy_expiry_warning_days", value: "60", category: "policy", description: "Days before expiry to show warnings" },
   { key: "auto_generate_policy_number", value: "true", category: "policy", description: "Automatically generate policy numbers" },
 
+  // ── Proposals ──
+  { key: "proposal_prefix", value: "PRP", category: "proposals", description: "Prefix for auto-generated proposal numbers (e.g. PRP-00001)" },
+  { key: "proposal_validity_days", value: "30", category: "proposals", description: "Default validity period for new proposals (days)" },
+
+  // ── Claims ──
+  { key: "claim_sla_days", value: "14", category: "claims", description: "Target SLA for claim settlement (days)" },
+
+  // ── Invoices ──
+  { key: "invoice_prefix", value: "INV", category: "invoices", description: "Prefix for auto-generated invoice numbers" },
+  { key: "default_invoice_due_days", value: "15", category: "invoices", description: "Default payment terms (days until due)" },
+
+  // ── KYC ──
+  { key: "auto_verify_kyc_low_risk", value: "false", category: "kyc", description: "Automatically verify low-risk KYC documents" },
+
   // ── Attendance ──
   { key: "office_start_time", value: "09:00", category: "attendance", description: "Office opening time (HH:mm)" },
   { key: "office_end_time", value: "18:00", category: "attendance", description: "Office closing time (HH:mm)" },

@@ -168,7 +168,7 @@ export function AttendanceWidget() {
                 Early Leave Pending
               </Badge>
               <span className="text-[10px] text-muted-foreground">
-                {pendingEarlyCheckout.requested_time}
+                {formatTime(pendingEarlyCheckout.createdAt)}
               </span>
             </div>
           ) : isCheckedIn && approvedEarlyCheckout && !isCheckedOut ? (

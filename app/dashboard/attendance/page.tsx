@@ -30,6 +30,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
 import {
   AttendanceStatusBadge,
   CheckInOutButton,
@@ -43,6 +44,7 @@ import {
 } from "@/components/attendance/early-checkout";
 import { attendanceService } from "@/lib/services/attendance.service";
 import { auditLogService } from "@/lib/services/audit-log.service";
+import { useTeamHierarchy } from "@/lib/hooks/use-performance";
 
 import {
   AlertDialog,
@@ -131,6 +133,43 @@ export default function AttendancePage() {
   const hasPendingRequest = (myEarlyCheckouts || []).some((r) => r.status === "pending");
   const [deleteAttendanceTarget, setDeleteAttendanceTarget] = useState<{ id: string; name: string } | null>(null);
   const [sendingNotificationId, setSendingNotificationId] = useState<string | null>(null);
+
+  // Team hierarchy for filtering
+  const { data: teamHierarchy } = useTeamHierarchy();
+  const [teamFilter, setTeamFilter] = useState<string>("all");
+
+  // Build manager options and member mapping
+  const managers = useMemo(() => (teamHierarchy ?? []).filter(u => u.role === "manager"), [teamHierarchy]);
+  const managerMemberMap = useMemo(() => {
+    const map: Record<string, string[]> = {};
+    (teamHierarchy ?? []).forEach(u => {
+      if (u.mapped_manager_id) {
+        if (!map[u.mapped_manager_id]) map[u.mapped_manager_id] = [];
+        map[u.mapped_manager_id].push(u.id);
+      }
+    });
+    return map;
+  }, [teamHierarchy]);
+
+  // Filter attendance records by team
+  const filteredDateRecords = useMemo(() => {
+    if (!dateRecords) return [];
+    if (teamFilter === "all") return dateRecords;
+    if (teamFilter === "unassigned") {
+      const assignedUserIds = new Set(Object.values(managerMemberMap).flat());
+      return dateRecords.filter(r => !assignedUserIds.has(r.user_id));
+    }
+    // Filter by specific manager's team
+    const teamMemberIds = managerMemberMap[teamFilter] ?? [];
+    // Include the manager themselves
+    const filterIds = new Set([teamFilter, ...teamMemberIds]);
+    return dateRecords.filter(r => filterIds.has(r.user_id));
+  }, [dateRecords, teamFilter, managerMemberMap]);
+
+  // Get manager name for display
+  const getManagerName = (managerId: string) => {
+    return managers.find(m => m.id === managerId)?.name ?? "Unknown";
+  };
 
   // Send attendance email reminder (late or absent)
   const handleSendAttendanceReminder = async (
@@ -448,17 +487,36 @@ export default function AttendancePage() {
         {/* ---- Team Tab (Admin) ---- */}
         {isAdminOrManager && (
           <TabsContent value="team" className="space-y-4">
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <Input
                 type="date"
                 value={selectedDate}
                 onChange={(e) => setSelectedDate(e.target.value)}
                 className="w-auto bg-background border-border-strong text-foreground"
               />
+              <Select value={teamFilter} onValueChange={setTeamFilter}>
+                <SelectTrigger className="w-[200px] bg-background border-border-strong text-foreground">
+                  <SelectValue placeholder="Filter by team" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Teams</SelectItem>
+                  {managers.map(m => (
+                    <SelectItem key={m.id} value={m.id}>
+                      {m.name}&apos;s Team ({(managerMemberMap[m.id]?.length ?? 0) + 1})
+                    </SelectItem>
+                  ))}
+                  <SelectItem value="unassigned">Unassigned Employees</SelectItem>
+                </SelectContent>
+              </Select>
+              {teamFilter !== "all" && (
+                <Badge variant="outline" className="bg-blue-500/10 text-blue-400 text-xs">
+                  Showing: {teamFilter === "unassigned" ? "Unassigned" : `${getManagerName(teamFilter)}'s Team`}
+                </Badge>
+              )}
             </div>
 
             <Card className="bg-card-elevated border-border-strong">
-              <CardHeader className="pb-3">
+              <CardHeader className="pb-3 flex flex-row items-center justify-between">
                 <CardTitle className="text-foreground text-lg">
                   Team Attendance —{" "}
                   {new Date(selectedDate + "T00:00:00").toLocaleDateString(
@@ -470,11 +528,14 @@ export default function AttendancePage() {
                     }
                   )}
                 </CardTitle>
+                <span className="text-xs text-muted-foreground">
+                  {filteredDateRecords.length} record{filteredDateRecords.length !== 1 ? "s" : ""}
+                </span>
               </CardHeader>
               <CardContent>
-                {!dateRecords?.length ? (
+                {!filteredDateRecords?.length ? (
                   <p className="text-muted-foreground text-sm text-center py-6">
-                    No records for this date
+                    No records for this date{teamFilter !== "all" ? " in selected team" : ""}
                   </p>
                 ) : (
                   <div className="overflow-x-auto">
@@ -483,6 +544,9 @@ export default function AttendancePage() {
                         <TableRow className="border-border-strong">
                           <TableHead className="text-muted-foreground">
                             Name
+                          </TableHead>
+                          <TableHead className="text-muted-foreground">
+                            Team
                           </TableHead>
                           <TableHead className="text-muted-foreground">
                             Status
@@ -502,7 +566,12 @@ export default function AttendancePage() {
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {dateRecords.map((record) => (
+                        {filteredDateRecords.map((record) => {
+                          // Find manager for this user
+                          const userInfo = teamHierarchy?.find(u => u.id === record.user_id);
+                          const managerId = userInfo?.mapped_manager_id;
+                          const managerName = managerId ? getManagerName(managerId) : null;
+                          return (
                           <TableRow
                             key={record.id}
                             className="border-border-strong cursor-pointer hover:bg-background"
@@ -514,6 +583,15 @@ export default function AttendancePage() {
                           >
                             <TableCell className="text-foreground">
                               {record.user_name || "Unknown"}
+                            </TableCell>
+                            <TableCell className="text-muted-foreground text-xs">
+                              {managerName ? (
+                                <Badge variant="outline" className="text-[10px] bg-blue-500/10 text-blue-400">
+                                  {managerName}
+                                </Badge>
+                              ) : (
+                                <span className="text-muted-foreground/50">—</span>
+                              )}
                             </TableCell>
                             <TableCell>
                               <AttendanceStatusBadge
@@ -591,7 +669,8 @@ export default function AttendancePage() {
                               </div>
                             </TableCell>
                           </TableRow>
-                        ))}
+                        );
+                        })}
                       </TableBody>
                     </Table>
                   </div>
