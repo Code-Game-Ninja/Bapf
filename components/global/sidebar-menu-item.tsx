@@ -49,8 +49,8 @@ export function SidebarMenuItem({
           className={cn(
             "flex items-center w-full gap-3 px-3 py-2.5 rounded-lg text-sm font-quicksand transition-colors",
             active
-              ? "bg-sidebar-accent text-sidebar-primary"
-              : "text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground",
+              ? "bg-[#5d787a] text-white shadow-[0_8px_20px_rgba(93,120,122,0.28)]"
+              : "text-[#5f7274] hover:bg-[#f1e9dd] hover:text-[#2f3e40]",
             collapsed && "justify-center px-2"
           )}
           title={collapsed ? item.label : undefined}
@@ -72,8 +72,8 @@ export function SidebarMenuItem({
           className={cn(
             "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-quicksand transition-colors",
             active
-              ? "bg-sidebar-accent text-sidebar-primary"
-              : "text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground",
+              ? "bg-[#5d787a] text-white shadow-[0_8px_20px_rgba(93,120,122,0.28)]"
+              : "text-[#5f7274] hover:bg-[#f1e9dd] hover:text-[#2f3e40]",
             collapsed && "justify-center px-2"
           )}
           title={collapsed ? item.label : undefined}
@@ -97,7 +97,7 @@ export function SidebarMenuItem({
               transition={{ duration: 0.2 }}
               className="overflow-hidden"
             >
-              <div className="ml-7 mt-1 space-y-0.5 border-l border-sidebar-border pl-3">
+              <div className="ml-7 mt-1 space-y-0.5 border-l border-[#e2d2bf] pl-3">
                 {visibleChildren!.map((child) => (
                   <Link
                     key={child.href}
@@ -106,8 +106,8 @@ export function SidebarMenuItem({
                     className={cn(
                       "block px-3 py-2 rounded-md text-xs uppercase tracking-wider font-quicksand transition-colors",
                       pathname === child.href
-                        ? "text-sidebar-primary bg-sidebar-accent/50"
-                        : "text-sidebar-foreground/50 hover:text-sidebar-foreground hover:bg-sidebar-accent/30"
+                        ? "text-[#2f3e40] bg-[#e7efee]"
+                        : "text-[#738486] hover:text-[#2f3e40] hover:bg-[#f1e9dd]"
                     )}
                     aria-current={pathname === child.href ? "page" : undefined}
                   >

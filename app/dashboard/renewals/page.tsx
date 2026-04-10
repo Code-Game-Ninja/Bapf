@@ -102,18 +102,21 @@ function getStatusIcon(status: RenewalStatus) {
   }
 }
 
-function daysUntil(date: Date): number {
-  const now = new Date();
-  now.setHours(0, 0, 0, 0);
+function daysUntil(date: Date, todayStartMs: number): number {
   const d = new Date(date);
   d.setHours(0, 0, 0, 0);
-  return Math.ceil((d.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+  return Math.ceil((d.getTime() - todayStartMs) / (1000 * 60 * 60 * 24));
 }
 
 export default function RenewalsPage() {
   const router = useRouter();
   const { user } = useAuth();
   const { settings } = useAppSettings();
+  const [todayStartMs] = useState(() => {
+    const now = new Date();
+    now.setHours(0, 0, 0, 0);
+    return now.getTime();
+  });
   const isAdminOrManager = user?.role === "admin" || user?.role === "manager";
 
   // View mode
@@ -312,15 +315,16 @@ export default function RenewalsPage() {
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="space-y-6"
+        className="space-y-5"
       >
         {/* Page Header */}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="rounded-[2rem] border border-[#e5d7c6] bg-white/85 p-6 shadow-[0_12px_28px_rgba(47,62,64,0.05)] backdrop-blur flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h1 className="font-heading text-2xl font-bold text-foreground">
+            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#798478]">Renewal Management</p>
+            <h1 className="mt-2 font-heading text-3xl font-bold tracking-tight text-[#2f3e40]">
               Renewals
             </h1>
-            <p className="text-sm text-muted-foreground">
+            <p className="mt-2 text-sm text-[#627579]">
               Track policy renewals, send reminders, and manage follow-ups
             </p>
           </div>
@@ -346,7 +350,7 @@ export default function RenewalsPage() {
               <Button
                 onClick={handleAutoGenerate}
                 disabled={isGenerating}
-                className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
+                className="gap-2 bg-[#2f3e40] text-white hover:bg-[#5d787a]"
               >
                 {isGenerating ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -399,7 +403,7 @@ export default function RenewalsPage() {
             },
           ].map((stat) => (
             <motion.div key={stat.label} variants={staggerItem}>
-              <Card className="border-muted-foreground/20 bg-card-elevated">
+              <Card className="border-[#e4d6c5] bg-white/90 shadow-[0_8px_18px_rgba(47,62,64,0.04)]">
                 <CardContent className="flex items-center gap-3 p-3">
                   <div
                     className="rounded-lg p-2"
@@ -411,10 +415,10 @@ export default function RenewalsPage() {
                     />
                   </div>
                   <div>
-                    <p className="text-xl font-bold text-foreground">
+                    <p className="text-xl font-bold text-[#2f3e40]">
                       {stat.value}
                     </p>
-                    <p className="text-xs text-muted-foreground">{stat.label}</p>
+                    <p className="text-xs text-[#728183]">{stat.label}</p>
                   </div>
                 </CardContent>
               </Card>
@@ -423,7 +427,7 @@ export default function RenewalsPage() {
         </motion.div>
 
         {/* View Toggle + Filters */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="rounded-2xl border border-[#e5d7c6] bg-white/90 p-3 shadow-[0_8px_18px_rgba(47,62,64,0.04)] flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2">
             {/* View mode toggle */}
             <Tabs
@@ -442,8 +446,8 @@ export default function RenewalsPage() {
 
             {/* Status filter */}
             <Select value={statusFilter} onValueChange={(v) => { setStatusFilter(v); setPage(1); }}>
-              <SelectTrigger className="w-[140px]">
-                <Filter className="mr-2 h-3.5 w-3.5 text-muted-foreground" />
+              <SelectTrigger className="w-35 border-[#e4d6c5] bg-[#fdfaf5] text-[#4d6a6d]">
+                <Filter className="mr-2 h-3.5 w-3.5 text-[#8d9a9a]" />
                 <SelectValue placeholder="All status" />
               </SelectTrigger>
               <SelectContent>
@@ -459,7 +463,7 @@ export default function RenewalsPage() {
 
           {/* Search */}
           <div className="relative w-full sm:w-64">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8d9a9a]" />
             <Input
               placeholder="Search by policy # or customer..."
               value={searchQuery}
@@ -467,7 +471,7 @@ export default function RenewalsPage() {
                 setSearchQuery(e.target.value);
                 setPage(1);
               }}
-              className="pl-10"
+              className="pl-10 border-[#e4d6c5] bg-[#fdfaf5]"
             />
           </div>
         </div>
@@ -486,14 +490,14 @@ export default function RenewalsPage() {
             {isLoading ? (
               <div className="space-y-3">
                 {Array.from({ length: 5 }).map((_, i) => (
-                  <Skeleton key={i} className="h-16 w-full rounded-lg" />
+                  <Skeleton key={i} className="h-16 w-full rounded-2xl bg-[#efe4d7]" />
                 ))}
               </div>
             ) : filtered.length === 0 ? (
-              <Card className="border-muted-foreground/20 bg-card-elevated">
+              <Card className="border-[#e4d6c5] bg-white/90">
                 <CardContent className="flex flex-col items-center gap-3 py-12">
-                  <CalendarClock className="h-12 w-12 text-muted-foreground/40" />
-                  <p className="text-sm text-muted-foreground">
+                  <CalendarClock className="h-12 w-12 text-[#99a7a7]" />
+                  <p className="text-sm text-[#627579]">
                     {searchQuery || statusFilter !== "all"
                       ? "No renewals match your filters"
                       : "No renewals yet. Click \"Auto-Generate\" to create from expiring policies."}
@@ -504,17 +508,17 @@ export default function RenewalsPage() {
               <>
                 {/* Desktop Table */}
                 <div className="hidden md:block">
-                  <Card className="border-muted-foreground/20 bg-card-elevated">
+                  <Card className="border-[#e4d6c5] bg-white/90 overflow-hidden shadow-[0_10px_22px_rgba(47,62,64,0.04)]">
                     <Table>
                       <TableHeader>
-                        <TableRow className="border-muted-foreground/20">
-                          <TableHead className="text-muted-foreground">Policy #</TableHead>
-                          <TableHead className="text-muted-foreground">Customer</TableHead>
-                          <TableHead className="text-muted-foreground">Due Date</TableHead>
-                          <TableHead className="text-muted-foreground">Days Left</TableHead>
-                          <TableHead className="text-muted-foreground">Status</TableHead>
-                          <TableHead className="text-muted-foreground">Notes</TableHead>
-                          <TableHead className="text-right text-muted-foreground">
+                        <TableRow className="border-[#e8dbc9] bg-[#f7f2ea]">
+                          <TableHead className="text-[#728183]">Policy #</TableHead>
+                          <TableHead className="text-[#728183]">Customer</TableHead>
+                          <TableHead className="text-[#728183]">Due Date</TableHead>
+                          <TableHead className="text-[#728183]">Days Left</TableHead>
+                          <TableHead className="text-[#728183]">Status</TableHead>
+                          <TableHead className="text-[#728183]">Notes</TableHead>
+                          <TableHead className="text-right text-[#728183]">
                             Actions
                           </TableHead>
                         </TableRow>
@@ -522,25 +526,25 @@ export default function RenewalsPage() {
                       <TableBody>
                         {paginated.map((renewal) => {
                           const dueDate = renewal.due_date ? new Date(renewal.due_date) : undefined;
-                          const days = dueDate ? daysUntil(dueDate) : null;
+                          const days = dueDate ? daysUntil(dueDate, todayStartMs) : null;
                           const isOverdue = days !== null && days < 0;
 
                           return (
                             <TableRow
                               key={renewal.id}
-                              className="cursor-pointer border-muted-foreground/10 transition-colors hover:bg-card"
+                              className="cursor-pointer border-[#f0e5d8] transition-colors hover:bg-[#f7efe4]"
                               onClick={() => {
                                 setSelectedRenewal(renewal);
                                 setShowStatusDialog(true);
                               }}
                             >
-                              <TableCell className="font-mono text-sm text-foreground">
+                              <TableCell className="font-mono text-sm text-[#2f3e40]">
                                 {renewal.policy_number || "—"}
                               </TableCell>
-                              <TableCell className="text-sm text-foreground">
+                              <TableCell className="text-sm text-[#2f3e40]">
                                 {renewal.customer_name || "—"}
                               </TableCell>
-                              <TableCell className="text-sm text-muted-foreground">
+                              <TableCell className="text-sm text-[#627579]">
                                 {dueDate?.toLocaleDateString("en-IN", {
                                   day: "2-digit",
                                   month: "short",
@@ -573,7 +577,7 @@ export default function RenewalsPage() {
                                   {renewal.status}
                                 </Badge>
                               </TableCell>
-                              <TableCell className="max-w-[200px] truncate text-xs text-muted-foreground">
+                              <TableCell className="max-w-50 truncate text-xs text-[#728183]">
                                 {renewal.notes || "—"}
                               </TableCell>
                               <TableCell>
@@ -651,13 +655,13 @@ export default function RenewalsPage() {
                 <div className="space-y-2 md:hidden">
                   {paginated.map((renewal) => {
                     const dueDate = renewal.due_date ? new Date(renewal.due_date) : undefined;
-                    const days = dueDate ? daysUntil(dueDate) : null;
+                    const days = dueDate ? daysUntil(dueDate, todayStartMs) : null;
                     const isOverdue = days !== null && days < 0;
 
                     return (
                       <Card
                         key={renewal.id}
-                        className="border-muted-foreground/20 bg-card-elevated"
+                        className="border-[#e4d6c5] bg-white/90 shadow-[0_8px_18px_rgba(47,62,64,0.04)]"
                       >
                         <CardContent className="p-3">
                           <div className="flex items-start justify-between">
@@ -665,11 +669,11 @@ export default function RenewalsPage() {
                               <p className="font-mono text-sm font-medium text-foreground">
                                 {renewal.policy_number || "—"}
                               </p>
-                              <p className="text-xs text-muted-foreground">
+                              <p className="text-xs text-[#728183]">
                                 {renewal.customer_name}
                               </p>
                               <div className="flex items-center gap-2">
-                                <span className="text-xs text-muted-foreground">
+                                <span className="text-xs text-[#728183]">
                                   Due:{" "}
                                   {dueDate?.toLocaleDateString("en-IN", {
                                     day: "2-digit",
@@ -701,7 +705,7 @@ export default function RenewalsPage() {
                               {renewal.status}
                             </Badge>
                           </div>
-                          <div className="mt-2 flex items-center justify-between border-t border-muted-foreground/10 pt-2">
+                          <div className="mt-2 flex items-center justify-between border-t border-[#ece1d3] pt-2">
                             <RenewalQuickActions renewal={renewal} />
                             <div className="flex items-center gap-1">
                               <Button
@@ -764,7 +768,7 @@ export default function RenewalsPage() {
                 {/* Pagination */}
                 {totalPages > 1 && (
                   <div className="flex items-center justify-between">
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-xs text-[#728183]">
                       Showing {(page - 1) * PAGE_SIZE + 1}—
                       {Math.min(page * PAGE_SIZE, filtered.length)} of{" "}
                       {filtered.length}
@@ -773,19 +777,19 @@ export default function RenewalsPage() {
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-8 w-8"
+                        className="h-8 w-8 border border-[#d8c8b5] bg-white text-[#4d6a6d] hover:bg-[#f2ebe2]"
                         disabled={page === 1}
                         onClick={() => setPage((p) => p - 1)}
                       >
                         <ChevronLeft className="h-4 w-4" />
                       </Button>
-                      <span className="px-2 text-xs text-muted-foreground">
+                      <span className="px-2 text-xs text-[#728183]">
                         {page} / {totalPages}
                       </span>
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-8 w-8"
+                        className="h-8 w-8 border border-[#d8c8b5] bg-white text-[#4d6a6d] hover:bg-[#f2ebe2]"
                         disabled={page >= totalPages}
                         onClick={() => setPage((p) => p + 1)}
                       >

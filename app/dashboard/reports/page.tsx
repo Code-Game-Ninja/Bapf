@@ -135,18 +135,19 @@ export default function ReportsPage() {
   })();
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <section className="rounded-[2rem] border border-[#e5d7c6] bg-white/85 p-6 shadow-[0_12px_28px_rgba(47,62,64,0.05)] backdrop-blur flex flex-col sm:flex-row items-start sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-foreground font-[family-name:var(--font-cabin)]">
+          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#798478]">Business Intelligence</p>
+          <h1 className="mt-2 text-3xl font-bold tracking-tight text-[#2f3e40] font-(family-name:--font-cabin)">
             Reports & Analytics
           </h1>
-          <p className="text-muted-foreground text-sm mt-1">
+          <p className="text-[#627579] text-sm mt-2">
             Business intelligence across all modules · {fyLabel}
           </p>
         </div>
-      </div>
+      </section>
 
       {/* Executive KPI Cards */}
       {execLoading ? (
@@ -195,7 +196,7 @@ export default function ReportsPage() {
         {/* Mobile: Dropdown selector */}
         <div className="sm:hidden">
           <Select value={activeTab} onValueChange={setActiveTab}>
-            <SelectTrigger className="w-full bg-background border-border-strong">
+            <SelectTrigger className="w-full border-[#e4d6c5] bg-white text-[#4d6a6d]">
               <SelectValue>
                 {(() => {
                   const tab = REPORT_TABS.find((t) => t.value === activeTab);
@@ -209,7 +210,7 @@ export default function ReportsPage() {
                 })()}
               </SelectValue>
             </SelectTrigger>
-            <SelectContent className="bg-card-elevated border-border-strong">
+            <SelectContent className="border-[#e4d6c5] bg-white">
               {REPORT_TABS.map((t) => {
                 const Icon = t.icon;
                 return (
@@ -226,14 +227,14 @@ export default function ReportsPage() {
         </div>
 
         {/* Desktop: Tab list */}
-        <TabsList className="hidden sm:flex bg-card-elevated border border-border-strong flex-wrap h-auto gap-1 p-1">
+        <TabsList className="hidden sm:flex border border-[#e4d6c5] bg-white/90 flex-wrap h-auto gap-1 p-1 rounded-2xl">
           {REPORT_TABS.map((t) => {
             const Icon = t.icon;
             return (
               <TabsTrigger
                 key={t.value}
                 value={t.value}
-                className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+                className="data-[state=active]:bg-[#5d787a] data-[state=active]:text-white"
               >
                 <Icon className="h-4 w-4 mr-1.5" />
                 {t.label}
@@ -276,7 +277,7 @@ export default function ReportsPage() {
             <Button
               variant="outline"
               size="sm"
-              className="border-border-strong text-foreground hover:bg-skeleton"
+              className="border-[#d8c8b5] bg-white text-[#4d6a6d] hover:bg-[#f2ebe2]"
               onClick={async () => {
                 if (premiumCollection) {
                   await exportToExcel(
@@ -310,7 +311,7 @@ export default function ReportsPage() {
             <Button
               variant="outline"
               size="sm"
-              className="border-border-strong text-foreground hover:bg-skeleton"
+              className="border-[#d8c8b5] bg-white text-[#4d6a6d] hover:bg-[#f2ebe2]"
               onClick={async () => {
                 if (monthlyRenewals) {
                   await exportToExcel(
@@ -339,7 +340,7 @@ export default function ReportsPage() {
             <Button
               variant="outline"
               size="sm"
-              className="border-border-strong text-foreground hover:bg-skeleton"
+              className="border-[#d8c8b5] bg-white text-[#4d6a6d] hover:bg-[#f2ebe2]"
               onClick={async () => {
                 if (customerGrowth) {
                   await exportToExcel(
@@ -366,13 +367,13 @@ export default function ReportsPage() {
               value={String(attYear)}
               onValueChange={(v) => setAttYear(Number(v))}
             >
-              <SelectTrigger className="w-full sm:w-[100px] bg-background border-border-strong text-foreground">
+              <SelectTrigger className="w-full sm:w-25 border-[#e4d6c5] bg-white text-[#4d6a6d]">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent className="bg-card-elevated border-border-strong">
+              <SelectContent className="bg-white border-[#e4d6c5]">
                 {[now.getFullYear() - 1, now.getFullYear(), now.getFullYear() + 1].map(
                   (y) => (
-                    <SelectItem key={y} value={String(y)} className="text-foreground">
+                    <SelectItem key={y} value={String(y)} className="text-[#2f3e40]">
                       {y}
                     </SelectItem>
                   )
@@ -383,12 +384,12 @@ export default function ReportsPage() {
               value={String(attMonth)}
               onValueChange={(v) => setAttMonth(Number(v))}
             >
-              <SelectTrigger className="w-full sm:w-[130px] bg-background border-border-strong text-foreground">
+              <SelectTrigger className="w-full sm:w-32.5 border-[#e4d6c5] bg-white text-[#4d6a6d]">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent className="bg-card-elevated border-border-strong">
+              <SelectContent className="bg-white border-[#e4d6c5]">
                 {Array.from({ length: 12 }, (_, i) => (
-                  <SelectItem key={i + 1} value={String(i + 1)} className="text-foreground">
+                  <SelectItem key={i + 1} value={String(i + 1)} className="text-[#2f3e40]">
                     {new Date(new Date().getFullYear(), i).toLocaleString("en-IN", { month: "long" })}
                   </SelectItem>
                 ))}
@@ -426,15 +427,15 @@ function KPICard({
   accent?: boolean;
 }) {
   return (
-    <Card className="bg-card-elevated border-border-strong">
+    <Card className="bg-white/90 border-[#e4d6c5] shadow-[0_8px_18px_rgba(47,62,64,0.04)]">
       <CardContent className="pt-4 pb-3 px-4">
-        <div className="flex items-center gap-2 text-muted-foreground">
+        <div className="flex items-center gap-2 text-[#728183]">
           {icon}
           <span className="text-xs truncate">{label}</span>
         </div>
         <p
           className={`text-xl font-bold mt-1 ${
-            accent ? "text-primary" : "text-foreground"
+            accent ? "text-[#5d787a]" : "text-[#2f3e40]"
           }`}
         >
           {value}
@@ -456,13 +457,13 @@ function MiniStat({
   color?: string;
 }) {
   return (
-    <Card className="bg-background border-border-strong">
+    <Card className="bg-white/90 border-[#e4d6c5] shadow-[0_8px_18px_rgba(47,62,64,0.04)]">
       <CardContent className="pt-3 pb-2 px-3">
-        <p className="text-xs text-muted-foreground">{label}</p>
+        <p className="text-xs text-[#728183]">{label}</p>
         <p
           className="text-lg font-bold mt-0.5"
           style={{
-            color: color || (accent ? "#EEAE9D" : "#F5F4F4"),
+            color: color || (accent ? "#5D787A" : "#2F3E40"),
           }}
         >
           {value}

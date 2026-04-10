@@ -184,62 +184,70 @@ function CustomerListView() {
   const canDelete = role === "admin";
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6">
+    <div className="max-w-7xl mx-auto space-y-5">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-cabin font-bold text-foreground uppercase tracking-wider">
-            Customers
-          </h1>
-          <p className="text-muted-foreground text-sm mt-1">
-            {filtered.length} customer{filtered.length !== 1 ? "s" : ""}{" "}
-            {searchQuery && "found"}
-          </p>
+      <section className="rounded-[2rem] border border-[#e5d7c6] bg-white/85 p-6 shadow-[0_12px_28px_rgba(47,62,64,0.05)] backdrop-blur">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#798478]">Customer Registry</p>
+            <h1 className="mt-2 text-3xl font-cabin font-bold tracking-tight text-[#2f3e40]">
+              Customers
+            </h1>
+            <p className="mt-2 text-sm text-[#627579]">
+              {filtered.length} customer{filtered.length !== 1 ? "s" : ""} {searchQuery && "found"}
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            {role === "admin" && (
+              <Button
+                variant="outline"
+                onClick={() => setBulkImportOpen(true)}
+                className="gap-2 border-[#d8c8b5] bg-white text-[#4d6a6d] hover:bg-[#f2ebe2]"
+              >
+                <Upload className="w-4 h-4" />
+                Bulk Import
+              </Button>
+            )}
+            {canEdit && (
+              <Button onClick={handleAddNew} className="gap-2 bg-[#2f3e40] text-white hover:bg-[#5d787a]">
+                <Plus className="w-4 h-4" />
+                Add Customer
+              </Button>
+            )}
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          {role === "admin" && (
-            <Button variant="outline" onClick={() => setBulkImportOpen(true)} className="gap-2">
-              <Upload className="w-4 h-4" />
-              Bulk Import
-            </Button>
-          )}
-          {canEdit && (
-            <Button onClick={handleAddNew} className="gap-2">
-              <Plus className="w-4 h-4" />
-              Add Customer
-            </Button>
-          )}
-        </div>
-      </div>
+      </section>
 
       {/* Search bar */}
-      <div className="relative max-w-md">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-        <Input
-          placeholder="Search by name, UID, phone, email..."
-          value={searchQuery}
-          onChange={(e) => {
-            setSearchQuery(e.target.value);
-            setCurrentPage(1);
-          }}
-          className="pl-10"
-        />
-      </div>
+      <section className="rounded-2xl border border-[#e5d7c6] bg-white/90 p-3 shadow-[0_8px_18px_rgba(47,62,64,0.04)]">
+        <div className="relative max-w-md">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#8d9a9a]" />
+          <Input
+            placeholder="Search by name, UID, phone, email..."
+            value={searchQuery}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setCurrentPage(1);
+            }}
+            className="pl-10 border-[#e4d6c5] bg-[#fdfaf5]"
+          />
+        </div>
+      </section>
 
       {/* Loading skeleton */}
       {isLoading ? (
         <div className="space-y-3">
           {Array.from({ length: 5 }).map((_, i) => (
-            <Skeleton key={i} className="h-16 w-full rounded-lg" />
+            <Skeleton key={i} className="h-16 w-full rounded-2xl bg-[#efe4d7]" />
           ))}
         </div>
       ) : filtered.length === 0 ? (
         /* Empty state */
-        <div className="flex flex-col items-center justify-center py-16 gap-4">
-          <div className="w-16 h-16 rounded-full bg-muted/50 flex items-center justify-center">
-            <Users className="w-8 h-8 text-muted-foreground" />
+        <div className="flex flex-col items-center justify-center gap-4 rounded-[2rem] border border-[#e5d7c6] bg-white/90 py-16">
+          <div className="w-16 h-16 rounded-full bg-[#ede3d5] flex items-center justify-center">
+            <Users className="w-8 h-8 text-[#7d8b8c]" />
           </div>
-          <p className="text-muted-foreground text-sm">
+          <p className="text-[#627579] text-sm">
             {searchQuery
               ? "No customers match your search."
               : "No customers yet. Add your first customer!"}
@@ -262,7 +270,7 @@ function CustomerListView() {
             <motion.div
               key={customer.id}
               variants={staggerItem}
-              className="bg-card border border-border rounded-xl p-4 space-y-3"
+              className="rounded-2xl border border-[#e4d6c5] bg-white/90 p-4 space-y-3 shadow-[0_8px_18px_rgba(47,62,64,0.04)]"
             >
               <div className="flex items-start justify-between">
                 <div>
@@ -341,11 +349,11 @@ function CustomerListView() {
         </motion.div>
       ) : (
         /* Desktop: Table view */
-        <div className="bg-card border border-border rounded-xl overflow-hidden">
+        <div className="rounded-[1.75rem] border border-[#e4d6c5] bg-white/90 overflow-hidden shadow-[0_10px_22px_rgba(47,62,64,0.04)]">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="font-cabin uppercase tracking-wider text-xs w-[100px]">
+                <TableHead className="font-cabin uppercase tracking-wider text-xs w-25">
                   UID
                 </TableHead>
                 <TableHead className="font-cabin uppercase tracking-wider text-xs">
@@ -360,7 +368,7 @@ function CustomerListView() {
                 <TableHead className="font-cabin uppercase tracking-wider text-xs">
                   City
                 </TableHead>
-                <TableHead className="font-cabin uppercase tracking-wider text-xs w-[80px]">
+                <TableHead className="font-cabin uppercase tracking-wider text-xs w-20">
                   Actions
                 </TableHead>
               </TableRow>
@@ -369,7 +377,7 @@ function CustomerListView() {
               {paginated.map((customer) => (
                 <TableRow
                   key={customer.id}
-                  className="group cursor-pointer hover:bg-muted/30"
+                  className="group cursor-pointer hover:bg-[#f7efe4]"
                   onClick={() =>
                     router.push(`/dashboard/customers/${customer.id}`)
                   }
@@ -464,13 +472,14 @@ function CustomerListView() {
       {/* Pagination */}
       {totalPages > 1 && (
         <div className="flex items-center justify-between">
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-[#728183]">
             Page {currentPage} of {totalPages}
           </p>
           <div className="flex gap-2">
             <Button
               variant="outline"
               size="sm"
+              className="border-[#d8c8b5] bg-white text-[#4d6a6d] hover:bg-[#f2ebe2]"
               disabled={currentPage === 1}
               onClick={() => setCurrentPage((p) => p - 1)}
             >
@@ -479,6 +488,7 @@ function CustomerListView() {
             <Button
               variant="outline"
               size="sm"
+              className="border-[#d8c8b5] bg-white text-[#4d6a6d] hover:bg-[#f2ebe2]"
               disabled={currentPage === totalPages}
               onClick={() => setCurrentPage((p) => p + 1)}
             >

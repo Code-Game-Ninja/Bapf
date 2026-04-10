@@ -32,32 +32,31 @@ export default function DashboardPage() {
   const isAdminOrManager = role === "admin" || role === "manager";
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6">
+    <div className="max-w-7xl mx-auto space-y-6 pb-2">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground font-[family-name:var(--font-cabin)]">
-            Dashboard
-          </h1>
-          <p className="text-muted-foreground text-sm mt-1">
-            {settings.welcome_message || (
-              <>
-                Welcome back,{" "}
-                <span className="text-primary font-semibold">
-                  {dbUser?.name}
-                </span>{" "}
-                &#x2014; {role?.toUpperCase()}
-              </>
-            )}
-          </p>
-        </div>
-        {stats && (
-          <div className="hidden sm:flex items-center gap-2 text-xs text-muted-foreground">
-            <Activity className="h-3.5 w-3.5" />
-            <span>{stats.presentToday} present today</span>
+      <section className="rounded-[2rem] border border-[#e5d7c6] bg-white/85 p-6 shadow-[0_14px_30px_rgba(47,62,64,0.05)] backdrop-blur">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#798478]">Operations Hub</p>
+            <h1 className="mt-2 text-3xl font-bold tracking-tight text-[#2f3e40] font-(family-name:--font-cabin)">
+              Dashboard
+            </h1>
+            <p className="mt-2 text-sm text-[#627579]">
+              {settings.welcome_message || (
+                <>
+                  Welcome back, <span className="font-semibold text-[#2f3e40]">{dbUser?.name}</span> - {role?.toUpperCase()}
+                </>
+              )}
+            </p>
           </div>
-        )}
-      </div>
+          {stats && (
+            <div className="inline-flex items-center gap-2 rounded-xl border border-[#e3d5c4] bg-[#f7f2ea] px-3 py-2 text-xs font-semibold text-[#627579]">
+              <Activity className="h-3.5 w-3.5" />
+              <span>{stats.presentToday} present today</span>
+            </div>
+          )}
+        </div>
+      </section>
 
       {/* Stat Cards */}
       <StatCardGrid stats={stats} loading={statsLoading} />

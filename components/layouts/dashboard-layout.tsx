@@ -43,10 +43,10 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   // Loading state
   if (loading) {
     return (
-      <div className="min-h-screen bg-background flex" role="status" aria-label="Loading dashboard">
+      <div className="min-h-screen bg-[#f9f7f2] flex" role="status" aria-label="Loading dashboard">
         <span className="sr-only">Loading dashboard…</span>
         {/* Skeleton sidebar */}
-        <div className="hidden lg:flex flex-col w-[250px] border-r border-border bg-card p-4 gap-4">
+        <div className="hidden lg:flex flex-col w-62.5 border-r border-[#e5d7c6] bg-white/80 p-4 gap-4">
           <Skeleton className="h-10 w-full" />
           <Skeleton className="h-6 w-3/4" />
           <Skeleton className="h-6 w-full" />
@@ -57,7 +57,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
         </div>
         <div className="flex-1 flex flex-col">
           {/* Skeleton navbar */}
-          <div className="h-16 border-b border-border flex items-center px-4 gap-4">
+          <div className="h-16 border-b border-[#e5d7c6] flex items-center px-4 gap-4 bg-white/75">
             <Skeleton className="h-9 w-64" />
             <div className="flex-1" />
             <Skeleton className="h-8 w-8 rounded-full" />
@@ -87,7 +87,13 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
 
   return (
     <AppSettingsProvider>
-    <div className="min-h-screen bg-background">
+    <div className="relative min-h-screen overflow-hidden bg-[#f9f7f2] text-[#2f3e40]">
+      <div className="pointer-events-none absolute inset-0">
+        <div className="absolute -top-20 -left-20 h-72 w-72 rounded-full bg-[#5d787a]/15 blur-3xl" />
+        <div className="absolute top-1/3 -right-20 h-80 w-80 rounded-full bg-[#c9ada1]/25 blur-3xl" />
+        <div className="absolute bottom-0 left-1/3 h-64 w-64 rounded-full bg-[#eadfce] blur-3xl" />
+      </div>
+
       {/* Sidebar */}
       <Sidebar
         collapsed={sidebarCollapsed}
@@ -98,7 +104,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
 
       {/* Main content area */}
       <motion.div
-        className="flex flex-col min-h-screen"
+        className="relative flex flex-col min-h-screen"
         animate={{
           marginLeft: isMobile ? 0 : sidebarWidth,
         }}
@@ -111,17 +117,19 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
         />
 
         {/* Page content */}
-        <main id="main-content" className="flex-1 p-4 md:p-6">
-          <Breadcrumbs />
-          <ErrorBoundary>
-            <motion.div
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.2 }}
-            >
-              {children}
-            </motion.div>
-          </ErrorBoundary>
+        <main id="main-content" className="flex-1 px-4 py-5 md:px-6 md:py-6 lg:px-8 lg:py-7">
+          <div className="mx-auto w-full max-w-375">
+            <Breadcrumbs />
+            <ErrorBoundary>
+              <motion.div
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.2 }}
+              >
+                {children}
+              </motion.div>
+            </ErrorBoundary>
+          </div>
         </main>
       </motion.div>
 

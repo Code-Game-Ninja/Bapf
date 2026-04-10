@@ -1,12 +1,11 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Menu,
   Search,
-  Bell,
   Moon,
   Sun,
   LogOut,
@@ -25,7 +24,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { NotificationBell } from "@/components/global/notification-bell";
 
@@ -66,12 +64,12 @@ export function Navbar({ onMenuClick, onSearchOpen }: NavbarProps) {
   };
 
   return (
-    <header className="sticky top-0 z-20 h-16 bg-background/80 backdrop-blur-xl border-b border-border flex items-center px-4 gap-3">
+    <header className="sticky top-0 z-20 h-16 border-b border-[#e5d7c6] bg-white/75 backdrop-blur-xl flex items-center px-4 gap-3 md:px-5 lg:px-6">
       {/* Mobile menu button */}
       <Button
         variant="ghost"
         size="icon"
-        className="lg:hidden text-foreground/70 hover:text-foreground"
+        className="lg:hidden rounded-xl text-[#5f7274] hover:bg-[#f3ece2] hover:text-[#2f3e40]"
         onClick={onMenuClick}
         aria-label="Open navigation menu"
       >
@@ -81,12 +79,12 @@ export function Navbar({ onMenuClick, onSearchOpen }: NavbarProps) {
       {/* Search button */}
       <Button
         variant="ghost"
-        className="hidden sm:flex items-center gap-2 text-muted-foreground hover:text-foreground h-9 px-3 bg-muted/50 rounded-lg flex-1 max-w-xs justify-start"
+        className="hidden sm:flex items-center gap-2 text-[#6f7f80] hover:text-[#2f3e40] h-10 px-3 bg-[#f5efe6] rounded-xl flex-1 max-w-xs justify-start border border-[#e5d7c6]"
         onClick={onSearchOpen}
       >
         <Search className="w-4 h-4" />
         <span className="text-xs uppercase tracking-wider">Search...</span>
-        <kbd className="ml-auto hidden md:inline-flex pointer-events-none h-5 items-center gap-1 rounded border border-border bg-muted px-1.5 font-mono text-[10px] text-muted-foreground">
+        <kbd className="ml-auto hidden md:inline-flex pointer-events-none h-5 items-center gap-1 rounded border border-[#dbcab7] bg-white px-1.5 font-mono text-[10px] text-[#7f8e8f]">
           {isMac ? "⌘K" : "Ctrl+K"}
         </kbd>
       </Button>
@@ -95,7 +93,7 @@ export function Navbar({ onMenuClick, onSearchOpen }: NavbarProps) {
       <Button
         variant="ghost"
         size="icon"
-        className="sm:hidden text-foreground/70 hover:text-foreground"
+        className="sm:hidden rounded-xl text-[#5f7274] hover:bg-[#f3ece2] hover:text-[#2f3e40]"
         onClick={onSearchOpen}
         aria-label="Search"
       >
@@ -114,8 +112,8 @@ export function Navbar({ onMenuClick, onSearchOpen }: NavbarProps) {
             className={cn(
               "hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-cabin font-bold",
               sessionCountdown <= 10
-                ? "bg-red-500/20 text-red-400 animate-pulse"
-                : "bg-yellow-500/20 text-yellow-400"
+                ? "bg-rose-100 text-rose-700 animate-pulse"
+                : "bg-amber-100 text-amber-700"
             )}
           >
             <Timer className="w-3.5 h-3.5" />
@@ -130,7 +128,7 @@ export function Navbar({ onMenuClick, onSearchOpen }: NavbarProps) {
           variant="ghost"
           size="icon"
           onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-          className="text-foreground/70 hover:text-foreground"
+          className="rounded-xl text-[#5f7274] hover:bg-[#f3ece2] hover:text-[#2f3e40]"
           aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
         >
           {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
@@ -143,24 +141,24 @@ export function Navbar({ onMenuClick, onSearchOpen }: NavbarProps) {
       {/* User dropdown */}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" className="flex items-center gap-2 h-9 px-2 hover:bg-muted/50">
+          <Button variant="ghost" className="flex items-center gap-2 h-10 px-2 rounded-xl hover:bg-[#f3ece2]">
             <Avatar className="w-7 h-7">
-              <AvatarFallback className="bg-primary/20 text-primary text-xs font-cabin font-bold">
+              <AvatarFallback className="bg-[#dce9e7] text-[#2f3e40] text-xs font-cabin font-bold">
                 {initials}
               </AvatarFallback>
             </Avatar>
             <div className="hidden md:flex flex-col items-start">
-              <span className="text-xs font-cabin font-semibold text-foreground truncate max-w-[100px]">
+              <span className="text-xs font-cabin font-semibold text-[#2f3e40] truncate max-w-25">
                 {user?.name}
               </span>
-              <span className="text-[10px] text-muted-foreground uppercase">
+              <span className="text-[10px] text-[#7b8b8b] uppercase">
                 {role}
               </span>
             </div>
-            <ChevronDown className="w-3.5 h-3.5 text-muted-foreground hidden md:block" />
+            <ChevronDown className="w-3.5 h-3.5 text-[#8a9898] hidden md:block" />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-48">
+        <DropdownMenuContent align="end" className="w-52 rounded-xl border-[#e3d6c6] bg-white/95 backdrop-blur">
           <div className="px-3 py-2">
             <p className="text-sm font-cabin font-semibold truncate">{user?.name}</p>
             <p className="text-xs text-muted-foreground truncate">{user?.email}</p>

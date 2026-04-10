@@ -79,6 +79,7 @@ export default function PoliciesPage() {
   const { user } = useAuth();
   const { settings } = useAppSettings();
   const router = useRouter();
+  const [nowMs] = useState(() => Date.now());
   const isEmployee = user?.role === "employee";
   const isAdminOrManager = user?.role === "admin" || user?.role === "manager";
   const policyTypes = parsePolicyTypes(settings.policy_types);
@@ -162,7 +163,7 @@ export default function PoliciesPage() {
     if (!policy.end_date) return false;
     try {
       const endMs = new Date(policy.end_date as string).getTime();
-      const daysLeft = (endMs - Date.now()) / (1000 * 60 * 60 * 24);
+      const daysLeft = (endMs - nowMs) / (1000 * 60 * 60 * 24);
       return daysLeft > 0 && daysLeft <= settings.policy_expiry_warning_days;
     } catch {
       return false;
@@ -222,18 +223,19 @@ export default function PoliciesPage() {
       variants={staggerContainer}
       initial="hidden"
       animate="visible"
-      className="space-y-6"
+      className="space-y-5"
     >
       {/* Header */}
       <motion.div
         variants={staggerItem}
-        className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
+        className="rounded-[2rem] border border-[#e5d7c6] bg-white/85 p-6 shadow-[0_12px_28px_rgba(47,62,64,0.05)] backdrop-blur flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"
       >
         <div>
-          <h1 className="font-cabin text-2xl font-bold text-foreground">
+          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#798478]">Policy Operations</p>
+          <h1 className="mt-2 font-cabin text-3xl font-bold tracking-tight text-[#2f3e40]">
             Policies
           </h1>
-          <p className="text-sm text-muted-foreground">
+          <p className="mt-2 text-sm text-[#627579]">
             {isEmployee
               ? "Your assigned policies"
               : `${totalCount ?? "..."} total policies`}
@@ -246,7 +248,7 @@ export default function PoliciesPage() {
               variant="outline"
               size="sm"
               onClick={() => setShowBulkImport(true)}
-              className="flex items-center gap-2"
+              className="flex items-center gap-2 border-[#d8c8b5] bg-white text-[#4d6a6d] hover:bg-[#f2ebe2]"
             >
               <FileSpreadsheet className="h-4 w-4" />
               <span className="hidden sm:inline">CSV Import</span>
@@ -255,7 +257,7 @@ export default function PoliciesPage() {
           <Button
             size="sm"
             onClick={() => setShowAddForm(true)}
-            className="flex items-center gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
+            className="flex items-center gap-2 bg-[#2f3e40] text-white hover:bg-[#5d787a]"
           >
             <Plus className="h-4 w-4" />
             <span className="hidden sm:inline">Add Policy</span>
@@ -266,10 +268,10 @@ export default function PoliciesPage() {
       {/* Filters */}
       <motion.div
         variants={staggerItem}
-        className="flex flex-col gap-3 sm:flex-row sm:items-center"
+        className="rounded-2xl border border-[#e5d7c6] bg-white/90 p-3 shadow-[0_8px_18px_rgba(47,62,64,0.04)] flex flex-col gap-3 sm:flex-row sm:items-center"
       >
         <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8d9a9a]" />
           <Input
             placeholder="Search policies..."
             value={searchQuery}
@@ -277,7 +279,7 @@ export default function PoliciesPage() {
               setSearchQuery(e.target.value);
               setCurrentPage(1);
             }}
-            className="pl-9"
+            className="pl-9 border-[#e4d6c5] bg-[#fdfaf5]"
           />
         </div>
 
@@ -289,7 +291,7 @@ export default function PoliciesPage() {
               setCurrentPage(1);
             }}
           >
-            <SelectTrigger className="w-[140px]">
+            <SelectTrigger className="w-35 border-[#e4d6c5] bg-[#fdfaf5] text-[#4d6a6d]">
               <Filter className="mr-1 h-3.5 w-3.5" />
               <SelectValue placeholder="Type" />
             </SelectTrigger>
@@ -310,7 +312,7 @@ export default function PoliciesPage() {
               setCurrentPage(1);
             }}
           >
-            <SelectTrigger className="w-[130px]">
+            <SelectTrigger className="w-32.5 border-[#e4d6c5] bg-[#fdfaf5] text-[#4d6a6d]">
               <SelectValue placeholder="Status" />
             </SelectTrigger>
             <SelectContent>
@@ -328,17 +330,17 @@ export default function PoliciesPage() {
       {isLoading && (
         <div className="space-y-3">
           {Array.from({ length: 5 }).map((_, i) => (
-            <Skeleton key={i} className="h-16 w-full rounded-lg" />
+            <Skeleton key={i} className="h-16 w-full rounded-2xl bg-[#efe4d7]" />
           ))}
         </div>
       )}
 
       {/* Error */}
       {error && (
-        <Card className="border-red-500/30 bg-red-500/5">
+        <Card className="border-red-300/60 bg-red-100/60">
           <CardContent className="flex items-center gap-3 p-4">
-            <AlertCircle className="h-5 w-5 text-red-400" />
-            <p className="text-sm text-red-400">
+            <AlertCircle className="h-5 w-5 text-red-700" />
+            <p className="text-sm text-red-700">
               Failed to load policies. Please try again.
             </p>
           </CardContent>
@@ -349,10 +351,10 @@ export default function PoliciesPage() {
       {!isLoading && !error && (
         <>
           <motion.div variants={staggerItem} className="hidden md:block">
-            <div className="rounded-lg border border-muted-foreground/20">
+            <div className="rounded-[1.75rem] border border-[#e4d6c5] bg-white/90 overflow-hidden shadow-[0_10px_22px_rgba(47,62,64,0.04)]">
               <Table>
                 <TableHeader>
-                  <TableRow className="hover:bg-transparent">
+                  <TableRow className="hover:bg-transparent bg-[#f7f2ea]">
                     <TableHead>Policy #</TableHead>
                     <TableHead>Type</TableHead>
                     <TableHead>Customer</TableHead>
@@ -379,7 +381,7 @@ export default function PoliciesPage() {
                     paginatedPolicies.map((policy) => (
                       <TableRow
                         key={policy.id}
-                        className="cursor-pointer transition-colors hover:bg-muted-foreground/5"
+                        className="cursor-pointer transition-colors hover:bg-[#f7efe4]"
                         onClick={() =>
                           router.push(`/dashboard/policies/${policy.id}`)
                         }
@@ -509,7 +511,7 @@ export default function PoliciesPage() {
                     router.push(`/dashboard/policies/${policy.id}`)
                   }
                 >
-                  <Card className="cursor-pointer transition-colors hover:border-primary/30">
+                  <Card className="cursor-pointer border-[#e4d6c5] bg-white/90 transition-colors hover:border-[#d6c5b2] shadow-[0_8px_18px_rgba(47,62,64,0.04)]">
                     <CardContent className="p-4">
                       <div className="flex items-start justify-between">
                         <div className="space-y-1">
@@ -584,7 +586,7 @@ export default function PoliciesPage() {
               variants={staggerItem}
               className="flex items-center justify-between"
             >
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs text-[#728183]">
                 Showing {(currentPage - 1) * PAGE_SIZE + 1}—
                 {Math.min(currentPage * PAGE_SIZE, filteredPolicies.length)} of{" "}
                 {filteredPolicies.length}
@@ -593,19 +595,19 @@ export default function PoliciesPage() {
                 <Button
                   variant="outline"
                   size="icon"
-                  className="h-8 w-8"
+                  className="h-8 w-8 border-[#d8c8b5] bg-white text-[#4d6a6d] hover:bg-[#f2ebe2]"
                   disabled={currentPage === 1}
                   onClick={() => setCurrentPage((p) => p - 1)}
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </Button>
-                <span className="px-3 text-sm">
+                <span className="px-3 text-sm text-[#4d6a6d]">
                   {currentPage} / {totalPages}
                 </span>
                 <Button
                   variant="outline"
                   size="icon"
-                  className="h-8 w-8"
+                  className="h-8 w-8 border-[#d8c8b5] bg-white text-[#4d6a6d] hover:bg-[#f2ebe2]"
                   disabled={currentPage === totalPages}
                   onClick={() => setCurrentPage((p) => p + 1)}
                 >

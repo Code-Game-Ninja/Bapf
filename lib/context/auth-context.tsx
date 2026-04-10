@@ -39,7 +39,7 @@ interface AuthContextType {
   role: UserRole | null;
   loading: boolean;
   sessionCountdown: number | null;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<"staff" | "customer">;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
 }
@@ -53,7 +53,7 @@ async function loadUserProfile(userId: string, email?: string): Promise<User | n
     .from("users")
     .select("*")
     .eq("id", userId)
-    .single();
+    .maybeSingle();
   if (error || !data) return null;
   return {
     id: data.id,
@@ -70,6 +70,25 @@ async function loadUserProfile(userId: string, email?: string): Promise<User | n
     createdAt: data.created_at,
     updatedAt: data.updated_at,
   } as User;
+}
+
+async function loadCustomerPortalProfile(userId: string): Promise<{
+  auth_user_id: string;
+  customer_id: string;
+  is_active: boolean;
+} | null> {
+  const { data, error } = await supabase
+    .from("customer_portal_users")
+    .select("auth_user_id, customer_id, is_active")
+    .eq("auth_user_id", userId)
+    .maybeSingle();
+
+  if (error || !data) return null;
+  return {
+    auth_user_id: data.auth_user_id,
+    customer_id: data.customer_id,
+    is_active: Boolean(data.is_active),
+  };
 }
 
 // ---- Provider ----
@@ -182,11 +201,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             setUser(profile);
             startSessionTimer();
           } else {
-            if (!loginInProgressRef.current) {
-              await supabase.auth.signOut();
+            const customerProfile = await loadCustomerPortalProfile(s.user.id);
+            if (cancelled) return;
+
+            if (customerProfile?.is_active) {
+              // Customer sessions are valid for unified login handoff.
+              setSession(s);
+              setUser(null);
+              startSessionTimer();
+            } else {
+              if (!loginInProgressRef.current) {
+                await supabase.auth.signOut();
+              }
+              clearTimers();
+              setSession(null);
+              setUser(null);
             }
-            setSession(null);
-            setUser(null);
           }
         } else {
           clearTimers();
@@ -205,7 +235,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     // Listen for auth state changes — this also fires INITIAL_SESSION
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (event, newSession) => {
+      (event, newSession) => {
         if (cancelled) return;
 
         // Mark initialized on INITIAL_SESSION so getSession() fallback is skipped
@@ -219,7 +249,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return;
         }
 
-        await handleSession(newSession);
+        // Keep auth callback synchronous; handle session after lock release.
+        void Promise.resolve().then(async () => {
+          await handleSession(newSession);
+        });
       }
     );
 
@@ -247,7 +280,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (email: string, password: string) => {
       loginInProgressRef.current = true;
       try {
-        await doLogin(email, password);
+        return await doLogin(email, password);
       } finally {
         loginInProgressRef.current = false;
       }
@@ -257,7 +290,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   // Internal login logic — separated so loginInProgressRef guard wraps it
-  const doLogin = async (email: string, password: string) => {
+  const doLogin = async (email: string, password: string): Promise<"staff" | "customer"> => {
       // ── Check login attempt limit (best-effort — don't block login if check fails) ──
       const emailKey = email.toLowerCase();
       try {
@@ -302,26 +335,44 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       const profile = await loadUserProfile(data.user.id, data.user.email);
 
-      if (!profile) {
+      if (profile) {
+        if (profile.status !== "active") {
+          await supabase.auth.signOut();
+          throw new Error("Account is inactive. Contact admin.");
+        }
+
+        // Login succeeded — reset attempt counter and update lastLoginAt (fire-and-forget)
+        Promise.all([
+          supabase.rpc("clear_login_attempts", { attempt_email: emailKey }),
+          supabase.from("users").update({
+            last_login_at: new Date().toISOString(),
+          }).eq("id", data.user.id),
+        ]).catch(() => {});
+
+        setSession(data.session);
+        setUser(profile);
+        startSessionTimer();
+        return "staff";
+      }
+
+      const customerProfile = await loadCustomerPortalProfile(data.user.id);
+      if (!customerProfile) {
         await supabase.auth.signOut();
         throw new Error("User profile not found. Contact admin.");
       }
-      if (profile.status !== "active") {
+
+      if (!customerProfile.is_active) {
         await supabase.auth.signOut();
-        throw new Error("Account is inactive. Contact admin.");
+        throw new Error("Customer account is inactive. Contact support.");
       }
 
-      // Login succeeded — reset attempt counter and update lastLoginAt (fire-and-forget)
-      Promise.all([
-        supabase.rpc("clear_login_attempts", { attempt_email: emailKey }),
-        supabase.from("users").update({
-          last_login_at: new Date().toISOString(),
-        }).eq("id", data.user.id),
-      ]).catch(() => {});
+      // Successful customer login: clear attempts and keep session for redirect handoff.
+      void supabase.rpc("clear_login_attempts", { attempt_email: emailKey });
 
       setSession(data.session);
-      setUser(profile);
+      setUser(null);
       startSessionTimer();
+      return "customer";
   };
 
   // ---- Refresh user ----
