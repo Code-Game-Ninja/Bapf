@@ -24,7 +24,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import {
   Table,
   TableBody,
@@ -33,7 +33,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 import { usePolicies } from "@/lib/hooks/use-policies";
@@ -82,6 +81,7 @@ export default function PolicyExpiryPage() {
     }
     return policies;
   }, [policies, isEmployee, dbUser]);
+  const isPoliciesLoading = isLoading && !visiblePolicies;
 
   // Group policies by expiry bucket
   const bucketGroups = useMemo(() => {
@@ -172,25 +172,16 @@ export default function PolicyExpiryPage() {
   };
 
   const formatDate = (ts: unknown) => {
-    const raw = typeof ts === "object" && ts !== null && "toDate" in ts && typeof (ts as any).toDate === "function" ? (ts as any).toDate() : ts;
+    const maybeTimestamp = ts as { toDate?: () => Date };
+    const raw =
+      typeof ts === "object" &&
+      ts !== null &&
+      typeof maybeTimestamp.toDate === "function"
+        ? maybeTimestamp.toDate()
+        : ts;
     const d = raw instanceof Date ? raw : new Date(raw as string | number);
     return isNaN(d.getTime()) ? "-" : d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
   };
-
-  // Loading skeleton
-  if (isLoading) {
-    return (
-      <div className="space-y-6">
-        <Skeleton className="h-10 w-64" />
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <Skeleton key={i} className="h-28" />
-          ))}
-        </div>
-        <Skeleton className="h-96" />
-      </div>
-    );
-  }
 
   return (
     <motion.div
@@ -305,7 +296,14 @@ export default function PolicyExpiryPage() {
 
           {EXPIRY_BUCKETS.map((bucket) => (
             <TabsContent key={bucket.key} value={bucket.key}>
-              {filteredPolicies.length === 0 ? (
+              {isPoliciesLoading ? (
+                <Card className="border-border-strong/60 bg-card/90">
+                  <CardContent className="flex items-center justify-center gap-2 py-8 text-muted-foreground">
+                    <RefreshCw className="h-4 w-4 animate-spin" />
+                    Loading policies...
+                  </CardContent>
+                </Card>
+              ) : filteredPolicies.length === 0 ? (
                 <EmptyState
                   icon={FileText}
                   title={`No ${bucket.label} Policies`}

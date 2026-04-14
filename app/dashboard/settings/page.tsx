@@ -573,7 +573,7 @@ export default function SettingsPage() {
               <Sparkles className="h-3.5 w-3.5 text-primary" />
               Platform governance
             </div>
-            <h1 className="text-2xl font-bold text-foreground font-(family-name:--font-cabin) uppercase tracking-[0.16em] sm:text-3xl">
+            <h1 className="text-2xl font-heading font-bold text-foreground uppercase tracking-[0.16em] sm:text-3xl">
               Settings
             </h1>
             <p className="text-sm text-muted-foreground">
@@ -699,14 +699,14 @@ export default function SettingsPage() {
         </div>
 
         {/* Desktop: Tab list */}
-        <TabsList className="hidden h-auto flex-wrap gap-1 rounded-2xl border border-border-strong/70 bg-card p-1 sm:flex">
+        <TabsList className="hidden sm:flex sm:!h-auto w-full flex-wrap content-start items-start justify-start gap-1 rounded-2xl border border-border-strong/70 bg-card p-1">
           {SETTINGS_CATEGORIES.map((c) => {
             const Icon = CATEGORY_ICONS[c.value] || Settings;
             return (
               <TabsTrigger
                 key={c.value}
                 value={c.value}
-                className="text-muted-foreground data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+                className="h-9 flex-none px-3 text-muted-foreground data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
               >
                 <Icon className="h-4 w-4 mr-1.5" />
                 {c.label}

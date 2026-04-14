@@ -15,6 +15,7 @@ import {
   Eye,
   CalendarDays,
   TrendingUp,
+  Loader2,
 } from "lucide-react";
 
 import dynamic from "next/dynamic";
@@ -29,7 +30,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Skeleton } from "@/components/ui/skeleton";
 
 import { usePolicies } from "@/lib/hooks/use-policies";
 import { useAuth } from "@/lib/context/auth-context";
@@ -39,7 +39,6 @@ import {
   getPoliciesExpiringInWeek,
   groupPoliciesByWeekday,
   formatPolicyForExport,
-  getDaysUntilExpiry,
 } from "@/lib/helpers/policy";
 import { exportToCSV, exportToExcel } from "@/lib/helpers/export-report";
 import { staggerContainer, staggerItem } from "@/lib/helpers/animations";
@@ -94,6 +93,7 @@ export default function PolicyWeeklyPage() {
     }
     return rawPolicies;
   }, [rawPolicies, isEmployee, dbUser]);
+  const isPoliciesLoading = isLoading && !allPolicies;
 
   // Current ISO week state
   const now = new Date();
@@ -152,11 +152,6 @@ export default function PolicyWeeklyPage() {
   const formatDate = (date: Date) =>
     date.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
 
-  const formatTimestamp = (ts: Date | string) => {
-    const d = ts instanceof Date ? ts : new Date(ts);
-    return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
-  };
-
   // Export
   const handleExport = async (format: "csv" | "xlsx") => {
     if (weekPolicies.length === 0) {
@@ -174,21 +169,6 @@ export default function PolicyWeeklyPage() {
     }
     toast.success(`Exported ${weekPolicies.length} policies for Week ${weekNumber}`);
   };
-
-  if (isLoading) {
-    return (
-      <div className="space-y-6">
-        <Skeleton className="h-10 w-64" />
-        <div className="grid grid-cols-3 gap-4">
-          <Skeleton className="h-28" />
-          <Skeleton className="h-28" />
-          <Skeleton className="h-28" />
-        </div>
-        <Skeleton className="h-64" />
-        <Skeleton className="h-96" />
-      </div>
-    );
-  }
 
   return (
     <motion.div variants={staggerContainer} initial="initial" animate="animate" className="space-y-6">
@@ -374,7 +354,14 @@ export default function PolicyWeeklyPage() {
 
       {/* Daily Breakdown Tables */}
       <motion.div variants={staggerItem}>
-        {weekPolicies.length === 0 ? (
+        {isPoliciesLoading ? (
+          <Card className="border-border-strong/60 bg-card/90">
+            <CardContent className="flex items-center justify-center gap-2 py-8 text-muted-foreground">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Loading weekly expiries...
+            </CardContent>
+          </Card>
+        ) : weekPolicies.length === 0 ? (
           <EmptyState
             icon={Calendar}
             title="No Expirations This Week"
