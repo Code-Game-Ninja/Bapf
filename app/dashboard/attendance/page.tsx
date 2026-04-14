@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import { motion } from "framer-motion";
 import { useAuth } from "@/lib/context/auth-context";
 import { useAppSettings } from "@/lib/context/app-settings-context";
 import { useRouter } from "next/navigation";
@@ -82,7 +83,9 @@ import {
   Trash2,
   Mail,
   Loader2 as MailLoader,
+  Sparkles,
 } from "lucide-react";
+import { hoverLift, pageTransition, staggerContainer, staggerItem } from "@/lib/helpers/animations";
 
 export default function AttendancePage() {
   const { user: dbUser } = useAuth();
@@ -242,112 +245,93 @@ export default function AttendancePage() {
   if (!dbUser) return null;
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground font-[family-name:var(--font-cabin)]">
-            Attendance
-          </h1>
-          <p className="text-muted-foreground text-sm mt-1">
-            {format(new Date(), "EEEE, dd MMMM yyyy")}
-          </p>
-        </div>
+    <motion.div
+      initial={pageTransition.initial}
+      animate={pageTransition.animate}
+      transition={pageTransition.transition}
+      className="mx-auto max-w-7xl space-y-5"
+    >
+      <section className="rounded-[2rem] border border-border bg-card/85 p-6 shadow-[0_12px_28px_rgba(47,62,64,0.05)] backdrop-blur">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Workforce Operations</p>
+            <h1 className="mt-2 text-3xl font-bold text-foreground font-heading">
+              Attendance
+            </h1>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {format(new Date(), "EEEE, dd MMMM yyyy")}
+            </p>
+            <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-primary">
+              <Sparkles className="h-3 w-3" />
+              Live workforce desk
+            </div>
+          </div>
 
-        {/* Check-in/out */}
-        <div className="flex items-center gap-3">
-          {todayLoading ? (
-            <Loader2 className="h-5 w-5 animate-spin text-primary" />
-          ) : (
-            <CheckInOutButton
-              userId={dbUser.id}
-              userName={dbUser.name || dbUser.email}
-              todayRecord={todayRecord}
-              officeEndTime={settings.office_end_time}
-              onSuccess={() => revalidateToday()}
-            />
-          )}
-          {/* Early checkout request button — show when checked in but not out and setting enabled */}
-          {settings.early_checkout_enabled && todayRecord?.check_in && !todayRecord?.check_out && (
-            <EarlyCheckoutDialog
-              userId={dbUser.id}
-              userName={dbUser.name || dbUser.email}
-              attendanceId={todayRecord.id}
-              date={todayRecord.date}
-              hasPendingRequest={hasPendingRequest}
-            />
-          )}
-          {todayRecord?.check_in && (
-            <span className="text-xs text-muted-foreground">
-              In: {formatTime(todayRecord.check_in)}
-              {todayRecord.check_out &&
-                ` | Out: ${formatTime(todayRecord.check_out)}`}
-              {todayRecord.worked_hours != null &&
-                ` | ${Math.round(todayRecord.worked_hours * 10) / 10}h`}
-            </span>
-          )}
-        </div>
-      </div>
+          <div className="flex flex-wrap items-center gap-3">
+            {todayLoading ? (
+              <Loader2 className="h-5 w-5 animate-spin text-primary" />
+            ) : (
+              <motion.div {...hoverLift}>
+                <CheckInOutButton
+                  userId={dbUser.id}
+                  userName={dbUser.name || dbUser.email}
+                  todayRecord={todayRecord}
+                  officeEndTime={settings.office_end_time}
+                  onSuccess={() => revalidateToday()}
+                />
+              </motion.div>
+            )}
 
-      {/* Stats Cards */}
+            {settings.early_checkout_enabled && todayRecord?.check_in && !todayRecord?.check_out && (
+              <motion.div {...hoverLift}>
+                <EarlyCheckoutDialog
+                  userId={dbUser.id}
+                  userName={dbUser.name || dbUser.email}
+                  attendanceId={todayRecord.id}
+                  date={todayRecord.date}
+                  hasPendingRequest={hasPendingRequest}
+                />
+              </motion.div>
+            )}
+
+            {todayRecord?.check_in && (
+              <span className="rounded-lg border border-border bg-card/80 px-2.5 py-1.5 text-xs text-muted-foreground">
+                In: {formatTime(todayRecord.check_in)}
+                {todayRecord.check_out && ` | Out: ${formatTime(todayRecord.check_out)}`}
+                {todayRecord.worked_hours != null && ` | ${Math.round(todayRecord.worked_hours * 10) / 10}h`}
+              </span>
+            )}
+          </div>
+        </div>
+      </section>
+
       {isAdminOrManager && todayStats && (
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-          <Card className="bg-card-elevated border-border-strong">
-            <CardContent className="pt-4 pb-3 px-4">
-              <div className="flex items-center gap-2">
-                <UserCheck className="h-4 w-4 text-green-400" />
-                <span className="text-xs text-muted-foreground">Present</span>
-              </div>
-              <p className="text-2xl font-bold text-foreground mt-1">
-                {todayStats.present}
-              </p>
-            </CardContent>
-          </Card>
-          <Card className="bg-card-elevated border-border-strong">
-            <CardContent className="pt-4 pb-3 px-4">
-              <div className="flex items-center gap-2">
-                <UserX className="h-4 w-4 text-red-400" />
-                <span className="text-xs text-muted-foreground">Absent</span>
-              </div>
-              <p className="text-2xl font-bold text-foreground mt-1">
-                {todayStats.absent}
-              </p>
-            </CardContent>
-          </Card>
-          <Card className="bg-card-elevated border-border-strong">
-            <CardContent className="pt-4 pb-3 px-4">
-              <div className="flex items-center gap-2">
-                <AlertTriangle className="h-4 w-4 text-orange-400" />
-                <span className="text-xs text-muted-foreground">Late</span>
-              </div>
-              <p className="text-2xl font-bold text-foreground mt-1">
-                {todayStats.late}
-              </p>
-            </CardContent>
-          </Card>
-          <Card className="bg-card-elevated border-border-strong">
-            <CardContent className="pt-4 pb-3 px-4">
-              <div className="flex items-center gap-2">
-                <Clock className="h-4 w-4 text-yellow-400" />
-                <span className="text-xs text-muted-foreground">Half Day</span>
-              </div>
-              <p className="text-2xl font-bold text-foreground mt-1">
-                {todayStats.halfDay}
-              </p>
-            </CardContent>
-          </Card>
-          <Card className="bg-card-elevated border-border-strong">
-            <CardContent className="pt-4 pb-3 px-4">
-              <div className="flex items-center gap-2">
-                <Palmtree className="h-4 w-4 text-blue-400" />
-                <span className="text-xs text-muted-foreground">Leave</span>
-              </div>
-              <p className="text-2xl font-bold text-foreground mt-1">
-                {todayStats.leave}
-              </p>
-            </CardContent>
-          </Card>
-        </div>
+        <motion.div
+          variants={staggerContainer}
+          initial="initial"
+          animate="animate"
+          className="grid grid-cols-2 gap-3 sm:grid-cols-5"
+        >
+          {[
+            { label: "Present", value: todayStats.present, icon: UserCheck, panel: "border-emerald-500/30 bg-emerald-500/10", text: "text-emerald-700 dark:text-emerald-300" },
+            { label: "Absent", value: todayStats.absent, icon: UserX, panel: "border-rose-500/30 bg-rose-500/10", text: "text-rose-700 dark:text-rose-300" },
+            { label: "Late", value: todayStats.late, icon: AlertTriangle, panel: "border-amber-500/30 bg-amber-500/10", text: "text-amber-700 dark:text-amber-300" },
+            { label: "Half Day", value: todayStats.halfDay, icon: Clock, panel: "border-yellow-500/30 bg-yellow-500/10", text: "text-yellow-700 dark:text-yellow-300" },
+            { label: "Leave", value: todayStats.leave, icon: Palmtree, panel: "border-blue-500/30 bg-blue-500/10", text: "text-blue-700 dark:text-blue-300" },
+          ].map((item) => (
+            <motion.div key={item.label} variants={staggerItem} {...hoverLift}>
+              <Card className={item.panel}>
+                <CardContent className="px-4 pb-3 pt-4">
+                  <div className="flex items-center gap-2">
+                    <item.icon className={`h-4 w-4 ${item.text}`} />
+                    <span className="text-xs text-muted-foreground">{item.label}</span>
+                  </div>
+                  <p className={`mt-1 text-2xl font-semibold tracking-tight ${item.text}`}>{item.value}</p>
+                </CardContent>
+              </Card>
+            </motion.div>
+          ))}
+        </motion.div>
       )}
 
       {/* Admin: Pending Early Checkout Requests */}
@@ -361,7 +345,7 @@ export default function AttendancePage() {
 
       {/* Tabs */}
       <Tabs defaultValue="my-attendance" className="space-y-4">
-        <TabsList className="bg-card-elevated border border-border-strong">
+        <TabsList className="h-auto flex-wrap gap-1 rounded-2xl border border-border bg-card/90 p-1">
           <TabsTrigger
             value="my-attendance"
             className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
@@ -392,26 +376,26 @@ export default function AttendancePage() {
         {/* ---- My Attendance Tab ---- */}
         <TabsContent value="my-attendance" className="space-y-4">
           {/* Month nav */}
-          <div className="flex items-center gap-3">
+          <div className="inline-flex items-center gap-3 rounded-xl border border-border bg-card/80 px-2 py-1.5">
             <Button
-              variant="ghost"
+              variant="outline"
               size="icon"
               onClick={() => goMonth(-1)}
-              className="text-muted-foreground hover:text-foreground"
+              className="h-8 w-8"
             >
               <ChevronLeft className="h-5 w-5" />
             </Button>
-            <span className="text-foreground font-medium min-w-[140px] text-center">
+            <span className="text-foreground font-medium min-w-35 text-center">
               {new Date(calYear, calMonth - 1).toLocaleDateString("en-IN", {
                 month: "long",
                 year: "numeric",
               })}
             </span>
             <Button
-              variant="ghost"
+              variant="outline"
               size="icon"
               onClick={() => goMonth(1)}
-              className="text-muted-foreground hover:text-foreground"
+              className="h-8 w-8"
             >
               <ChevronRight className="h-5 w-5" />
             </Button>
@@ -420,16 +404,18 @@ export default function AttendancePage() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             {/* Calendar */}
             <div className="lg:col-span-2">
-              <AttendanceCalendar
-                year={calYear}
-                month={calMonth}
-                records={myMonthRecords || []}
-                holidays={holidays}
-              />
+              <div className="rounded-2xl border border-border bg-card/90 p-2 shadow-[0_8px_18px_rgba(47,62,64,0.04)]">
+                <AttendanceCalendar
+                  year={calYear}
+                  month={calMonth}
+                  records={myMonthRecords || []}
+                  holidays={holidays}
+                />
+              </div>
             </div>
 
             {/* Stats for month */}
-            <Card className="bg-card-elevated border-border-strong">
+            <Card className="border-border bg-card/90 shadow-[0_8px_18px_rgba(47,62,64,0.04)]">
               <CardHeader className="pb-3">
                 <CardTitle className="text-foreground text-lg">
                   Monthly Stats
@@ -463,7 +449,7 @@ export default function AttendancePage() {
                       value={myStats.leave}
                       color="#60a5fa"
                     />
-                    <div className="border-t border-border-strong pt-3 mt-3">
+                    <div className="mt-3 border-t border-border pt-3">
                       <StatRow
                         label="Total Hours"
                         value={`${myStats.totalWorkedHours}h`}
@@ -492,10 +478,10 @@ export default function AttendancePage() {
                 type="date"
                 value={selectedDate}
                 onChange={(e) => setSelectedDate(e.target.value)}
-                className="w-auto bg-background border-border-strong text-foreground"
+                className="w-auto border-border bg-card text-foreground"
               />
               <Select value={teamFilter} onValueChange={setTeamFilter}>
-                <SelectTrigger className="w-[200px] bg-background border-border-strong text-foreground">
+                <SelectTrigger className="w-50 border-border bg-card text-foreground">
                   <SelectValue placeholder="Filter by team" />
                 </SelectTrigger>
                 <SelectContent>
@@ -509,13 +495,13 @@ export default function AttendancePage() {
                 </SelectContent>
               </Select>
               {teamFilter !== "all" && (
-                <Badge variant="outline" className="bg-blue-500/10 text-blue-400 text-xs">
+                <Badge variant="outline" className="text-xs border-blue-500/40 bg-blue-500/10 text-blue-700 dark:text-blue-300">
                   Showing: {teamFilter === "unassigned" ? "Unassigned" : `${getManagerName(teamFilter)}'s Team`}
                 </Badge>
               )}
             </div>
 
-            <Card className="bg-card-elevated border-border-strong">
+            <Card className="border-border bg-card/90 shadow-[0_10px_22px_rgba(47,62,64,0.04)]">
               <CardHeader className="pb-3 flex flex-row items-center justify-between">
                 <CardTitle className="text-foreground text-lg">
                   Team Attendance —{" "}
@@ -541,7 +527,7 @@ export default function AttendancePage() {
                   <div className="overflow-x-auto">
                     <Table>
                       <TableHeader>
-                        <TableRow className="border-border-strong">
+                        <TableRow className="border-border bg-muted/40 hover:bg-muted/40">
                           <TableHead className="text-muted-foreground">
                             Name
                           </TableHead>
@@ -574,7 +560,7 @@ export default function AttendancePage() {
                           return (
                           <TableRow
                             key={record.id}
-                            className="border-border-strong cursor-pointer hover:bg-background"
+                            className="cursor-pointer border-border/70 hover:bg-muted/35"
                             onClick={() =>
                               router.push(
                                 `/dashboard/attendance/${record.id}`
@@ -586,7 +572,7 @@ export default function AttendancePage() {
                             </TableCell>
                             <TableCell className="text-muted-foreground text-xs">
                               {managerName ? (
-                                <Badge variant="outline" className="text-[10px] bg-blue-500/10 text-blue-400">
+                                <Badge variant="outline" className="text-[10px] border-blue-500/40 bg-blue-500/10 text-blue-700 dark:text-blue-300">
                                   {managerName}
                                 </Badge>
                               ) : (
@@ -607,7 +593,7 @@ export default function AttendancePage() {
                             <TableCell className="text-foreground">
                               {record.worked_hours != null
                                 ? `${record.worked_hours}h`
-                                : "—"}
+                                : "-"}
                             </TableCell>
                             <TableCell
                               onClick={(e) => e.stopPropagation()}
@@ -625,7 +611,7 @@ export default function AttendancePage() {
                                   <Button
                                     variant="ghost"
                                     size="icon"
-                                    className="h-8 w-8 text-amber-400 hover:text-amber-300 hover:bg-amber-500/10"
+                                    className="h-8 w-8 text-amber-600 hover:bg-amber-500/10 hover:text-amber-500"
                                     title={record.status === "late" ? "Send Late Notice" : "Send Absent Reminder"}
                                     disabled={sendingNotificationId === record.id}
                                     onClick={() =>
@@ -659,7 +645,7 @@ export default function AttendancePage() {
                                   <Button
                                     variant="ghost"
                                     size="icon"
-                                    className="h-8 w-8 text-red-400 hover:text-red-300 hover:bg-red-500/10"
+                                    className="h-8 w-8 text-red-500 hover:bg-red-500/10 hover:text-red-400"
                                     title="Delete Record"
                                     onClick={() => setDeleteAttendanceTarget({ id: record.id, name: record.user_name || "Unknown" })}
                                   >
@@ -688,16 +674,15 @@ export default function AttendancePage() {
                 value={String(calYear)}
                 onValueChange={(v) => setCalYear(Number(v))}
               >
-                <SelectTrigger className="w-[120px] bg-background border-border-strong text-foreground">
+                <SelectTrigger className="w-30 border-border bg-card text-foreground">
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent className="bg-card-elevated border-border-strong">
+                <SelectContent className="border-border bg-popover">
                   {[now.getFullYear() - 1, now.getFullYear(), now.getFullYear() + 1].map(
                     (y) => (
                       <SelectItem
                         key={y}
                         value={String(y)}
-                        className="text-foreground"
                       >
                         {y}
                       </SelectItem>
@@ -713,15 +698,15 @@ export default function AttendancePage() {
 
       {/* Delete Attendance Record AlertDialog */}
       <AlertDialog open={!!deleteAttendanceTarget} onOpenChange={(open) => !open && setDeleteAttendanceTarget(null)}>
-        <AlertDialogContent>
+        <AlertDialogContent className="border-border bg-card">
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete Attendance Record</AlertDialogTitle>
-            <AlertDialogDescription>
+            <AlertDialogTitle className="text-foreground">Delete Attendance Record</AlertDialogTitle>
+            <AlertDialogDescription className="text-muted-foreground">
               Are you sure you want to delete the attendance record for {deleteAttendanceTarget?.name}? This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel className="border-border text-foreground">Cancel</AlertDialogCancel>
             <AlertDialogAction className="bg-red-600 hover:bg-red-700" onClick={async () => {
               if (deleteAttendanceTarget && dbUser) {
                 try {
@@ -741,7 +726,7 @@ export default function AttendancePage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </motion.div>
   );
 }
 

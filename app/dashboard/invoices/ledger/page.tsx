@@ -63,7 +63,7 @@ export default function LedgerPage() {
     <div className="max-w-7xl mx-auto space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-cabin font-bold text-foreground uppercase tracking-wider">Ledger</h1>
+          <h1 className="text-2xl font-heading font-bold text-foreground uppercase tracking-wider">Ledger</h1>
           <p className="text-muted-foreground text-sm mt-1">{filtered.length} entries</p>
         </div>
         <Button onClick={() => setFormOpen(true)} className="gap-2"><Plus className="w-4 h-4" /> New Entry</Button>
@@ -103,12 +103,12 @@ export default function LedgerPage() {
         <div className="bg-card border border-border rounded-xl overflow-hidden">
           <Table>
             <TableHeader><TableRow>
-              <TableHead className="font-cabin uppercase tracking-wider text-xs">Date</TableHead>
-              <TableHead className="font-cabin uppercase tracking-wider text-xs">Customer</TableHead>
-              <TableHead className="font-cabin uppercase tracking-wider text-xs">Category</TableHead>
-              <TableHead className="font-cabin uppercase tracking-wider text-xs">Description</TableHead>
-              <TableHead className="font-cabin uppercase tracking-wider text-xs">Type</TableHead>
-              <TableHead className="font-cabin uppercase tracking-wider text-xs text-right">Amount</TableHead>
+              <TableHead className="font-heading uppercase tracking-wider text-xs">Date</TableHead>
+              <TableHead className="font-heading uppercase tracking-wider text-xs">Customer</TableHead>
+              <TableHead className="font-heading uppercase tracking-wider text-xs">Category</TableHead>
+              <TableHead className="font-heading uppercase tracking-wider text-xs">Description</TableHead>
+              <TableHead className="font-heading uppercase tracking-wider text-xs">Type</TableHead>
+              <TableHead className="font-heading uppercase tracking-wider text-xs text-right">Amount</TableHead>
             </TableRow></TableHeader>
             <TableBody>
               {filtered.map(e => (
@@ -128,7 +128,7 @@ export default function LedgerPage() {
 
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
         <DialogContent className="max-w-lg">
-          <DialogHeader><DialogTitle className="font-cabin uppercase tracking-wider">New Ledger Entry</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle className="font-heading uppercase tracking-wider">New Ledger Entry</DialogTitle></DialogHeader>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-2"><Label>Customer *</Label><Input value={formData.customer_name} onChange={e => setFormData(d => ({ ...d, customer_name: e.target.value }))} /></div>
             <div className="space-y-2"><Label>Type</Label>

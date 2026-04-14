@@ -20,6 +20,7 @@ import {
   Trash2,
   Loader2,
   Mail,
+  Sparkles,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -61,10 +62,10 @@ import { auditLogService } from "@/lib/services/audit-log.service";
 
 import { useAuth } from "@/lib/context/auth-context";
 import { useAppSettings } from "@/lib/context/app-settings-context";
-import { POLICY_TYPES, parsePolicyTypes } from "@/lib/validations/policy";
-import { staggerContainer, staggerItem } from "@/lib/helpers/animations";
+import { parsePolicyTypes } from "@/lib/validations/policy";
+import { hoverLift, pageTransition, staggerContainer, staggerItem } from "@/lib/helpers/animations";
 import { formatCurrency, formatCurrencyLabel } from "@/lib/utils";
-import type { Policy, PolicyType } from "@/lib/types";
+import type { Policy } from "@/lib/types";
 
 const PAGE_SIZE = 20;
 
@@ -142,12 +143,33 @@ export default function PoliciesPage() {
     currentPage * PAGE_SIZE
   );
 
-  function formatDate(timestamp: any): string {
+  const expiringSoonCount = useMemo(
+    () =>
+      filteredPolicies.filter((policy) => {
+        if (!policy.end_date) return false;
+        try {
+          const endMs = new Date(policy.end_date as string).getTime();
+          const daysLeft = (endMs - nowMs) / (1000 * 60 * 60 * 24);
+          return daysLeft > 0 && daysLeft <= settings.policy_expiry_warning_days;
+        } catch {
+          return false;
+        }
+      }).length,
+    [filteredPolicies, nowMs, settings.policy_expiry_warning_days]
+  );
+
+  function formatDate(timestamp: unknown): string {
     if (!timestamp) return "—";
     try {
-      const date = timestamp.seconds
-        ? new Date(timestamp.seconds * 1000)
-        : new Date(timestamp);
+      const isSecondsObject =
+        typeof timestamp === "object" &&
+        timestamp !== null &&
+        "seconds" in timestamp &&
+        typeof (timestamp as { seconds: unknown }).seconds === "number";
+
+      const date = isSecondsObject
+        ? new Date((timestamp as { seconds: number }).seconds * 1000)
+        : new Date(timestamp as string | number | Date);
       return date.toLocaleDateString("en-IN", {
         day: "2-digit",
         month: "short",
@@ -211,7 +233,7 @@ export default function PoliciesPage() {
       }
 
       toast.success(`Reminder email sent to ${data.sentTo}`);
-    } catch (err: any) {
+    } catch {
       toast.error("Failed to send reminder email");
     } finally {
       setSendingReminderId(null);
@@ -220,22 +242,28 @@ export default function PoliciesPage() {
 
   return (
     <motion.div
+      initial={pageTransition.initial}
+      animate={pageTransition.animate}
+      transition={pageTransition.transition}
+      className="space-y-5"
+    >
+      <motion.div
       variants={staggerContainer}
-      initial="hidden"
-      animate="visible"
+      initial="initial"
+      animate="animate"
       className="space-y-5"
     >
       {/* Header */}
       <motion.div
         variants={staggerItem}
-        className="rounded-[2rem] border border-[#e5d7c6] bg-white/85 p-6 shadow-[0_12px_28px_rgba(47,62,64,0.05)] backdrop-blur flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"
+        className="flex flex-col gap-4 rounded-[2rem] border border-border bg-card/85 p-6 shadow-[0_12px_28px_rgba(47,62,64,0.05)] backdrop-blur sm:flex-row sm:items-end sm:justify-between"
       >
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#798478]">Policy Operations</p>
-          <h1 className="mt-2 font-cabin text-3xl font-bold tracking-tight text-[#2f3e40]">
+          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Policy Operations</p>
+          <h1 className="mt-2 font-heading text-3xl font-bold tracking-tight text-foreground">
             Policies
           </h1>
-          <p className="mt-2 text-sm text-[#627579]">
+          <p className="mt-2 text-sm text-muted-foreground">
             {isEmployee
               ? "Your assigned policies"
               : `${totalCount ?? "..."} total policies`}
@@ -244,34 +272,38 @@ export default function PoliciesPage() {
 
         <div className="flex items-center gap-2">
           {isAdminOrManager && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setShowBulkImport(true)}
-              className="flex items-center gap-2 border-[#d8c8b5] bg-white text-[#4d6a6d] hover:bg-[#f2ebe2]"
-            >
-              <FileSpreadsheet className="h-4 w-4" />
-              <span className="hidden sm:inline">CSV Import</span>
-            </Button>
+            <motion.div {...hoverLift}>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setShowBulkImport(true)}
+                className="flex items-center gap-2 border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <FileSpreadsheet className="h-4 w-4" />
+                <span className="hidden sm:inline">CSV Import</span>
+              </Button>
+            </motion.div>
           )}
-          <Button
-            size="sm"
-            onClick={() => setShowAddForm(true)}
-            className="flex items-center gap-2 bg-[#2f3e40] text-white hover:bg-[#5d787a]"
-          >
-            <Plus className="h-4 w-4" />
-            <span className="hidden sm:inline">Add Policy</span>
-          </Button>
+          <motion.div {...hoverLift}>
+            <Button
+              size="sm"
+              onClick={() => setShowAddForm(true)}
+              className="flex items-center gap-2 bg-[#2f3e40] text-white hover:bg-[#5d787a]"
+            >
+              <Plus className="h-4 w-4" />
+              <span className="hidden sm:inline">Add Policy</span>
+            </Button>
+          </motion.div>
         </div>
       </motion.div>
 
       {/* Filters */}
       <motion.div
         variants={staggerItem}
-        className="rounded-2xl border border-[#e5d7c6] bg-white/90 p-3 shadow-[0_8px_18px_rgba(47,62,64,0.04)] flex flex-col gap-3 sm:flex-row sm:items-center"
+        className="flex flex-col gap-3 rounded-2xl border border-border bg-card/90 p-3 shadow-[0_8px_18px_rgba(47,62,64,0.04)] sm:flex-row sm:items-center"
       >
         <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8d9a9a]" />
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             placeholder="Search policies..."
             value={searchQuery}
@@ -279,58 +311,81 @@ export default function PoliciesPage() {
               setSearchQuery(e.target.value);
               setCurrentPage(1);
             }}
-            className="pl-9 border-[#e4d6c5] bg-[#fdfaf5]"
+            className="border-border bg-muted/35 pl-9"
           />
         </div>
 
         <div className="flex items-center gap-2">
-          <Select
-            value={typeFilter}
-            onValueChange={(v) => {
-              setTypeFilter(v);
-              setCurrentPage(1);
-            }}
-          >
-            <SelectTrigger className="w-35 border-[#e4d6c5] bg-[#fdfaf5] text-[#4d6a6d]">
-              <Filter className="mr-1 h-3.5 w-3.5" />
-              <SelectValue placeholder="Type" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Types</SelectItem>
-              {policyTypes.map((t) => (
-                <SelectItem key={t.value} value={t.value}>
-                  {t.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <motion.div {...hoverLift}>
+            <Select
+              value={typeFilter}
+              onValueChange={(v) => {
+                setTypeFilter(v);
+                setCurrentPage(1);
+              }}
+            >
+              <SelectTrigger className="w-35 border-border bg-muted/35 text-muted-foreground">
+                <Filter className="mr-1 h-3.5 w-3.5" />
+                <SelectValue placeholder="Type" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Types</SelectItem>
+                {policyTypes.map((t) => (
+                  <SelectItem key={t.value} value={t.value}>
+                    {t.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </motion.div>
 
-          <Select
-            value={statusFilter}
-            onValueChange={(v) => {
-              setStatusFilter(v);
-              setCurrentPage(1);
-            }}
-          >
-            <SelectTrigger className="w-32.5 border-[#e4d6c5] bg-[#fdfaf5] text-[#4d6a6d]">
-              <SelectValue placeholder="Status" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Status</SelectItem>
-              <SelectItem value="active">Active</SelectItem>
-              <SelectItem value="expired">Expired</SelectItem>
-              <SelectItem value="cancelled">Cancelled</SelectItem>
-              <SelectItem value="archived">Archived</SelectItem>
-            </SelectContent>
-          </Select>
+          <motion.div {...hoverLift}>
+            <Select
+              value={statusFilter}
+              onValueChange={(v) => {
+                setStatusFilter(v);
+                setCurrentPage(1);
+              }}
+            >
+              <SelectTrigger className="w-32.5 border-border bg-muted/35 text-muted-foreground">
+                <SelectValue placeholder="Status" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Status</SelectItem>
+                <SelectItem value="active">Active</SelectItem>
+                <SelectItem value="expired">Expired</SelectItem>
+                <SelectItem value="cancelled">Cancelled</SelectItem>
+                <SelectItem value="archived">Archived</SelectItem>
+              </SelectContent>
+            </Select>
+          </motion.div>
         </div>
+      </motion.div>
+
+      <motion.div variants={staggerItem} className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <motion.div {...hoverLift} className="rounded-xl border border-border bg-card/85 px-3 py-2">
+          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Visible Policies</p>
+          <p className="mt-1 text-xl font-semibold tracking-tight text-foreground">{filteredPolicies.length}</p>
+        </motion.div>
+        <motion.div {...hoverLift} className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3 py-2">
+          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-600 dark:text-emerald-300">Active</p>
+          <p className="mt-1 text-xl font-semibold tracking-tight text-emerald-700 dark:text-emerald-300">{filteredPolicies.filter((p) => p.status === "active").length}</p>
+        </motion.div>
+        <motion.div {...hoverLift} className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 py-2">
+          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-amber-600 dark:text-amber-300">Expiring Soon</p>
+          <p className="mt-1 text-xl font-semibold tracking-tight text-amber-700 dark:text-amber-300">{expiringSoonCount}</p>
+        </motion.div>
+        <motion.div {...hoverLift} className="rounded-xl border border-primary/35 bg-primary/10 px-3 py-2">
+          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-primary">Smart Ops</p>
+          <p className="mt-1 inline-flex items-center gap-1.5 text-sm font-semibold text-primary"><Sparkles className="h-3.5 w-3.5" /> Reminder Ready</p>
+        </motion.div>
       </motion.div>
 
       {/* Loading */}
       {isLoading && (
         <div className="space-y-3">
           {Array.from({ length: 5 }).map((_, i) => (
-            <Skeleton key={i} className="h-16 w-full rounded-2xl bg-[#efe4d7]" />
+            <Skeleton key={i} className="h-16 w-full rounded-2xl bg-skeleton" />
           ))}
         </div>
       )}
@@ -351,10 +406,10 @@ export default function PoliciesPage() {
       {!isLoading && !error && (
         <>
           <motion.div variants={staggerItem} className="hidden md:block">
-            <div className="rounded-[1.75rem] border border-[#e4d6c5] bg-white/90 overflow-hidden shadow-[0_10px_22px_rgba(47,62,64,0.04)]">
+            <div className="overflow-hidden rounded-[1.75rem] border border-border bg-card/90 shadow-[0_10px_22px_rgba(47,62,64,0.04)]">
               <Table>
                 <TableHeader>
-                  <TableRow className="hover:bg-transparent bg-[#f7f2ea]">
+                  <TableRow className="bg-muted/55 hover:bg-transparent">
                     <TableHead>Policy #</TableHead>
                     <TableHead>Type</TableHead>
                     <TableHead>Customer</TableHead>
@@ -381,7 +436,7 @@ export default function PoliciesPage() {
                     paginatedPolicies.map((policy) => (
                       <TableRow
                         key={policy.id}
-                        className="cursor-pointer transition-colors hover:bg-[#f7efe4]"
+                        className="cursor-pointer transition-colors hover:bg-muted/45"
                         onClick={() =>
                           router.push(`/dashboard/policies/${policy.id}`)
                         }
@@ -407,7 +462,7 @@ export default function PoliciesPage() {
                           <span
                             className={`text-sm ${
                               isExpiringSoon(policy)
-                                ? "font-medium text-yellow-400"
+                                ? "font-medium text-amber-600 dark:text-amber-300"
                                 : "text-muted-foreground"
                             }`}
                           >
@@ -507,11 +562,12 @@ export default function PoliciesPage() {
                 <motion.div
                   key={policy.id}
                   variants={staggerItem}
+                  {...hoverLift}
                   onClick={() =>
                     router.push(`/dashboard/policies/${policy.id}`)
                   }
                 >
-                  <Card className="cursor-pointer border-[#e4d6c5] bg-white/90 transition-colors hover:border-[#d6c5b2] shadow-[0_8px_18px_rgba(47,62,64,0.04)]">
+                  <Card className="cursor-pointer border-border bg-card/90 shadow-[0_8px_18px_rgba(47,62,64,0.04)] transition-colors hover:border-border-strong hover:bg-card">
                     <CardContent className="p-4">
                       <div className="flex items-start justify-between">
                         <div className="space-y-1">
@@ -586,7 +642,7 @@ export default function PoliciesPage() {
               variants={staggerItem}
               className="flex items-center justify-between"
             >
-              <p className="text-xs text-[#728183]">
+              <p className="text-xs text-muted-foreground">
                 Showing {(currentPage - 1) * PAGE_SIZE + 1}—
                 {Math.min(currentPage * PAGE_SIZE, filteredPolicies.length)} of{" "}
                 {filteredPolicies.length}
@@ -595,19 +651,19 @@ export default function PoliciesPage() {
                 <Button
                   variant="outline"
                   size="icon"
-                  className="h-8 w-8 border-[#d8c8b5] bg-white text-[#4d6a6d] hover:bg-[#f2ebe2]"
+                  className="h-8 w-8 border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground"
                   disabled={currentPage === 1}
                   onClick={() => setCurrentPage((p) => p - 1)}
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </Button>
-                <span className="px-3 text-sm text-[#4d6a6d]">
+                <span className="px-3 text-sm text-foreground/85">
                   {currentPage} / {totalPages}
                 </span>
                 <Button
                   variant="outline"
                   size="icon"
-                  className="h-8 w-8 border-[#d8c8b5] bg-white text-[#4d6a6d] hover:bg-[#f2ebe2]"
+                  className="h-8 w-8 border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground"
                   disabled={currentPage === totalPages}
                   onClick={() => setCurrentPage((p) => p + 1)}
                 >
@@ -618,6 +674,7 @@ export default function PoliciesPage() {
           )}
         </>
       )}
+      </motion.div>
 
       {/* Dialogs */}
       <PolicyForm
@@ -637,7 +694,7 @@ export default function PoliciesPage() {
 
       {/* Delete Policy Confirmation */}
       <AlertDialog open={!!deleteTargetPolicy} onOpenChange={(open) => !open && setDeleteTargetPolicy(null)}>
-        <AlertDialogContent className="bg-card-elevated border-border-strong">
+        <AlertDialogContent className="bg-card border-border">
           <AlertDialogHeader>
             <AlertDialogTitle className="text-foreground">Delete Policy</AlertDialogTitle>
             <AlertDialogDescription className="text-muted-foreground">

@@ -292,7 +292,7 @@ function CredentialsList() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-cabin font-bold text-foreground uppercase tracking-wider flex items-center gap-3">
+          <h1 className="text-2xl font-heading font-bold text-foreground uppercase tracking-wider flex items-center gap-3">
             <KeyRound className="w-6 h-6 text-primary" />
             Portal Credentials
           </h1>
@@ -362,7 +362,7 @@ function CredentialsList() {
             >
               <div className="flex items-start justify-between">
                 <div>
-                  <p className="font-cabin font-bold text-foreground">
+                  <p className="font-heading font-bold text-foreground">
                     {pu.name}
                   </p>
                   <p className="text-sm text-muted-foreground">{pu.email}</p>
@@ -451,25 +451,25 @@ function CredentialsList() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="font-cabin uppercase tracking-wider text-xs">
+                <TableHead className="font-heading uppercase tracking-wider text-xs">
                   Name
                 </TableHead>
-                <TableHead className="font-cabin uppercase tracking-wider text-xs">
+                <TableHead className="font-heading uppercase tracking-wider text-xs">
                   Email
                 </TableHead>
-                <TableHead className="font-cabin uppercase tracking-wider text-xs">
+                <TableHead className="font-heading uppercase tracking-wider text-xs">
                   Password
                 </TableHead>
-                <TableHead className="font-cabin uppercase tracking-wider text-xs">
+                <TableHead className="font-heading uppercase tracking-wider text-xs">
                   Phone
                 </TableHead>
-                <TableHead className="font-cabin uppercase tracking-wider text-xs">
+                <TableHead className="font-heading uppercase tracking-wider text-xs">
                   Status
                 </TableHead>
-                <TableHead className="font-cabin uppercase tracking-wider text-xs">
+                <TableHead className="font-heading uppercase tracking-wider text-xs">
                   Created
                 </TableHead>
-                <TableHead className="font-cabin uppercase tracking-wider text-xs">
+                <TableHead className="font-heading uppercase tracking-wider text-xs">
                   Actions
                 </TableHead>
               </TableRow>
@@ -607,7 +607,7 @@ function CredentialsList() {
       <Dialog open={changePwDialogOpen} onOpenChange={setChangePwDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="font-cabin uppercase tracking-wider">
+            <DialogTitle className="font-heading uppercase tracking-wider">
               Change Portal Password
             </DialogTitle>
             <DialogDescription>
@@ -618,7 +618,7 @@ function CredentialsList() {
 
           <div className="space-y-4 py-2">
             <div className="space-y-2">
-              <Label htmlFor="new-password" className="text-xs uppercase tracking-wider font-cabin">
+              <Label htmlFor="new-password" className="text-xs uppercase tracking-wider font-heading">
                 New Password
               </Label>
               <div className="relative">
@@ -682,7 +682,7 @@ function CredentialsList() {
       <Dialog open={generateDialogOpen} onOpenChange={setGenerateDialogOpen}>
         <DialogContent className="sm:max-w-lg max-h-[80vh] flex flex-col">
           <DialogHeader>
-            <DialogTitle className="font-cabin uppercase tracking-wider">
+            <DialogTitle className="font-heading uppercase tracking-wider">
               Generate Portal Credentials
             </DialogTitle>
             <DialogDescription>

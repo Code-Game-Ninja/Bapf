@@ -1,14 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import { motion } from "framer-motion";
 import { useAuth } from "@/lib/context/auth-context";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   Card,
   CardContent,
-  CardHeader,
-  CardTitle,
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -70,8 +69,10 @@ import {
   Send,
   ChevronLeft,
   ChevronRight,
+  Sparkles,
 } from "lucide-react";
 import { Notification, NotificationType } from "@/lib/types";
+import { pageTransition, staggerContainer, staggerItem, hoverLift } from "@/lib/helpers/animations";
 
 const TYPE_ICONS: Record<string, React.ElementType> = {
   policy_expiry: AlertTriangle,
@@ -173,24 +174,30 @@ export default function NotificationsPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <motion.div className="space-y-6" {...pageTransition}>
       {/* Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground font-[family-name:var(--font-cabin)]">
-            Notifications
-          </h1>
-          <p className="text-muted-foreground text-sm mt-1">
-            {unreadCount ? `${unreadCount} unread` : "All caught up"}{" "}
-            — {(notifications || []).length} total
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
+      <section className="relative overflow-hidden rounded-3xl border border-border-strong/70 bg-card/95 p-5 shadow-[0_18px_42px_rgba(47,62,64,0.08)] sm:p-6">
+        <div className="pointer-events-none absolute -right-20 -top-20 h-48 w-48 rounded-full bg-primary/10 blur-3xl" />
+        <div className="pointer-events-none absolute -left-14 bottom-0 h-32 w-32 rounded-full bg-sky-500/10 blur-2xl" />
+        <div className="relative z-10 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="space-y-2">
+            <div className="inline-flex items-center gap-2 rounded-full border border-border/80 bg-card px-3 py-1 text-xs font-medium text-muted-foreground">
+              <Sparkles className="h-3.5 w-3.5 text-primary" />
+              Alerts control room
+            </div>
+            <h1 className="text-2xl font-bold text-foreground font-heading uppercase tracking-[0.16em] sm:text-3xl">
+              Notifications
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              {unreadCount ? `${unreadCount} unread` : "All caught up"} - {(notifications || []).length} total alerts.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
           {unread.length > 0 && (
             <Button
               variant="outline"
               size="sm"
-              className="border-border-strong text-foreground"
+              className="border-border text-foreground hover:bg-muted"
               onClick={markAllRead}
               disabled={processing === "all"}
             >
@@ -206,7 +213,7 @@ export default function NotificationsPage() {
             <Button
               variant="outline"
               size="sm"
-              className="border-border-strong text-red-400"
+              className="border-border text-red-500 hover:bg-red-500/10"
               onClick={() => setClearAllOpen(true)}
               disabled={processing === "clear"}
             >
@@ -219,54 +226,70 @@ export default function NotificationsPage() {
             </Button>
           )}
           {isAdminOrManager && (
-            <BroadcastNotificationDialog
-              senderId={dbUser.id}
-              senderName={dbUser.name || dbUser.email}
-            />
+            <motion.div {...hoverLift}>
+              <BroadcastNotificationDialog
+                senderId={dbUser.id}
+                senderName={dbUser.name || dbUser.email}
+              />
+            </motion.div>
           )}
         </div>
-      </div>
+        </div>
+      </section>
 
       {/* Stats */}
-      <div className="grid grid-cols-3 gap-3">
-        <Card className="bg-card-elevated border-border-strong">
-          <CardContent className="pt-4 pb-3 px-4">
-            <div className="flex items-center gap-2 text-muted-foreground">
-              <Bell className="h-4 w-4" />
-              <span className="text-xs">Total</span>
-            </div>
-            <p className="text-2xl font-bold text-foreground mt-1">
-              {(notifications || []).length}
-            </p>
-          </CardContent>
-        </Card>
-        <Card className="bg-card-elevated border-border-strong">
-          <CardContent className="pt-4 pb-3 px-4">
-            <div className="flex items-center gap-2 text-muted-foreground">
-              <Bell className="h-4 w-4" />
-              <span className="text-xs">Unread</span>
-            </div>
-            <p className="text-2xl font-bold text-primary mt-1">
-              {unread.length}
-            </p>
-          </CardContent>
-        </Card>
-        <Card className="bg-card-elevated border-border-strong">
-          <CardContent className="pt-4 pb-3 px-4">
-            <div className="flex items-center gap-2 text-muted-foreground">
-              <BellOff className="h-4 w-4" />
-              <span className="text-xs">Read</span>
-            </div>
-            <p className="text-2xl font-bold text-muted-foreground mt-1">
-              {read.length}
-            </p>
-          </CardContent>
-        </Card>
-      </div>
+      <motion.div
+        variants={staggerContainer}
+        initial="initial"
+        animate="animate"
+        className="grid grid-cols-3 gap-3"
+      >
+        {[
+          {
+            icon: Bell,
+            label: "Total",
+            value: (notifications || []).length,
+            panel: "border-blue-500/30 bg-blue-500/10",
+            text: "text-blue-700 dark:text-blue-300",
+          },
+          {
+            icon: Bell,
+            label: "Unread",
+            value: unread.length,
+            panel: "border-amber-500/30 bg-amber-500/10",
+            text: "text-amber-700 dark:text-amber-300",
+          },
+          {
+            icon: BellOff,
+            label: "Read",
+            value: read.length,
+            panel: "border-emerald-500/30 bg-emerald-500/10",
+            text: "text-emerald-700 dark:text-emerald-300",
+          },
+        ].map((item) => (
+          <motion.div key={item.label} variants={staggerItem} {...hoverLift}>
+            <Card className={item.panel}>
+              <CardContent className="px-4 py-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
+                      {item.label}
+                    </p>
+                    <p className={`mt-1 text-xl font-semibold tracking-tight ${item.text}`}>{item.value}</p>
+                  </div>
+                  <div className="rounded-lg border border-border/70 bg-card px-2 py-1 shadow-inner">
+                    <item.icon className={`h-4 w-4 ${item.text}`} />
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </motion.div>
+        ))}
+      </motion.div>
 
       {/* Tabs */}
       <Tabs value={tab} onValueChange={(v) => { setTab(v); setNotiPage(1); }}>
-        <TabsList className="bg-background border border-border-strong">
+        <TabsList className="border border-border/80 bg-card/80 p-1">
           <TabsTrigger
             value="all"
             className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground text-muted-foreground"
@@ -295,12 +318,12 @@ export default function NotificationsPage() {
         <TabsContent value={tab} className="mt-4">
           {isLoading ? (
             <div className="flex items-center justify-center py-16">
-              <Loader2 className="h-8 w-8 animate-spin text-primary" />
+              <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
             </div>
           ) : !displayed.length ? (
-            <Card className="bg-card-elevated border-border-strong">
+            <Card className="border border-dashed border-border-strong/70 bg-card/85">
               <CardContent className="text-center py-16">
-                <Inbox className="h-12 w-12 text-border-strong mx-auto mb-3" />
+                <Inbox className="h-12 w-12 text-muted-foreground mx-auto mb-3" />
                 <p className="text-muted-foreground">
                   {tab === "unread"
                     ? "No unread notifications"
@@ -325,7 +348,7 @@ export default function NotificationsPage() {
             </div>
           )}
           {notiTotalPages > 1 && (
-            <div className="flex items-center justify-between mt-4">
+            <div className="mt-4 flex items-center justify-between rounded-xl border border-border-strong/60 bg-card/80 p-3">
               <p className="text-sm text-muted-foreground">
                 Page {notiPage} of {notiTotalPages} ({displayed.length} notifications)
               </p>
@@ -335,7 +358,7 @@ export default function NotificationsPage() {
                   size="sm"
                   disabled={notiPage <= 1}
                   onClick={() => setNotiPage((p) => p - 1)}
-                  className="border-border-strong text-foreground"
+                  className="border-border text-foreground"
                 >
                   <ChevronLeft className="h-4 w-4 mr-1" /> Previous
                 </Button>
@@ -344,7 +367,7 @@ export default function NotificationsPage() {
                   size="sm"
                   disabled={notiPage >= notiTotalPages}
                   onClick={() => setNotiPage((p) => p + 1)}
-                  className="border-border-strong text-foreground"
+                  className="border-border text-foreground"
                 >
                   Next <ChevronRight className="h-4 w-4 ml-1" />
                 </Button>
@@ -356,7 +379,7 @@ export default function NotificationsPage() {
 
       {/* Clear All AlertDialog */}
       <AlertDialog open={clearAllOpen} onOpenChange={setClearAllOpen}>
-        <AlertDialogContent>
+        <AlertDialogContent className="border-border bg-card">
           <AlertDialogHeader>
             <AlertDialogTitle>Clear All Notifications</AlertDialogTitle>
             <AlertDialogDescription>
@@ -371,7 +394,7 @@ export default function NotificationsPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </motion.div>
   );
 }
 
@@ -395,7 +418,7 @@ function NotificationCard({
 
   return (
     <Card
-      className={`bg-card-elevated border-border-strong transition-colors ${
+      className={`border-border-strong/70 bg-card/95 transition-colors shadow-[0_8px_20px_rgba(47,62,64,0.04)] ${
         !n.read ? "border-l-2" : ""
       }`}
       style={!n.read ? { borderLeftColor: color } : undefined}
@@ -566,7 +589,7 @@ function BroadcastNotificationDialog({
           Broadcast
         </Button>
       </DialogTrigger>
-      <DialogContent className="bg-card-elevated border-border-strong sm:max-w-md">
+      <DialogContent className="sm:max-w-md rounded-3xl border-border bg-card">
         <DialogHeader>
           <DialogTitle className="text-foreground">
             Broadcast Notification
@@ -585,7 +608,7 @@ function BroadcastNotificationDialog({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g., Office Closed Tomorrow"
-              className="bg-background border-border-strong text-foreground"
+              className="bg-background border-border text-foreground"
               maxLength={100}
             />
           </div>
@@ -598,7 +621,7 @@ function BroadcastNotificationDialog({
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               placeholder="Write your notification message..."
-              className="bg-background border-border-strong text-foreground min-h-[100px]"
+              className="bg-background border-border text-foreground min-h-25"
               maxLength={500}
             />
           </div>
@@ -609,10 +632,10 @@ function BroadcastNotificationDialog({
               value={type}
               onValueChange={(v) => setType(v as NotificationType)}
             >
-              <SelectTrigger className="bg-background border-border-strong text-foreground">
+              <SelectTrigger className="bg-background border-border text-foreground">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent className="bg-card-elevated border-border-strong">
+              <SelectContent className="bg-popover border-border">
                 {NOTIFICATION_TYPES.map((t) => (
                   <SelectItem key={t.value} value={t.value}>
                     <span style={{ color: t.color }}>{t.label}</span>
@@ -630,7 +653,7 @@ function BroadcastNotificationDialog({
               value={link}
               onChange={(e) => setLink(e.target.value)}
               placeholder="/dashboard/policies"
-              className="bg-background border-border-strong text-foreground"
+              className="bg-background border-border text-foreground"
               maxLength={200}
             />
             <p className="text-xs text-muted-foreground">

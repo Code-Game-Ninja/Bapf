@@ -3,7 +3,6 @@
 import { useState, useMemo, useCallback } from "react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
-import { useRouter } from "next/navigation";
 import { formatCurrency } from "@/lib/utils";
 import {
   DollarSign,
@@ -21,12 +20,12 @@ import {
   TrendingUp,
   Shield,
   Trash2,
+  Sparkles,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import {
   Select,
   SelectContent,
@@ -73,13 +72,12 @@ import { auditLogService } from "@/lib/services/audit-log.service";
 
 import { useAuth } from "@/lib/context/auth-context";
 import { PREMIUM_STATUSES } from "@/lib/validations/premium";
-import { staggerContainer, staggerItem } from "@/lib/helpers/animations";
+import { hoverLift, pageTransition, staggerContainer, staggerItem } from "@/lib/helpers/animations";
 import type { Premium, PremiumStatus } from "@/lib/types";
 
 const PAGE_SIZE = 20;
 
 export default function PremiumsPage() {
-  const router = useRouter();
   const { user: dbUser } = useAuth();
   const isAdminOrManager =
     dbUser?.role === "admin" || dbUser?.role === "manager";
@@ -129,6 +127,17 @@ export default function PremiumsPage() {
     [filtered, page]
   );
 
+  const collectionRate = useMemo(() => {
+    const collected = stats?.totalCollected ?? 0;
+    const pending = stats?.totalPending ?? 0;
+    const overdue = stats?.totalOverdue ?? 0;
+    const total = collected + pending + overdue;
+    if (!total) return 0;
+    return Math.round((collected / total) * 100);
+  }, [stats]);
+
+  const hasSearch = search.trim().length > 0;
+
   // ---- Handlers ----
   const handleGenerateAll = useCallback(async () => {
     if (!dbUser) return;
@@ -161,7 +170,7 @@ export default function PremiumsPage() {
         `Generated ${totalCreated} premiums (${totalSkipped} skipped)`
       );
       invalidatePremiums();
-    } catch (err) {
+    } catch {
       toast.error("Failed to generate premiums");
     } finally {
       setGenerating(false);
@@ -171,8 +180,8 @@ export default function PremiumsPage() {
   // ---- Role guard (after all hooks) ----
   if (!isAdminOrManager) {
     return (
-      <div className="text-center py-20">
-        <Shield className="h-12 w-12 mx-auto text-border-strong mb-3" />
+      <div className="py-20 text-center">
+        <Shield className="mx-auto mb-3 h-12 w-12 text-muted-foreground" />
         <p className="text-muted-foreground">Admin or Manager access required</p>
       </div>
     );
@@ -181,77 +190,88 @@ export default function PremiumsPage() {
   // ---- Render ----
   return (
     <motion.div
-      initial="hidden"
-      animate="visible"
-      variants={staggerContainer}
-      className="space-y-6"
+      initial={pageTransition.initial}
+      animate={pageTransition.animate}
+      transition={pageTransition.transition}
+      className="mx-auto max-w-7xl space-y-5"
     >
-      {/* Header */}
-      <motion.div
-        variants={staggerItem}
-        className="flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-      >
-        <div>
-          <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
-            <DollarSign className="h-6 w-6 text-primary" />
-            Premium Tracking
-          </h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Track premium collections and payment status
-          </p>
+      <section className="rounded-[2rem] border border-border bg-card/85 p-6 shadow-[0_12px_28px_rgba(47,62,64,0.05)] backdrop-blur">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground">
+              Collections Console
+            </p>
+            <h1 className="mt-2 flex items-center gap-2 text-3xl font-heading font-bold tracking-tight text-foreground">
+              <DollarSign className="h-6 w-6 text-primary" />
+              Premium Tracking
+            </h1>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Track premium collections and payment status
+            </p>
+            <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-primary">
+              <Sparkles className="h-3 w-3" />
+              Premium collections cockpit
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <ExportButton
+              data={filtered.map((premium) => ({
+                period: premium.period || "",
+                policy: premium.policy_number || premium.policy_id || "",
+                customer: premium.customer_name || "",
+                amount: premium.amount ?? 0,
+                status: premium.status,
+                notes: premium.notes || "",
+              }))}
+              filename="premiums"
+              columns={{
+                period: "Period",
+                policy: "Policy",
+                customer: "Customer",
+                amount: "Amount (₹)",
+                status: "Status",
+                notes: "Notes",
+              }}
+            />
+
+            <motion.div {...hoverLift}>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setShowChart(!showChart)}
+                className="gap-2 border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <BarChart3 className="h-4 w-4" />
+                <span>{showChart ? "Hide" : "Show"} Chart</span>
+              </Button>
+            </motion.div>
+
+            {isAdminOrManager && (
+              <motion.div {...hoverLift}>
+                <Button
+                  onClick={handleGenerateAll}
+                  disabled={generating}
+                  className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
+                >
+                  {generating ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <RefreshCw className="h-4 w-4" />
+                  )}
+                  Auto-Generate
+                </Button>
+              </motion.div>
+            )}
+          </div>
         </div>
+      </section>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <ExportButton
-            data={filtered.map((p) => ({
-              period: p.period || "",
-              policy: p.policy_number || p.policy_id || "",
-              customer: p.customer_name || "",
-              amount: p.amount ?? 0,
-              status: p.status,
-              notes: p.notes || "",
-            }))}
-            filename="premiums"
-            columns={{
-              period: "Period",
-              policy: "Policy",
-              customer: "Customer",
-              amount: "Amount (₹)",
-              status: "Status",
-              notes: "Notes",
-            }}
-          />
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setShowChart(!showChart)}
-            className="border-secondary text-foreground"
-          >
-            <BarChart3 className="h-4 w-4 sm:mr-1" />
-            <span className="hidden sm:inline">{showChart ? "Hide" : "Show"} Chart</span>
-          </Button>
-
-          {isAdminOrManager && (
-            <Button
-              onClick={handleGenerateAll}
-              disabled={generating}
-              className="bg-primary text-primary-foreground hover:bg-primary/90"
-            >
-              {generating ? (
-                <Loader2 className="h-4 w-4 sm:mr-2 animate-spin" />
-              ) : (
-                <RefreshCw className="h-4 w-4 sm:mr-2" />
-              )}
-              <span className="hidden sm:inline">Auto-Generate</span>
-            </Button>
-          )}
-        </div>
-      </motion.div>
-
-      {/* Stats Cards */}
       <motion.div
-        variants={staggerItem}
-        className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3"
+        variants={staggerContainer}
+        initial="initial"
+        animate="animate"
+        className="grid grid-cols-2 gap-3 lg:grid-cols-4"
       >
         {[
           {
@@ -259,134 +279,143 @@ export default function PremiumsPage() {
             value: stats?.totalCollected ?? 0,
             amount: stats?.amountCollected ?? 0,
             icon: CheckCircle2,
-            color: "#4ade80",
+            panelClass: "border-emerald-500/30 bg-emerald-500/10",
+            textClass: "text-emerald-700 dark:text-emerald-300",
           },
           {
             label: "Pending",
             value: stats?.totalPending ?? 0,
             amount: stats?.amountPending ?? 0,
             icon: Clock,
-            color: "#EEAE9D",
+            panelClass: "border-amber-500/30 bg-amber-500/10",
+            textClass: "text-amber-700 dark:text-amber-300",
           },
           {
             label: "Overdue",
             value: stats?.totalOverdue ?? 0,
             amount: stats?.amountOverdue ?? 0,
             icon: AlertCircle,
-            color: "#f87171",
+            panelClass: "border-rose-500/30 bg-rose-500/10",
+            textClass: "text-rose-700 dark:text-rose-300",
+          },
+          {
+            label: "Collection Rate",
+            value: `${collectionRate}%`,
+            amount: hasSearch ? filtered.length : (stats?.totalCollected ?? 0) + (stats?.totalPending ?? 0) + (stats?.totalOverdue ?? 0),
+            icon: TrendingUp,
+            panelClass: "border-primary/30 bg-primary/10",
+            textClass: "text-primary",
           },
         ].map((stat) => (
-          <Card
+          <motion.div
             key={stat.label}
-            className="bg-card-elevated border-secondary col-span-1 md:col-span-1 lg:col-span-2"
+            variants={staggerItem}
+            {...hoverLift}
           >
-            <CardContent className="p-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs text-muted-foreground">{stat.label}</p>
-                  <p
-                    className="text-xl font-bold"
-                    style={{ color: stat.color }}
-                  >
-                    {stat.value}
-                  </p>
-                  <p className="text-xs text-muted-foreground mt-0.5">
-                    {formatCurrency(stat.amount)}
-                  </p>
+            <Card className={stat.panelClass}>
+              <CardContent className="p-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
+                      {stat.label}
+                    </p>
+                    <p className={`mt-1 text-xl font-semibold tracking-tight ${stat.textClass}`}>
+                      {stat.value}
+                    </p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      {typeof stat.amount === "number" && stat.label !== "Collection Rate"
+                        ? formatCurrency(stat.amount)
+                        : `${stat.amount} records`}
+                    </p>
+                  </div>
+                  <div className="rounded-lg bg-background/70 p-2">
+                    <stat.icon className={`h-4 w-4 ${stat.textClass}`} />
+                  </div>
                 </div>
-                <stat.icon
-                  className="h-8 w-8 opacity-20"
-                  style={{ color: stat.color }}
-                />
-              </div>
-            </CardContent>
-          </Card>
+              </CardContent>
+            </Card>
+          </motion.div>
         ))}
       </motion.div>
 
-      {/* Chart */}
       {showChart && (
         <motion.div variants={staggerItem}>
-          <PremiumChart />
+          <div className="rounded-2xl border border-border bg-card/90 p-3 shadow-[0_8px_18px_rgba(47,62,64,0.04)]">
+            <PremiumChart />
+          </div>
         </motion.div>
       )}
 
-      {/* Filters */}
-      <motion.div
-        variants={staggerItem}
-        className="flex flex-col md:flex-row gap-3"
-      >
+      <section className="flex flex-col gap-3 rounded-2xl border border-border bg-card/90 p-3 shadow-[0_8px_18px_rgba(47,62,64,0.04)] md:flex-row">
         <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
+            onChange={(event) => {
+              setSearch(event.target.value);
               setPage(1);
             }}
             placeholder="Search by period, policy, customer, notes..."
-            className="pl-9 bg-card-elevated border-secondary text-foreground"
+            className="border-border bg-muted/35 pl-9"
           />
         </div>
 
         <Select
           value={statusFilter}
-          onValueChange={(v) => {
-            setStatusFilter(v);
+          onValueChange={(value) => {
+            setStatusFilter(value);
             setPage(1);
           }}
         >
-          <SelectTrigger className="w-full md:w-[180px] bg-card-elevated border-secondary text-foreground">
-            <Filter className="h-4 w-4 mr-2 text-muted-foreground" />
+          <SelectTrigger className="w-full border-border bg-card text-foreground md:w-44">
+            <Filter className="mr-2 h-4 w-4 text-muted-foreground" />
             <SelectValue placeholder="All Statuses" />
           </SelectTrigger>
-          <SelectContent className="bg-card-elevated border-secondary">
+          <SelectContent>
             <SelectItem value="all">All Statuses</SelectItem>
-            {PREMIUM_STATUSES.map((s) => (
-              <SelectItem key={s.value} value={s.value}>
-                <span style={{ color: s.color }}>{s.label}</span>
+            {PREMIUM_STATUSES.map((status) => (
+              <SelectItem key={status.value} value={status.value}>
+                <span style={{ color: status.color }}>{status.label}</span>
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
-      </motion.div>
+      </section>
 
-      {/* Table */}
       <motion.div variants={staggerItem}>
-        <Card className="bg-card-elevated border-secondary overflow-hidden">
+        <div className="overflow-hidden rounded-2xl border border-border bg-card/90 shadow-[0_10px_22px_rgba(47,62,64,0.04)]">
           {isLoading ? (
-            <div className="p-6 space-y-3">
-              {Array.from({ length: 5 }).map((_, i) => (
-                <Skeleton key={i} className="h-12 w-full bg-secondary" />
+            <div className="space-y-3 p-6">
+              {Array.from({ length: 5 }).map((_, index) => (
+                <Skeleton key={index} className="h-12 w-full bg-skeleton" />
               ))}
             </div>
           ) : error ? (
-            <div className="p-12 text-center text-red-400">
-              <AlertCircle className="h-8 w-8 mx-auto mb-2" />
+            <div className="p-12 text-center text-rose-500">
+              <AlertCircle className="mx-auto mb-2 h-8 w-8" />
               Failed to load premiums
             </div>
           ) : filtered.length === 0 ? (
             <div className="p-12 text-center text-muted-foreground">
-              <DollarSign className="h-8 w-8 mx-auto mb-2 opacity-40" />
-              No premiums found
+              <DollarSign className="mx-auto mb-2 h-8 w-8 opacity-40" />
+              {hasSearch ? "No premiums match your search" : "No premiums found"}
             </div>
           ) : (
             <>
-              {/* Desktop Table */}
               <div className="hidden md:block overflow-x-auto">
                 <Table>
                   <TableHeader>
-                    <TableRow className="border-secondary hover:bg-transparent">
-                      <TableHead className="text-muted-foreground">Period</TableHead>
-                      <TableHead className="text-muted-foreground">
+                    <TableRow className="bg-muted/40 hover:bg-muted/40">
+                      <TableHead className="font-heading text-[11px] uppercase tracking-[0.14em] text-muted-foreground">Period</TableHead>
+                      <TableHead className="font-heading text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
                         Policy ID
                       </TableHead>
-                      <TableHead className="text-muted-foreground text-right">
+                      <TableHead className="text-right font-heading text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
                         Amount
                       </TableHead>
-                      <TableHead className="text-muted-foreground">Status</TableHead>
-                      <TableHead className="text-muted-foreground">Notes</TableHead>
-                      <TableHead className="text-muted-foreground text-right">
+                      <TableHead className="font-heading text-[11px] uppercase tracking-[0.14em] text-muted-foreground">Status</TableHead>
+                      <TableHead className="font-heading text-[11px] uppercase tracking-[0.14em] text-muted-foreground">Notes</TableHead>
+                      <TableHead className="text-right font-heading text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
                         Actions
                       </TableHead>
                     </TableRow>
@@ -395,13 +424,13 @@ export default function PremiumsPage() {
                     {paginated.map((premium) => (
                       <TableRow
                         key={premium.id}
-                        className="border-secondary hover:bg-muted"
+                        className="border-border/70 hover:bg-muted/35"
                       >
                         <TableCell className="text-foreground font-medium">
-                          {premium.period || "—"}
+                          {premium.period || "-"}
                         </TableCell>
                         <TableCell className="text-muted-foreground text-sm">
-                          {premium.policy_number || premium.policy_id || "—"}
+                          {premium.policy_number || premium.policy_id || "-"}
                         </TableCell>
                         <TableCell className="text-foreground text-right font-medium">
                           {formatCurrency(premium.amount ?? 0)}
@@ -409,8 +438,8 @@ export default function PremiumsPage() {
                         <TableCell>
                           <PremiumStatusBadge status={premium.status} />
                         </TableCell>
-                        <TableCell className="text-muted-foreground text-xs max-w-[200px] truncate">
-                          {premium.notes || "—"}
+                        <TableCell className="max-w-52 truncate text-xs text-muted-foreground">
+                          {premium.notes || "-"}
                         </TableCell>
                         <TableCell className="text-right">
                           <div className="flex items-center justify-end gap-1">
@@ -418,7 +447,7 @@ export default function PremiumsPage() {
                             <Button
                               size="sm"
                               variant="ghost"
-                              className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground"
+                              className="h-7 w-7 p-0 text-muted-foreground hover:bg-muted hover:text-foreground"
                               aria-label="View premium details"
                               onClick={() => {
                                 setSelectedPremium(premium);
@@ -431,7 +460,7 @@ export default function PremiumsPage() {
                               <Button
                                 size="sm"
                                 variant="ghost"
-                                className="h-7 w-7 p-0 text-red-400 hover:text-red-300 hover:bg-red-500/10"
+                                className="h-7 w-7 p-0 text-red-500 hover:bg-red-500/10 hover:text-red-400"
                                 title="Delete Premium"
                                 onClick={() => setDeleteTarget(premium)}
                               >
@@ -446,57 +475,70 @@ export default function PremiumsPage() {
                 </Table>
               </div>
 
-              {/* Mobile Cards */}
-              <div className="md:hidden divide-y divide-secondary">
+              <motion.div
+                variants={staggerContainer}
+                initial="initial"
+                animate="animate"
+                className="space-y-2 p-2 md:hidden"
+              >
                 {paginated.map((premium) => (
-                  <div
-                    key={premium.id}
-                    className="p-4 space-y-2"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-foreground font-medium">
-                        {premium.period || "—"}
-                      </span>
-                      <PremiumStatusBadge status={premium.status} />
-                    </div>
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="text-muted-foreground">Policy</span>
-                      <span className="text-foreground text-sm">
-                        {premium.policy_number || premium.policy_id || "—"}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="text-muted-foreground">Amount</span>
-                      <span className="text-foreground font-medium">
-                        {formatCurrency(premium.amount ?? 0)}
-                      </span>
-                    </div>
-                    {premium.notes && (
-                      <p className="text-xs text-muted-foreground truncate">
-                        {premium.notes}
-                      </p>
-                    )}
-                    <div className="flex justify-end gap-1 pt-1">
-                      <PremiumQuickActions premium={premium} />
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground"
-                        onClick={() => {
-                          setSelectedPremium(premium);
-                          setDialogOpen(true);
-                        }}
-                      >
-                        <Eye className="h-3.5 w-3.5" />
-                      </Button>
-                    </div>
-                  </div>
+                  <motion.div key={premium.id} variants={staggerItem} {...hoverLift}>
+                    <Card className="border-border bg-card/90">
+                      <CardContent className="space-y-2 p-4">
+                        <div className="flex items-center justify-between">
+                          <span className="font-medium text-foreground">
+                            {premium.period || "-"}
+                          </span>
+                          <PremiumStatusBadge status={premium.status} />
+                        </div>
+                        <div className="flex items-center justify-between text-sm">
+                          <span className="text-muted-foreground">Policy</span>
+                          <span className="text-sm text-foreground">
+                            {premium.policy_number || premium.policy_id || "-"}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between text-sm">
+                          <span className="text-muted-foreground">Amount</span>
+                          <span className="font-medium text-foreground">
+                            {formatCurrency(premium.amount ?? 0)}
+                          </span>
+                        </div>
+                        {premium.notes && (
+                          <p className="truncate text-xs text-muted-foreground">{premium.notes}</p>
+                        )}
+                        <div className="flex justify-end gap-1 pt-1">
+                          <PremiumQuickActions premium={premium} />
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 w-7 p-0 text-muted-foreground hover:bg-muted hover:text-foreground"
+                            onClick={() => {
+                              setSelectedPremium(premium);
+                              setDialogOpen(true);
+                            }}
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                          </Button>
+                          {dbUser?.role === "admin" && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-7 w-7 p-0 text-red-500 hover:bg-red-500/10 hover:text-red-400"
+                              title="Delete Premium"
+                              onClick={() => setDeleteTarget(premium)}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          )}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </motion.div>
                 ))}
-              </div>
+              </motion.div>
 
-              {/* Pagination */}
               {totalPages > 1 && (
-                <div className="flex items-center justify-between p-4 border-t border-secondary">
+                <section className="flex items-center justify-between border-t border-border/70 px-4 py-3">
                   <span className="text-xs text-muted-foreground">
                     Page {page} of {totalPages} · {filtered.length} total
                   </span>
@@ -504,9 +546,9 @@ export default function PremiumsPage() {
                     <Button
                       size="sm"
                       variant="outline"
-                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                      onClick={() => setPage((currentPage) => Math.max(1, currentPage - 1))}
                       disabled={page === 1}
-                      className="h-7 border-secondary text-foreground"
+                      className="h-7"
                     >
                       <ChevronLeft className="h-3.5 w-3.5" />
                     </Button>
@@ -514,31 +556,29 @@ export default function PremiumsPage() {
                       size="sm"
                       variant="outline"
                       onClick={() =>
-                        setPage((p) => Math.min(totalPages, p + 1))
+                        setPage((currentPage) => Math.min(totalPages, currentPage + 1))
                       }
                       disabled={page === totalPages}
-                      className="h-7 border-secondary text-foreground"
+                      className="h-7"
                     >
                       <ChevronRight className="h-3.5 w-3.5" />
                     </Button>
                   </div>
-                </div>
+                </section>
               )}
             </>
           )}
-        </Card>
+        </div>
       </motion.div>
 
-      {/* Status Dialog */}
       <PremiumStatusDialog
         premium={selectedPremium}
         open={dialogOpen}
         onOpenChange={setDialogOpen}
       />
 
-      {/* Delete Confirmation Dialog */}
       <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
-        <AlertDialogContent className="bg-card-elevated border-border-strong">
+        <AlertDialogContent className="bg-card border-border">
           <AlertDialogHeader>
             <AlertDialogTitle className="text-foreground">Delete Premium</AlertDialogTitle>
             <AlertDialogDescription className="text-muted-foreground">

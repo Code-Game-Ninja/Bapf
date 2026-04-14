@@ -28,10 +28,19 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
 
-  // Close mobile menu when switching from mobile to desktop
+  // Global search shortcut fallback for reliable Ctrl/Cmd+K behavior
   useEffect(() => {
-    if (!isMobile) setMobileMenuOpen(false);
-  }, [isMobile]);
+    const handler = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        if (event.repeat) return;
+        event.preventDefault();
+        setSearchOpen(true);
+      }
+    };
+
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, []);
 
   // Auth guard — redirect to login if not authenticated
   useEffect(() => {
@@ -43,10 +52,10 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   // Loading state
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#f9f7f2] flex" role="status" aria-label="Loading dashboard">
+      <div className="flex min-h-screen bg-background text-foreground" role="status" aria-label="Loading dashboard">
         <span className="sr-only">Loading dashboard…</span>
         {/* Skeleton sidebar */}
-        <div className="hidden lg:flex flex-col w-62.5 border-r border-[#e5d7c6] bg-white/80 p-4 gap-4">
+        <div className="hidden w-62.5 flex-col gap-4 border-r border-border bg-card/80 p-4 lg:flex">
           <Skeleton className="h-10 w-full" />
           <Skeleton className="h-6 w-3/4" />
           <Skeleton className="h-6 w-full" />
@@ -57,7 +66,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
         </div>
         <div className="flex-1 flex flex-col">
           {/* Skeleton navbar */}
-          <div className="h-16 border-b border-[#e5d7c6] flex items-center px-4 gap-4 bg-white/75">
+          <div className="flex h-16 items-center gap-4 border-b border-border bg-card/75 px-4">
             <Skeleton className="h-9 w-64" />
             <div className="flex-1" />
             <Skeleton className="h-8 w-8 rounded-full" />
@@ -87,18 +96,18 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
 
   return (
     <AppSettingsProvider>
-    <div className="relative min-h-screen overflow-hidden bg-[#f9f7f2] text-[#2f3e40]">
+    <div className="relative min-h-screen overflow-hidden bg-background text-foreground">
       <div className="pointer-events-none absolute inset-0">
-        <div className="absolute -top-20 -left-20 h-72 w-72 rounded-full bg-[#5d787a]/15 blur-3xl" />
-        <div className="absolute top-1/3 -right-20 h-80 w-80 rounded-full bg-[#c9ada1]/25 blur-3xl" />
-        <div className="absolute bottom-0 left-1/3 h-64 w-64 rounded-full bg-[#eadfce] blur-3xl" />
+        <div className="absolute -top-20 -left-20 h-72 w-72 rounded-full bg-primary/15 blur-3xl" />
+        <div className="absolute top-1/3 -right-20 h-80 w-80 rounded-full bg-accent/25 blur-3xl" />
+        <div className="absolute bottom-0 left-1/3 h-64 w-64 rounded-full bg-muted/55 blur-3xl" />
       </div>
 
       {/* Sidebar */}
       <Sidebar
         collapsed={sidebarCollapsed}
         onToggleCollapse={() => setSidebarCollapsed(!sidebarCollapsed)}
-        mobileOpen={mobileMenuOpen}
+        mobileOpen={isMobile ? mobileMenuOpen : false}
         onMobileClose={() => setMobileMenuOpen(false)}
       />
 

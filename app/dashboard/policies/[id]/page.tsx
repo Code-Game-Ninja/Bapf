@@ -248,7 +248,7 @@ export default function PolicyDetailPage() {
           </Button>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="font-cabin text-xl font-bold text-foreground">
+              <h1 className="font-heading text-xl font-bold text-foreground">
                 {policy.policy_number}
               </h1>
               <button

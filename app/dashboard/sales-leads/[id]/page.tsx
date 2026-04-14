@@ -214,12 +214,12 @@ export default function LeadDetailPage() {
           <div className="bg-card border border-border rounded-xl p-6">
             <div className="flex flex-col sm:flex-row sm:items-center gap-4">
               <div className="w-14 h-14 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
-                <span className="text-xl font-cabin font-bold text-primary">
+                <span className="text-xl font-heading font-bold text-primary">
                   {lead.customer_name.charAt(0).toUpperCase()}
                 </span>
               </div>
               <div className="flex-1 min-w-0">
-                <h1 className="text-xl font-cabin font-bold text-foreground uppercase tracking-wider truncate">
+                <h1 className="text-xl font-heading font-bold text-foreground uppercase tracking-wider truncate">
                   {lead.customer_name}
                 </h1>
                 <p className="text-sm font-mono text-primary mt-0.5">{lead.lead_number}</p>
@@ -278,7 +278,7 @@ export default function LeadDetailPage() {
               <>
                 <Separator className="my-5" />
                 <div>
-                  <p className="text-xs text-muted-foreground uppercase tracking-wider font-cabin mb-2">
+                  <p className="text-xs text-muted-foreground uppercase tracking-wider font-heading mb-2">
                     Notes
                   </p>
                   <p className="text-sm text-foreground whitespace-pre-wrap">{lead.notes}</p>
@@ -334,7 +334,7 @@ export default function LeadDetailPage() {
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle className="font-cabin uppercase tracking-wider">
+            <AlertDialogTitle className="font-heading uppercase tracking-wider">
               Delete Lead
             </AlertDialogTitle>
             <AlertDialogDescription>
@@ -382,7 +382,7 @@ function DetailRow({
         <Icon className="w-4 h-4 text-muted-foreground" />
       </div>
       <div>
-        <p className="text-xs text-muted-foreground uppercase tracking-wider font-cabin">
+        <p className="text-xs text-muted-foreground uppercase tracking-wider font-heading">
           {label}
         </p>
         {href ? (

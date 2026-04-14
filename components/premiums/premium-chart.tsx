@@ -42,7 +42,7 @@ export function PremiumChart({ year }: PremiumChartProps) {
 
   if (isLoading) {
     return (
-      <Card className="bg-card-elevated border-secondary">
+      <Card className="bg-card border-secondary">
         <CardHeader>
           <Skeleton className="h-5 w-48 bg-secondary" />
         </CardHeader>
@@ -54,7 +54,7 @@ export function PremiumChart({ year }: PremiumChartProps) {
   }
 
   return (
-    <Card className="bg-card-elevated border-secondary">
+    <Card className="bg-card border-secondary">
       <CardHeader>
         <CardTitle className="text-foreground text-base">
           Premium Collection — {currentYear}

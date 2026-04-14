@@ -18,8 +18,9 @@ interface StatItem {
   value: string | number;
   total: string;
   icon: React.ElementType;
-  color: string;
-  bg: string;
+  iconClass: string;
+  chipClass: string;
+  accentClass?: string;
   href: string;
   alert?: boolean;
 }
@@ -45,8 +46,8 @@ export function StatCardGrid({ stats, loading }: StatCardGridProps) {
       value: stats?.activePolicies ?? "—",
       total: stats ? `${stats.totalPolicies} total` : "",
       icon: FileText,
-      color: "text-blue-400",
-      bg: "bg-blue-500/10",
+      iconClass: "text-sky-700 dark:text-sky-300",
+      chipClass: "border-sky-500/35 bg-sky-500/10",
       href: "/dashboard/policies",
     },
     {
@@ -54,8 +55,8 @@ export function StatCardGrid({ stats, loading }: StatCardGridProps) {
       value: stats?.totalCustomers ?? "—",
       total: "",
       icon: Users,
-      color: "text-green-400",
-      bg: "bg-green-500/10",
+      iconClass: "text-emerald-700 dark:text-emerald-300",
+      chipClass: "border-emerald-500/35 bg-emerald-500/10",
       href: "/dashboard/customers",
     },
     {
@@ -63,8 +64,8 @@ export function StatCardGrid({ stats, loading }: StatCardGridProps) {
       value: stats?.activeLeads ?? "—",
       total: "",
       icon: Target,
-      color: "text-orange-400",
-      bg: "bg-orange-500/10",
+      iconClass: "text-amber-700 dark:text-amber-300",
+      chipClass: "border-amber-500/40 bg-amber-500/10",
       href: "/dashboard/sales-leads",
     },
     {
@@ -72,8 +73,9 @@ export function StatCardGrid({ stats, loading }: StatCardGridProps) {
       value: stats?.pendingRenewals ?? "—",
       total: stats?.overdueRenewals ? `${stats.overdueRenewals} overdue` : "",
       icon: CalendarClock,
-      color: "text-yellow-400",
-      bg: "bg-yellow-500/10",
+      iconClass: "text-orange-700 dark:text-orange-300",
+      chipClass: "border-orange-500/40 bg-orange-500/10",
+      accentClass: (stats?.overdueRenewals ?? 0) > 0 ? "text-orange-700 dark:text-orange-300" : undefined,
       href: "/dashboard/renewals",
       alert: (stats?.overdueRenewals ?? 0) > 0,
     },
@@ -82,8 +84,8 @@ export function StatCardGrid({ stats, loading }: StatCardGridProps) {
       value: stats ? `₹${stats.amountCollected.toLocaleString()}` : "—",
       total: stats ? `₹${stats.amountPending.toLocaleString()} pending` : "",
       icon: DollarSign,
-      color: "text-primary",
-      bg: "bg-primary/10",
+      iconClass: "text-primary",
+      chipClass: "border-primary/30 bg-primary/10",
       href: "/dashboard/premiums",
     },
   ];
@@ -101,30 +103,31 @@ export function StatCardGrid({ stats, loading }: StatCardGridProps) {
           <motion.div key={item.label} variants={staggerItem}>
             <Link href={item.href}>
               <Card
-                className={`bg-card-elevated border-border-strong hover:border-primary/30 transition-colors cursor-pointer ${
+                className={`group relative overflow-hidden border border-border/70 bg-card shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md ${
                   item.alert ? "ring-1 ring-amber-500/30" : ""
                 }`}
               >
-                <CardContent className="pt-5 pb-4 px-5">
+                <div className="absolute inset-x-0 top-0 h-0.75 bg-linear-to-r from-primary/45 via-accent/70 to-primary/35" />
+                <CardContent className="pt-4 pb-4 px-4">
                   <div className="flex items-center justify-between mb-3">
-                    <p className="text-xs text-muted-foreground uppercase tracking-wider font-[family-name:var(--font-cabin)]">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
                       {item.label}
                     </p>
                     <div
-                      className={`w-8 h-8 rounded-lg ${item.bg} flex items-center justify-center`}
+                      className={`h-9 w-9 rounded-xl border ${item.chipClass} flex items-center justify-center shadow-inner`}
                     >
-                      <Icon className={`w-4 h-4 ${item.color}`} />
+                      <Icon className={`h-4 w-4 ${item.iconClass}`} />
                     </div>
                   </div>
                   {loading ? (
                     <Skeleton className="h-9 w-20 bg-skeleton" />
                   ) : (
                     <>
-                      <p className="text-3xl font-bold text-foreground">
+                      <p className="text-3xl font-semibold tracking-tight text-foreground">
                         {item.value}
                       </p>
                       {item.total && (
-                        <p className="text-xs text-muted-foreground mt-1">
+                        <p className={`mt-1 text-xs ${item.accentClass ?? "text-muted-foreground"}`}>
                           {item.total}
                         </p>
                       )}

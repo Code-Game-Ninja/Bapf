@@ -282,7 +282,7 @@ export function OverrideDialog({
           <Shield className="h-4 w-4" />
         </Button>
       </DialogTrigger>
-      <DialogContent className="bg-card-elevated border-border-strong">
+      <DialogContent className="bg-card border-border-strong">
         <DialogHeader>
           <DialogTitle className="text-foreground">
             Override Attendance
@@ -305,7 +305,7 @@ export function OverrideDialog({
               <SelectTrigger className="bg-background border-border-strong text-foreground">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent className="bg-card-elevated border-border-strong">
+              <SelectContent className="bg-card border-border-strong">
                 {ATTENDANCE_STATUSES.map((s) => (
                   <SelectItem
                     key={s.value}

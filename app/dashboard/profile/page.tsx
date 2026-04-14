@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
+import { motion } from "framer-motion";
 import { useAuth } from "@/lib/context/auth-context";
 import { useAppSettings } from "@/lib/context/app-settings-context";
 import { useForm } from "react-hook-form";
@@ -29,10 +30,9 @@ import {
 } from "@/components/ui/dialog";
 import { userService } from "@/lib/services/user.service";
 import { auditLogService } from "@/lib/services/audit-log.service";
-
-import { AuditLog } from "@/lib/types";
+import type { AuditLog } from "@/lib/types";
+import type { LucideIcon } from "lucide-react";
 import {
-  UserCircle,
   Pencil,
   Mail,
   Phone,
@@ -47,9 +47,15 @@ import {
   FileText,
   UserPlus,
   Settings,
+  Sparkles,
+  UserCircle,
 } from "lucide-react";
-
-// ---- Profile Update Schema ----
+import {
+  pageTransition,
+  staggerContainer,
+  staggerItem,
+  hoverLift,
+} from "@/lib/helpers/animations";
 
 const profileSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters"),
@@ -66,14 +72,11 @@ export default function ProfilePage() {
   const [activityLogs, setActivityLogs] = useState<AuditLog[]>([]);
   const [logsLoading, setLogsLoading] = useState(true);
 
-  // Fetch recent activity logs for this user
   useEffect(() => {
     if (!dbUser) return;
-    setLogsLoading(true);
     auditLogService
       .getByUser(dbUser.id)
       .then((logs) => {
-        // Show only most recent 15
         setActivityLogs(logs.slice(0, 15));
       })
       .catch(() => {})
@@ -92,225 +95,293 @@ export default function ProfilePage() {
     dbUser.role === "admin"
       ? "#ef4444"
       : dbUser.role === "manager"
-      ? "#3b82f6"
-      : "#10b981";
+        ? "#3b82f6"
+        : "#10b981";
+
+  const recentActions = activityLogs.length;
+  const latestActionAt = activityLogs[0]?.createdAt;
+  const initials = dbUser.name
+    .split(" ")
+    .map((n) => n[0])
+    .join("")
+    .toUpperCase()
+    .slice(0, 2);
+
+  const formatDateTime = (value?: string | null) =>
+    value
+      ? new Date(value).toLocaleString("en-IN", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+        })
+      : "Never";
 
   return (
-    <div className="max-w-2xl mx-auto space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold text-foreground font-[family-name:var(--font-cabin)]">
-          My Profile
-        </h1>
-        <p className="text-muted-foreground text-sm mt-1">
-          View and manage your account details
-        </p>
-      </div>
+    <motion.div className="mx-auto max-w-6xl space-y-6" {...pageTransition}>
+      <section className="relative overflow-hidden rounded-3xl border border-border-strong/70 bg-card/95 p-5 shadow-[0_18px_42px_rgba(47,62,64,0.08)] sm:p-6">
+        <div className="pointer-events-none absolute -right-20 -top-20 h-48 w-48 rounded-full bg-primary/10 blur-3xl" />
+        <div className="pointer-events-none absolute -left-14 bottom-0 h-32 w-32 rounded-full bg-sky-500/10 blur-2xl" />
+        <div className="relative z-10 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="space-y-2">
+            <div className="inline-flex items-center gap-2 rounded-full border border-border/80 bg-card px-3 py-1 text-xs font-medium text-muted-foreground">
+              <Sparkles className="h-3.5 w-3.5 text-primary" />
+              Personal account hub
+            </div>
+            <h1 className="text-2xl font-bold text-foreground font-heading uppercase tracking-[0.16em] sm:text-3xl">
+              My Profile
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              View account details, update personal information, and monitor your recent actions.
+            </p>
+          </div>
+          <Badge
+            style={{
+              backgroundColor: roleBadgeColor + "20",
+              color: roleBadgeColor,
+              borderColor: roleBadgeColor + "40",
+            }}
+            variant="outline"
+            className="w-fit"
+          >
+            {dbUser.role}
+          </Badge>
+        </div>
+      </section>
 
-      {/* Profile Card */}
-      <Card className="bg-card-elevated border-border-strong">
-        <CardHeader className="pb-4">
-          <div className="flex items-start justify-between">
-            <div className="flex items-center gap-4">
-              {/* Avatar / Initials */}
-              <div className="h-16 w-16 rounded-full bg-primary/20 flex items-center justify-center">
-                {dbUser.avatarUrl ? (
-                  <img
-                    src={dbUser.avatarUrl}
-                    alt={dbUser.name}
-                    className="h-16 w-16 rounded-full object-cover"
-                  />
-                ) : (
-                  <span className="text-2xl font-bold text-primary">
-                    {dbUser.name
-                      .split(" ")
-                      .map((n) => n[0])
-                      .join("")
-                      .toUpperCase()
-                      .slice(0, 2)}
-                  </span>
-                )}
-              </div>
-              <div>
-                <CardTitle className="text-foreground text-xl">
-                  {dbUser.name}
-                </CardTitle>
-                <CardDescription className="text-muted-foreground">
-                  {dbUser.email}
-                </CardDescription>
-                <div className="flex items-center gap-2 mt-2">
-                  <Badge
-                    style={{
-                      backgroundColor: roleBadgeColor + "20",
-                      color: roleBadgeColor,
-                      borderColor: roleBadgeColor + "40",
-                    }}
-                    variant="outline"
+      <motion.div
+        variants={staggerContainer}
+        initial="initial"
+        animate="animate"
+        className="grid grid-cols-2 gap-3 lg:grid-cols-4"
+      >
+        {[
+          {
+            icon: UserCircle,
+            label: "Status",
+            value: dbUser.status.toUpperCase(),
+            panel: "border-emerald-500/30 bg-emerald-500/10",
+            text: "text-emerald-700 dark:text-emerald-300",
+          },
+          {
+            icon: Shield,
+            label: "Role",
+            value: dbUser.role.toUpperCase(),
+            panel: "border-indigo-500/30 bg-indigo-500/10",
+            text: "text-indigo-700 dark:text-indigo-300",
+          },
+          {
+            icon: Activity,
+            label: "Recent Actions",
+            value: recentActions,
+            panel: "border-blue-500/30 bg-blue-500/10",
+            text: "text-blue-700 dark:text-blue-300",
+          },
+          {
+            icon: Clock,
+            label: "Last Activity",
+            value: latestActionAt
+              ? formatDateTime(latestActionAt)
+              : formatDateTime(dbUser.lastLoginAt),
+            panel: "border-amber-500/30 bg-amber-500/10",
+            text: "text-amber-700 dark:text-amber-300",
+          },
+        ].map((item) => (
+          <motion.div key={item.label} variants={staggerItem} {...hoverLift}>
+            <div className={`${item.panel} rounded-xl border px-4 py-3`}>
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
+                    {item.label}
+                  </p>
+                  <p
+                    className={`mt-1 line-clamp-2 text-sm font-semibold tracking-tight sm:text-base ${item.text}`}
                   >
-                    {dbUser.role}
-                  </Badge>
-                  <Badge
-                    variant="outline"
-                    className={
-                      dbUser.status === "active"
-                        ? "border-green-600/40 bg-green-600/10 text-green-400"
-                        : "border-border-strong text-muted-foreground"
-                    }
-                  >
-                    {dbUser.status}
-                  </Badge>
+                    {item.value}
+                  </p>
+                </div>
+                <div className="rounded-lg border border-border/70 bg-card px-2 py-1 shadow-inner">
+                  <item.icon className={`h-4 w-4 ${item.text}`} />
                 </div>
               </div>
             </div>
+          </motion.div>
+        ))}
+      </motion.div>
 
-            <Dialog open={editOpen} onOpenChange={setEditOpen}>
-              <DialogTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="text-primary hover:text-primary/90 hover:bg-primary/10"
-                >
-                  <Pencil className="h-4 w-4 mr-1" />
-                  Edit
-                </Button>
-              </DialogTrigger>
-              <ProfileEditDialog
-                user={dbUser}
-                onClose={() => setEditOpen(false)}
-                onSaved={refreshUser}
-              />
-            </Dialog>
-          </div>
-        </CardHeader>
-
-        <CardContent className="space-y-4 border-t border-border-strong pt-5">
-          {/* Details Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <DetailRow
-              icon={Mail}
-              label="Email"
-              value={dbUser.email}
-            />
-            <DetailRow
-              icon={Phone}
-              label="Phone"
-              value={dbUser.phone || "Not set"}
-            />
-            <DetailRow
-              icon={Shield}
-              label="Role"
-              value={dbUser.role.charAt(0).toUpperCase() + dbUser.role.slice(1)}
-            />
-            {settings.multi_branch_enabled && (
-              <DetailRow
-                icon={Building2}
-                label="Branch"
-                value={dbUser.branch_id || "Not assigned"}
-              />
-            )}
-            <DetailRow
-              icon={Clock}
-              label="Last Login"
-              value={
-                dbUser.lastLoginAt
-                  ? new Date(dbUser.lastLoginAt).toLocaleString("en-IN")
-                  : "Never"
-              }
-            />
-            <DetailRow
-              icon={Clock}
-              label="Member Since"
-              value={
-                dbUser.createdAt
-                  ? new Date(dbUser.createdAt).toLocaleDateString("en-IN")
-                  : "—"
-              }
-            />
-          </div>
-
-          {/* Bio */}
-          {dbUser.bio && (
-            <div className="pt-2 border-t border-border-strong">
-              <p className="text-xs text-muted-foreground mb-1">Bio</p>
-              <p className="text-foreground text-sm whitespace-pre-wrap">
-                {dbUser.bio}
-              </p>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Activity Log */}
-      <Card className="bg-card-elevated border-border-strong">
-        <CardHeader className="pb-3">
-          <div className="flex items-center gap-2">
-            <Activity className="h-5 w-5 text-primary" />
-            <CardTitle className="text-foreground text-lg">
-              Recent Activity
-            </CardTitle>
-          </div>
-          <CardDescription className="text-muted-foreground">
-            Your recent login timestamps and actions
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {logsLoading ? (
-            <div className="flex items-center justify-center py-8">
-              <Loader2 className="h-5 w-5 animate-spin text-primary" />
-            </div>
-          ) : activityLogs.length === 0 ? (
-            <p className="text-muted-foreground text-sm text-center py-6">
-              No activity recorded yet
-            </p>
-          ) : (
-            <div className="space-y-2">
-              {activityLogs.map((log) => {
-                const actionIcon = getActivityIcon(log.action);
-                const ts = log.createdAt;
-                const timeStr = ts
-                  ? new Date(ts).toLocaleString("en-IN", {
-                      day: "2-digit",
-                      month: "short",
-                      year: "numeric",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })
-                  : "—";
-
-                return (
-                  <div
-                    key={log.id}
-                    className="flex items-center gap-3 p-2.5 rounded-lg hover:bg-muted transition-colors"
-                  >
-                    <div className="h-8 w-8 rounded-full bg-muted flex items-center justify-center flex-shrink-0">
-                      {actionIcon}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm text-foreground truncate">
-                        {log.action.replace(/_/g, " ").toUpperCase()}
-                        {log.module ? (
-                          <span className="text-muted-foreground"> — {log.module}</span>
-                        ) : null}
-                      </p>
-                      <p className="text-xs text-muted-foreground truncate">
-                        {log.details || "—"}
-                      </p>
-                    </div>
-                    <span className="text-xs text-muted-foreground whitespace-nowrap flex-shrink-0">
-                      {timeStr}
-                    </span>
+      <div className="grid gap-6 xl:grid-cols-[1.05fr_0.95fr]">
+        <Card className="border-border-strong/70 bg-card/95 shadow-[0_12px_28px_rgba(47,62,64,0.07)]">
+          <CardHeader className="pb-4">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+              <div className="flex items-center gap-4">
+                <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary/20">
+                  {dbUser.avatarUrl ? (
+                    <img
+                      src={dbUser.avatarUrl}
+                      alt={dbUser.name}
+                      className="h-16 w-16 rounded-full object-cover"
+                    />
+                  ) : (
+                    <span className="text-2xl font-bold text-primary">{initials}</span>
+                  )}
+                </div>
+                <div>
+                  <CardTitle className="text-xl text-foreground font-heading">
+                    {dbUser.name}
+                  </CardTitle>
+                  <CardDescription className="break-all text-muted-foreground">
+                    {dbUser.email}
+                  </CardDescription>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <Badge
+                      style={{
+                        backgroundColor: roleBadgeColor + "20",
+                        color: roleBadgeColor,
+                        borderColor: roleBadgeColor + "40",
+                      }}
+                      variant="outline"
+                    >
+                      {dbUser.role}
+                    </Badge>
+                    <Badge
+                      variant="outline"
+                      className={
+                        dbUser.status === "active"
+                          ? "border-green-600/40 bg-green-600/10 text-green-400"
+                          : "border-border-strong text-muted-foreground"
+                      }
+                    >
+                      {dbUser.status}
+                    </Badge>
                   </div>
-                );
-              })}
+                </div>
+              </div>
+
+              <Dialog open={editOpen} onOpenChange={setEditOpen}>
+                <DialogTrigger asChild>
+                  <motion.div {...hoverLift}>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="border-border/80 bg-background/80 text-foreground hover:bg-muted/60"
+                    >
+                      <Pencil className="h-4 w-4 mr-1" />
+                      Edit
+                    </Button>
+                  </motion.div>
+                </DialogTrigger>
+                <ProfileEditDialog
+                  user={dbUser}
+                  onClose={() => setEditOpen(false)}
+                  onSaved={refreshUser}
+                />
+              </Dialog>
             </div>
-          )}
-        </CardContent>
-      </Card>
-    </div>
+          </CardHeader>
+
+          <CardContent className="space-y-4 border-t border-border-strong/70 pt-5">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <DetailRow icon={Mail} label="Email" value={dbUser.email} />
+              <DetailRow icon={Phone} label="Phone" value={dbUser.phone || "Not set"} />
+              <DetailRow
+                icon={Shield}
+                label="Role"
+                value={dbUser.role.charAt(0).toUpperCase() + dbUser.role.slice(1)}
+              />
+              {settings.multi_branch_enabled && (
+                <DetailRow
+                  icon={Building2}
+                  label="Branch"
+                  value={dbUser.branch_id || "Not assigned"}
+                />
+              )}
+              <DetailRow
+                icon={Clock}
+                label="Last Login"
+                value={formatDateTime(dbUser.lastLoginAt)}
+              />
+              <DetailRow
+                icon={Clock}
+                label="Member Since"
+                value={
+                  dbUser.createdAt
+                    ? new Date(dbUser.createdAt).toLocaleDateString("en-IN")
+                    : "-"
+                }
+              />
+            </div>
+
+            {dbUser.bio && (
+              <div className="border-t border-border-strong/70 pt-3">
+                <p className="mb-1 text-xs uppercase tracking-[0.12em] text-muted-foreground">
+                  Bio
+                </p>
+                <p className="whitespace-pre-wrap text-sm text-foreground">{dbUser.bio}</p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="border-border-strong/70 bg-card/95 shadow-[0_12px_28px_rgba(47,62,64,0.07)]">
+          <CardHeader className="pb-3">
+            <div className="flex items-center gap-2">
+              <Activity className="h-5 w-5 text-primary" />
+              <CardTitle className="text-lg text-foreground">Recent Activity</CardTitle>
+            </div>
+            <CardDescription className="text-muted-foreground">
+              Latest login timestamps and module actions.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {logsLoading ? (
+              <div className="flex items-center justify-center py-8">
+                <Loader2 className="h-5 w-5 animate-spin text-primary" />
+              </div>
+            ) : activityLogs.length === 0 ? (
+              <p className="py-6 text-center text-sm text-muted-foreground">
+                No activity recorded yet
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {activityLogs.map((log) => {
+                  const actionIcon = getActivityIcon(log.action);
+                  const ts = log.createdAt;
+                  const timeStr = ts ? formatDateTime(ts) : "-";
+
+                  return (
+                    <div
+                      key={log.id}
+                      className="flex items-center gap-3 rounded-lg border border-border/70 bg-background/60 p-2.5 transition-colors hover:bg-muted/40"
+                    >
+                      <div className="h-8 w-8 shrink-0 rounded-full bg-muted flex items-center justify-center">
+                        {actionIcon}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm text-foreground">
+                          {log.action.replace(/_/g, " ").toUpperCase()}
+                          {log.module ? (
+                            <span className="text-muted-foreground"> - {log.module}</span>
+                          ) : null}
+                        </p>
+                        <p className="truncate text-xs text-muted-foreground">
+                          {log.details || "-"}
+                        </p>
+                      </div>
+                      <span className="whitespace-nowrap text-xs text-muted-foreground shrink-0">
+                        {timeStr}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </motion.div>
   );
 }
-
-// ---- Activity Icon Helper ----
 
 function getActivityIcon(action: string) {
   switch (action) {
@@ -329,31 +400,27 @@ function getActivityIcon(action: string) {
   }
 }
 
-// ---- Detail Row ----
-
 function DetailRow({
   icon: Icon,
   label,
   value,
 }: {
-  icon: React.ElementType;
+  icon: LucideIcon;
   label: string;
   value: string;
 }) {
   return (
-    <div className="flex items-center gap-3">
-      <div className="h-9 w-9 rounded-lg bg-background flex items-center justify-center flex-shrink-0">
+    <div className="flex items-start gap-3 rounded-lg border border-border/60 bg-background/60 px-3 py-2.5">
+      <div className="h-9 w-9 shrink-0 rounded-lg border border-border/50 bg-background flex items-center justify-center">
         <Icon className="h-4 w-4 text-muted-foreground" />
       </div>
-      <div>
-        <p className="text-xs text-muted-foreground">{label}</p>
-        <p className="text-sm text-foreground">{value}</p>
+      <div className="min-w-0">
+        <p className="text-xs uppercase tracking-[0.08em] text-muted-foreground">{label}</p>
+        <p className="text-sm text-foreground break-all">{value}</p>
       </div>
     </div>
   );
 }
-
-// ---- Profile Edit Dialog ----
 
 function ProfileEditDialog({
   user,
@@ -385,10 +452,15 @@ function ProfileEditDialog({
         bio: data.bio || undefined,
       });
       toast.success("Profile updated");
-      auditLogService.logAction(
-        user.id, user.name || "", "update", "profile",
-        `Updated profile: name=${data.name}`
-      ).catch(() => {});
+      auditLogService
+        .logAction(
+          user.id,
+          user.name || "",
+          "update",
+          "profile",
+          `Updated profile: name=${data.name}`,
+        )
+        .catch(() => {});
       if (onSaved) onSaved();
       onClose();
     } catch {
@@ -397,19 +469,21 @@ function ProfileEditDialog({
   };
 
   return (
-    <DialogContent className="bg-card-elevated border-border-strong text-foreground max-w-md">
+    <DialogContent className="max-w-md rounded-3xl border border-border-strong/80 bg-card/95 text-foreground shadow-[0_18px_36px_rgba(47,62,64,0.14)]">
       <DialogHeader>
-        <DialogTitle className="text-foreground">Edit Profile</DialogTitle>
+        <DialogTitle className="font-heading uppercase tracking-[0.12em] text-foreground">
+          Edit Profile
+        </DialogTitle>
       </DialogHeader>
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         <div className="space-y-2">
           <Label className="text-muted-foreground">Full Name</Label>
           <Input
             {...register("name")}
-            className="bg-background border-border-strong text-foreground"
+            className="border-border/80 bg-background/80 text-foreground"
           />
           {errors.name && (
-            <p className="text-red-400 text-xs">{errors.name.message}</p>
+            <p className="text-xs text-red-400">{errors.name.message}</p>
           )}
         </div>
 
@@ -417,7 +491,7 @@ function ProfileEditDialog({
           <Label className="text-muted-foreground">Phone</Label>
           <Input
             {...register("phone")}
-            className="bg-background border-border-strong text-foreground"
+            className="border-border/80 bg-background/80 text-foreground"
             placeholder="+91 XXXXX XXXXX"
           />
         </div>
@@ -427,20 +501,18 @@ function ProfileEditDialog({
           <Textarea
             {...register("bio")}
             rows={4}
-            className="bg-background border-border-strong text-foreground resize-none"
+            className="resize-none border-border/80 bg-background/80 text-foreground"
             placeholder="A short bio about yourself..."
           />
-          {errors.bio && (
-            <p className="text-red-400 text-xs">{errors.bio.message}</p>
-          )}
+          {errors.bio && <p className="text-xs text-red-400">{errors.bio.message}</p>}
         </div>
 
         <DialogFooter>
           <Button
             type="button"
-            variant="ghost"
+            variant="outline"
             onClick={onClose}
-            className="text-muted-foreground"
+            className="border-border/80 bg-background/80 text-muted-foreground"
           >
             Cancel
           </Button>

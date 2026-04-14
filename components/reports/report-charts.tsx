@@ -22,7 +22,6 @@ import { Loader2 } from "lucide-react";
 import {
   chartTheme,
   chartStatusColors,
-  chartLegendStyle,
 } from "@/lib/helpers/chart-theme";
 
 // ---- Color Palette ----
@@ -67,7 +66,7 @@ function ChartCard({
   children: React.ReactNode;
 }) {
   return (
-    <Card className="bg-card-elevated border-border-strong">
+    <Card className="bg-card border-border-strong">
       <CardHeader className="pb-2">
         <CardTitle className="text-foreground text-base flex items-center gap-2">
           {icon}
@@ -76,7 +75,7 @@ function ChartCard({
       </CardHeader>
       <CardContent>
         {loading ? (
-          <div className="flex items-center justify-center h-[250px]" role="status" aria-label="Loading chart">
+          <div className="flex items-center justify-center h-62.5" role="status" aria-label="Loading chart">
             <Loader2 className="h-6 w-6 animate-spin text-primary" />
             <span className="sr-only">Loading chart…</span>
           </div>

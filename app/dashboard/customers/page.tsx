@@ -27,7 +27,7 @@ import { customerService } from "@/lib/services/customer.service";
 import { auditLogService } from "@/lib/services/audit-log.service";
 
 import { Customer } from "@/lib/types";
-import { staggerContainer, staggerItem } from "@/lib/helpers/animations";
+import { hoverLift, pageTransition, staggerContainer, staggerItem } from "@/lib/helpers/animations";
 import { useIsMobile } from "@/lib/hooks/use-media-query";
 
 import { Button } from "@/components/ui/button";
@@ -67,8 +67,7 @@ import { CustomerBulkImport } from "@/components/customers/customer-bulk-import"
 const PAGE_SIZE = 20;
 
 export default function CustomersPage() {
-  const router = useRouter();
-  const { user, role } = useAuth();
+  const { role } = useAuth();
 
   // Employee sees only UID lookup
   if (role === "employee") {
@@ -80,7 +79,7 @@ export default function CustomersPage() {
 
 function CustomerListView() {
   const router = useRouter();
-  const { user, role, session } = useAuth();
+  const { role, session, user } = useAuth();
   const { data: customers, isLoading } = useCustomers();
   const isMobile = useIsMobile();
 
@@ -113,6 +112,16 @@ function CustomerListView() {
   const paginated = filtered.slice(
     (currentPage - 1) * PAGE_SIZE,
     currentPage * PAGE_SIZE
+  );
+
+  const withEmailCount = useMemo(
+    () => filtered.filter((customer) => Boolean(customer.email)).length,
+    [filtered]
+  );
+
+  const cityCoverage = useMemo(
+    () => new Set(filtered.map((customer) => customer.city).filter(Boolean)).size,
+    [filtered]
   );
 
   const handleCopyUID = async (uid: string) => {
@@ -184,44 +193,53 @@ function CustomerListView() {
   const canDelete = role === "admin";
 
   return (
-    <div className="max-w-7xl mx-auto space-y-5">
+    <motion.div
+      className="max-w-7xl mx-auto space-y-5"
+      initial={pageTransition.initial}
+      animate={pageTransition.animate}
+      transition={pageTransition.transition}
+    >
       {/* Header */}
-      <section className="rounded-[2rem] border border-[#e5d7c6] bg-white/85 p-6 shadow-[0_12px_28px_rgba(47,62,64,0.05)] backdrop-blur">
+      <section className="rounded-[2rem] border border-border bg-card/85 p-6 shadow-[0_12px_28px_rgba(47,62,64,0.05)] backdrop-blur">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#798478]">Customer Registry</p>
-            <h1 className="mt-2 text-3xl font-cabin font-bold tracking-tight text-[#2f3e40]">
+            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Customer Registry</p>
+            <h1 className="mt-2 text-3xl font-heading font-bold tracking-tight text-foreground">
               Customers
             </h1>
-            <p className="mt-2 text-sm text-[#627579]">
+            <p className="mt-2 text-sm text-muted-foreground">
               {filtered.length} customer{filtered.length !== 1 ? "s" : ""} {searchQuery && "found"}
             </p>
           </div>
           <div className="flex items-center gap-2">
             {role === "admin" && (
-              <Button
-                variant="outline"
-                onClick={() => setBulkImportOpen(true)}
-                className="gap-2 border-[#d8c8b5] bg-white text-[#4d6a6d] hover:bg-[#f2ebe2]"
-              >
-                <Upload className="w-4 h-4" />
-                Bulk Import
-              </Button>
+              <motion.div {...hoverLift}>
+                <Button
+                  variant="outline"
+                  onClick={() => setBulkImportOpen(true)}
+                  className="gap-2 border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground"
+                >
+                  <Upload className="w-4 h-4" />
+                  Bulk Import
+                </Button>
+              </motion.div>
             )}
             {canEdit && (
-              <Button onClick={handleAddNew} className="gap-2 bg-[#2f3e40] text-white hover:bg-[#5d787a]">
-                <Plus className="w-4 h-4" />
-                Add Customer
-              </Button>
+              <motion.div {...hoverLift}>
+                <Button onClick={handleAddNew} className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90">
+                  <Plus className="w-4 h-4" />
+                  Add Customer
+                </Button>
+              </motion.div>
             )}
           </div>
         </div>
       </section>
 
       {/* Search bar */}
-      <section className="rounded-2xl border border-[#e5d7c6] bg-white/90 p-3 shadow-[0_8px_18px_rgba(47,62,64,0.04)]">
+      <section className="rounded-2xl border border-border bg-card/90 p-3 shadow-[0_8px_18px_rgba(47,62,64,0.04)]">
         <div className="relative max-w-md">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#8d9a9a]" />
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             placeholder="Search by name, UID, phone, email..."
             value={searchQuery}
@@ -229,25 +247,44 @@ function CustomerListView() {
               setSearchQuery(e.target.value);
               setCurrentPage(1);
             }}
-            className="pl-10 border-[#e4d6c5] bg-[#fdfaf5]"
+            className="border-border bg-muted/35 pl-10"
           />
         </div>
       </section>
+
+      <motion.div variants={staggerItem} className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <motion.div {...hoverLift} className="rounded-xl border border-border bg-card/85 px-3 py-2">
+          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Visible Customers</p>
+          <p className="mt-1 text-xl font-semibold tracking-tight text-foreground">{filtered.length}</p>
+        </motion.div>
+        <motion.div {...hoverLift} className="rounded-xl border border-primary/30 bg-primary/10 px-3 py-2">
+          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-primary">With Email</p>
+          <p className="mt-1 text-xl font-semibold tracking-tight text-primary">{withEmailCount}</p>
+        </motion.div>
+        <motion.div {...hoverLift} className="rounded-xl border border-accent/40 bg-accent/20 px-3 py-2">
+          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-foreground/75">City Coverage</p>
+          <p className="mt-1 text-xl font-semibold tracking-tight text-foreground">{cityCoverage}</p>
+        </motion.div>
+        <motion.div {...hoverLift} className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3 py-2">
+          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-600 dark:text-emerald-300">Filtered</p>
+          <p className="mt-1 text-xl font-semibold tracking-tight text-emerald-700 dark:text-emerald-300">{searchQuery ? "Search Active" : "All Data"}</p>
+        </motion.div>
+      </motion.div>
 
       {/* Loading skeleton */}
       {isLoading ? (
         <div className="space-y-3">
           {Array.from({ length: 5 }).map((_, i) => (
-            <Skeleton key={i} className="h-16 w-full rounded-2xl bg-[#efe4d7]" />
+            <Skeleton key={i} className="h-16 w-full rounded-2xl bg-skeleton" />
           ))}
         </div>
       ) : filtered.length === 0 ? (
         /* Empty state */
-        <div className="flex flex-col items-center justify-center gap-4 rounded-[2rem] border border-[#e5d7c6] bg-white/90 py-16">
-          <div className="w-16 h-16 rounded-full bg-[#ede3d5] flex items-center justify-center">
-            <Users className="w-8 h-8 text-[#7d8b8c]" />
+        <div className="flex flex-col items-center justify-center gap-4 rounded-[2rem] border border-border bg-card/90 py-16">
+          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-muted">
+            <Users className="h-8 w-8 text-muted-foreground" />
           </div>
-          <p className="text-[#627579] text-sm">
+          <p className="text-sm text-muted-foreground">
             {searchQuery
               ? "No customers match your search."
               : "No customers yet. Add your first customer!"}
@@ -270,11 +307,12 @@ function CustomerListView() {
             <motion.div
               key={customer.id}
               variants={staggerItem}
-              className="rounded-2xl border border-[#e4d6c5] bg-white/90 p-4 space-y-3 shadow-[0_8px_18px_rgba(47,62,64,0.04)]"
+              {...hoverLift}
+              className="space-y-3 rounded-2xl border border-border bg-card/90 p-4 shadow-[0_8px_18px_rgba(47,62,64,0.04)]"
             >
               <div className="flex items-start justify-between">
                 <div>
-                  <p className="font-cabin font-bold text-foreground">
+                  <p className="font-heading font-bold text-foreground">
                     {customer.name}
                   </p>
                   <button
@@ -349,26 +387,26 @@ function CustomerListView() {
         </motion.div>
       ) : (
         /* Desktop: Table view */
-        <div className="rounded-[1.75rem] border border-[#e4d6c5] bg-white/90 overflow-hidden shadow-[0_10px_22px_rgba(47,62,64,0.04)]">
+        <div className="overflow-hidden rounded-[1.75rem] border border-border bg-card/90 shadow-[0_10px_22px_rgba(47,62,64,0.04)]">
           <Table>
             <TableHeader>
-              <TableRow>
-                <TableHead className="font-cabin uppercase tracking-wider text-xs w-25">
+              <TableRow className="bg-muted/55 hover:bg-transparent">
+                <TableHead className="font-heading uppercase tracking-wider text-xs w-25">
                   UID
                 </TableHead>
-                <TableHead className="font-cabin uppercase tracking-wider text-xs">
+                <TableHead className="font-heading uppercase tracking-wider text-xs">
                   Name
                 </TableHead>
-                <TableHead className="font-cabin uppercase tracking-wider text-xs">
+                <TableHead className="font-heading uppercase tracking-wider text-xs">
                   Phone
                 </TableHead>
-                <TableHead className="font-cabin uppercase tracking-wider text-xs">
+                <TableHead className="font-heading uppercase tracking-wider text-xs">
                   Email
                 </TableHead>
-                <TableHead className="font-cabin uppercase tracking-wider text-xs">
+                <TableHead className="font-heading uppercase tracking-wider text-xs">
                   City
                 </TableHead>
-                <TableHead className="font-cabin uppercase tracking-wider text-xs w-20">
+                <TableHead className="font-heading uppercase tracking-wider text-xs w-20">
                   Actions
                 </TableHead>
               </TableRow>
@@ -377,7 +415,7 @@ function CustomerListView() {
               {paginated.map((customer) => (
                 <TableRow
                   key={customer.id}
-                  className="group cursor-pointer hover:bg-[#f7efe4]"
+                  className="group cursor-pointer hover:bg-muted/45"
                   onClick={() =>
                     router.push(`/dashboard/customers/${customer.id}`)
                   }
@@ -472,14 +510,14 @@ function CustomerListView() {
       {/* Pagination */}
       {totalPages > 1 && (
         <div className="flex items-center justify-between">
-          <p className="text-xs text-[#728183]">
+          <p className="text-xs text-muted-foreground">
             Page {currentPage} of {totalPages}
           </p>
           <div className="flex gap-2">
             <Button
               variant="outline"
               size="sm"
-              className="border-[#d8c8b5] bg-white text-[#4d6a6d] hover:bg-[#f2ebe2]"
+              className="border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground"
               disabled={currentPage === 1}
               onClick={() => setCurrentPage((p) => p - 1)}
             >
@@ -488,7 +526,7 @@ function CustomerListView() {
             <Button
               variant="outline"
               size="sm"
-              className="border-[#d8c8b5] bg-white text-[#4d6a6d] hover:bg-[#f2ebe2]"
+              className="border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground"
               disabled={currentPage === totalPages}
               onClick={() => setCurrentPage((p) => p + 1)}
             >
@@ -503,6 +541,10 @@ function CustomerListView() {
         open={formOpen}
         onOpenChange={setFormOpen}
         editData={editCustomer}
+        onSuccess={({ uid }) => {
+          setSearchQuery(uid);
+          setCurrentPage(1);
+        }}
       />
 
       {/* Bulk import dialog (admin only) */}
@@ -517,7 +559,7 @@ function CustomerListView() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle className="font-cabin uppercase tracking-wider">
+            <AlertDialogTitle className="font-heading uppercase tracking-wider">
               Deactivate Customer
             </AlertDialogTitle>
             <AlertDialogDescription>
@@ -543,6 +585,6 @@ function CustomerListView() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </motion.div>
   );
 }

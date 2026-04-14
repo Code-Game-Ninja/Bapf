@@ -270,12 +270,12 @@ export default function CustomerDetailPage() {
       <div className="bg-card border border-border rounded-xl p-6">
         <div className="flex flex-col sm:flex-row sm:items-center gap-4">
           <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
-            <span className="text-2xl font-cabin font-bold text-primary">
+            <span className="text-2xl font-heading font-bold text-primary">
               {customer.name.charAt(0).toUpperCase()}
             </span>
           </div>
           <div className="flex-1 min-w-0">
-            <h1 className="text-xl font-cabin font-bold text-foreground uppercase tracking-wider truncate">
+            <h1 className="text-xl font-heading font-bold text-foreground uppercase tracking-wider truncate">
               {customer.name}
             </h1>
             <div className="flex items-center gap-2 mt-1">
@@ -351,15 +351,15 @@ export default function CustomerDetailPage() {
       {activeTab === "info" && (
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           <div className="bg-card border border-border rounded-xl p-4 flex flex-col gap-1">
-            <p className="text-xs text-muted-foreground font-cabin uppercase tracking-wider">Policies</p>
+            <p className="text-xs text-muted-foreground font-heading uppercase tracking-wider">Policies</p>
             <p className="text-2xl font-bold text-foreground">{linkedPolicies?.length ?? "—"}</p>
           </div>
           <div className="bg-card border border-border rounded-xl p-4 flex flex-col gap-1">
-            <p className="text-xs text-muted-foreground font-cabin uppercase tracking-wider">KYC Docs</p>
+            <p className="text-xs text-muted-foreground font-heading uppercase tracking-wider">KYC Docs</p>
             <p className="text-2xl font-bold text-foreground">{kycDocs?.length ?? "—"}</p>
           </div>
           <div className="bg-card border border-border rounded-xl p-4 flex flex-col gap-1">
-            <p className="text-xs text-muted-foreground font-cabin uppercase tracking-wider">KYC Verified</p>
+            <p className="text-xs text-muted-foreground font-heading uppercase tracking-wider">KYC Verified</p>
             <p className="text-2xl font-bold text-green-400">{verifiedKYC}</p>
           </div>
         </div>
@@ -368,7 +368,7 @@ export default function CustomerDetailPage() {
       {/* Tab: Policies */}
       {activeTab === "policies" && (
         <div className="bg-card border border-border rounded-xl p-6">
-          <h3 className="font-cabin font-bold uppercase tracking-wider text-sm text-foreground mb-4 flex items-center gap-2">
+          <h3 className="font-heading font-bold uppercase tracking-wider text-sm text-foreground mb-4 flex items-center gap-2">
             <FileText className="w-4 h-4 text-primary" />
             Linked Policies
           </h3>
@@ -424,7 +424,7 @@ export default function CustomerDetailPage() {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Shield className="w-4 h-4 text-primary" />
-              <h3 className="font-cabin font-bold uppercase tracking-wider text-sm text-foreground">
+              <h3 className="font-heading font-bold uppercase tracking-wider text-sm text-foreground">
                 KYC Documents
               </h3>
               {pendingKYC > 0 && (
@@ -594,7 +594,7 @@ export default function CustomerDetailPage() {
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle className="font-cabin uppercase tracking-wider">
+            <AlertDialogTitle className="font-heading uppercase tracking-wider">
               Deactivate Customer
             </AlertDialogTitle>
             <AlertDialogDescription>
@@ -638,7 +638,7 @@ function DetailRow({
         <Icon className="w-4 h-4 text-muted-foreground" />
       </div>
       <div>
-        <p className="text-xs text-muted-foreground uppercase tracking-wider font-cabin">{label}</p>
+        <p className="text-xs text-muted-foreground uppercase tracking-wider font-heading">{label}</p>
         <p className="text-sm text-foreground mt-0.5">{value}</p>
       </div>
     </div>

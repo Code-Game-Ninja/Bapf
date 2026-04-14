@@ -44,27 +44,39 @@ export function SidebarMenuItem({
   return (
     <div>
       {hasChildren ? (
-        <button
-          onClick={() => onToggleSubmenu(item.label)}
-          className={cn(
-            "flex items-center w-full gap-3 px-3 py-2.5 rounded-lg text-sm font-quicksand transition-colors",
-            active
-              ? "bg-[#5d787a] text-white shadow-[0_8px_20px_rgba(93,120,122,0.28)]"
-              : "text-[#5f7274] hover:bg-[#f1e9dd] hover:text-[#2f3e40]",
-            collapsed && "justify-center px-2"
-          )}
-          title={collapsed ? item.label : undefined}
-        >
-          <Icon className="w-4 h-4 shrink-0" />
-          {!collapsed && (
-            <>
+        <div className="flex items-center gap-1">
+          <Link
+            href={item.href}
+            onClick={onMobileClose}
+            className={cn(
+              "flex flex-1 items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-quicksand transition-colors",
+              active
+                ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-[0_8px_20px_rgba(93,120,122,0.28)]"
+                : "text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+              collapsed && "justify-center px-2"
+            )}
+            title={collapsed ? item.label : undefined}
+            aria-current={active ? "page" : undefined}
+          >
+            <Icon className="w-4 h-4 shrink-0" />
+            {!collapsed && (
               <span className="flex-1 text-left uppercase text-xs tracking-wider">{item.label}</span>
+            )}
+          </Link>
+
+          {!collapsed && (
+            <button
+              type="button"
+              onClick={() => onToggleSubmenu(item.label)}
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+              aria-label={`Toggle ${item.label} submenu`}
+            >
               <ChevronDown
                 className={cn("w-3.5 h-3.5 transition-transform", isExpanded && "rotate-180")}
               />
-            </>
+            </button>
           )}
-        </button>
+        </div>
       ) : (
         <Link
           href={item.href}
@@ -72,8 +84,8 @@ export function SidebarMenuItem({
           className={cn(
             "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-quicksand transition-colors",
             active
-              ? "bg-[#5d787a] text-white shadow-[0_8px_20px_rgba(93,120,122,0.28)]"
-              : "text-[#5f7274] hover:bg-[#f1e9dd] hover:text-[#2f3e40]",
+              ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-[0_8px_20px_rgba(93,120,122,0.28)]"
+              : "text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
             collapsed && "justify-center px-2"
           )}
           title={collapsed ? item.label : undefined}
@@ -97,7 +109,7 @@ export function SidebarMenuItem({
               transition={{ duration: 0.2 }}
               className="overflow-hidden"
             >
-              <div className="ml-7 mt-1 space-y-0.5 border-l border-[#e2d2bf] pl-3">
+                <div className="ml-7 mt-1 space-y-0.5 border-l border-sidebar-border/80 pl-3">
                 {visibleChildren!.map((child) => (
                   <Link
                     key={child.href}
@@ -106,8 +118,8 @@ export function SidebarMenuItem({
                     className={cn(
                       "block px-3 py-2 rounded-md text-xs uppercase tracking-wider font-quicksand transition-colors",
                       pathname === child.href
-                        ? "text-[#2f3e40] bg-[#e7efee]"
-                        : "text-[#738486] hover:text-[#2f3e40] hover:bg-[#f1e9dd]"
+                          ? "bg-sidebar-accent text-sidebar-accent-foreground"
+                          : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                     )}
                     aria-current={pathname === child.href ? "page" : undefined}
                   >

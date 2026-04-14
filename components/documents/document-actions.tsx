@@ -51,7 +51,7 @@ import {
   Upload,
   Loader2,
   FileText,
-  Image,
+  Image as ImageIcon,
   File,
   Trash2,
   Download,
@@ -94,7 +94,7 @@ export function FileTypeIcon({
   const ext = fileName.split(".").pop()?.toLowerCase();
   if (ext === "pdf") return <FileText className={`${className} text-red-400`} />;
   if (["jpg", "jpeg", "png", "webp", "gif", "bmp", "tiff"].includes(ext || ""))
-    return <Image className={`${className} text-blue-400`} />;
+    return <ImageIcon className={`${className} text-blue-400`} />;
   return <File className={`${className} text-muted-foreground`} />;
 }
 
@@ -200,7 +200,7 @@ export function UploadDialog({
           </Button>
         )}
       </DialogTrigger>
-      <DialogContent className="bg-card-elevated border-border-strong">
+      <DialogContent className="bg-card border-border-strong">
         <DialogHeader>
           <DialogTitle className="text-foreground">
             Upload Document
@@ -256,7 +256,7 @@ export function UploadDialog({
               <SelectTrigger className="bg-background border-border-strong text-foreground">
                 <SelectValue placeholder="Select type" />
               </SelectTrigger>
-              <SelectContent className="bg-card-elevated border-border-strong">
+              <SelectContent className="bg-card border-border-strong">
                 {DOCUMENT_TYPES.map((dt) => (
                   <SelectItem
                     key={dt.value}
@@ -400,7 +400,7 @@ export function DeleteDocButton({ docId, onDeleted }: DeleteDocButtonProps) {
         )}
       </Button>
       <AlertDialog open={showConfirm} onOpenChange={setShowConfirm}>
-        <AlertDialogContent className="bg-card-elevated border-border-strong">
+        <AlertDialogContent className="bg-card border-border-strong">
           <AlertDialogHeader>
             <AlertDialogTitle className="text-foreground">Delete Document</AlertDialogTitle>
             <AlertDialogDescription className="text-muted-foreground">

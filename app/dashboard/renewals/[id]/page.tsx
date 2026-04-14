@@ -13,11 +13,11 @@ import {
   AlertCircle,
   Send,
   FileText,
-  User,
-  Calendar,
   Clock,
   MessageSquare,
   Loader2,
+  Sparkles,
+  Hash,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -45,7 +45,7 @@ import { auditLogService } from "@/lib/services/audit-log.service";
 import { useAuth } from "@/lib/context/auth-context";
 import { RENEWAL_STATUSES } from "@/lib/validations/renewal";
 import { sendWhatsAppReminder } from "@/lib/helpers/whatsapp";
-import { fadeIn } from "@/lib/helpers/animations";
+import { pageTransition, staggerContainer, staggerItem, hoverLift } from "@/lib/helpers/animations";
 import { friendlyError } from "@/lib/helpers/friendly-error";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import type { RenewalStatus } from "@/lib/types";
@@ -104,7 +104,7 @@ export default function RenewalDetailPage({
       ).catch(() => {});
       setNewStatus("");
       setNotes("");
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast.error(friendlyError(err, "Failed to update"));
     } finally {
       setIsUpdating(false);
@@ -183,24 +183,47 @@ export default function RenewalDetailPage({
     ? Math.ceil((dueDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))
     : null;
   const isOverdue = daysLeft !== null && daysLeft < 0;
+  const dueLabel = dueDate
+    ? dueDate.toLocaleDateString("en-IN", {
+        day: "2-digit",
+        month: "long",
+        year: "numeric",
+      })
+    : "-";
+  const daysLabel =
+    daysLeft !== null
+      ? isOverdue
+        ? `${Math.abs(daysLeft)} days overdue`
+        : daysLeft === 0
+          ? "Due today"
+          : `${daysLeft} days left`
+      : "-";
 
   return (
-    <motion.div {...fadeIn} className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center gap-3">
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={() => router.push("/dashboard/renewals")}
-        >
-          <ArrowLeft className="h-5 w-5" />
-        </Button>
-        <div className="flex-1">
-          <div className="flex items-center gap-3">
-            <CalendarClock className="h-6 w-6 text-primary" />
-            <h1 className="font-heading text-xl font-bold text-foreground">
-              Renewal — {renewal.policy_number || "N/A"}
+    <motion.div className="mx-auto max-w-7xl space-y-6" {...pageTransition}>
+      <section className="relative overflow-hidden rounded-3xl border border-border-strong/70 bg-card/95 p-5 shadow-[0_18px_42px_rgba(47,62,64,0.08)] sm:p-6">
+        <div className="pointer-events-none absolute -right-20 -top-20 h-48 w-48 rounded-full bg-primary/10 blur-3xl" />
+        <div className="pointer-events-none absolute -left-14 bottom-0 h-32 w-32 rounded-full bg-sky-500/10 blur-2xl" />
+        <div className="relative z-10 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <div className="space-y-2 min-w-0">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => router.push("/dashboard/renewals")}
+              className="border-border/80 bg-background/80 text-muted-foreground hover:bg-muted/60"
+            >
+              <ArrowLeft className="mr-2 h-4 w-4" /> Back to Renewals
+            </Button>
+            <div className="inline-flex items-center gap-2 rounded-full border border-border/80 bg-card px-3 py-1 text-xs font-medium text-muted-foreground">
+              <Sparkles className="h-3.5 w-3.5 text-primary" />
+              Renewal lifecycle
+            </div>
+            <h1 className="text-2xl font-bold text-foreground font-heading uppercase tracking-[0.16em] sm:text-3xl truncate">
+              Renewal Detail
             </h1>
+            <p className="text-sm text-muted-foreground">{renewal.customer_name || "Unknown Customer"}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
             <Badge
               className="gap-1"
               style={{
@@ -211,33 +234,90 @@ export default function RenewalDetailPage({
               {getStatusIcon(renewal.status)}
               {renewal.status}
             </Badge>
-            {isOverdue &&
-              renewal.status !== "renewed" &&
-              renewal.status !== "lost" && (
-                <Badge variant="destructive" className="text-xs">
-                  {Math.abs(daysLeft!)}d overdue
-                </Badge>
-              )}
+            {isOverdue && renewal.status !== "renewed" && renewal.status !== "lost" && (
+              <Badge variant="destructive" className="text-xs">
+                {Math.abs(daysLeft ?? 0)}d overdue
+              </Badge>
+            )}
+            {canUpdate && (
+              <Button
+                onClick={handleWhatsApp}
+                className="gap-2 bg-emerald-600 text-white hover:bg-emerald-700"
+              >
+                <Send className="h-4 w-4" /> WhatsApp Reminder
+              </Button>
+            )}
           </div>
-          <p className="text-sm text-muted-foreground">
-            {renewal.customer_name || "Unknown Customer"}
-          </p>
         </div>
-        {canUpdate && (
-          <Button
-            onClick={handleWhatsApp}
-            className="gap-2 bg-green-600 text-white hover:bg-green-700"
-          >
-            <Send className="h-4 w-4" /> WhatsApp Reminder
-          </Button>
-        )}
-      </div>
+      </section>
+
+      <motion.div
+        variants={staggerContainer}
+        initial="initial"
+        animate="animate"
+        className="grid grid-cols-2 gap-3 sm:grid-cols-4"
+      >
+        {[
+          {
+            icon: Hash,
+            label: "Record ID",
+            value: renewal.id.slice(0, 8),
+            panel: "border-blue-500/30 bg-blue-500/10",
+            text: "text-blue-700 dark:text-blue-300",
+          },
+          {
+            icon: CalendarClock,
+            label: "Policy",
+            value: renewal.policy_number || "-",
+            panel: "border-indigo-500/30 bg-indigo-500/10",
+            text: "text-indigo-700 dark:text-indigo-300",
+          },
+          {
+            icon: Clock,
+            label: "Due Date",
+            value: dueLabel,
+            panel: "border-amber-500/30 bg-amber-500/10",
+            text: "text-amber-700 dark:text-amber-300",
+          },
+          {
+            icon: AlertCircle,
+            label: "Timeline",
+            value: daysLabel,
+            panel: isOverdue
+              ? "border-rose-500/30 bg-rose-500/10"
+              : "border-emerald-500/30 bg-emerald-500/10",
+            text: isOverdue
+              ? "text-rose-700 dark:text-rose-300"
+              : "text-emerald-700 dark:text-emerald-300",
+          },
+        ].map((item) => (
+          <motion.div key={item.label} variants={staggerItem} {...hoverLift}>
+            <Card className={item.panel}>
+              <CardContent className="px-4 py-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
+                      {item.label}
+                    </p>
+                    <p className={`mt-1 truncate text-sm font-semibold tracking-tight sm:text-base ${item.text}`}>
+                      {item.value}
+                    </p>
+                  </div>
+                  <div className="rounded-lg border border-border/70 bg-card px-2 py-1 shadow-inner">
+                    <item.icon className={`h-4 w-4 ${item.text}`} />
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </motion.div>
+        ))}
+      </motion.div>
 
       <div className="grid gap-6 md:grid-cols-2">
         {/* Renewal Details */}
-        <Card className="border-muted-foreground/20 bg-card-elevated">
+        <Card className="rounded-2xl border border-border-strong/70 bg-card/95 shadow-[0_10px_24px_rgba(47,62,64,0.06)]">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
+            <CardTitle className="flex items-center gap-2 text-base font-heading">
               <CalendarClock className="h-4 w-4 text-primary" />
               Renewal Details
             </CardTitle>
@@ -247,24 +327,18 @@ export default function RenewalDetailPage({
               <div>
                 <Label className="text-xs text-muted-foreground">Policy Number</Label>
                 <p className="font-mono text-sm font-medium text-foreground">
-                  {renewal.policy_number || "—"}
+                  {renewal.policy_number || "-"}
                 </p>
               </div>
               <div>
                 <Label className="text-xs text-muted-foreground">Customer</Label>
                 <p className="text-sm text-foreground">
-                  {renewal.customer_name || "—"}
+                  {renewal.customer_name || "-"}
                 </p>
               </div>
               <div>
                 <Label className="text-xs text-muted-foreground">Due Date</Label>
-                <p className="text-sm text-foreground">
-                  {dueDate?.toLocaleDateString("en-IN", {
-                    day: "2-digit",
-                    month: "long",
-                    year: "numeric",
-                  }) || "—"}
-                </p>
+                <p className="text-sm text-foreground">{dueLabel}</p>
               </div>
               <div>
                 <Label className="text-xs text-muted-foreground">Days Remaining</Label>
@@ -273,13 +347,7 @@ export default function RenewalDetailPage({
                     isOverdue ? "text-red-400" : daysLeft !== null && daysLeft <= 7 ? "text-primary" : "text-foreground"
                   }`}
                 >
-                  {daysLeft !== null
-                    ? isOverdue
-                      ? `${Math.abs(daysLeft)} days overdue`
-                      : daysLeft === 0
-                        ? "Due today"
-                        : `${daysLeft} days left`
-                    : "—"}
+                  {daysLabel}
                 </p>
               </div>
               {renewal.renewed_date && (
@@ -342,9 +410,9 @@ export default function RenewalDetailPage({
         <div className="space-y-6">
           {/* Status Update Form */}
           {canUpdate && renewal.status !== "renewed" && renewal.status !== "lost" && (
-            <Card className="border-muted-foreground/20 bg-card-elevated">
+            <Card className="rounded-2xl border border-border-strong/70 bg-card/95 shadow-[0_10px_24px_rgba(47,62,64,0.06)]">
               <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-base">
+                <CardTitle className="flex items-center gap-2 text-base font-heading">
                   <MessageSquare className="h-4 w-4 text-primary" />
                   Update Status
                 </CardTitle>
@@ -356,10 +424,10 @@ export default function RenewalDetailPage({
                     value={newStatus}
                     onValueChange={(v) => setNewStatus(v as RenewalStatus)}
                   >
-                    <SelectTrigger>
+                    <SelectTrigger className="border-border/80 bg-background/80">
                       <SelectValue placeholder="Select new status..." />
                     </SelectTrigger>
-                    <SelectContent>
+                    <SelectContent className="border-border bg-popover">
                       {RENEWAL_STATUSES.map((s) => (
                         <SelectItem key={s.value} value={s.value}>
                           <span className="flex items-center gap-2">
@@ -382,7 +450,7 @@ export default function RenewalDetailPage({
                     placeholder="Add context about this update..."
                     rows={3}
                     maxLength={500}
-                    className="resize-none"
+                    className="resize-none border-border/80 bg-background/80"
                   />
                 </div>
                 <Button
@@ -399,9 +467,9 @@ export default function RenewalDetailPage({
 
           {/* Linked Policy */}
           {policy && (
-            <Card className="border-muted-foreground/20 bg-card-elevated">
+            <Card className="rounded-2xl border border-border-strong/70 bg-card/95 shadow-[0_10px_24px_rgba(47,62,64,0.06)]">
               <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-base">
+                <CardTitle className="flex items-center gap-2 text-base font-heading">
                   <FileText className="h-4 w-4 text-primary" />
                   Linked Policy
                 </CardTitle>
@@ -429,7 +497,7 @@ export default function RenewalDetailPage({
                   <div>
                     <Label className="text-xs text-muted-foreground">Insurer</Label>
                     <p className="text-sm text-foreground">
-                      {policy.insurer_name || "—"}
+                      {policy.insurer_name || "-"}
                     </p>
                   </div>
                   <div>
@@ -448,7 +516,7 @@ export default function RenewalDetailPage({
                 <Button
                   variant="outline"
                   size="sm"
-                  className="w-full text-xs"
+                  className="w-full text-xs border-border/80 bg-background/80"
                   onClick={() => router.push(`/dashboard/policies/${policy.id}`)}
                 >
                   View Full Policy

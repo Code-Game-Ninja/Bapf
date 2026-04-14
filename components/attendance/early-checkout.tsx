@@ -17,7 +17,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import {
-  LogOut,
   Loader2,
   Clock,
   CheckCircle2,
@@ -155,7 +154,7 @@ export function EarlyCheckoutDialog({
           {hasPendingRequest ? "Request Pending" : "Early Checkout"}
         </Button>
       </DialogTrigger>
-      <DialogContent className="bg-card-elevated border-border-strong">
+      <DialogContent className="bg-card border-border-strong">
         <DialogHeader>
           <DialogTitle className="text-foreground">
             Request Early Checkout
@@ -175,7 +174,7 @@ export function EarlyCheckoutDialog({
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               placeholder="e.g., Medical appointment, family emergency, feeling unwell..."
-              className="bg-background border-border-strong text-foreground min-h-[100px]"
+              className="bg-background border-border-strong text-foreground min-h-25"
               maxLength={500}
             />
           </div>
@@ -325,7 +324,7 @@ export function EarlyCheckoutRequestsPanel({
   if (!pendingRequests.length) return null;
 
   return (
-    <Card className="bg-card-elevated border-orange-500/30">
+    <Card className="bg-card border-orange-500/30">
       <CardContent className="pt-4 pb-3 px-4">
         <div className="flex items-center gap-2 mb-3">
           <AlertTriangle className="h-4 w-4 text-orange-400" />
@@ -375,7 +374,7 @@ export function EarlyCheckoutRequestsPanel({
                         value={rejectNote}
                         onChange={(e) => setRejectNote(e.target.value)}
                         placeholder="Rejection reason (optional)"
-                        className="bg-background border-border-strong text-foreground text-xs min-h-[60px] w-48"
+                        className="bg-background border-border-strong text-foreground text-xs min-h-15 w-48"
                         maxLength={300}
                       />
                       <div className="flex flex-col gap-1">
