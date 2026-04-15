@@ -17,6 +17,8 @@ import type { Session } from "@supabase/supabase-js";
 
 let _sessionTimeoutMs =
   (parseInt(process.env.NEXT_PUBLIC_SESSION_TIMEOUT_MINUTES || "30", 10)) * 60 * 1000;
+const PROFILE_CACHE_KEY = "bpaf.auth.profile.v1";
+const SESSION_TOUCH_THROTTLE_MS = 15000;
 
 /** Called by AppSettingsProvider when session_timeout_minutes setting changes */
 export function setSessionTimeoutMinutes(minutes: number) {
@@ -45,6 +47,37 @@ interface AuthContextType {
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+function readCachedProfile(userId: string): User | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(PROFILE_CACHE_KEY);
+    if (!raw) return null;
+    const cached = JSON.parse(raw) as User;
+    const cachedId = cached.uid || cached.id;
+    return cachedId === userId ? cached : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedProfile(profile: User) {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(PROFILE_CACHE_KEY, JSON.stringify(profile));
+  } catch {
+    // Best-effort cache
+  }
+}
+
+function clearCachedProfile() {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.removeItem(PROFILE_CACHE_KEY);
+  } catch {
+    // Best-effort cache
+  }
+}
 
 // ---- Helper: load User profile from Supabase ----
 
@@ -102,6 +135,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logoutTimerRef = useRef<NodeJS.Timeout | null>(null);
   const countdownIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const sessionExpiryRef = useRef<number>(0);
+  const lastActivityRef = useRef<number>(0);
 
   // ---- Cleanup timers ----
 
@@ -124,6 +158,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await supabase.auth.signOut();
     setSession(null);
     setUser(null);
+    clearCachedProfile();
   }, [clearTimers]);
 
   // ---- Start session timer ----
@@ -132,6 +167,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     clearTimers();
     const expiryTime = Date.now() + getSessionTimeoutMs();
     sessionExpiryRef.current = expiryTime;
+    lastActivityRef.current = Date.now();
 
     countdownIntervalRef.current = setInterval(() => {
       const remaining = Math.max(
@@ -153,13 +189,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // ---- Reset timer on activity ----
 
   const resetSessionTimer = useCallback(() => {
-    if (user) {
-      sessionExpiryRef.current = Date.now() + getSessionTimeoutMs();
-      if (logoutTimerRef.current) clearTimeout(logoutTimerRef.current);
-      logoutTimerRef.current = setTimeout(() => {
-        logout();
-      }, getSessionTimeoutMs() + SAFETY_BUFFER_MS);
-    }
+    if (!user) return;
+
+    const now = Date.now();
+    if (now - lastActivityRef.current < SESSION_TOUCH_THROTTLE_MS) return;
+
+    lastActivityRef.current = now;
+    sessionExpiryRef.current = now + getSessionTimeoutMs();
+    if (logoutTimerRef.current) clearTimeout(logoutTimerRef.current);
+    logoutTimerRef.current = setTimeout(() => {
+      logout();
+    }, getSessionTimeoutMs() + SAFETY_BUFFER_MS);
   }, [user, logout]);
 
   // ---- Activity listeners ----
@@ -194,11 +234,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (cancelled) return;
       try {
         if (s?.user) {
+          const cachedProfile = readCachedProfile(s.user.id);
+          if (cachedProfile && cachedProfile.status === "active") {
+            setSession(s);
+            setUser(cachedProfile);
+            startSessionTimer();
+            if (!cancelled) setLoading(false);
+          }
+
           const profile = await loadUserProfile(s.user.id, s.user.email);
           if (cancelled) return;
           if (profile && profile.status === "active") {
             setSession(s);
             setUser(profile);
+            writeCachedProfile(profile);
             startSessionTimer();
           } else {
             const customerProfile = await loadCustomerPortalProfile(s.user.id);
@@ -208,6 +257,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               // Customer sessions are valid for unified login handoff.
               setSession(s);
               setUser(null);
+              clearCachedProfile();
               startSessionTimer();
             } else {
               if (!loginInProgressRef.current) {
@@ -216,12 +266,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               clearTimers();
               setSession(null);
               setUser(null);
+              clearCachedProfile();
             }
           }
         } else {
           clearTimers();
           setSession(null);
           setUser(null);
+          clearCachedProfile();
         }
       } catch (err) {
         console.warn("[auth] session error:", err);
@@ -265,7 +317,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const { data: { session: s } } = await supabase.auth.getSession();
         await handleSession(s);
       }
-    }, 3000);
+    }, 1200);
 
     return () => {
       cancelled = true;
@@ -351,6 +403,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         setSession(data.session);
         setUser(profile);
+        writeCachedProfile(profile);
         startSessionTimer();
         return "staff";
       }
@@ -371,6 +424,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       setSession(data.session);
       setUser(null);
+        clearCachedProfile();
       startSessionTimer();
       return "customer";
   };
@@ -380,7 +434,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refreshUser = useCallback(async () => {
     if (!session?.user) return;
     const profile = await loadUserProfile(session.user.id, session.user.email);
-    if (profile) setUser(profile);
+    if (profile) {
+      setUser(profile);
+      writeCachedProfile(profile);
+    }
   }, [session]);
 
   // ---- Context value ----

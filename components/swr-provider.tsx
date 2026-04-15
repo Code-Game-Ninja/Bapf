@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { SWRConfig } from "swr";
 import { useAuth } from "@/lib/context/auth-context";
 
@@ -11,19 +12,37 @@ import { useAuth } from "@/lib/context/auth-context";
  */
 export function SWRProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
+  const [isOnline, setIsOnline] = useState(() =>
+    typeof navigator === "undefined" ? true : navigator.onLine
+  );
+
+  useEffect(() => {
+    const handleOnline = () => setIsOnline(true);
+    const handleOffline = () => setIsOnline(false);
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
+  }, []);
 
   return (
     <SWRConfig
       value={{
         revalidateOnFocus: false,
-        dedupingInterval: 5000,
+        revalidateOnReconnect: true,
+        dedupingInterval: 8000,
+        focusThrottleInterval: 10000,
         errorRetryCount: 3,
-        // Pause all fetching when not authenticated — prevents "client is offline"
-        isPaused: () => !user,
+        // Pause all fetching when not authenticated or offline.
+        isPaused: () => !user || !isOnline,
         onErrorRetry(error, _key, _config, revalidate, { retryCount }) {
+          if (!isOnline || retryCount >= 3) return;
+
           // Don't retry on auth/permission errors
           const msg = error?.message || "";
-          if (msg.includes("permission") || msg.includes("Unauthorized")) return;
+          if (msg.includes("permission") || msg.includes("Unauthorized") || msg.includes("403")) return;
 
           // Retry on network/fetch errors
           const isOffline =
@@ -31,10 +50,13 @@ export function SWRProvider({ children }: { children: React.ReactNode }) {
             msg.includes("FetchError") ||
             msg.includes("TypeError") ||
             msg.includes("network") ||
-            msg.includes("ECONNREFUSED");
+            msg.includes("ECONNREFUSED") ||
+            msg.includes("AbortError") ||
+            msg.includes("timeout") ||
+            msg.includes("Lock broken");
 
-          if (isOffline || retryCount < 3) {
-            const delay = Math.min(1000 * 2 ** retryCount, 10000);
+          if (isOffline) {
+            const delay = Math.min(1200 * 2 ** retryCount, 12000);
             setTimeout(() => revalidate({ retryCount }), delay);
           }
         },

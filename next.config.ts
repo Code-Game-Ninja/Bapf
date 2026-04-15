@@ -62,11 +62,16 @@ const nextConfig: NextConfig = {
   },
 
   // Turbopack config (required for Next.js 16)
-  turbopack: {},
+  turbopack: {
+    // Avoid nested-workspace root resolution issues in local/dev environments.
+    root: process.cwd(),
+  },
 
   experimental: {
     // Let Turbopack infer side-effect-free modules for better tree-shaking
     turbopackInferModuleSideEffects: true,
+    // Reduce client bundle size by rewriting package imports to per-file modules.
+    optimizePackageImports: ["lucide-react", "recharts", "date-fns"],
   },
 
   // Powered-by header disabled

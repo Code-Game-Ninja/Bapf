@@ -7,11 +7,12 @@ import { useRealtimeTable } from "./use-realtime";
 
 const FALLBACK_POLL_MS = 300_000; // 5min safety-net poll; Realtime handles instant updates
 const RT_DEBOUNCE_MS = 500; // debounce Realtime events to prevent cascade refetches
+const QUERY_TIMEOUT_MS = 15_000; // fail fast instead of hanging on slow/unreachable backends
 
 // Simple in-memory cache so navigating back shows data instantly
 const queryCache = new Map<string, { data: unknown[]; ts: number }>();
-const CACHE_TTL_MS = 60_000; // serve cached data for up to 60s while revalidating
-const CACHE_MAX_ENTRIES = 100;
+const CACHE_TTL_MS = 120_000; // keep warm data longer for fast back/forward navigation
+const CACHE_MAX_ENTRIES = 200;
 
 function cacheGet(key: string) {
   const entry = queryCache.get(key);
@@ -33,6 +34,15 @@ function cacheSet(key: string, data: unknown[]) {
     if (oldestKey) queryCache.delete(oldestKey);
   }
   queryCache.set(key, { data, ts: Date.now() });
+}
+
+function createTimedAbortSignal(timeoutMs: number) {
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), timeoutMs);
+  return {
+    signal: controller.signal,
+    clear: () => window.clearTimeout(timeoutId),
+  };
 }
 
 // Types
@@ -247,7 +257,8 @@ export function useCollection<T extends { id: string }>(
           return;
         }
 
-        let queryBuilder = supabase.from(collectionName).select("*");
+        const request = createTimedAbortSignal(QUERY_TIMEOUT_MS);
+        let queryBuilder = supabase.from(collectionName).select("*").abortSignal(request.signal);
 
         for (const filter of filters ?? []) {
           queryBuilder = applyFilter(queryBuilder, filter);
@@ -263,15 +274,19 @@ export function useCollection<T extends { id: string }>(
           queryBuilder = queryBuilder.limit(maxResults);
         }
 
-        const { data: rows, error: queryError } = await queryBuilder;
-        if (queryError) throw queryError;
-        consecutiveErrors = 0;
+        try {
+          const { data: rows, error: queryError } = await queryBuilder;
+          if (queryError) throw queryError;
+          consecutiveErrors = 0;
 
-        if (!cancelled) {
-          const normalized = (rows ?? []).map((row) => normalizeRow<T>(row as Record<string, unknown>));
-          setData(normalized);
-          setIsLoading(false);
-          cacheSet(cacheKey, normalized);
+          if (!cancelled) {
+            const normalized = (rows ?? []).map((row) => normalizeRow<T>(row as Record<string, unknown>));
+            setData(normalized);
+            setIsLoading(false);
+            cacheSet(cacheKey, normalized);
+          }
+        } finally {
+          request.clear();
         }
       } catch (err) {
         if (cancelled) return;
@@ -389,11 +404,21 @@ export function useDoc<T extends { id: string }>(
       if (!dataRef.current) setIsLoading(true);
 
       try {
-        const { data: row, error: queryError } = await supabase
-          .from(collectionName)
-          .select("*")
-          .eq("id", docId)
-          .single();
+        const request = createTimedAbortSignal(QUERY_TIMEOUT_MS);
+        let row: Record<string, unknown> | null = null;
+        let queryError: { code?: string } | null = null;
+        try {
+          const result = await supabase
+            .from(collectionName)
+            .select("*")
+            .eq("id", docId)
+            .abortSignal(request.signal)
+            .single();
+          row = (result.data ?? null) as Record<string, unknown> | null;
+          queryError = (result.error as { code?: string } | null) ?? null;
+        } finally {
+          request.clear();
+        }
 
         if (queryError) {
           if (queryError.code === "PGRST116") {
@@ -450,7 +475,7 @@ export function useDoc<T extends { id: string }>(
       cancelled = true;
       window.clearInterval(intervalId);
     };
-  }, [key, collectionName, docId, version, user, loading, pollingSuspended]);
+  }, [key, collectionName, docId, version, user, loading, pollingSuspended, docCacheKey]);
 
   // Realtime subscription — debounced
   useRealtimeTable(key && docId && user ? collectionName : null, () => {
