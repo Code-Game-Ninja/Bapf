@@ -120,9 +120,9 @@ function ActivityIcon({ type }: { type: string }) {
       return <TrendingUp className="h-3.5 w-3.5 text-blue-400" />;
     case "trash":
       return <XCircle className="h-3.5 w-3.5 text-red-400" />;
-    case "log-in":
+    case "login":
       return <CheckCircle2 className="h-3.5 w-3.5 text-green-400" />;
-    case "log-out":
+    case "logout":
       return <Clock className="h-3.5 w-3.5 text-amber-400" />;
     default:
       return <Activity className="h-3.5 w-3.5 text-muted-foreground" />;

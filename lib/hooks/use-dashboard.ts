@@ -47,3 +47,24 @@ export function useOverdueItems() {
   useRealtimeSubscription(swr, "premiums");
   return swr;
 }
+
+export function useComplianceMatrix() {
+  const { user } = useAuth();
+  const swr = useSWR(
+    user ? "dashboard-compliance-matrix" : null,
+    () => dashboardService.getComplianceMatrix(),
+    { revalidateOnFocus: false }
+  );
+  useRealtimeSubscription(swr, "validity_registry");
+  return swr;
+}
+
+export function useCelebrations() {
+  const { user } = useAuth();
+  const swr = useSWR(
+    user ? "dashboard-celebrations" : null,
+    () => dashboardService.getCelebrations(),
+    { revalidateOnFocus: false }
+  );
+  return swr;
+}

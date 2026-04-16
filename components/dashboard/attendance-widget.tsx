@@ -35,7 +35,11 @@ function formatTime(ts: Date | string | null | undefined): string {
   }
 }
 
-export function AttendanceWidget() {
+interface AttendanceWidgetProps {
+  hideHeader?: boolean;
+}
+
+export function AttendanceWidget({ hideHeader }: AttendanceWidgetProps = {}) {
   const { user: dbUser } = useAuth();
   const { settings } = useAppSettings();
   const { data: todayRecords, isLoading, mutate: revalidate } = useTodayAttendance(
@@ -107,20 +111,22 @@ export function AttendanceWidget() {
 
   return (
     <Card className="border border-border/70 bg-card shadow-sm">
-      <CardHeader className="pb-2 space-y-2">
-        <div className="flex items-center justify-between">
-          <CardTitle className="flex items-center gap-2 text-sm font-semibold tracking-tight text-foreground">
-            <Clock className="h-4 w-4 text-primary" />
-            Attendance
-          </CardTitle>
-          <Badge variant="outline" className="border-border-strong bg-background/70 text-[10px] uppercase tracking-wide text-muted-foreground">
-            Today
-          </Badge>
-        </div>
-        <p className="text-[11px] text-muted-foreground">
-          Office hours: {settings.office_start_time} – {settings.office_end_time}
-        </p>
-      </CardHeader>
+      {!hideHeader && (
+        <CardHeader className="pb-2 space-y-2">
+          <div className="flex items-center justify-between">
+            <CardTitle className="flex items-center gap-2 text-sm font-semibold tracking-tight text-foreground">
+              <Clock className="h-4 w-4 text-primary" />
+              Attendance
+            </CardTitle>
+            <Badge variant="outline" className="border-border-strong bg-background/70 text-[10px] uppercase tracking-wide text-muted-foreground">
+              Today
+            </Badge>
+          </div>
+          <p className="text-[11px] text-muted-foreground">
+            Office hours: {settings.office_start_time} – {settings.office_end_time}
+          </p>
+        </CardHeader>
+      )}
       <CardContent className="space-y-3 pt-0">
         <div className="rounded-xl border border-border/70 bg-background/55 p-3">
           <div className="flex items-start justify-between gap-3">

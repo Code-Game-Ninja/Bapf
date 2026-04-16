@@ -22,6 +22,7 @@ const ALL_TABLES = [
   "notifications", "audit_logs", "holidays", "documents", "branches",
   "campaigns", "daily_reminders", "customer_portal_users", "system_config",
   "sales_leads", "lead_timeline", "lead_documents",
+  "business_cases", "service_tickets", "validity_registry",
 ];
 
 function ensureChannel() {

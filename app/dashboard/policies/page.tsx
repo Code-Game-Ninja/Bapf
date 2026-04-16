@@ -59,12 +59,14 @@ import { BulkImport } from "@/components/policies/bulk-import";
 import { usePolicies, usePolicyCount, invalidatePolicies } from "@/lib/hooks/use-policies";
 import { policyService } from "@/lib/services/policy.service";
 import { auditLogService } from "@/lib/services/audit-log.service";
+import { exportPoliciesToCSV } from "@/lib/utils/export";
 
 import { useAuth } from "@/lib/context/auth-context";
 import { useAppSettings } from "@/lib/context/app-settings-context";
 import { parsePolicyTypes } from "@/lib/validations/policy";
 import { hoverLift, pageTransition, staggerContainer, staggerItem } from "@/lib/helpers/animations";
 import { formatCurrency, formatCurrencyLabel } from "@/lib/utils";
+import { PolicyTable } from "@/components/policies/PolicyTable";
 import type { Policy } from "@/lib/types";
 
 const PAGE_SIZE = 20;
@@ -269,8 +271,20 @@ export default function PoliciesPage() {
               : `${totalCount ?? "..."} total policies`}
           </p>
         </div>
-
         <div className="flex items-center gap-2">
+          {isAdminOrManager && (
+            <motion.div {...hoverLift}>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => exportPoliciesToCSV(filteredPolicies)}
+                className="flex items-center gap-2 border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <FileSpreadsheet className="h-4 w-4" />
+                <span className="hidden sm:inline">Export CSV</span>
+              </Button>
+            </motion.div>
+          )}
           {isAdminOrManager && (
             <motion.div {...hoverLift}>
               <Button
@@ -279,8 +293,8 @@ export default function PoliciesPage() {
                 onClick={() => setShowBulkImport(true)}
                 className="flex items-center gap-2 border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground"
               >
-                <FileSpreadsheet className="h-4 w-4" />
-                <span className="hidden sm:inline">CSV Import</span>
+                <Plus className="h-4 w-4" />
+                <span className="hidden sm:inline">Bulk Import</span>
               </Button>
             </motion.div>
           )}
@@ -406,142 +420,14 @@ export default function PoliciesPage() {
       {!isLoading && !error && (
         <>
           <motion.div variants={staggerItem} className="hidden md:block">
-            <div className="overflow-hidden rounded-[1.75rem] border border-border bg-card/90 shadow-[0_10px_22px_rgba(47,62,64,0.04)]">
-              <Table>
-                <TableHeader>
-                  <TableRow className="bg-muted/55 hover:bg-transparent">
-                    <TableHead>Policy #</TableHead>
-                    <TableHead>Type</TableHead>
-                    <TableHead>Customer</TableHead>
-                    <TableHead>Insurer</TableHead>
-                    <TableHead className="text-right">Premium</TableHead>
-                    <TableHead>Expiry</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="w-16" />
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {paginatedPolicies.length === 0 ? (
-                    <TableRow>
-                      <TableCell
-                        colSpan={8}
-                        className="h-32 text-center text-muted-foreground"
-                      >
-                        {searchQuery || typeFilter !== "all" || statusFilter !== "all"
-                          ? "No policies match your filters"
-                          : "No policies yet. Create your first policy!"}
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    paginatedPolicies.map((policy) => (
-                      <TableRow
-                        key={policy.id}
-                        className="cursor-pointer transition-colors hover:bg-muted/45"
-                        onClick={() =>
-                          router.push(`/dashboard/policies/${policy.id}`)
-                        }
-                      >
-                        <TableCell className="font-mono text-sm font-medium">
-                          {policy.policy_number}
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant="outline" className="text-xs capitalize">
-                            {policy.policy_type}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-sm">
-                          {policy.customer_name}
-                        </TableCell>
-                        <TableCell className="text-sm text-muted-foreground">
-                          {policy.insurer_name || "—"}
-                        </TableCell>
-                        <TableCell className="text-right font-mono text-sm" aria-label={formatCurrencyLabel(policy.premium_amount)}>
-                          {formatCurrency(policy.premium_amount)}
-                        </TableCell>
-                        <TableCell>
-                          <span
-                            className={`text-sm ${
-                              isExpiringSoon(policy)
-                                ? "font-medium text-amber-600 dark:text-amber-300"
-                                : "text-muted-foreground"
-                            }`}
-                          >
-                            {formatDate(policy.end_date)}
-                            {isExpiringSoon(policy) && (
-                              <AlertCircle className="ml-1 inline h-3.5 w-3.5" />
-                            )}
-                          </span>
-                        </TableCell>
-                        <TableCell>
-                          <Badge
-                            className={`text-xs capitalize ${
-                              STATUS_COLORS[policy.status] || ""
-                            }`}
-                          >
-                            {policy.status}
-                          </Badge>
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex items-center justify-end gap-1">
-                            {canSendReminder(policy) && (
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-8 w-8 text-amber-500 hover:text-amber-400 hover:bg-amber-500/10"
-                                title="Send Email Reminder"
-                                disabled={sendingReminderId === policy.id}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleSendEmailReminder(policy);
-                                }}
-                              >
-                                {sendingReminderId === policy.id ? (
-                                  <Loader2 className="h-4 w-4 animate-spin" />
-                                ) : (
-                                  <Mail className="h-4 w-4" />
-                                )}
-                              </Button>
-                            )}
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-8 w-8"
-                              aria-label="View policy"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                router.push(`/dashboard/policies/${policy.id}`);
-                              }}
-                            >
-                              <Eye className="h-4 w-4" />
-                            </Button>
-                            {user?.role === "admin" && (
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-8 w-8 text-red-400 hover:text-red-300 hover:bg-red-500/10"
-                                title="Delete Policy"
-                                disabled={deletingPolicyId === policy.id}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  if (deletingPolicyId) return;
-                                  setDeleteTargetPolicy(policy);
-                                }}
-                              >
-                                {deletingPolicyId === policy.id ? (
-                                  <Loader2 className="h-4 w-4 animate-spin" />
-                                ) : (
-                                  <Trash2 className="h-4 w-4" />
-                                )}
-                              </Button>
-                            )}
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
-            </div>
+            <PolicyTable 
+              policies={paginatedPolicies}
+              isAdmin={isAdminOrManager}
+              onDelete={(p) => setDeleteTargetPolicy(p)}
+              onSendEmail={(p) => handleSendEmailReminder(p)}
+              sendingReminderId={sendingReminderId}
+              deletingPolicyId={deletingPolicyId}
+            />
           </motion.div>
 
           {/* Mobile Cards */}

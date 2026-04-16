@@ -9,7 +9,7 @@ import {
 } from "react";
 import { useSettings } from "@/lib/hooks/use-settings";
 import { setMaxFileSizeMB } from "@/lib/helpers/storage";
-import { setCurrency, setDateFormat } from "@/lib/utils";
+import { setCurrency, setDateFormat } from "../utils/index";
 import { setSessionTimeoutMinutes } from "@/lib/context/auth-context";
 import { setWhatsAppCompanyName } from "@/lib/helpers/whatsapp";
 

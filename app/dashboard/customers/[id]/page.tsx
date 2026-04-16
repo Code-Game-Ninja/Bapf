@@ -33,6 +33,7 @@ import { useKYCDocuments } from "@/lib/hooks/use-kyc";
 import { customerService } from "@/lib/services/customer.service";
 import { auditLogService } from "@/lib/services/audit-log.service";
 import { kycService } from "@/lib/services/kyc.service";
+import { CustomerMetadataView } from "@/components/customers/CustomerMetadataView";
 
 import { useAuth } from "@/lib/context/auth-context";
 import { pageTransition } from "@/lib/helpers/animations";
@@ -53,6 +54,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { CustomerForm } from "@/components/customers/customer-form";
 import { KYCUploadDialog } from "@/components/kyc/kyc-upload-dialog";
+import { CustomerRegistry } from "@/components/customers/CustomerRegistry";
 
 const KYC_LABEL: Record<string, string> = {
   aadhaar: "Aadhaar",
@@ -349,19 +351,24 @@ export default function CustomerDetailPage() {
 
       {/* Tab: Overview */}
       {activeTab === "info" && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-          <div className="bg-card border border-border rounded-xl p-4 flex flex-col gap-1">
-            <p className="text-xs text-muted-foreground font-heading uppercase tracking-wider">Policies</p>
-            <p className="text-2xl font-bold text-foreground">{linkedPolicies?.length ?? "—"}</p>
+        <div className="space-y-6">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <div className="bg-card border border-border rounded-xl p-4 flex flex-col gap-1">
+              <p className="text-xs text-muted-foreground font-heading uppercase tracking-wider">Policies</p>
+              <p className="text-2xl font-bold text-foreground">{linkedPolicies?.length ?? "—"}</p>
+            </div>
+            <div className="bg-card border border-border rounded-xl p-4 flex flex-col gap-1">
+              <p className="text-xs text-muted-foreground font-heading uppercase tracking-wider">KYC Docs</p>
+              <p className="text-2xl font-bold text-foreground">{kycDocs?.length ?? "—"}</p>
+            </div>
+            <div className="bg-card border border-border rounded-xl p-4 flex flex-col gap-1">
+              <p className="text-xs text-muted-foreground font-heading uppercase tracking-wider">KYC Verified</p>
+              <p className="text-2xl font-bold text-green-400">{verifiedKYC}</p>
+            </div>
           </div>
-          <div className="bg-card border border-border rounded-xl p-4 flex flex-col gap-1">
-            <p className="text-xs text-muted-foreground font-heading uppercase tracking-wider">KYC Docs</p>
-            <p className="text-2xl font-bold text-foreground">{kycDocs?.length ?? "—"}</p>
-          </div>
-          <div className="bg-card border border-border rounded-xl p-4 flex flex-col gap-1">
-            <p className="text-xs text-muted-foreground font-heading uppercase tracking-wider">KYC Verified</p>
-            <p className="text-2xl font-bold text-green-400">{verifiedKYC}</p>
-          </div>
+
+          <CustomerMetadataView customer={customer} />
+          <CustomerRegistry />
         </div>
       )}
 

@@ -17,6 +17,8 @@ import {
   Copy,
   Check,
   Loader2,
+  ChevronDown,
+  UserPlus,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
@@ -225,12 +227,41 @@ function CustomerListView() {
               </motion.div>
             )}
             {canEdit && (
-              <motion.div {...hoverLift}>
-                <Button onClick={handleAddNew} className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90">
-                  <Plus className="w-4 h-4" />
-                  Add Customer
-                </Button>
-              </motion.div>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <motion.div {...hoverLift}>
+                    <Button className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90">
+                      <Plus className="w-4 h-4" />
+                      Add Customer
+                      <ChevronDown className="w-4 h-4 opacity-50" />
+                    </Button>
+                  </motion.div>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-[220px] border-border bg-card/95 backdrop-blur shadow-xl">
+                  <DropdownMenuItem onClick={handleAddNew} className="gap-3 py-3 cursor-pointer">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10">
+                      <Plus className="h-4 w-4 text-primary" />
+                    </div>
+                    <div className="flex flex-col">
+                      <span className="font-semibold text-sm">Quick Add</span>
+                      <span className="text-[10px] text-muted-foreground line-clamp-1">Basic fields modal</span>
+                    </div>
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator className="bg-border/50" />
+                  <DropdownMenuItem 
+                    onClick={() => router.push("/dashboard/customers/new")} 
+                    className="gap-3 py-3 cursor-pointer"
+                  >
+                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10">
+                      <UserPlus className="h-4 w-4 text-primary" />
+                    </div>
+                    <div className="flex flex-col">
+                      <span className="font-semibold text-sm">Detailed Manual Add</span>
+                      <span className="text-[10px] text-muted-foreground line-clamp-1">Full profile with docs & members</span>
+                    </div>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             )}
           </div>
         </div>

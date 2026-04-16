@@ -188,7 +188,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;         // React Strict Mode unmount guard
-    initializedRef.current = false;
 
     async function handleSession(s: Session | null) {
       if (cancelled) return;
@@ -224,32 +223,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setUser(null);
         }
       } catch (err) {
-        console.warn("[auth] session error:", err);
+        console.error("[auth] handleSession critical error:", err);
         if (!cancelled) {
           setSession(null);
           setUser(null);
         }
+      } finally {
+        if (!cancelled) setLoading(false);
       }
-      if (!cancelled) setLoading(false);
     }
 
     // Listen for auth state changes — this also fires INITIAL_SESSION
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (event, newSession) => {
         if (cancelled) return;
+        console.debug("[auth] onAuthStateChange:", event, newSession?.user?.id);
 
-        // Mark initialized on INITIAL_SESSION so getSession() fallback is skipped
         if (event === "INITIAL_SESSION") {
           initializedRef.current = true;
         }
 
-        // Skip during active login — login() handles state directly
         if (loginInProgressRef.current) {
+          console.debug("[auth] Skipping onAuthStateChange during active login");
           if (!initializedRef.current) setLoading(false);
           return;
         }
 
-        // Keep auth callback synchronous; handle session after lock release.
         void Promise.resolve().then(async () => {
           await handleSession(newSession);
         });
@@ -267,9 +266,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     }, 3000);
 
+    // Fail-safe: force loading=false after 10s regardless of results.
+    const failSafeTimer = setTimeout(() => {
+      if (!cancelled) {
+        console.debug("[auth] Fail-safe timer triggered — forcing loading=false");
+        setLoading(false);
+      }
+    }, 10000);
+
     return () => {
       cancelled = true;
       clearTimeout(fallbackTimer);
+      clearTimeout(failSafeTimer);
       subscription.unsubscribe();
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps

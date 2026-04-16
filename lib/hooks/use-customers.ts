@@ -1,5 +1,5 @@
 import useSWR, { mutate } from "swr";
-import { searchCustomers, getCustomerCount } from "@/lib/services/customer.service";
+import { searchCustomers, getCustomerCount, customerService } from "@/lib/services/customer.service";
 import { Customer } from "@/lib/types";
 import { useAuth } from "@/lib/context/auth-context";
 import {
@@ -89,4 +89,13 @@ export function invalidateCustomers() {
   mutate((key) => typeof key === "string" && key.startsWith("customer"), undefined, {
     revalidate: true,
   });
+}
+
+export function useFamilyMembers(familyId: string | null) {
+  const swr = useSWR<Customer[]>(
+    familyId ? `customer-family-${familyId}` : null,
+    () => customerService.getFamilyMembers(familyId!)
+  );
+  
+  return swr;
 }

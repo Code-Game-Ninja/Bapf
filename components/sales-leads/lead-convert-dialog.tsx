@@ -46,6 +46,7 @@ export function LeadConvertDialog({ open, onOpenChange, lead, onSuccess }: LeadC
           name: lead.customer_name,
           email: lead.email || "N/A",
           phone: lead.mobile,
+          type: lead.client_type || "individual",
           created_by: user.id,
         },
         user.id

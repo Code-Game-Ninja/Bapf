@@ -14,6 +14,8 @@ import { EarlyCheckoutAutoLogout } from "@/components/attendance/early-checkout-
 import { ErrorBoundary } from "@/components/error-boundary";
 import { useIsMobile } from "@/lib/hooks/use-media-query";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
@@ -150,6 +152,25 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
 
       {/* Auto-logout when early checkout is approved */}
       <EarlyCheckoutAutoLogout />
+
+      {/* Global Quick Intake FAB */}
+      {!isMobile && (
+        <motion.div
+          className="fixed bottom-8 right-8 z-50"
+          initial={{ opacity: 0, scale: 0.8 }}
+          animate={{ opacity: 1, scale: 1 }}
+          whileHover={{ scale: 1.1 }}
+          whileTap={{ scale: 0.9 }}
+        >
+          <Button
+            onClick={() => router.push("/dashboard/intake")}
+            className="h-16 w-16 rounded-3xl shadow-2xl shadow-primary/40 flex items-center justify-center p-0"
+            title="Create New Intake"
+          >
+            <Plus className="h-8 w-8 stroke-[3]" />
+          </Button>
+        </motion.div>
+      )}
     </div>
     </AppSettingsProvider>
   );

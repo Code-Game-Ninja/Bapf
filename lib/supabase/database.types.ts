@@ -61,6 +61,9 @@ export type Database = {
       sales_leads: AnyTable;
       lead_timeline: AnyTable;
       lead_documents: AnyTable;
+      business_cases: AnyTable;
+      service_tickets: AnyTable;
+      validity_registry: AnyTable;
     };
     Views: {
       [key: string]: never;

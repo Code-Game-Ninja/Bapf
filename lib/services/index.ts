@@ -84,3 +84,6 @@ export { irdaService } from "./irda.service";
 
 // ── Pending Data ─────────────────────────────────────────────────
 export { pendingDataService } from "./pending-data.service";
+
+// ── Business Cases & Service Desk ────────────────────────────────
+export { businessCaseService } from "./business-case.service";

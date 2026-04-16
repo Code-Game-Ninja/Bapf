@@ -1,7 +1,8 @@
 "use client";
+import { cn } from "@/lib/utils";
 
 import Link from "next/link";
-import { AlertTriangle, RefreshCw, DollarSign } from "lucide-react";
+import { AlertTriangle, RefreshCw, DollarSign, LifeBuoy, FileSearch, ShieldAlert } from "lucide-react";
 import {
   Card,
   CardContent,
@@ -16,57 +17,96 @@ interface OverdueData {
 }
 
 interface OverdueAlertsProps {
-  overdue: OverdueData | undefined;
+  overdue: any;
+  stats: any;
 }
 
-export function OverdueAlerts({ overdue }: OverdueAlertsProps) {
-  if (
-    !overdue ||
-    (overdue.overdueRenewals.length === 0 && overdue.overduePremiums.length === 0)
-  ) {
-    return null;
+export function OverdueAlerts({ overdue, stats }: OverdueAlertsProps) {
+  const alerts = [
+    {
+      id: "renewals",
+      label: "Overdue Renewals",
+      count: overdue?.overdueRenewals?.length || stats?.overdueRenewals || 0,
+      icon: RefreshCw,
+      href: "/dashboard/renewals?filter=overdue",
+      color: "text-rose-500",
+      bg: "bg-rose-500/10",
+      border: "border-rose-500/20"
+    },
+    {
+      id: "premiums",
+      label: "Overdue Premiums",
+      count: overdue?.overduePremiums?.length || stats?.premiumOverdue || 0,
+      icon: DollarSign,
+      href: "/dashboard/premiums?filter=overdue",
+      color: "text-amber-500",
+      bg: "bg-amber-500/10",
+      border: "border-amber-500/20"
+    },
+    {
+      id: "claims",
+      label: "Pending Claims",
+      count: stats?.pendingClaims || 0,
+      icon: ShieldAlert,
+      href: "/dashboard/service-desk/claims?status=pending",
+      color: "text-sky-500",
+      bg: "bg-sky-500/10",
+      border: "border-sky-500/20"
+    },
+    {
+      id: "tickets",
+      label: "Open Tickets",
+      count: stats?.pendingTickets || 0,
+      icon: LifeBuoy,
+      href: "/dashboard/service-desk/tickets?status=open",
+      color: "text-purple-500",
+      bg: "bg-purple-500/10",
+      border: "border-purple-500/20"
+    },
+    {
+      id: "docs",
+      label: "Missing Documents",
+      count: stats?.missingDocs || 0,
+      icon: FileSearch,
+      href: "/dashboard/documents?filter=missing",
+      color: "text-emerald-500",
+      bg: "bg-emerald-500/10",
+      border: "border-emerald-500/20"
+    }
+  ].filter(a => a.count > 0);
+
+  if (alerts.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center py-10 px-6 rounded-[2rem] border-2 border-dashed border-border/40 bg-card/20 group hover:bg-card/30 transition-all">
+        <div className="h-12 w-12 rounded-full bg-emerald-500/10 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
+          <ShieldAlert className="h-6 w-6 text-emerald-500" />
+        </div>
+        <p className="text-sm font-bold text-foreground">Operational Perfection</p>
+        <p className="text-xs text-muted-foreground mt-1">No critical tasks or overdue items requiring attention.</p>
+      </div>
+    );
   }
 
   return (
-    <Card className="border border-orange-500/30 bg-orange-500/8 shadow-sm">
-      <CardHeader className="pb-2">
-        <CardTitle className="flex items-center gap-2 text-sm font-semibold tracking-tight text-orange-700 dark:text-orange-300">
-          <AlertTriangle className="h-4 w-4" />
-          Overdue Alerts
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-2 pt-0">
-        {overdue.overdueRenewals.length > 0 && (
-          <Link href="/dashboard/renewals">
-            <div className="flex items-center justify-between rounded-xl border border-orange-500/25 bg-background/70 px-2.5 py-2 transition-colors hover:bg-background">
-              <div className="flex items-center gap-2">
-                <RefreshCw className="h-3.5 w-3.5 text-orange-700 dark:text-orange-300" />
-                <span className="text-sm text-foreground">
-                  Overdue Renewals
-                </span>
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+      {alerts.map((alert) => (
+        <Link key={alert.id} href={alert.href}>
+          <div className={cn(
+            "flex items-center justify-between p-4 rounded-2xl border bg-card/40 backdrop-blur-md transition-all hover:scale-[1.02] hover:bg-card active:scale-[0.98]",
+            alert.border
+          )}>
+            <div className="flex items-center gap-3">
+              <div className={cn("h-10 w-10 rounded-xl flex items-center justify-center", alert.bg)}>
+                <alert.icon className={cn("h-5 w-5", alert.color)} />
               </div>
-              <Badge variant="outline" className="border-orange-500/40 bg-orange-500/10 text-orange-700 dark:text-orange-300">
-                {overdue.overdueRenewals.length}
-              </Badge>
+              <span className="text-sm font-bold tracking-tight">{alert.label}</span>
             </div>
-          </Link>
-        )}
-        {overdue.overduePremiums.length > 0 && (
-          <Link href="/dashboard/premiums">
-            <div className="flex items-center justify-between rounded-xl border border-orange-500/25 bg-background/70 px-2.5 py-2 transition-colors hover:bg-background">
-              <div className="flex items-center gap-2">
-                <DollarSign className="h-3.5 w-3.5 text-orange-700 dark:text-orange-300" />
-                <span className="text-sm text-foreground">
-                  Overdue Premiums
-                </span>
-              </div>
-              <Badge variant="outline" className="border-orange-500/40 bg-orange-500/10 text-orange-700 dark:text-orange-300">
-                {overdue.overduePremiums.length}
-              </Badge>
-            </div>
-          </Link>
-        )}
-      </CardContent>
-    </Card>
+            <Badge variant="outline" className={cn("h-7 px-2.5 font-black text-xs border-none", alert.bg, alert.color)}>
+              {alert.count}
+            </Badge>
+          </div>
+        </Link>
+      ))}
+    </div>
   );
 }

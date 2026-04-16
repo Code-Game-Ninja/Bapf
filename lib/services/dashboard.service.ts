@@ -3,7 +3,8 @@
  */
 
 import { supabase } from "@/lib/supabase/client";
-import { Renewal, Premium } from "@/lib/types";
+import { Renewal, Premium, Customer, ValidityRegistry } from "@/lib/types";
+import { validityService } from "./validity.service";
 
 export async function getDashboardStats(role?: string | null) {
   try {
@@ -16,6 +17,7 @@ export async function getDashboardStats(role?: string | null) {
       expiringThisWeek: 0, presentToday: 0, onLeaveToday: 0,
       totalCommissionEarned: 0, premiumOverdue: 0, amountCollected: 0,
       amountPending: 0, overdueRenewals: 0,
+      pendingClaims: 0, pendingTickets: 0, missingDocs: 0,
     };
   }
 }
@@ -36,9 +38,25 @@ async function _getDashboardStatsInner(role?: string | null) {
       .eq("status", "active").gte("end_date", nowIso).lte("end_date", weekAheadIso),
     supabase.from("sales_leads").select("*", { count: "exact", head: true })
       .is("deleted_at", null).not("status", "in", '("converted","lost")'),
+    supabase.from("claims").select("*", { count: "exact", head: true })
+      .not("status", "in", '("settled","rejected","closed")'),
+    supabase.from("service_tickets").select("*", { count: "exact", head: true })
+      .not("status", "in", '("resolved","closed")'),
+    supabase.from("documents").select("*", { count: "exact", head: true })
+      .is("file_url", null),
   ]);
 
-  const [totalPolicies, activePolicies, totalCustomers, pendingRenewals, expiringThisWeek, activeLeadsRes] = baseCounts;
+  const [
+    totalPolicies, 
+    activePolicies, 
+    totalCustomers, 
+    pendingRenewals, 
+    expiringThisWeek, 
+    activeLeadsRes,
+    pendingClaimsRes,
+    pendingTicketsRes,
+    missingDocsRes
+  ] = baseCounts;
 
   let collectedAmount = 0;
   let pendingAmount = 0;
@@ -97,6 +115,9 @@ async function _getDashboardStatsInner(role?: string | null) {
     amountCollected: collectedAmount,
     amountPending: pendingAmount,
     overdueRenewals: overdueRenewalCount,
+    pendingClaims: pendingClaimsRes.count ?? 0,
+    pendingTickets: pendingTicketsRes.count ?? 0,
+    missingDocs: missingDocsRes.count ?? 0,
   };
 }
 
@@ -216,10 +237,61 @@ export async function getOverdueItems(role?: string | null) {
   }
 }
 
+export async function getComplianceMatrix(): Promise<ValidityRegistry[]> {
+  try {
+    // Current logic: Fetch documents expiring in next 45 days for higher visibility
+    return await validityService.getExpiring(45);
+  } catch (err) {
+    console.warn("[dashboard] getComplianceMatrix failed:", err);
+    return [];
+  }
+}
+
+export async function getCelebrations() {
+  try {
+    // Fetch individual customers to check for milestones
+    // In production, this should be a DB function for efficiency
+    const { data, error } = await supabase
+      .from("customers")
+      .select("*")
+      .eq("type", "individual")
+      .limit(100); // Sample for dashboard
+
+    if (error) throw error;
+
+    const today = new Date();
+    const currentMonth = today.getMonth() + 1;
+    const currentDay = today.getDate();
+
+    return (data || []).filter(c => {
+      const meta = c.entity_meta as any;
+      if (!meta) return false;
+
+      const checkMilestone = (dateStr: string) => {
+        if (!dateStr) return false;
+        const d = new Date(dateStr);
+        return (d.getMonth() + 1 === currentMonth && d.getDate() >= currentDay && d.getDate() <= currentDay + 7);
+      };
+
+      return checkMilestone(meta.dob) || checkMilestone(meta.anniversary_date);
+    }).map(c => ({
+      id: c.id,
+      name: c.name,
+      type: (c.entity_meta as any)?.dob && new Date((c.entity_meta as any).dob).getMonth() === today.getMonth() ? 'birthday' : 'anniversary',
+      date: (c.entity_meta as any)?.dob || (c.entity_meta as any)?.anniversary_date
+    }));
+  } catch (err) {
+    console.warn("[dashboard] getCelebrations failed:", err);
+    return [];
+  }
+}
+
 // Backward-compatible service wrapper
 export const dashboardService = {
   getStats: (role?: string | null) => getDashboardStats(role),
   getRecentActivity: (maxResults?: number, role?: string | null, userId?: string | null) => getRecentActivity(maxResults, role, userId),
   getUpcomingRenewals,
   getOverdueItems: (role?: string | null) => getOverdueItems(role),
+  getComplianceMatrix,
+  getCelebrations,
 };

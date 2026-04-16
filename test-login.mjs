@@ -16,8 +16,33 @@ async function run() {
   
   if (error) {
     console.error('Login failed:', error.message);
+    return;
+  }
+  
+  console.log('Login successful! User ID:', data.user.id);
+
+  // Now try to fetch the public user profile
+  const { data: publicUser, error: errProfile } = await supabase
+    .from('users')
+    .select('*')
+    .eq('id', data.user.id)
+    .single();
+
+  if (errProfile) {
+    console.error('Error fetching public profile:', errProfile.message);
   } else {
-    console.log('Login successful! User ID:', data.user.id);
+    console.log('Public profile found:', publicUser.name, 'Role:', publicUser.role);
+  }
+
+  // Check system config
+  const { data: configs, error: errConfigs } = await supabase
+    .from('system_config')
+    .select('*');
+
+  if (errConfigs) {
+    console.error('Error fetching system_config:', errConfigs.message);
+  } else {
+    console.log('system_config rows:', configs?.length);
   }
 }
 run()
