@@ -75,7 +75,7 @@ export default function DashboardPage() {
 
       {/* Secondary Stats Row (Admin only) */}
       {isAdminOrManager && stats && (
-        <motion.div variants={staggerItem} className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <motion.div variants={staggerItem} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
           <MiniStat icon={UserCheck} label="Present Today" value={stats.presentToday} color="text-green-400" />
           <MiniStat icon={UserX} label="On Leave" value={stats.onLeaveToday} color="text-amber-400" />
           <MiniStat icon={Briefcase} label="Commission Earned" value={formatCurrency(stats.totalCommissionEarned)} color="text-blue-400" />

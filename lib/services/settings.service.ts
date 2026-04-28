@@ -138,7 +138,7 @@ export const DEFAULT_SETTINGS: DefaultSetting[] = [
   { key: "commission_calculation_mode", value: "premium_based", category: "commissions", description: "How commissions are calculated (premium_based / flat)" },
 
   // ── Holidays ──
-  { key: "auto_mark_holiday_absent", value: "false", category: "holidays", description: "Auto-mark holiday attendance as 'holiday'" },
+  { key: "auto_mark_holiday_absent", value: "false", category: "holidays", description: "Auto-mark holiday attendance as 'leave'" },
   { key: "carry_forward_leaves", value: "false", category: "holidays", description: "Allow carrying forward unused leaves" },
 
   // ── Security ──

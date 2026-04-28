@@ -11,8 +11,8 @@ interface MiniStatProps {
 
 export function MiniStat({ icon: Icon, label, value, color }: MiniStatProps) {
   return (
-    <Card className="border border-border/70 bg-card shadow-sm">
-      <CardContent className="px-4 py-3">
+    <Card className="h-full border border-border/70 bg-card shadow-sm">
+      <CardContent className="px-4 py-4">
         <div className="flex items-start justify-between gap-2">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">

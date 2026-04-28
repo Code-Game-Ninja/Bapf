@@ -60,7 +60,6 @@ import {
 import {
   useTodayAttendance,
   useTodayAllAttendance,
-  useTodayStats,
   useUserMonthAttendance,
   useHolidays,
   useAttendanceByDate,
@@ -86,6 +85,61 @@ import {
   Sparkles,
 } from "lucide-react";
 import { hoverLift, pageTransition, staggerContainer, staggerItem } from "@/lib/helpers/animations";
+import type { Attendance, AttendanceStatus, Holiday } from "@/lib/types";
+
+interface TeamHierarchyUser {
+  id: string;
+  name: string;
+  role: string;
+  mapped_manager_id?: string | null;
+}
+
+interface TeamAttendanceRow {
+  id?: string;
+  user_id: string;
+  user_name?: string;
+  status: AttendanceStatus;
+  check_in?: string | null;
+  check_out?: string | null;
+  worked_hours?: number | null;
+}
+
+function isHolidayDate(dateStr: string, holidays?: Holiday[]): boolean {
+  if (!holidays || holidays.length === 0) return false;
+
+  const target = new Date(`${dateStr}T00:00:00`);
+  if (Number.isNaN(target.getTime())) return false;
+
+  const targetMonth = target.getMonth() + 1;
+  const targetDay = target.getDate();
+
+  return holidays.some((holiday) => {
+    const holidayDate = new Date(`${holiday.date}T00:00:00`);
+    if (Number.isNaN(holidayDate.getTime())) return false;
+
+    const isRecurring = Boolean((holiday as unknown as { is_recurring?: boolean }).is_recurring) || holiday.isRecurring;
+    if (isRecurring) {
+      return holidayDate.getMonth() + 1 === targetMonth && holidayDate.getDate() === targetDay;
+    }
+
+    return holiday.date === dateStr;
+  });
+}
+
+function normalizeAttendanceStatus(
+  status: AttendanceStatus,
+  hasCheckIn: boolean,
+  isHoliday: boolean,
+  autoMarkHoliday: boolean,
+): AttendanceStatus {
+  // Late without check-in is inconsistent data; treat it as absent for UI and counts.
+  if (status === "late" && !hasCheckIn) return "absent";
+
+  // If holiday auto-mark is enabled, missing check-ins on holidays should count as leave.
+  if (autoMarkHoliday && isHoliday && !hasCheckIn && status === "absent") return "leave";
+
+  return status;
+}
 
 export default function AttendancePage() {
   const { user: dbUser } = useAuth();
@@ -106,28 +160,61 @@ export default function AttendancePage() {
     dbUser?.id || null
   );
   const todayRecord = todayRecords?.[0] ?? null;
-  const { data: _todayAll } = useTodayAllAttendance();
-  const { data: todayStats } = useTodayStats();
+  const { data: todayAll } = useTodayAllAttendance();
+  const { data: holidays } = useHolidays(calYear);
   const { data: myMonthRecords } = useUserMonthAttendance(
     dbUser?.id || null,
     calYear,
     calMonth
   );
+  const todayDateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+
+  const todayStats = useMemo(() => {
+    if (!todayAll) return null;
+
+    const todayIsHoliday = isHolidayDate(todayDateStr, holidays);
+    const normalizedStatuses = todayAll.map((record) =>
+      normalizeAttendanceStatus(
+        record.status,
+        Boolean(record.check_in),
+        todayIsHoliday,
+        settings.auto_mark_holiday_absent,
+      ),
+    );
+
+    const present = normalizedStatuses.filter((s) => s === "present").length;
+    const absent = normalizedStatuses.filter((s) => s === "absent").length;
+    const late = normalizedStatuses.filter((s) => s === "late").length;
+    const halfDay = normalizedStatuses.filter((s) => s === "half-day").length;
+    const leave = normalizedStatuses.filter((s) => s === "leave").length;
+
+    return { present, absent, late, halfDay, leave, total: todayAll.length, date: todayDateStr };
+  }, [todayAll, todayDateStr, holidays, settings.auto_mark_holiday_absent]);
+
   // Derive stats directly from myMonthRecords so calendar dots and stats always match
   const myStats = useMemo(() => {
     const records = myMonthRecords || [];
     if (records.length === 0) return null;
-    const present = records.filter((r) => r.status === "present").length;
-    const absent = records.filter((r) => r.status === "absent").length;
-    const late = records.filter((r) => r.status === "late").length;
-    const halfDay = records.filter((r) => r.status === "half-day").length;
-    const leave = records.filter((r) => r.status === "leave").length;
+
+    const normalizedStatuses = records.map((record) =>
+      normalizeAttendanceStatus(
+        record.status,
+        Boolean(record.check_in),
+        isHolidayDate(record.date, holidays),
+        settings.auto_mark_holiday_absent,
+      ),
+    );
+
+    const present = normalizedStatuses.filter((s) => s === "present").length;
+    const absent = normalizedStatuses.filter((s) => s === "absent").length;
+    const late = normalizedStatuses.filter((s) => s === "late").length;
+    const halfDay = normalizedStatuses.filter((s) => s === "half-day").length;
+    const leave = normalizedStatuses.filter((s) => s === "leave").length;
     const totalWorkedHours = Math.round(records.reduce((s, r) => s + (r.worked_hours || 0), 0) * 10) / 10;
     const daysWithHours = records.filter((r) => (r.worked_hours || 0) > 0).length;
     const avgWorkedHours = daysWithHours > 0 ? Math.round((totalWorkedHours / daysWithHours) * 10) / 10 : 0;
     return { present, absent, late, halfDay, leave, totalWorkedHours, avgWorkedHours, total: records.length };
-  }, [myMonthRecords]);
-  const { data: holidays } = useHolidays(calYear);
+  }, [myMonthRecords, holidays, settings.auto_mark_holiday_absent]);
   const { data: dateRecords } = useAttendanceByDate(
     isAdminOrManager ? selectedDate : null
   );
@@ -142,10 +229,10 @@ export default function AttendancePage() {
   const [teamFilter, setTeamFilter] = useState<string>("all");
 
   // Build manager options and member mapping
-  const managers = useMemo(() => (teamHierarchy ?? []).filter(u => u.role === "manager"), [teamHierarchy]);
+  const managers = useMemo(() => (teamHierarchy ?? []).filter((u: TeamHierarchyUser) => u.role === "manager"), [teamHierarchy]);
   const managerMemberMap = useMemo(() => {
     const map: Record<string, string[]> = {};
-    (teamHierarchy ?? []).forEach(u => {
+    (teamHierarchy ?? []).forEach((u: TeamHierarchyUser) => {
       if (u.mapped_manager_id) {
         if (!map[u.mapped_manager_id]) map[u.mapped_manager_id] = [];
         map[u.mapped_manager_id].push(u.id);
@@ -154,20 +241,59 @@ export default function AttendancePage() {
     return map;
   }, [teamHierarchy]);
 
-  // Filter attendance records by team
-  const filteredDateRecords = useMemo(() => {
-    if (!dateRecords) return [];
-    if (teamFilter === "all") return dateRecords;
-    if (teamFilter === "unassigned") {
+  const selectedDateIsHoliday = useMemo(
+    () => isHolidayDate(selectedDate, holidays),
+    [selectedDate, holidays],
+  );
+
+  // Resolve team users for selected filter, then merge attendance rows so members without records still appear.
+  const filteredTeamRows = useMemo(() => {
+    const users = (teamHierarchy ?? []) as TeamHierarchyUser[];
+    if (users.length === 0) return [] as TeamAttendanceRow[];
+
+    let filteredUsers: TeamHierarchyUser[];
+    if (teamFilter === "all") {
+      filteredUsers = users;
+    } else if (teamFilter === "unassigned") {
       const assignedUserIds = new Set(Object.values(managerMemberMap).flat());
-      return dateRecords.filter(r => !assignedUserIds.has(r.user_id));
+      filteredUsers = users.filter((u) => !assignedUserIds.has(u.id));
+    } else {
+      const teamMemberIds = managerMemberMap[teamFilter] ?? [];
+      const filterIds = new Set([teamFilter, ...teamMemberIds]);
+      filteredUsers = users.filter((u) => filterIds.has(u.id));
     }
-    // Filter by specific manager's team
-    const teamMemberIds = managerMemberMap[teamFilter] ?? [];
-    // Include the manager themselves
-    const filterIds = new Set([teamFilter, ...teamMemberIds]);
-    return dateRecords.filter(r => filterIds.has(r.user_id));
-  }, [dateRecords, teamFilter, managerMemberMap]);
+
+    const attendanceMap = new Map((dateRecords ?? []).map((r) => [r.user_id, r]));
+
+    const rows = filteredUsers.map((u) => {
+      const existing = attendanceMap.get(u.id);
+      if (existing) {
+        return {
+          id: existing.id,
+          user_id: existing.user_id,
+          user_name: existing.user_name,
+          status: existing.status,
+          check_in: existing.check_in,
+          check_out: existing.check_out,
+          worked_hours: existing.worked_hours,
+        } as TeamAttendanceRow;
+      }
+
+      const inferredStatus: AttendanceStatus =
+        selectedDateIsHoliday && settings.auto_mark_holiday_absent ? "leave" : "absent";
+
+      return {
+        user_id: u.id,
+        user_name: u.name,
+        status: inferredStatus,
+        check_in: null,
+        check_out: null,
+        worked_hours: null,
+      } as TeamAttendanceRow;
+    });
+
+    return rows.sort((a, b) => (a.user_name || "").localeCompare(b.user_name || ""));
+  }, [teamHierarchy, teamFilter, managerMemberMap, dateRecords, selectedDateIsHoliday, settings.auto_mark_holiday_absent]);
 
   // Get manager name for display
   const getManagerName = (managerId: string) => {
@@ -176,24 +302,28 @@ export default function AttendancePage() {
 
   // Send attendance email reminder (late or absent)
   const handleSendAttendanceReminder = async (
-    record: { id: string; user_id: string; user_name?: string; status: string },
+    record: { rowKey: string; id?: string; user_id: string; user_name?: string; status: string },
     type: "late_checkin" | "absent_reminder"
   ) => {
-    setSendingNotificationId(record.id);
+    setSendingNotificationId(record.rowKey);
     try {
       const { supabase } = await import("@/lib/supabase/client");
       const { data: { session } } = await supabase.auth.getSession();
       const token = session?.access_token;
       if (!token) { toast.error("Not authenticated"); return; }
 
+      const payload: Record<string, string> = {
+        type,
+        user_id: record.user_id,
+      };
+      if (record.id) {
+        payload.attendance_id = record.id;
+      }
+
       const res = await fetch("/api/attendance/send-notification", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({
-          type,
-          user_id: record.user_id,
-          attendance_id: record.id,
-        }),
+        body: JSON.stringify(payload),
       });
 
       if (!res.ok) {
@@ -515,11 +645,11 @@ export default function AttendancePage() {
                   )}
                 </CardTitle>
                 <span className="text-xs text-muted-foreground">
-                  {filteredDateRecords.length} record{filteredDateRecords.length !== 1 ? "s" : ""}
+                  {filteredTeamRows.length} record{filteredTeamRows.length !== 1 ? "s" : ""}
                 </span>
               </CardHeader>
               <CardContent>
-                {!filteredDateRecords?.length ? (
+                {!filteredTeamRows?.length ? (
                   <p className="text-muted-foreground text-sm text-center py-6">
                     No records for this date{teamFilter !== "all" ? " in selected team" : ""}
                   </p>
@@ -552,20 +682,24 @@ export default function AttendancePage() {
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {filteredDateRecords.map((record) => {
+                        {filteredTeamRows.map((record) => {
+                          const rowKey = record.id || `missing-${record.user_id}-${selectedDate}`;
+                          const hasAttendanceRecord = Boolean(record.id);
                           // Find manager for this user
                           const userInfo = teamHierarchy?.find(u => u.id === record.user_id);
                           const managerId = userInfo?.mapped_manager_id;
                           const managerName = managerId ? getManagerName(managerId) : null;
+                          const effectiveStatus = normalizeAttendanceStatus(
+                            record.status,
+                            Boolean(record.check_in),
+                            selectedDateIsHoliday,
+                            settings.auto_mark_holiday_absent,
+                          );
                           return (
                           <TableRow
-                            key={record.id}
-                            className="cursor-pointer border-border/70 hover:bg-muted/35"
-                            onClick={() =>
-                              router.push(
-                                `/dashboard/attendance/${record.id}`
-                              )
-                            }
+                            key={rowKey}
+                            className={hasAttendanceRecord ? "cursor-pointer border-border/70 hover:bg-muted/35" : "border-border/70"}
+                            onClick={hasAttendanceRecord ? () => router.push(`/dashboard/attendance/${record.id}`) : undefined}
                           >
                             <TableCell className="text-foreground">
                               {record.user_name || "Unknown"}
@@ -581,7 +715,7 @@ export default function AttendancePage() {
                             </TableCell>
                             <TableCell>
                               <AttendanceStatusBadge
-                                status={record.status}
+                                status={effectiveStatus}
                               />
                             </TableCell>
                             <TableCell className="text-muted-foreground">
@@ -599,55 +733,59 @@ export default function AttendancePage() {
                               onClick={(e) => e.stopPropagation()}
                             >
                               <div className="flex items-center gap-1">
-                                <OverrideDialog
-                                  attendance={record}
-                                  adminId={dbUser?.id || ""}
-                                  adminName={
-                                    dbUser?.name || dbUser?.email || ""
-                                  }
-                                />
+                                {hasAttendanceRecord && (
+                                  <OverrideDialog
+                                    attendance={record as Attendance}
+                                    adminId={dbUser?.id || ""}
+                                    adminName={
+                                      dbUser?.name || dbUser?.email || ""
+                                    }
+                                  />
+                                )}
                                 {/* Send email reminder for late or absent */}
-                                {(record.status === "late" || record.status === "absent") && (
+                                {(effectiveStatus === "late" || effectiveStatus === "absent") && (
                                   <Button
                                     variant="ghost"
                                     size="icon"
                                     className="h-8 w-8 text-amber-600 hover:bg-amber-500/10 hover:text-amber-500"
-                                    title={record.status === "late" ? "Send Late Notice" : "Send Absent Reminder"}
-                                    disabled={sendingNotificationId === record.id}
+                                    title={effectiveStatus === "late" ? "Send Late Notice" : "Send Absent Reminder"}
+                                    disabled={sendingNotificationId === rowKey}
                                     onClick={() =>
                                       handleSendAttendanceReminder(
-                                        record,
-                                        record.status === "late" ? "late_checkin" : "absent_reminder"
+                                        { ...record, rowKey },
+                                        effectiveStatus === "late" ? "late_checkin" : "absent_reminder"
                                       )
                                     }
                                   >
-                                    {sendingNotificationId === record.id ? (
+                                    {sendingNotificationId === rowKey ? (
                                       <MailLoader className="h-4 w-4 animate-spin" />
                                     ) : (
                                       <Mail className="h-4 w-4" />
                                     )}
                                   </Button>
                                 )}
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-8 w-8 text-muted-foreground"
-                                  aria-label="View attendance record"
-                                  onClick={() =>
-                                    router.push(
-                                      `/dashboard/attendance/${record.id}`
-                                    )
-                                  }
-                                >
-                                  <Eye className="h-4 w-4" />
-                                </Button>
-                                {dbUser?.role === "admin" && (
+                                {hasAttendanceRecord && (
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-8 w-8 text-muted-foreground"
+                                    aria-label="View attendance record"
+                                    onClick={() =>
+                                      router.push(
+                                        `/dashboard/attendance/${record.id}`
+                                      )
+                                    }
+                                  >
+                                    <Eye className="h-4 w-4" />
+                                  </Button>
+                                )}
+                                {dbUser?.role === "admin" && hasAttendanceRecord && (
                                   <Button
                                     variant="ghost"
                                     size="icon"
                                     className="h-8 w-8 text-red-500 hover:bg-red-500/10 hover:text-red-400"
                                     title="Delete Record"
-                                    onClick={() => setDeleteAttendanceTarget({ id: record.id, name: record.user_name || "Unknown" })}
+                                    onClick={() => setDeleteAttendanceTarget({ id: record.id!, name: record.user_name || "Unknown" })}
                                   >
                                     <Trash2 className="h-4 w-4" />
                                   </Button>

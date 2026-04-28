@@ -12,7 +12,6 @@ import { Breadcrumbs } from "@/components/global/breadcrumbs";
 import { DailyReminderPopup } from "@/components/global/daily-reminder-popup";
 import { EarlyCheckoutAutoLogout } from "@/components/attendance/early-checkout-auto-logout";
 import { ErrorBoundary } from "@/components/error-boundary";
-import { useIsMobile } from "@/lib/hooks/use-media-query";
 import { Skeleton } from "@/components/ui/skeleton";
 
 interface DashboardLayoutProps {
@@ -22,7 +21,6 @@ interface DashboardLayoutProps {
 export function DashboardLayout({ children }: DashboardLayoutProps) {
   const router = useRouter();
   const { user, loading } = useAuth();
-  const isMobile = useIsMobile();
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -93,10 +91,13 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   if (!user) return null;
 
   const sidebarWidth = sidebarCollapsed ? 60 : 250;
+  const contentOffsetStyle = {
+    "--sidebar-width": `${sidebarWidth}px`,
+  } as React.CSSProperties;
 
   return (
     <AppSettingsProvider>
-    <div className="relative min-h-screen overflow-hidden bg-background text-foreground">
+    <div className="relative min-h-screen overflow-x-hidden bg-background text-foreground">
       <div className="pointer-events-none absolute inset-0">
         <div className="absolute -top-20 -left-20 h-72 w-72 rounded-full bg-primary/15 blur-3xl" />
         <div className="absolute top-1/3 -right-20 h-80 w-80 rounded-full bg-accent/25 blur-3xl" />
@@ -107,17 +108,14 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
       <Sidebar
         collapsed={sidebarCollapsed}
         onToggleCollapse={() => setSidebarCollapsed(!sidebarCollapsed)}
-        mobileOpen={isMobile ? mobileMenuOpen : false}
+        mobileOpen={mobileMenuOpen}
         onMobileClose={() => setMobileMenuOpen(false)}
       />
 
       {/* Main content area */}
       <motion.div
-        className="relative flex flex-col min-h-screen"
-        animate={{
-          marginLeft: isMobile ? 0 : sidebarWidth,
-        }}
-        transition={{ duration: 0.2, ease: [0.4, 0, 0.2, 1] }}
+        className="relative flex min-h-screen flex-col transition-[margin-left] duration-200 ease-in-out lg:ml-(--sidebar-width)"
+        style={contentOffsetStyle}
       >
         {/* Navbar */}
         <Navbar

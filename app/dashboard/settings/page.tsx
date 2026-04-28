@@ -173,7 +173,7 @@ const CATEGORY_FIELDS: Record<string, SettingFieldDef[]> = {
   // ],
 
   holidays: [
-    { key: "auto_mark_holiday_absent", label: "Auto-Mark Holidays", type: "switch", description: "Automatically mark attendance as 'Holiday' on public holidays" },
+    { key: "auto_mark_holiday_absent", label: "Auto-Mark Holidays", type: "switch", description: "Automatically mark attendance as 'Leave' on public holidays" },
     { key: "carry_forward_leaves", label: "Carry Forward Leaves", type: "switch", description: "Allow employees to carry forward unused annual leaves to the next year" },
   ],
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
@@ -35,7 +35,7 @@ import {
   attendanceOverrideSchema,
   type AttendanceOverrideFormData,
 } from "@/lib/validations/attendance";
-import { LogIn, LogOut, Shield, Loader2, Clock } from "lucide-react";
+import { LogIn, LogOut, Shield, Loader2 } from "lucide-react";
 
 // ---- Status Badge ----
 
@@ -74,47 +74,13 @@ export function CheckInOutButton({
   userId,
   userName,
   todayRecord,
-  officeEndTime,
+  officeEndTime: _officeEndTime,
   onSuccess,
 }: CheckInOutProps) {
   const [loading, setLoading] = useState(false);
-  const notifiedRef = useRef(false);
 
   const isCheckedIn = !!todayRecord?.check_in;
   const isCheckedOut = !!todayRecord?.check_out;
-
-  // Determine whether checkout is allowed (office end time has passed)
-  const [isAfterClosing, setIsAfterClosing] = useState(() => {
-    if (!officeEndTime) return true;
-    const [h, m] = officeEndTime.split(":").map(Number);
-    if (isNaN(h) || isNaN(m)) return true;
-    const now = new Date();
-    return now.getHours() * 60 + now.getMinutes() >= h * 60 + m;
-  });
-
-  // Schedule a timer to flip isAfterClosing and pop a toast when closing time arrives
-  useEffect(() => {
-    if (!officeEndTime || !isCheckedIn || isCheckedOut) return;
-    const [h, m] = officeEndTime.split(":").map(Number);
-    if (isNaN(h) || isNaN(m)) return;
-
-    const check = () => {
-      const now = new Date();
-      const past = now.getHours() * 60 + now.getMinutes() >= h * 60 + m;
-      if (past && !notifiedRef.current) {
-        notifiedRef.current = true;
-        setIsAfterClosing(true);
-        toast.info("Check-out is now available!", {
-          description: "Office hours have ended — you can check out now.",
-          duration: 10000,
-        });
-      }
-    };
-
-    check(); // run immediately
-    const interval = setInterval(check, 30_000); // re-check every 30s
-    return () => clearInterval(interval);
-  }, [officeEndTime, isCheckedIn, isCheckedOut]);
 
   const handleAction = async () => {
     try {
@@ -181,16 +147,6 @@ export function CheckInOutButton({
       <Button disabled variant="outline" size="sm">
         <LogOut className="h-4 w-4 mr-2" />
         Day Complete
-      </Button>
-    );
-  }
-
-  // After check-in, hide checkout button until office closing time
-  if (isCheckedIn && !isAfterClosing) {
-    return (
-      <Button disabled variant="outline" size="sm" className="cursor-not-allowed opacity-60">
-        <Clock className="h-4 w-4 mr-2" />
-        Checkout at {officeEndTime}
       </Button>
     );
   }

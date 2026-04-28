@@ -103,12 +103,12 @@ export function StatCardGrid({ stats, loading }: StatCardGridProps) {
           <motion.div key={item.label} variants={staggerItem}>
             <Link href={item.href}>
               <Card
-                className={`group relative overflow-hidden border border-border/70 bg-card shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md ${
+                className={`group relative h-full overflow-hidden border border-border/70 bg-card shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md ${
                   item.alert ? "ring-1 ring-amber-500/30" : ""
                 }`}
               >
                 <div className="absolute inset-x-0 top-0 h-0.75 bg-linear-to-r from-primary/45 via-accent/70 to-primary/35" />
-                <CardContent className="pt-4 pb-4 px-4">
+                <CardContent className="flex h-full flex-col px-4 pb-4 pt-4">
                   <div className="flex items-center justify-between mb-3">
                     <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
                       {item.label}
@@ -120,17 +120,18 @@ export function StatCardGrid({ stats, loading }: StatCardGridProps) {
                     </div>
                   </div>
                   {loading ? (
-                    <Skeleton className="h-9 w-20 bg-skeleton" />
+                    <>
+                      <Skeleton className="h-9 w-20 bg-skeleton" />
+                      <Skeleton className="mt-1 h-4 w-24 bg-skeleton" />
+                    </>
                   ) : (
                     <>
                       <p className="text-3xl font-semibold tracking-tight text-foreground">
                         {item.value}
                       </p>
-                      {item.total && (
-                        <p className={`mt-1 text-xs ${item.accentClass ?? "text-muted-foreground"}`}>
-                          {item.total}
-                        </p>
-                      )}
+                      <p className={`mt-1 min-h-4 text-xs ${item.accentClass ?? "text-muted-foreground"}`}>
+                        {item.total || "\u00a0"}
+                      </p>
                     </>
                   )}
                 </CardContent>
