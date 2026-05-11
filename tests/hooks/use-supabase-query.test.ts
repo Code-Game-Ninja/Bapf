@@ -53,6 +53,12 @@ vi.mock("@/lib/context/auth-context", () => ({
 
 vi.mock("@/lib/supabase/client", () => ({
   supabase: {
+    channel: vi.fn(() => ({
+      on: vi.fn().mockReturnThis(),
+      subscribe: vi.fn(),
+      unsubscribe: vi.fn(),
+    })),
+    removeChannel: vi.fn(),
     from: vi.fn(() => ({
       select: vi.fn(() =>
         createAwaitable(({ single }) => {

@@ -1,5 +1,6 @@
 import useSWR from "swr";
 import { dashboardService } from "@/lib/services/dashboard.service";
+import { policyService, PolicyStatsByCategory } from "@/lib/services/policy.service";
 import { useAuth } from "@/lib/context/auth-context";
 import { useRealtimeSubscription } from "./use-realtime";
 
@@ -66,5 +67,16 @@ export function useCelebrations() {
     () => dashboardService.getCelebrations(),
     { revalidateOnFocus: false }
   );
+  return swr;
+}
+
+export function usePolicyCategoryStats() {
+  const { user } = useAuth();
+  const swr = useSWR<PolicyStatsByCategory>(
+    user ? "policy-category-stats" : null,
+    () => policyService.getPolicyStatsByCategory(),
+    { revalidateOnFocus: false, refreshInterval: 30000 } // fallback polling every 30s
+  );
+  useRealtimeSubscription(swr, "policies");
   return swr;
 }

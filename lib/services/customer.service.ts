@@ -111,14 +111,14 @@ export async function bulkCreateCustomers(
     const records = chunk.map((row, idx) => ({
       uid: uids[i + idx],
       name: row.name,
-      email: row.email.toLowerCase().trim(),
-      phone: row.phone.trim(),
+      email: row.email?.toLowerCase().trim() || "N/A",
+      phone: row.phone?.trim() || "N/A",
       address: row.address || "",
       city: row.city || "",
       state: row.state || "",
       pincode: row.pincode || "",
       status: "active",
-      type: (row as any).type || "individual",
+      customer_type: (row as any).type || (row as any).customer_type || "individual",
       entity_meta: (row as any).entity_meta || {},
       family_id: (row as any).family_id || null,
       created_by: createdBy,
@@ -148,8 +148,9 @@ const CAMEL_CASE_STRIP_KEYS = new Set([
   "pdfUploaded",
   "isRecurring",
   "familyId", // Strip camelCase versions
-  "entityMeta", 
-  "kycStatus"
+  "entityMeta",
+  "kycStatus",
+  "type" // Maps to customer_type in DB, handled separately
 ]);
 
 /**
@@ -184,11 +185,17 @@ export async function createCustomer(
 ): Promise<Customer> {
   const uid = await nextCustomerUID();
   const now = new Date().toISOString();
+  // Ensure required fields are present
+  const email = (data as any).email?.trim() || "N/A";
+  const phone = (data as any).phone?.trim() || "N/A";
+
   const payload = {
     ...stripCamelCaseKeys(data as Record<string, unknown>),
     uid,
     status: "active",
-    type: (data as any).type || "individual",
+    email,  // Explicitly set email to ensure it's never null
+    phone,  // Explicitly set phone to ensure it's never null
+    customer_type: (data as any).type || (data as any).customer_type || "individual",
     entity_meta: (data as any).entity_meta || {},
     family_id: (data as any).family_id || null,
     created_by: createdBy,
@@ -443,20 +450,26 @@ export async function createCustomerFromExtraction(
     }
   }
 
+  // Ensure required fields are never null/undefined
+  const email = data.customerEmail?.trim() || "N/A";
+  const phone = data.customerPhone?.trim() || "N/A";
+
   const customer = await createCustomer(
     {
       name: data.customerName || "Unknown Customer",
-      phone: data.customerPhone || "N/A",
-      email: data.customerEmail || "N/A",
+      phone,
+      email,
       address: data.customerAddress || "",
       city: data.customerCity || "",
       state: data.customerState || "",
       pincode: data.customerPincode || "",
       type: "individual",
       entity_meta: {
-        dob: data.startDate || "",
-        pan_number: (data.policyNumber?.startsWith("P") ? undefined : data.policyNumber) || undefined, // Heuristic
-      },
+        dob: (data.startDate || "") as string,
+        pan_number: (data.policyNumber && !data.policyNumber.startsWith("P")
+          ? data.policyNumber
+          : "") as string,
+      } as any,
       created_by: createdBy,
     },
     createdBy
@@ -517,13 +530,13 @@ export async function createManualCustomer(
   const mainPayload = {
     uid: uids[uidIdx++],
     name: data.name,
-    email: data.email || "N/A",
-    phone: data.phone,
+    email: data.email?.trim() || "N/A",
+    phone: data.phone?.trim() || "N/A",
     address: data.address || "",
     city: data.city || "",
     state: data.state || "",
     status: "active",
-    type: data.type,
+    customer_type: data.type,
     family_id: familyId,
     rm_user_id: data.assigned_to,
     entity_meta: entityMeta,
@@ -559,10 +572,10 @@ export async function createManualCustomer(
           .insert({
             uid: uids[uidIdx++],
             name: member.name,
-            phone: member.mobile || "N/A",
+            phone: member.mobile?.trim() || "N/A",
             email: "N/A",
             status: "active",
-            type: "individual",
+            customer_type: "individual",
             family_id: familyId,
             rm_user_id: data.assigned_to,
             entity_meta: {
@@ -662,12 +675,14 @@ export const customerService = {
       results.push(c);
     };
 
+    const isDummy = (val: string) => !val || val.trim().toLowerCase() === "n/a" || val.trim().toLowerCase() === "unknown" || val.trim().length < 4;
+
     // Normalize phone: strip spaces, dashes, dots, and leading +91/0
     const normalizePhone = (p: string) =>
       p.replace(/[\s\-\.\(\)]/g, "").replace(/^(\+91|91|0)/, "");
 
     // 1. Phone match (exact + normalized)
-    if (phone) {
+    if (!isDummy(phone)) {
       const cleaned = normalizePhone(phone);
       const { data } = await supabase
         .from(TABLE).select("*")
@@ -684,43 +699,41 @@ export const customerService = {
           .limit(5);
         (likeData ?? []).forEach((d) => addUnique(d as Customer));
       }
+      // If we found a match by exact phone, it's a strong match.
       if (results.length > 0) return results;
     }
 
     // 2. Email match (case-insensitive)
-    if (email) {
+    if (!isDummy(email)) {
       const { data } = await supabase
         .from(TABLE).select("*")
         .ilike("email", email.trim())
         .neq("status", "inactive")
         .limit(5);
       (data ?? []).forEach((d) => addUnique(d as Customer));
+      // If we found a match by exact email, it's a strong match.
       if (results.length > 0) return results;
     }
 
     // 3. Name match (contains, not just prefix)
-    if (name) {
-      // Try contains match first (more flexible than prefix)
-      const { data: containsData } = await supabase
+    if (!isDummy(name)) {
+      // Try exact or very close match first
+      const { data: exactData } = await supabase
         .from(TABLE).select("*")
-        .ilike("name", `%${name}%`)
+        .ilike("name", name.trim())
         .neq("status", "inactive")
-        .order("name")
-        .limit(10);
-      (containsData ?? []).forEach((d) => addUnique(d as Customer));
+        .limit(5);
+      (exactData ?? []).forEach((d) => addUnique(d as Customer));
 
-      // Also try matching with first significant word (for long OCR names)
-      if (results.length === 0 && name.includes(" ")) {
-        const firstWord = name.split(/\s+/)[0];
-        if (firstWord.length >= 3) {
-          const { data: wordData } = await supabase
-            .from(TABLE).select("*")
-            .ilike("name", `%${firstWord}%`)
-            .neq("status", "inactive")
-            .order("name")
-            .limit(10);
-          (wordData ?? []).forEach((d) => addUnique(d as Customer));
-        }
+      if (results.length === 0) {
+        // Try contains match (more flexible)
+        const { data: containsData } = await supabase
+          .from(TABLE).select("*")
+          .ilike("name", `%${name.trim()}%`)
+          .neq("status", "inactive")
+          .order("name")
+          .limit(10);
+        (containsData ?? []).forEach((d) => addUnique(d as Customer));
       }
     }
 

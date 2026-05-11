@@ -57,7 +57,7 @@ export function CelebrationRegistry() {
       </div>
 
       <p className="text-[8px] font-bold text-center text-muted-foreground uppercase tracking-widest leading-relaxed">
-        Personalized touch drives <span className="text-primary font-black">82%</span> higher retention.
+        Send wishes to strengthen client relationships.
       </p>
     </div>
   );

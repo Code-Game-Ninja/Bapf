@@ -64,7 +64,8 @@ describe("Sidebar", () => {
 
   it("renders menu items for admin role", () => {
     render(<Sidebar {...defaultProps} />);
-    expect(screen.getByText("Dashboard")).toBeInTheDocument();
+    // Sidebar uses "Home" label for the dashboard link
+    expect(screen.getByText("Home")).toBeInTheDocument();
     expect(screen.getByText("Customers")).toBeInTheDocument();
     expect(screen.getByText("Policies")).toBeInTheDocument();
   });

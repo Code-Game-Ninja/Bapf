@@ -419,7 +419,7 @@ export default function PoliciesPage() {
       {/* Desktop Table */}
       {!isLoading && !error && (
         <>
-          <motion.div variants={staggerItem} className="hidden md:block">
+          <div className="hidden md:block">
             <PolicyTable 
               policies={paginatedPolicies}
               isAdmin={isAdminOrManager}
@@ -428,11 +428,10 @@ export default function PoliciesPage() {
               sendingReminderId={sendingReminderId}
               deletingPolicyId={deletingPolicyId}
             />
-          </motion.div>
+          </div>
 
           {/* Mobile Cards */}
-          <motion.div
-            variants={staggerItem}
+          <div
             className="space-y-3 md:hidden"
           >
             {paginatedPolicies.length === 0 ? (
@@ -520,12 +519,11 @@ export default function PoliciesPage() {
                 </motion.div>
               ))
             )}
-          </motion.div>
+          </div>
 
           {/* Pagination */}
           {totalPages > 1 && (
-            <motion.div
-              variants={staggerItem}
+            <div
               className="flex items-center justify-between"
             >
               <p className="text-xs text-muted-foreground">
@@ -556,7 +554,7 @@ export default function PoliciesPage() {
                   <ChevronRight className="h-4 w-4" />
                 </Button>
               </div>
-            </motion.div>
+            </div>
           )}
         </>
       )}

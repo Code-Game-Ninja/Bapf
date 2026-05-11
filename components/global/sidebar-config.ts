@@ -73,11 +73,15 @@ export const menuItems: MenuItem[] = [
   },
   {
     label: "Service Desk",
-    href: "/dashboard/service-tickets",
+    href: "/dashboard/service-desk",
     icon: ShieldCheck,
     roles: ["admin", "manager", "employee"],
     children: [
-      { label: "Service Tickets", href: "/dashboard/service-tickets" },
+      { label: "Ticket Queue", href: "/dashboard/service-desk" },
+      { label: "New Ticket", href: "/dashboard/service-desk/new" },
+      { label: "Metrics", href: "/dashboard/service-desk/metrics" },
+      { label: "Templates", href: "/dashboard/service-desk/templates", roles: ["admin", "manager"] },
+      { label: "Settings", href: "/dashboard/service-desk/settings", roles: ["admin"] },
       { label: "Claims Center", href: "/dashboard/claims" },
     ],
   },

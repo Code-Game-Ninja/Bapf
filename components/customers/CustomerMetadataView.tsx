@@ -21,6 +21,85 @@ import { format } from "date-fns";
 
 import { useFamilyMembers } from "@/lib/hooks/use-customers";
 
+// Calculate relationship score based on real customer data
+function calculateRelationshipScore(
+  customer: Customer,
+  familyMembers: Customer[]
+): { score: number; factors: string[] } {
+  const factors: string[] = [];
+  let score = 5.0; // Base score
+
+  // KYC completeness (max +2 points)
+  const hasPAN = (customer.entity_meta as any)?.pan_number;
+  const hasAadhaar = (customer.entity_meta as any)?.aadhaar_number;
+  if (hasPAN) { score += 0.5; factors.push("PAN verified"); }
+  if (hasAadhaar) { score += 0.5; factors.push("Aadhaar linked"); }
+
+  // Family/multi-policy bonus (max +1.5 points)
+  if (familyMembers.length > 0) {
+    score += Math.min(familyMembers.length * 0.5, 1.5);
+    factors.push(`${familyMembers.length + 1} household members`);
+  }
+
+  // Contact completeness (max +1 point)
+  if (customer.email) { score += 0.3; factors.push("Email available"); }
+  if (customer.phone) { score += 0.3; factors.push("Phone verified"); }
+  if (customer.address) { score += 0.4; factors.push("Address on file"); }
+
+  // Account age bonus (max +0.5 points)
+  const accountAge = customer.createdAt 
+    ? Math.floor((Date.now() - new Date(customer.createdAt).getTime()) / (1000 * 60 * 60 * 24 * 30))
+    : 0;
+  if (accountAge > 12) { score += 0.5; factors.push("Long-term client"); }
+  else if (accountAge > 6) { score += 0.3; factors.push("Established client"); }
+
+  // Cap at 10
+  score = Math.min(score, 10);
+  
+  return { score: Math.round(score * 10) / 10, factors };
+}
+
+interface RelationshipScoreCardProps {
+  customer: Customer;
+  familyMembers: Customer[];
+}
+
+function RelationshipScoreCard({ customer, familyMembers }: RelationshipScoreCardProps) {
+  const { score, factors } = calculateRelationshipScore(customer, familyMembers);
+  const percentage = Math.round((score / 10) * 100);
+
+  // Determine color based on score
+  const getColor = () => {
+    if (score >= 8) return "bg-emerald-500";
+    if (score >= 6) return "bg-amber-500";
+    return "bg-rose-500";
+  };
+
+  return (
+    <Card className="border-border/60 shadow-sm">
+      <CardHeader className="pb-2">
+        <CardTitle className="text-sm font-black uppercase tracking-widest flex items-center gap-2">
+          <Activity className="h-4 w-4 text-emerald-500" /> Relationship Score
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="py-4 space-y-4">
+        <div className="flex items-end gap-2">
+          <span className="text-3xl font-black text-foreground">{score}</span>
+          <span className="text-xs text-muted-foreground font-bold mb-1">/ 10</span>
+        </div>
+        <div className="w-full bg-muted h-2 rounded-full overflow-hidden">
+          <div className={cn("h-full transition-all duration-500", getColor())} style={{ width: `${percentage}%` }} />
+        </div>
+        <p className="text-[9px] font-bold text-muted-foreground uppercase leading-relaxed">
+          {factors.length > 0 
+            ? `Based on: ${factors.join(", ")}.`
+            : "Complete profile to improve score."}
+        </p>
+      </CardContent>
+    </Card>
+  );
+}
+
 interface CustomerMetadataViewProps {
   customer: Customer;
 }
@@ -88,25 +167,10 @@ export function CustomerMetadataView({ customer }: CustomerMetadataViewProps) {
 
       {/* 2. Portfolio Health / Stats */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <Card className="border-border/60 shadow-sm">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-black uppercase tracking-widest flex items-center gap-2">
-              <Activity className="h-4 w-4 text-emerald-500" /> Relationship Score
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="py-4 space-y-4">
-             <div className="flex items-end gap-2">
-               <span className="text-3xl font-black text-foreground">8.4</span>
-               <span className="text-xs text-muted-foreground font-bold mb-1">/ 10</span>
-             </div>
-             <div className="w-full bg-muted h-2 rounded-full overflow-hidden">
-               <div className="bg-emerald-500 h-full w-[84%]" />
-             </div>
-             <p className="text-[9px] font-bold text-muted-foreground uppercase leading-relaxed">
-               Based on persistence, KYC compliance speed, and multi-line policy holdings.
-             </p>
-          </CardContent>
-        </Card>
+        <RelationshipScoreCard 
+          customer={customer}
+          familyMembers={filteredFamily}
+        />
 
         {customer.family_id && (
           <Card className="border-border/60 shadow-sm">

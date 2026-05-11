@@ -254,7 +254,7 @@ export async function getCelebrations() {
     const { data, error } = await supabase
       .from("customers")
       .select("*")
-      .eq("type", "individual")
+      .eq("customer_type", "individual")
       .limit(100); // Sample for dashboard
 
     if (error) throw error;
@@ -281,7 +281,7 @@ export async function getCelebrations() {
       date: (c.entity_meta as any)?.dob || (c.entity_meta as any)?.anniversary_date
     }));
   } catch (err) {
-    console.warn("[dashboard] getCelebrations failed:", err);
+    console.warn("[dashboard] getCelebrations failed:", (err as Error)?.message || err);
     return [];
   }
 }

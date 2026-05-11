@@ -68,12 +68,52 @@ export function FinalSummary({ selection, customer, productData, isCreating, onC
                  </div>
                  <div className="space-y-3 pt-2">
                     <p className="text-xl font-bold tracking-tight">
-                      {productData.reg_number || productData.plan_name || "Unified Policy Record"}
+                      {productData.reg_number || productData.plan_name || productData.policy_no || "Unified Policy Record"}
                     </p>
                     <div className="flex flex-wrap gap-2">
-                       <Badge label={productData.make || "General"} />
+                       <Badge label={productData.make || productData.insurer || "General"} />
                        <Badge label={`SA: ${productData.sum_assured || 'TBD'}`} />
+                       {productData.premium && <Badge label={`Premium: ₹${productData.premium}`} />}
                     </div>
+                 </div>
+                 
+                 {/* Detailed Policy Information */}
+                 <div className="pt-4 space-y-2 border-t border-border/50">
+                    {productData.policy_no && <SummaryDetail label="Policy Number" value={productData.policy_no} />}
+                    {productData.insurer && <SummaryDetail label="Insurer" value={productData.insurer} />}
+                    {productData.start_date && <SummaryDetail label="Start Date" value={productData.start_date} />}
+                    {productData.end_date && <SummaryDetail label="End Date" value={productData.end_date} />}
+                    {productData.premium && <SummaryDetail label="Premium" value={`₹${productData.premium}`} />}
+                    {productData.sum_assured && <SummaryDetail label="Sum Assured" value={`₹${productData.sum_assured}`} />}
+                    
+                    {/* Motor-specific details */}
+                    {selection.category === 'motor' && (
+                      <>
+                        {productData.reg_number && <SummaryDetail label="Registration" value={productData.reg_number} />}
+                        {productData.make && <SummaryDetail label="Make/Model" value={`${productData.make} ${productData.model || ''}`} />}
+                        {productData.chassis_number && <SummaryDetail label="Chassis" value={productData.chassis_number} />}
+                        {productData.engine_number && <SummaryDetail label="Engine" value={productData.engine_number} />}
+                        {productData.ncb_percent && <SummaryDetail label="NCB" value={`${productData.ncb_percent}%`} />}
+                        {productData.idv_vehicle && <SummaryDetail label="IDV" value={`₹${productData.idv_vehicle}`} />}
+                      </>
+                    )}
+                    
+                    {/* Life-specific details */}
+                    {selection.category === 'life' && (
+                      <>
+                        {productData.plan_name && <SummaryDetail label="Plan" value={productData.plan_name} />}
+                        {productData.policy_term && <SummaryDetail label="Term" value={`${productData.policy_term} years`} />}
+                        {productData.risk_start_date && <SummaryDetail label="Risk Start" value={productData.risk_start_date} />}
+                      </>
+                    )}
+                    
+                    {/* Health-specific details */}
+                    {selection.category === 'health' && (
+                      <>
+                        {productData.plan_name && <SummaryDetail label="Plan" value={productData.plan_name} />}
+                        {productData.family_members && <SummaryDetail label="Members" value={productData.family_members} />}
+                      </>
+                    )}
                  </div>
              </div>
           </div>

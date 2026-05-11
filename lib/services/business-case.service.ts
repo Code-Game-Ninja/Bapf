@@ -38,6 +38,40 @@ export const businessCaseService = {
   },
 
   /**
+   * List all business cases (global)
+   */
+  async listCases(): Promise<BusinessCase[]> {
+    const { data, error } = await (supabase.from(CASES_TABLE) as any)
+      .select("*, customers(*)")
+      .order("created_at", { ascending: false });
+
+    if (error) throw new Error(error.message);
+    // Map snake_case DB fields to camelCase type fields
+    return ((data ?? []) as any[]).map((row) => ({
+      ...row,
+      createdAt: row.createdAt ?? row.created_at ?? null,
+      updatedAt: row.updatedAt ?? row.updated_at ?? null,
+    })) as BusinessCase[];
+  },
+
+  /**
+   * List all service tickets (global)
+   */
+  async listTickets(): Promise<ServiceTicket[]> {
+    const { data, error } = await (supabase.from(TICKETS_TABLE) as any)
+      .select("*, customers(*)")
+      .order("created_at", { ascending: false });
+
+    if (error) throw new Error(error.message);
+    // Map snake_case DB fields to camelCase type fields
+    return ((data ?? []) as any[]).map((row) => ({
+      ...row,
+      createdAt: row.createdAt ?? row.created_at ?? null,
+      updatedAt: row.updatedAt ?? row.updated_at ?? null,
+    })) as ServiceTicket[];
+  },
+
+  /**
    * Get all business cases for a customer
    */
   async getCasesByCustomer(customerId: string): Promise<BusinessCase[]> {
@@ -47,7 +81,11 @@ export const businessCaseService = {
       .order("created_at", { ascending: false });
 
     if (error) throw new Error(error.message);
-    return (data ?? []) as BusinessCase[];
+    return ((data ?? []) as any[]).map((row) => ({
+      ...row,
+      createdAt: row.createdAt ?? row.created_at ?? null,
+      updatedAt: row.updatedAt ?? row.updated_at ?? null,
+    })) as BusinessCase[];
   },
 
   /**
@@ -60,39 +98,19 @@ export const businessCaseService = {
       .order("created_at", { ascending: false });
 
     if (error) throw new Error(error.message);
-    return (data ?? []) as ServiceTicket[];
+    return ((data ?? []) as any[]).map((row) => ({
+      ...row,
+      createdAt: row.createdAt ?? row.created_at ?? null,
+      updatedAt: row.updatedAt ?? row.updated_at ?? null,
+    })) as ServiceTicket[];
   },
 
   /**
-   * List all business cases (global)
+   * Update a business case (including status and payload metadata)
    */
-  async listCases(): Promise<BusinessCase[]> {
-    const { data, error } = await (supabase.from(CASES_TABLE) as any)
-      .select("*, customers(*)")
-      .order("created_at", { ascending: false });
-
-    if (error) throw new Error(error.message);
-    return (data ?? []) as BusinessCase[];
-  },
-
-  /**
-   * List all service tickets (global)
-   */
-  async listTickets(): Promise<ServiceTicket[]> {
-    const { data, error } = await (supabase.from(TICKETS_TABLE) as any)
-      .select("*, customers(*)")
-      .order("created_at", { ascending: false });
-
-    if (error) throw new Error(error.message);
-    return (data ?? []) as ServiceTicket[];
-  },
-
-  /**
-   * Update status of a business case
-   */
-  async updateCaseStatus(id: string, status: BusinessCase["status"]): Promise<void> {
+  async updateCase(id: string, data: Partial<BusinessCase>): Promise<void> {
     const { error } = await (supabase.from(CASES_TABLE) as any)
-      .update({ status, updated_at: new Date().toISOString() })
+      .update({ ...data, updated_at: new Date().toISOString() })
       .eq("id", id);
 
     if (error) throw new Error(error.message);

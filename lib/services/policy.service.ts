@@ -19,6 +19,57 @@ export async function getPolicyCount(assignedTo?: string): Promise<number> {
   return count ?? 0;
 }
 
+// ── Category Stats ────────────────────────────────────────────────
+
+export interface PolicyCategoryStats {
+  active: number;
+  pending: number;
+}
+
+export interface PolicyStatsByCategory {
+  motor: PolicyCategoryStats;
+  life: PolicyCategoryStats;
+  health: PolicyCategoryStats;
+  commercial: PolicyCategoryStats;
+}
+
+const COMMERCIAL_TYPES = ["fire", "marine", "burglary", "liability", "workmen_compensation", "car_ear", "surety_bond"];
+
+export async function getPolicyStatsByCategory(): Promise<PolicyStatsByCategory> {
+  const now = new Date().toISOString();
+
+  // Query for motor policies
+  const [motorActive, motorPending] = await Promise.all([
+    supabase.from(TABLE).select("*", { count: "exact", head: true }).eq("policy_type", "motor").eq("status", "active"),
+    supabase.from(TABLE).select("*", { count: "exact", head: true }).eq("policy_type", "motor").in("status", ["expired", "cancelled"]).gt("end_date", now),
+  ]);
+
+  // Query for life policies
+  const [lifeActive, lifePending] = await Promise.all([
+    supabase.from(TABLE).select("*", { count: "exact", head: true }).eq("policy_type", "life").eq("status", "active"),
+    supabase.from(TABLE).select("*", { count: "exact", head: true }).eq("policy_type", "life").in("status", ["expired", "cancelled"]).gt("end_date", now),
+  ]);
+
+  // Query for health policies
+  const [healthActive, healthPending] = await Promise.all([
+    supabase.from(TABLE).select("*", { count: "exact", head: true }).eq("policy_type", "health").eq("status", "active"),
+    supabase.from(TABLE).select("*", { count: "exact", head: true }).eq("policy_type", "health").in("status", ["expired", "cancelled"]).gt("end_date", now),
+  ]);
+
+  // Query for commercial policies (multiple types)
+  const [commercialActive, commercialPending] = await Promise.all([
+    supabase.from(TABLE).select("*", { count: "exact", head: true }).in("policy_type", COMMERCIAL_TYPES).eq("status", "active"),
+    supabase.from(TABLE).select("*", { count: "exact", head: true }).in("policy_type", COMMERCIAL_TYPES).in("status", ["expired", "cancelled"]).gt("end_date", now),
+  ]);
+
+  return {
+    motor: { active: motorActive.count ?? 0, pending: motorPending.count ?? 0 },
+    life: { active: lifeActive.count ?? 0, pending: lifePending.count ?? 0 },
+    health: { active: healthActive.count ?? 0, pending: healthPending.count ?? 0 },
+    commercial: { active: commercialActive.count ?? 0, pending: commercialPending.count ?? 0 },
+  };
+}
+
 // ── Next policy number (PREVIEW ONLY — not atomic) ───────────────
 
 export async function getNextPolicyNumber(type: string, prefix?: string): Promise<string> {
@@ -299,4 +350,5 @@ export const policyService = {
   unlockForEmployee: (id: string) => unlockPolicyForEmployee(id),
   lockForEmployee: (id: string) => lockPolicyForEmployee(id),
   confirmVerification: (id: string, userId: string) => confirmPolicyVerification(id, userId),
+  getPolicyStatsByCategory: () => getPolicyStatsByCategory(),
 };

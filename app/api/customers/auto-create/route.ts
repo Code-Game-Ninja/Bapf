@@ -94,20 +94,37 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Failed to generate customer ID" }, { status: 500 });
   }
 
+  // Ensure required fields are never null/undefined
+  const email = body.email?.trim();
+  const phone = body.phone?.trim();
+
   const payload = {
     uid,
     name:          body.name.trim(),
-    email:         body.email?.trim().toLowerCase() || "N/A",
-    phone:         body.phone?.trim() || "N/A",
+    email:         (email && email.toLowerCase()) || "N/A",
+    phone:         phone || "N/A",
     address:       body.address?.trim() ?? null,
     city:          body.city?.trim() ?? null,
     state:         body.state?.trim() ?? null,
     pincode:       body.pincode?.trim() ?? null,
     status:        "active",
+    customer_type: "individual",
     created_by:    caller.uid,
     created_at:    now,
     updated_at:    now,
   };
+
+  // Debug logging to catch null email issues
+  if (!payload.email || payload.email === "null" || payload.email === "undefined") {
+    console.error("[customers/auto-create] Email validation failed:", {
+      bodyEmail: body.email,
+      processedEmail: payload.email,
+      body: JSON.stringify(body, (_, value) => 
+        typeof value === 'bigint' ? value.toString() : value
+      ),
+    });
+    return NextResponse.json({ error: "Email is required" }, { status: 422 });
+  }
 
   const { data: inserted, error: insertError } = await supabaseAdmin
     .from("customers")

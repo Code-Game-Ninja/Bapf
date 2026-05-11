@@ -16,7 +16,25 @@ import {
   Plus
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { format } from "date-fns";
+import { format, isValid, parseISO } from "date-fns";
+
+// Safe date formatter that handles null/undefined/invalid dates
+function safeFormatDate(date: string | null | undefined, formatStr: string): string {
+  if (!date) return "—";
+  try {
+    const parsed = typeof date === "string" ? parseISO(date) : new Date(date);
+    if (!isValid(parsed)) return "—";
+    return format(parsed, formatStr);
+  } catch {
+    return "—";
+  }
+}
+
+// Safe status config lookup — returns a fallback for unknown/null statuses
+function getStatusConfig(status: string | null | undefined) {
+  if (!status) return { label: "Unknown", color: "bg-slate-500/10 text-slate-500 border-slate-500/20", icon: null };
+  return STATUS_CONFIG[status as CaseStatus] ?? { label: status, color: "bg-slate-500/10 text-slate-500 border-slate-500/20", icon: null };
+}
 import { useBusinessCases } from "@/lib/hooks/use-business-cases";
 import { BusinessCase, CaseStatus } from "@/lib/types";
 import { pageTransition, staggerContainer, staggerItem, hoverLift } from "@/lib/helpers/animations";
@@ -228,16 +246,18 @@ export default function BusinessCasesPage() {
                     </div>
                   </TableCell>
                   <TableCell className="py-6">
-                    <Badge variant="outline" className={cn("rounded-lg px-2 py-1 flex items-center gap-1.5 w-fit border-2", STATUS_CONFIG[bc.status]?.color)}>
+                    <Badge variant="outline" className={cn("rounded-lg px-2 py-1 flex items-center gap-1.5 w-fit border-2", getStatusConfig(bc.status).color)}>
                       {(() => {
-                        const Icon = STATUS_CONFIG[bc.status]?.icon;
+                        const Icon = getStatusConfig(bc.status).icon;
                         return Icon ? <Icon className="h-3 w-3" /> : null;
                       })()}
-                      <span className="text-[10px] font-black uppercase tracking-tight">{STATUS_CONFIG[bc.status]?.label}</span>
+                      <span className="text-[10px] font-black uppercase tracking-tight">{getStatusConfig(bc.status).label}</span>
                     </Badge>
                   </TableCell>
                   <TableCell className="py-6">
-                    <span className="text-sm text-muted-foreground">{format(new Date(bc.createdAt), "dd MMM yyyy")}</span>
+                    <span className="text-sm text-muted-foreground">
+                      {safeFormatDate((bc as any).created_at ?? bc.createdAt, "dd MMM yyyy")}
+                    </span>
                   </TableCell>
                   <TableCell className="py-6 text-right">
                      <DropdownMenu>

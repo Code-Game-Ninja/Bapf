@@ -44,6 +44,32 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
+// Safe date formatter that handles null/undefined/invalid dates
+function safeFormatDate(dateValue: string | Date | null | undefined, formatStr: string): string {
+  if (!dateValue) return "—";
+  try {
+    // Handle Date objects
+    let date: Date;
+    if (dateValue instanceof Date) {
+      date = dateValue;
+    } else if (typeof dateValue === "string") {
+      // Try to parse ISO string or standard date string
+      date = new Date(dateValue);
+    } else {
+      return "—";
+    }
+    
+    // Check if valid date
+    if (isNaN(date.getTime()) || date.getTime() === 0) {
+      return "—";
+    }
+    
+    return format(date, formatStr);
+  } catch {
+    return "—";
+  }
+}
+
 const STATUS_CONFIG: Record<CaseStatus, { label: string; color: string; icon: any }> = {
   open: { label: "Open", color: "bg-blue-500/10 text-blue-500 border-blue-500/20", icon: Clock },
   processing: { label: "Processing", color: "bg-indigo-500/10 text-indigo-500 border-indigo-500/20", icon: Sparkles },
@@ -67,10 +93,63 @@ export default function BusinessCaseDetailPage() {
   const router = useRouter();
   const caseId = params.id as string;
   const { data: cases, isLoading } = useBusinessCases();
+  const [issuing, setIssuing] = useState(false);
+  
+  // Debug: Log component mount
+  console.log('[BusinessCase] Component render', { 
+    caseId, 
+    isLoading, 
+    casesCount: cases?.length,
+    issuing 
+  });
   
   const bc = useMemo(() => {
-    return cases?.find(c => c.id === caseId);
+    const found = cases?.find(c => c.id === caseId);
+    console.log('[BusinessCase] Business case data:', { 
+      caseId, 
+      found: !!found, 
+      status: found?.status,
+      customer_id: found?.customer_id,
+      lob: found?.lob
+    });
+    return found;
   }, [cases, caseId]);
+
+  const handleCompareQuotes = () => {
+    console.log('[BusinessCase] Compare Quotes clicked');
+    // Navigate to quote comparison or show modal
+    toast.info("Quote comparison feature coming soon!");
+  };
+
+  const handleIssuePolicy = async () => {
+    console.log('[BusinessCase] Issue Policy clicked', { bc: bc?.id, status: bc?.status });
+    if (!bc) {
+      console.error('[BusinessCase] No business case data available');
+      toast.error("Business case data not available");
+      return;
+    }
+    setIssuing(true);
+    try {
+      // Navigate to intake with pre-filled data from business case
+      const queryParams = new URLSearchParams({
+        category: bc.lob,
+        action: 'new_policy',  // Use valid action ID
+        customer_id: bc.customer_id || '',
+        case_id: bc.id,
+        insurer: (bc.payload?.insurer_name as string) || '',
+        premium: String((bc.payload?.estimated_value as number) || 0)
+      });
+      const targetUrl = `/dashboard/intake?${queryParams.toString()}`;
+      console.log('[BusinessCase] Navigating to:', targetUrl);
+      router.push(targetUrl);
+      toast.success("Redirecting to policy issuance...");
+    } catch (error) {
+      console.error('[BusinessCase] Navigation error:', error);
+      toast.error("Failed to initiate policy issuance");
+    } finally {
+      setIssuing(false);
+    }
+  };
 
   if (isLoading) {
     return (
@@ -94,22 +173,56 @@ export default function BusinessCaseDetailPage() {
   }
 
   return (
-    <motion.div className="max-w-7xl mx-auto space-y-6 pb-20" {...pageTransition}>
+    <motion.div 
+      className="max-w-7xl mx-auto space-y-6 pb-20" 
+      {...pageTransition}
+      style={{ pointerEvents: 'auto' }}
+    >
       {/* Header Actions */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <Button variant="ghost" onClick={() => router.push("/dashboard/business-cases")} className="h-10 rounded-xl px-4 text-muted-foreground hover:text-foreground w-fit">
+        <Button 
+          variant="ghost" 
+          onClick={() => {
+            console.log('[BusinessCase] Back button clicked');
+            router.push("/dashboard/business-cases");
+          }} 
+          className="h-10 rounded-xl px-4 text-muted-foreground hover:text-foreground w-fit"
+        >
           <ArrowLeft className="mr-2 h-4 w-4" /> Pipeline Overview
         </Button>
         
         <div className="flex items-center gap-3">
-           <Button variant="outline" className="h-10 rounded-xl px-4 bg-card/50 border-border/60 font-bold text-xs uppercase tracking-wider">
+           <Button 
+              variant="outline" 
+              className="h-10 rounded-xl px-4 bg-card/50 border-border/60 font-bold text-xs uppercase tracking-wider"
+              onClick={handleCompareQuotes}
+            >
               <FileSearch className="mr-2 h-4 w-4" /> Compare Quotes
            </Button>
-           {bc.status !== 'won' && (
-              <Button className="h-10 rounded-xl px-6 bg-primary text-primary-foreground font-black text-[10px] uppercase tracking-[2px] shadow-lg shadow-primary/20">
-                 <Zap className="mr-2 h-4 w-4 fill-current" /> Issue Policy
+           {(() => {
+             const isWon = bc.status === 'won' || bc.status === 'done';
+             console.log('[BusinessCase] Issue Policy button render:', { 
+               status: bc.status, 
+               isWon 
+             });
+             return !isWon ? (
+              <Button 
+                className="h-10 rounded-xl px-6 bg-primary text-primary-foreground font-black text-[10px] uppercase tracking-[2px] shadow-lg shadow-primary/20"
+                onClick={handleIssuePolicy}
+                disabled={issuing}
+              >
+                {issuing ? <Clock className="mr-2 h-4 w-4 animate-spin" /> : <Zap className="mr-2 h-4 w-4 fill-current" />}
+                Issue Policy
               </Button>
-           )}
+             ) : (
+              <Button 
+                className="h-10 rounded-xl px-6 bg-emerald-500/10 text-emerald-500 font-black text-[10px] uppercase tracking-[2px] pointer-events-none"
+              >
+                <CheckCircle className="mr-2 h-4 w-4" />
+                Policy Issued
+              </Button>
+             );
+           })()}
         </div>
       </div>
 
@@ -166,9 +279,9 @@ export default function BusinessCaseDetailPage() {
                <CardContent className="p-8 space-y-10">
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
                      <StatDetail label="Expected Premium" value={formatCurrency((bc.payload?.estimated_value as number) || 0)} icon={IndianRupee} color="text-emerald-500" />
-                     <StatDetail label="Insurer Proposed" value="HDFC ERGO" icon={Building2} />
-                     <StatDetail label="Probability" value="High (85%)" icon={TrendingUp} color="text-primary" />
-                     <StatDetail label="Created Date" value={format(new Date(bc.createdAt), "dd MMM, yyyy")} icon={Clock} />
+                     <StatDetail label="Insurer Proposed" value={(bc.payload?.insurer_name as string) || (bc.payload?.selected_insurer as string) || "—"} icon={Building2} />
+                     <StatDetail label="Probability" value={`${(bc.payload?.probability as number) || 0}%`} icon={TrendingUp} color="text-primary" />
+                     <StatDetail label="Created Date" value={safeFormatDate(bc.createdAt, "dd MMM, yyyy")} icon={Clock} />
                   </div>
 
                   <Separator className="bg-border/40" />
@@ -177,15 +290,17 @@ export default function BusinessCaseDetailPage() {
                      <h3 className="text-sm font-black uppercase tracking-widest text-muted-foreground">Recent Activity Pipeline</h3>
                      <div className="space-y-4">
                         <ActivityLine 
-                          title="Quote Comparison Generated" 
-                          time={format(new Date(bc.createdAt), "hh:mm a")} 
-                          text="System analyzed top 3 insurers. HDFC ERGO offering best IDV at competitive premium."
+                          title="Business Case Created" 
+                          time={safeFormatDate(bc.createdAt, "hh:mm a")} 
+                          text={`${bc.lob.replace(/_/g, ' ')} case created${bc.payload?.insurer_name ? ` with ${bc.payload.insurer_name}` : ''}. Expected premium: ${formatCurrency((bc.payload?.estimated_value as number) || 0)}`}
                         />
-                        <ActivityLine 
-                          title="Customer Documents Received" 
-                          time="Yesterday" 
-                          text="RC Copy and Previous Year Policy uploaded successfully for review."
-                        />
+                        {(bc.payload?.remark as string) && (
+                          <ActivityLine 
+                            title="Latest Remark" 
+                            time={(bc.payload?.remark_updated_at as string) ? safeFormatDate(bc.payload?.remark_updated_at as string, "dd MMM, hh:mm a") : "—"} 
+                            text={bc.payload?.remark as string}
+                          />
+                        )}
                      </div>
                   </div>
                </CardContent>
@@ -202,11 +317,11 @@ export default function BusinessCaseDetailPage() {
                 <CardContent className="p-8 space-y-6">
                    <div className="flex items-center gap-4">
                       <div className="h-12 w-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary font-black">
-                         {(bc as any).customers?.name?.[0] || 'C'}
+                         {(bc as any).customers?.name?.[0] || '?'}
                       </div>
                       <div>
-                         <p className="text-lg font-bold tracking-tight">{(bc as any).customers?.name || "Premium Prospect"}</p>
-                         <p className="text-xs text-muted-foreground font-mono">{(bc as any).customers?.phone || "+91 XXXXX XXXXX"}</p>
+                         <p className="text-lg font-bold tracking-tight">{(bc as any).customers?.name || "Unknown Customer"}</p>
+                         <p className="text-xs text-muted-foreground font-mono">{(bc as any).customers?.phone || "—"}</p>
                       </div>
                    </div>
                    <Button 
@@ -221,14 +336,20 @@ export default function BusinessCaseDetailPage() {
 
              <Card className="rounded-[2rem] border-border/60 bg-card/40 p-8 space-y-4">
                 <h3 className="text-xs font-black uppercase tracking-widest text-muted-foreground">Action Needed</h3>
-                <div className="p-4 rounded-xl bg-amber-500/5 border border-amber-500/20 space-y-3">
-                   <p className="text-xs font-medium text-amber-700 leading-relaxed">
-                      Missing **Fitness Copy** for comprehensive cover. Request client documents via portal link.
-                   </p>
-                   <Button className="w-full h-8 rounded-lg bg-amber-500 text-white font-bold text-[9px] uppercase tracking-widest hover:bg-amber-600 border-none shadow-sm">
-                      Send Request Link
-                   </Button>
-                </div>
+                {(bc.payload?.action_needed as string) || (bc.payload?.remark as string) ? (
+                  <div className="p-4 rounded-xl bg-amber-500/5 border border-amber-500/20 space-y-3">
+                     <p className="text-xs font-medium text-amber-700 leading-relaxed">
+                        {(bc.payload?.action_needed as string) || (bc.payload?.remark as string)}
+                     </p>
+                     <Button className="w-full h-8 rounded-lg bg-amber-500 text-white font-bold text-[9px] uppercase tracking-widest hover:bg-amber-600 border-none shadow-sm">
+                        View Details
+                     </Button>
+                  </div>
+                ) : (
+                  <div className="p-4 rounded-xl bg-muted/30 border border-border/40 text-center">
+                     <p className="text-xs text-muted-foreground">No pending actions.</p>
+                  </div>
+                )}
               </Card>
          </div>
       </div>

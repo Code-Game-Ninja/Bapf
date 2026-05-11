@@ -198,7 +198,8 @@ export function useCollection<T extends { id: string }>(
     cached ? (cached.data as T[]) : undefined
   );
   const [error, setError] = useState<Error | undefined>(undefined);
-  const [isLoading, setIsLoading] = useState(key !== null && !cached);
+  // Fix: stay loading if key exists but no cached data (prevents empty flash)
+  const [isLoading, setIsLoading] = useState(key !== null && cached === undefined);
   const [version, setVersion] = useState(0);
   const [pollingSuspended, setPollingSuspended] = useState(false);
   const visibleRef = useRef(true);
@@ -219,8 +220,11 @@ export function useCollection<T extends { id: string }>(
       return;
     }
 
-    // Auth still loading → wait without wiping data (keep stale data visible)
-    if (loading || !user) return;
+    // Auth still loading → wait without wiping data, stay loading if no data
+    if (loading || !user) {
+      if (!data) setIsLoading(true);
+      return;
+    }
 
     if (pollingSuspended) {
       setIsLoading(false); // don't leave stuck in loading state
@@ -350,7 +354,8 @@ export function useDoc<T extends { id: string }>(
     cached ? (cached.data[0] as T) : undefined
   );
   const [error, setError] = useState<Error | undefined>(undefined);
-  const [isLoading, setIsLoading] = useState(key !== null && !cached);
+  // Fix: stay loading if key exists but no cached data (prevents empty flash)
+  const [isLoading, setIsLoading] = useState(key !== null && cached === undefined);
   const [version, setVersion] = useState(0);
   const [pollingSuspended, setPollingSuspended] = useState(false);
   const visibleRef = useRef(true);
@@ -372,8 +377,11 @@ export function useDoc<T extends { id: string }>(
       return;
     }
 
-    // Auth still loading → wait without wiping data
-    if (loading || !user) return;
+    // Auth still loading → wait without wiping data, stay loading if no data
+    if (loading || !user) {
+      if (!dataRef.current) setIsLoading(true);
+      return;
+    }
 
     if (pollingSuspended) {
       setIsLoading(false);
