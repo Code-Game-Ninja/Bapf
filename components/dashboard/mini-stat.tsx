@@ -11,13 +11,19 @@ interface MiniStatProps {
 
 export function MiniStat({ icon: Icon, label, value, color }: MiniStatProps) {
   return (
-    <Card className="bg-card-elevated border-border-strong">
-      <CardContent className="pt-3 pb-2.5 px-4">
-        <div className="flex items-center gap-2 text-muted-foreground">
-          <Icon className={`h-3.5 w-3.5 ${color}`} />
-          <span className="text-xs">{label}</span>
+    <Card className="border border-border/70 bg-card shadow-sm">
+      <CardContent className="px-4 py-3">
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
+              {label}
+            </p>
+            <p className="mt-1 text-lg font-semibold tracking-tight text-foreground">{value}</p>
+          </div>
+          <div className="rounded-lg border border-border/70 bg-card px-2 py-1 shadow-inner">
+            <Icon className={`h-3.5 w-3.5 ${color}`} />
+          </div>
         </div>
-        <p className="text-lg font-bold text-foreground mt-0.5">{value}</p>
       </CardContent>
     </Card>
   );

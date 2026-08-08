@@ -1,30 +1,22 @@
-import {
-  LayoutDashboard,
-  Users,
-  FileText,
-  CalendarClock,
-  DollarSign,
-  Clock,
-  Bell,
-  FolderOpen,
-  Archive,
-  Megaphone,
-  BarChart3,
-  Shield,
-  UserCog,
-  Settings,
-  Target,
-  FileCheck,
-  ShieldAlert,
-  Receipt,
-  BookOpen,
-  MessageSquare,
-  TrendingUp,
-  UsersRound,
-  ClipboardList,
-  FileSearch,
-  GitBranch,
-} from "lucide-react";
+import { LayoutDashboard } from "lucide-react";
+import { Inbox } from "lucide-react";
+import { Users } from "lucide-react";
+import { FileText } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
+import { ShieldAlert } from "lucide-react"; // Re-added to fix Turbopack HMR stalemate
+import { Receipt } from "lucide-react";
+import { BarChart3 } from "lucide-react";
+import { Settings } from "lucide-react";
+import { UsersRound } from "lucide-react";
+import { Shield } from "lucide-react";
+import { GitBranch } from "lucide-react";
+import { CalendarClock } from "lucide-react";
+import { DollarSign } from "lucide-react";
+import { UserSquare2 } from "lucide-react";
+import { Ticket } from "lucide-react";
+import { ClipboardList } from "lucide-react";
+import { Target } from "lucide-react";
+import { FileBox } from "lucide-react";
 import type { UserRole } from "@/lib/types";
 
 export interface MenuItem {
@@ -37,149 +29,97 @@ export interface MenuItem {
 
 export const menuItems: MenuItem[] = [
   {
-    label: "Dashboard",
+    label: "Home",
     href: "/dashboard",
     icon: LayoutDashboard,
     roles: ["admin", "manager", "employee"],
   },
   {
-    label: "Customers",
-    href: "/dashboard/customers",
-    icon: Users,
+    label: "Intake Desk",
+    href: "/dashboard/intake",
+    icon: Inbox,
     roles: ["admin", "manager", "employee"],
-    children: [
-      { label: "All Customers", href: "/dashboard/customers" },
-      { label: "KYC Documents", href: "/dashboard/kyc", roles: ["admin", "manager"] },
-      { label: "Portal Credentials", href: "/dashboard/customers/credentials", roles: ["admin"] },
-    ],
   },
   {
-    label: "Proposals",
-    href: "/dashboard/proposals",
+    label: "Business Cases",
+    href: "/dashboard/business-cases",
     icon: GitBranch,
     roles: ["admin", "manager", "employee"],
   },
   {
-    label: "Policies",
+    label: "Customer Master",
+    href: "/dashboard/customers",
+    icon: Users,
+    roles: ["admin", "manager", "employee"],
+    children: [
+      { label: "All Entities", href: "/dashboard/customers" },
+      { label: "Bulk Onboarding", href: "/dashboard/customers/bulk" },
+      { label: "KYC Center", href: "/dashboard/kyc" },
+      { label: "Access Control", href: "/dashboard/customers/credentials", roles: ["admin"] },
+    ],
+  },
+  {
+    label: "Policies & Products",
     href: "/dashboard/policies",
     icon: FileText,
     roles: ["admin", "manager", "employee"],
     children: [
-      { label: "All Policies", href: "/dashboard/policies" },
-      { label: "Expiry View", href: "/dashboard/policies/expiry" },
-      { label: "Weekly View", href: "/dashboard/policies/weekly" },
+      { label: "Policy Register", href: "/dashboard/policies" },
+      { label: "Proposals / Quotes", href: "/dashboard/proposals" },
+      { label: "Renewal Pipeline", href: "/dashboard/renewals" },
+      { label: "Premium Ledger", href: "/dashboard/premiums", roles: ["admin", "manager"] },
       { label: "Endorsements", href: "/dashboard/endorsements" },
     ],
   },
   {
-    label: "Claims",
-    href: "/dashboard/claims",
-    icon: ShieldAlert,
+    label: "Service Desk",
+    href: "/dashboard/service-desk",
+    icon: ShieldCheck,
     roles: ["admin", "manager", "employee"],
+    children: [
+      { label: "Ticket Queue", href: "/dashboard/service-desk" },
+      { label: "New Ticket", href: "/dashboard/service-desk/new" },
+      { label: "Metrics", href: "/dashboard/service-desk/metrics" },
+      { label: "Templates", href: "/dashboard/service-desk/templates", roles: ["admin", "manager"] },
+      { label: "Settings", href: "/dashboard/service-desk/settings", roles: ["admin"] },
+      { label: "Claims Center", href: "/dashboard/claims" },
+    ],
   },
   {
-    label: "Renewals",
-    href: "/dashboard/renewals",
-    icon: CalendarClock,
-    roles: ["admin", "manager", "employee"],
-  },
-  {
-    label: "Premiums",
-    href: "/dashboard/premiums",
-    icon: DollarSign,
-    roles: ["admin", "manager"],
-  },
-  {
-    label: "Invoices",
+    label: "Finance & Commissions",
     href: "/dashboard/invoices",
     icon: Receipt,
     roles: ["admin", "manager"],
     children: [
-      { label: "All Invoices", href: "/dashboard/invoices" },
-      { label: "Ledger", href: "/dashboard/invoices/ledger", roles: ["admin"] },
+      { label: "Billing & Invoices", href: "/dashboard/invoices" },
+      { label: "Commission Ledger", href: "/dashboard/invoices/ledger", roles: ["admin"] },
     ],
   },
   {
-    label: "Attendance",
-    href: "/dashboard/attendance",
-    icon: Clock,
-    roles: ["admin", "manager", "employee"],
-  },
-  {
-    label: "Sales Leads",
-    href: "/dashboard/sales-leads",
-    icon: Target,
-    roles: ["admin", "manager", "employee"],
-  },
-  {
-    label: "Documents",
-    href: "/dashboard/documents",
-    icon: FolderOpen,
-    roles: ["admin", "manager", "employee"],
-  },
-  {
-    label: "Communications",
-    href: "/dashboard/communications",
-    icon: MessageSquare,
-    roles: ["admin", "manager"],
-  },
-  {
-    label: "Notifications",
-    href: "/dashboard/notifications",
-    icon: Bell,
-    roles: ["admin", "manager", "employee"],
-  },
-  {
-    label: "Campaigns",
-    href: "/dashboard/campaigns",
-    icon: Megaphone,
-    roles: ["admin", "manager"],
-  },
-  {
-    label: "Performance",
-    href: "/dashboard/performance",
-    icon: TrendingUp,
-    roles: ["admin", "manager"],
-  },
-  {
-    label: "Team",
-    href: "/dashboard/team",
-    icon: UsersRound,
-    roles: ["admin", "manager"],
-  },
-  {
-    label: "Reports",
+    label: "Growth & Intelligence",
     href: "/dashboard/reports",
     icon: BarChart3,
     roles: ["admin", "manager"],
     children: [
-      { label: "Business Reports", href: "/dashboard/reports" },
-      { label: "IRDA Reports", href: "/dashboard/irda" },
+      { label: "Sales Leads", href: "/dashboard/sales-leads" },
+      { label: "Campaign Manager", href: "/dashboard/campaigns" },
+      { label: "Business Analytics", href: "/dashboard/reports" },
+      { label: "IRDA Compliance", href: "/dashboard/irda" },
+      { label: "Performance Matrix", href: "/dashboard/performance" },
     ],
   },
   {
-    label: "SOP",
-    href: "/dashboard/sop",
-    icon: BookOpen,
-    roles: ["admin", "manager", "employee"],
-  },
-  {
-    label: "Audit Logs",
-    href: "/dashboard/audit-logs",
+    label: "Internal Ops",
+    href: "/dashboard/team",
     icon: Shield,
     roles: ["admin", "manager"],
-  },
-  {
-    label: "Archives",
-    href: "/dashboard/archives",
-    icon: Archive,
-    roles: ["admin", "manager", "employee"],
-  },
-  {
-    label: "User Management",
-    href: "/dashboard/users",
-    icon: UserCog,
-    roles: ["admin"],
+    children: [
+      { label: "Team Management", href: "/dashboard/team" },
+      { label: "Attendance Log", href: "/dashboard/attendance" },
+      { label: "Audit Trails", href: "/dashboard/audit-logs" },
+      { label: "SOP Library", href: "/dashboard/sop" },
+      { label: "Document Vault", href: "/dashboard/documents" },
+    ],
   },
   {
     label: "Settings",

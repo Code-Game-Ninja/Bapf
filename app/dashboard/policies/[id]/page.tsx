@@ -31,6 +31,8 @@ import {
   Briefcase,
   Archive,
   XCircle,
+  Upload,
+  FileCheck,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -60,9 +62,12 @@ import {
 
 import { PolicyForm } from "@/components/policies/policy-form";
 import { usePolicy } from "@/lib/hooks/use-policies";
+import { usePolicyDocuments } from "@/lib/hooks/use-documents";
 import { useCustomer } from "@/lib/hooks/use-customers";
 import { policyService } from "@/lib/services/policy.service";
+import { documentService } from "@/lib/services/document.service";
 import { auditLogService } from "@/lib/services/audit-log.service";
+import { PolicyMetadataView } from "@/components/policies/PolicyMetadataView";
 
 import { invalidateArchives } from "@/lib/hooks/use-campaigns";
 import { useStorageUrl } from "@/lib/hooks/use-storage-url";
@@ -89,6 +94,7 @@ export default function PolicyDetailPage() {
 
   const { data: policy, isLoading, error, mutate } = usePolicy(policyId);
   const { data: customer } = useCustomer(policy?.customer_id || "");
+  const { data: documents, isLoading: documentsLoading } = usePolicyDocuments(policyId);
   const { url: pdfSignedUrl } = useStorageUrl(policy?.pdf_url ?? null);
 
   const [showEdit, setShowEdit] = useState(false);
@@ -248,7 +254,7 @@ export default function PolicyDetailPage() {
           </Button>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="font-cabin text-xl font-bold text-foreground">
+              <h1 className="font-heading text-xl font-bold text-foreground">
                 {policy.policy_number}
               </h1>
               <button
@@ -388,109 +394,11 @@ export default function PolicyDetailPage() {
                     <InfoRow icon={Building2} label="Insurer" value={policy.insurer_name || "—"} />
                     <InfoRow icon={Clock} label="Payment Frequency" value={policy.payment_frequency || "—"} capitalize />
                   </div>
-
-                  {/* Policy-type-specific fields */}
-                  {policy.policy_type === "motor" && (policy.motor_category || policy.vehicle_number || policy.vehicle_type) && (
-                    <>
-                      <Separator className="my-4" />
-                      <p className="mb-3 text-xs font-medium text-muted-foreground uppercase tracking-wide">Motor Details</p>
-                      <div className="grid gap-4 sm:grid-cols-2">
-                        {policy.motor_category && <InfoRow icon={Car} label="Category" value={policy.motor_category} capitalize />}
-                        {policy.vehicle_number && <InfoRow icon={Car} label="Vehicle Number" value={policy.vehicle_number} />}
-                        {policy.vehicle_type && <InfoRow icon={Car} label="Vehicle Type" value={policy.vehicle_type} capitalize />}
-                      </div>
-                    </>
-                  )}
-
-                  {policy.policy_type === "health" && (policy.health_policy_type || policy.plan_name) && (
-                    <>
-                      <Separator className="my-4" />
-                      <p className="mb-3 text-xs font-medium text-muted-foreground uppercase tracking-wide">Health Details</p>
-                      <div className="grid gap-4 sm:grid-cols-2">
-                        {policy.health_policy_type && <InfoRow icon={Heart} label="Policy Type" value={policy.health_policy_type} capitalize />}
-                        {policy.plan_name && <InfoRow icon={Heart} label="Plan Name" value={policy.plan_name} />}
-                      </div>
-                    </>
-                  )}
-
-                  {policy.policy_type === "life" && (policy.life_plan_type || policy.plan_name) && (
-                    <>
-                      <Separator className="my-4" />
-                      <p className="mb-3 text-xs font-medium text-muted-foreground uppercase tracking-wide">Life Details</p>
-                      <div className="grid gap-4 sm:grid-cols-2">
-                        {policy.life_plan_type && <InfoRow icon={Shield} label="Plan Type" value={policy.life_plan_type.replace(/_/g, " ")} capitalize />}
-                        {policy.plan_name && <InfoRow icon={Shield} label="Plan Name" value={policy.plan_name} />}
-                      </div>
-                    </>
-                  )}
-
-                  {policy.policy_type === "fire" && policy.risk_location && (
-                    <>
-                      <Separator className="my-4" />
-                      <p className="mb-3 text-xs font-medium text-muted-foreground uppercase tracking-wide">Fire Details</p>
-                      <div className="grid gap-4 sm:grid-cols-2">
-                        <InfoRow icon={Flame} label="Risk Location" value={policy.risk_location} />
-                      </div>
-                    </>
-                  )}
-
-                  {policy.policy_type === "marine" && policy.marine_policy_type && (
-                    <>
-                      <Separator className="my-4" />
-                      <p className="mb-3 text-xs font-medium text-muted-foreground uppercase tracking-wide">Marine Details</p>
-                      <div className="grid gap-4 sm:grid-cols-2">
-                        <InfoRow icon={Ship} label="Marine Type" value={policy.marine_policy_type.replace(/_/g, " ")} capitalize />
-                      </div>
-                    </>
-                  )}
-
-                  {policy.policy_type === "burglary" && policy.risk_location && (
-                    <>
-                      <Separator className="my-4" />
-                      <p className="mb-3 text-xs font-medium text-muted-foreground uppercase tracking-wide">Burglary Details</p>
-                      <div className="grid gap-4 sm:grid-cols-2">
-                        <InfoRow icon={MapPin} label="Risk Location" value={policy.risk_location} />
-                      </div>
-                    </>
-                  )}
-
-                  {policy.policy_type === "liability" && policy.liability_type && (
-                    <>
-                      <Separator className="my-4" />
-                      <p className="mb-3 text-xs font-medium text-muted-foreground uppercase tracking-wide">Liability Details</p>
-                      <div className="grid gap-4 sm:grid-cols-2">
-                        <InfoRow icon={Briefcase} label="Liability Type" value={policy.liability_type} capitalize />
-                      </div>
-                    </>
-                  )}
-
-                  {policy.policy_type === "workmen_compensation" && policy.policy_tenure && (
-                    <>
-                      <Separator className="my-4" />
-                      <p className="mb-3 text-xs font-medium text-muted-foreground uppercase tracking-wide">WC Details</p>
-                      <div className="grid gap-4 sm:grid-cols-2">
-                        <InfoRow icon={HardHat} label="Policy Tenure" value={policy.policy_tenure} />
-                      </div>
-                    </>
-                  )}
-
-                  {(policy.policy_type === "car_ear" || policy.policy_type === "surety_bond") && (policy.project_name || policy.project_location || policy.principal || policy.surety_bond_type || policy.policy_tenure) && (
-                    <>
-                      <Separator className="my-4" />
-                      <p className="mb-3 text-xs font-medium text-muted-foreground uppercase tracking-wide">
-                        {policy.policy_type === "surety_bond" ? "Surety Bond Details" : "CAR / EAR Details"}
-                      </p>
-                      <div className="grid gap-4 sm:grid-cols-2">
-                        {policy.surety_bond_type && <InfoRow icon={Shield} label="Bond Type" value={policy.surety_bond_type.replace(/_/g, " ")} capitalize />}
-                        {policy.project_name && <InfoRow icon={HardHat} label="Project Name" value={policy.project_name} />}
-                        {policy.project_location && <InfoRow icon={MapPin} label="Project Location" value={policy.project_location} />}
-                        {policy.principal && <InfoRow icon={Building2} label="Principal" value={policy.principal} />}
-                        {policy.policy_tenure && <InfoRow icon={Clock} label="Policy Tenure" value={policy.policy_tenure} />}
-                      </div>
-                    </>
-                  )}
                 </CardContent>
               </Card>
+
+              {/* Enhanced Operational Depth */}
+              <PolicyMetadataView policy={policy} />
             </motion.div>
 
             {/* Assigned Employee Card */}
@@ -620,36 +528,64 @@ export default function PolicyDetailPage() {
         {/* Documents Tab */}
         <TabsContent value="documents" className="pt-4">
           <Card>
-            <CardHeader>
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
               <CardTitle className="flex items-center gap-2 text-base">
                 <FileText className="h-4 w-4 text-primary" />
-                Documents
+                Policy Assets
               </CardTitle>
+              <Button size="sm" variant="outline" className="h-8 gap-2 text-xs" onClick={() => toast.info("Deep-field document upload coming in Phase 4")}>
+                <Upload className="h-3 w-3" /> Upload New
+              </Button>
             </CardHeader>
             <CardContent>
-              {policy.pdf_url ? (
-                <div className="flex items-center justify-between rounded-md border border-muted-foreground/20 p-3">
-                  <div className="flex items-center gap-2">
-                    <FileText className="h-5 w-5 text-primary" />
-                    <div>
-                      <p className="text-sm font-medium">Policy Document</p>
-                      <p className="text-xs text-muted-foreground">PDF</p>
+              {documentsLoading ? (
+                <div className="space-y-2 py-4">
+                  <Skeleton className="h-10 w-full" />
+                  <Skeleton className="h-10 w-full" />
+                </div>
+              ) : documents && documents.length > 0 ? (
+                <div className="space-y-2">
+                  {documents.map((doc) => (
+                    <div key={doc.id} className="flex items-center justify-between p-3 rounded-xl border border-border/60 bg-muted/20 hover:bg-muted/40 transition-colors">
+                      <div className="flex items-center gap-3">
+                        <div className="h-9 w-9 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
+                           <FileText className="h-4 w-4" />
+                        </div>
+                        <div>
+                          <p className="text-sm font-bold truncate max-w-[200px]">{doc.file_name}</p>
+                          <p className="text-[10px] text-muted-foreground font-black uppercase tracking-tight">{doc.document_type || "General Asset"}</p>
+                        </div>
+                      </div>
+                      <Button variant="ghost" size="sm" asChild className="h-8 text-xs font-bold uppercase tracking-wider text-primary hover:text-primary hover:bg-primary/10">
+                        <a href={doc.file_url} target="_blank" rel="noopener noreferrer">
+                          Open File
+                        </a>
+                      </Button>
                     </div>
-                  </div>
-                  <Button variant="outline" size="sm" asChild disabled={!pdfSignedUrl}>
-                    <a
-                      href={pdfSignedUrl ?? "#"}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      View PDF
-                    </a>
-                  </Button>
+                  ))}
+                </div>
+              ) : policy.pdf_url ? (
+                <div className="flex items-center justify-between p-3 rounded-xl border border-primary/30 bg-primary/5">
+                   <div className="flex items-center gap-3">
+                      <FileCheck className="h-5 w-5 text-primary" />
+                      <div>
+                        <p className="text-sm font-bold">Policy Copy (Main)</p>
+                        <p className="text-[10px] text-muted-foreground font-black uppercase">Source: OCR Intake Desk</p>
+                      </div>
+                   </div>
+                   <Button size="sm" asChild className="h-8 text-xs font-bold uppercase">
+                     <a href={policy.pdf_url} target="_blank" rel="noopener noreferrer">
+                       View PDF
+                     </a>
+                   </Button>
                 </div>
               ) : (
-                <p className="py-8 text-center text-sm text-muted-foreground">
-                  No documents uploaded yet
-                </p>
+                <div className="py-12 flex flex-col items-center justify-center gap-3 border-2 border-dashed border-border/60 rounded-xl">
+                  <Upload className="h-8 w-8 text-muted-foreground opacity-20" />
+                  <p className="text-center text-xs font-bold text-muted-foreground uppercase tracking-widest">
+                    No documents indexed for this policy
+                  </p>
+                </div>
               )}
             </CardContent>
           </Card>

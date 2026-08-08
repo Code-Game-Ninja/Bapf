@@ -61,6 +61,15 @@ export type Database = {
       sales_leads: AnyTable;
       lead_timeline: AnyTable;
       lead_documents: AnyTable;
+      business_cases: AnyTable;
+      service_tickets: AnyTable;
+      ticket_notes: AnyTable;
+      ticket_activity_log: AnyTable;
+      ticket_documents: AnyTable;
+      ticket_templates: AnyTable;
+      sla_config: AnyTable;
+      business_hours_config: AnyTable;
+      validity_registry: AnyTable;
     };
     Views: {
       [key: string]: never;
@@ -88,6 +97,8 @@ export type Database = {
       next_lead_uid: AnyFunction;
       bulk_next_lead_uids: AnyFunction;
       trg_lead_status_change: AnyFunction;
+      get_error_summary: AnyFunction;
+      get_performance_summary: AnyFunction;
     };
     Enums: {
       user_role: "admin" | "manager" | "employee";

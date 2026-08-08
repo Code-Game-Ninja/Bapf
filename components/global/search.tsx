@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Users,
   FileText,
-  Shield,
   RefreshCw,
   DollarSign,
   Wallet,
@@ -20,7 +19,6 @@ import {
   UserCog,
   LayoutDashboard,
   Loader2,
-  Search,
   User,
 } from "lucide-react";
 import {
@@ -79,14 +77,16 @@ export function GlobalSearch({ open, onOpenChange }: GlobalSearchProps) {
   // Ctrl+K / Cmd+K shortcut
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === "k") {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        if (e.repeat) return;
         e.preventDefault();
-        onOpenChange(!open);
+        e.stopPropagation();
+        onOpenChange(true);
       }
     };
     document.addEventListener("keydown", handler);
     return () => document.removeEventListener("keydown", handler);
-  }, [open, onOpenChange]);
+  }, [onOpenChange]);
 
   // Reset on close
   useEffect(() => {

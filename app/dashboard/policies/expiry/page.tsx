@@ -24,7 +24,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import {
   Table,
   TableBody,
@@ -33,7 +33,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 import { usePolicies } from "@/lib/hooks/use-policies";
@@ -82,6 +81,7 @@ export default function PolicyExpiryPage() {
     }
     return policies;
   }, [policies, isEmployee, dbUser]);
+  const isPoliciesLoading = isLoading && !visiblePolicies;
 
   // Group policies by expiry bucket
   const bucketGroups = useMemo(() => {
@@ -172,35 +172,28 @@ export default function PolicyExpiryPage() {
   };
 
   const formatDate = (ts: unknown) => {
-    const raw = typeof ts === "object" && ts !== null && "toDate" in ts && typeof (ts as any).toDate === "function" ? (ts as any).toDate() : ts;
+    const maybeTimestamp = ts as { toDate?: () => Date };
+    const raw =
+      typeof ts === "object" &&
+      ts !== null &&
+      typeof maybeTimestamp.toDate === "function"
+        ? maybeTimestamp.toDate()
+        : ts;
     const d = raw instanceof Date ? raw : new Date(raw as string | number);
     return isNaN(d.getTime()) ? "-" : d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
   };
 
-  // Loading skeleton
-  if (isLoading) {
-    return (
-      <div className="space-y-6">
-        <Skeleton className="h-10 w-64" />
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <Skeleton key={i} className="h-28" />
-          ))}
-        </div>
-        <Skeleton className="h-96" />
-      </div>
-    );
-  }
-
   return (
     <motion.div
-      {...staggerContainer}
+      variants={staggerContainer}
+      initial="initial"
+      animate="animate"
       className="space-y-6"
     >
       {/* Header */}
-      <motion.div {...staggerItem} className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <motion.div variants={staggerItem} className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-cabin font-bold text-foreground uppercase tracking-wider">
+          <h1 className="text-2xl font-heading font-bold text-foreground uppercase tracking-wider">
             Policy Expiry View
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
@@ -210,7 +203,7 @@ export default function PolicyExpiryPage() {
       </motion.div>
 
       {/* Summary Cards */}
-      <motion.div {...staggerItem} className="grid grid-cols-2 md:grid-cols-5 gap-4">
+      <motion.div variants={staggerItem} className="grid grid-cols-2 md:grid-cols-5 gap-4">
         {EXPIRY_BUCKETS.map((bucket) => {
           const Icon = BUCKET_ICONS[bucket.key];
           const count = bucketGroups?.[bucket.key]?.length ?? 0;
@@ -238,10 +231,10 @@ export default function PolicyExpiryPage() {
                     />
                   </div>
                   <div>
-                    <p className="text-xs text-muted-foreground uppercase tracking-wider font-cabin">
+                    <p className="text-xs text-muted-foreground uppercase tracking-wider font-heading">
                       {bucket.label}
                     </p>
-                    <p className="text-2xl font-bold text-foreground font-cabin">
+                    <p className="text-2xl font-bold text-foreground font-heading">
                       {count}
                     </p>
                   </div>
@@ -253,7 +246,7 @@ export default function PolicyExpiryPage() {
       </motion.div>
 
       {/* Active Tab Content */}
-      <motion.div {...staggerItem}>
+      <motion.div variants={staggerItem}>
         <Tabs value={activeTab} onValueChange={handleTabChange}>
           <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 mb-4">
             <TabsList className="bg-background border border-muted-foreground/20">
@@ -261,7 +254,7 @@ export default function PolicyExpiryPage() {
                 <TabsTrigger
                   key={b.key}
                   value={b.key}
-                  className="text-xs uppercase font-cabin data-[state=active]:bg-primary/20 data-[state=active]:text-primary"
+                  className="text-xs uppercase font-heading data-[state=active]:bg-primary/20 data-[state=active]:text-primary"
                 >
                   {b.label}
                 </TabsTrigger>
@@ -303,7 +296,14 @@ export default function PolicyExpiryPage() {
 
           {EXPIRY_BUCKETS.map((bucket) => (
             <TabsContent key={bucket.key} value={bucket.key}>
-              {filteredPolicies.length === 0 ? (
+              {isPoliciesLoading ? (
+                <Card className="border-border-strong/60 bg-card/90">
+                  <CardContent className="flex items-center justify-center gap-2 py-8 text-muted-foreground">
+                    <RefreshCw className="h-4 w-4 animate-spin" />
+                    Loading policies...
+                  </CardContent>
+                </Card>
+              ) : filteredPolicies.length === 0 ? (
                 <EmptyState
                   icon={FileText}
                   title={`No ${bucket.label} Policies`}
@@ -319,14 +319,14 @@ export default function PolicyExpiryPage() {
                     <Table>
                       <TableHeader>
                         <TableRow className="border-muted-foreground/20 hover:bg-transparent">
-                          <TableHead className="text-muted-foreground uppercase text-xs font-cabin">Policy #</TableHead>
-                          <TableHead className="text-muted-foreground uppercase text-xs font-cabin">Customer</TableHead>
-                          <TableHead className="text-muted-foreground uppercase text-xs font-cabin hidden md:table-cell">Type</TableHead>
-                          <TableHead className="text-muted-foreground uppercase text-xs font-cabin hidden lg:table-cell">Insurer</TableHead>
-                          <TableHead className="text-muted-foreground uppercase text-xs font-cabin">End Date</TableHead>
-                          <TableHead className="text-muted-foreground uppercase text-xs font-cabin">Days</TableHead>
-                          <TableHead className="text-muted-foreground uppercase text-xs font-cabin hidden lg:table-cell">Premium</TableHead>
-                          <TableHead className="text-muted-foreground uppercase text-xs font-cabin text-right">Actions</TableHead>
+                          <TableHead className="text-muted-foreground uppercase text-xs font-heading">Policy #</TableHead>
+                          <TableHead className="text-muted-foreground uppercase text-xs font-heading">Customer</TableHead>
+                          <TableHead className="text-muted-foreground uppercase text-xs font-heading hidden md:table-cell">Type</TableHead>
+                          <TableHead className="text-muted-foreground uppercase text-xs font-heading hidden lg:table-cell">Insurer</TableHead>
+                          <TableHead className="text-muted-foreground uppercase text-xs font-heading">End Date</TableHead>
+                          <TableHead className="text-muted-foreground uppercase text-xs font-heading">Days</TableHead>
+                          <TableHead className="text-muted-foreground uppercase text-xs font-heading hidden lg:table-cell">Premium</TableHead>
+                          <TableHead className="text-muted-foreground uppercase text-xs font-heading text-right">Actions</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
@@ -338,7 +338,7 @@ export default function PolicyExpiryPage() {
                               className="border-muted-foreground/10 hover:bg-muted-foreground/5 cursor-pointer"
                               onClick={() => router.push(`/dashboard/policies/${policy.id}`)}
                             >
-                              <TableCell className="font-cabin text-foreground font-medium">
+                              <TableCell className="font-heading text-foreground font-medium">
                                 {policy.policy_number}
                               </TableCell>
                               <TableCell className="text-foreground/80">
@@ -364,7 +364,7 @@ export default function PolicyExpiryPage() {
                                 </Badge>
                               </TableCell>
                               <TableCell className="hidden lg:table-cell">
-                                <span className="text-primary font-cabin">
+                                <span className="text-primary font-heading">
                                   <IndianRupee className="w-3 h-3 inline mr-0.5" />
                                   {formatCurrency(policy.premium_amount || 0).replace('₹', '')}
                                 </span>
@@ -420,7 +420,7 @@ export default function PolicyExpiryPage() {
                         >
                           <ChevronLeft className="w-4 h-4" />
                         </Button>
-                        <span className="text-sm text-foreground font-cabin">
+                        <span className="text-sm text-foreground font-heading">
                           {page} / {totalPages}
                         </span>
                         <Button

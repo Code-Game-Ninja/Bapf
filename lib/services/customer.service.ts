@@ -6,6 +6,8 @@
 import { supabase } from "@/lib/supabase/client";
 import { Customer } from "@/lib/types";
 import type { ExtractedPolicyData } from "@/lib/helpers/pdf-extractor";
+import { manualCustomerValidationSchema, type ManualCustomerFormData } from "@/lib/validations/customer";
+import { documentService } from "@/lib/services/document.service";
 
 const TABLE = "customers";
 
@@ -109,13 +111,16 @@ export async function bulkCreateCustomers(
     const records = chunk.map((row, idx) => ({
       uid: uids[i + idx],
       name: row.name,
-      email: row.email.toLowerCase().trim(),
-      phone: row.phone.trim(),
+      email: row.email?.toLowerCase().trim() || "N/A",
+      phone: row.phone?.trim() || "N/A",
       address: row.address || "",
       city: row.city || "",
       state: row.state || "",
       pincode: row.pincode || "",
       status: "active",
+      customer_type: (row as any).type || (row as any).customer_type || "individual",
+      entity_meta: (row as any).entity_meta || {},
+      family_id: (row as any).family_id || null,
       created_by: createdBy,
       created_at: now,
       updated_at: now,
@@ -142,6 +147,10 @@ const CAMEL_CASE_STRIP_KEYS = new Set([
   "lockedForEmployee",
   "pdfUploaded",
   "isRecurring",
+  "familyId", // Strip camelCase versions
+  "entityMeta",
+  "kycStatus",
+  "type" // Maps to customer_type in DB, handled separately
 ]);
 
 /**
@@ -176,10 +185,19 @@ export async function createCustomer(
 ): Promise<Customer> {
   const uid = await nextCustomerUID();
   const now = new Date().toISOString();
+  // Ensure required fields are present
+  const email = (data as any).email?.trim() || "N/A";
+  const phone = (data as any).phone?.trim() || "N/A";
+
   const payload = {
     ...stripCamelCaseKeys(data as Record<string, unknown>),
     uid,
     status: "active",
+    email,  // Explicitly set email to ensure it's never null
+    phone,  // Explicitly set phone to ensure it's never null
+    customer_type: (data as any).type || (data as any).customer_type || "individual",
+    entity_meta: (data as any).entity_meta || {},
+    family_id: (data as any).family_id || null,
     created_by: createdBy,
     created_at: now,
     updated_at: now,
@@ -337,6 +355,17 @@ export async function deleteCustomerWithCascade(
   return counts;
 }
 
+export async function getFamilyMembers(familyId: string): Promise<Customer[]> {
+  const { data, error } = await supabase
+    .from(TABLE)
+    .select("*")
+    .eq("family_id", familyId)
+    .neq("status", "inactive")
+    .order("name");
+  if (error) throw new Error(error.message);
+  return (data as Customer[]) ?? [];
+}
+
 // ── Search ────────────────────────────────────────────────────────
 
 /**
@@ -421,31 +450,181 @@ export async function createCustomerFromExtraction(
     }
   }
 
-  // Create new customer from extracted data
-  const uid = await nextCustomerUID();
+  // Ensure required fields are never null/undefined
+  const email = data.customerEmail?.trim() || "N/A";
+  const phone = data.customerPhone?.trim() || "N/A";
+
+  const customer = await createCustomer(
+    {
+      name: data.customerName || "Unknown Customer",
+      phone,
+      email,
+      address: data.customerAddress || "",
+      city: data.customerCity || "",
+      state: data.customerState || "",
+      pincode: data.customerPincode || "",
+      type: "individual",
+      entity_meta: {
+        dob: (data.startDate || "") as string,
+        pan_number: (data.policyNumber && !data.policyNumber.startsWith("P")
+          ? data.policyNumber
+          : "") as string,
+      } as any,
+      created_by: createdBy,
+    },
+    createdBy
+  );
+
+  return { customer, isNew: true };
+}
+
+/**
+ * Advanced Manual Customer Creation
+ * Handles Individual/Corporate branching, family members, and documents.
+ */
+export async function createManualCustomer(
+  data: ManualCustomerFormData,
+  createdBy: string
+): Promise<Customer> {
   const now = new Date().toISOString();
-  const payload = {
-    uid,
-    name: data.customerName || "Unknown Customer",
-    email: data.customerEmail || "",
-    phone: data.customerPhone || "",
-    address: data.customerAddress || "",
-    city: data.customerCity || "",
-    state: data.customerState || "",
-    pincode: data.customerPincode || "",
+  
+  // 1. Determine Family ID
+  // If individual has family members, or if it's already part of a family group
+  const familyId = data.type === "individual" && data.family_members.length > 0
+    ? crypto.randomUUID()
+    : null;
+
+  // 2. Prepare Metadata
+  const entityMeta = data.type === "individual" ? {
+    dob: data.dob,
+    gender: data.gender,
+    birth_place: data.birth_place,
+    height: data.height,
+    weight: data.weight,
+    education: data.education,
+    marital_status: data.marital_status,
+    business_job_type: data.business_job_type,
+    business_name: data.business_name,
+    occupation_nature: data.occupation_nature,
+    annual_income: data.annual_income,
+    pan_number: data.pan_number,
+    gst_number: data.gst_number,
+    notes: data.notes,
+  } : {
+    turnover: data.turnover,
+    pan_number: data.pan_number,
+    gst_number: data.gst_number,
+    notes: data.notes,
+    members: data.corporate_members, // Store contacts in JSONB
+  };
+
+  // 3. Reserve UIDs (Main + Sub-profiles)
+  const fullProfileMembers = data.type === "individual" 
+    ? data.family_members.filter(m => m.create_profile)
+    : [];
+  
+  const uids = await bulkNextCustomerUIDs(1 + fullProfileMembers.length);
+  let uidIdx = 0;
+
+  // 4. Create Main Customer
+  const mainPayload = {
+    uid: uids[uidIdx++],
+    name: data.name,
+    email: data.email?.trim() || "N/A",
+    phone: data.phone?.trim() || "N/A",
+    address: data.address || "",
+    city: data.city || "",
+    state: data.state || "",
     status: "active",
+    customer_type: data.type,
+    family_id: familyId,
+    rm_user_id: data.assigned_to,
+    entity_meta: entityMeta,
     created_by: createdBy,
     created_at: now,
     updated_at: now,
   };
 
-  const { data: created, error } = await supabase
+  const { data: mainCustomer, error: mainError } = await supabase
     .from(TABLE)
-    .insert(payload)
+    .insert(mainPayload)
     .select()
     .single();
-  if (error) throw new Error(error.message);
-  return { customer: created as Customer, isNew: true };
+
+  if (mainError) throw new Error(`Failed to create main customer: ${mainError.message}`);
+
+  // 5. Handle Family Members (Individual Only)
+  if (data.type === "individual" && familyId) {
+    // Add "Self" link for main customer
+    await (supabase.from("customer_family_members") as any).insert({
+      family_id: familyId,
+      customer_id: mainCustomer.id,
+      relationship: "Self",
+    });
+
+    for (const member of data.family_members) {
+      let memberCustomerId: string | null = null;
+
+      if (member.create_profile) {
+        // Create secondary customer record
+        const { data: subRecord, error: subError } = await supabase
+          .from(TABLE)
+          .insert({
+            uid: uids[uidIdx++],
+            name: member.name,
+            phone: member.mobile?.trim() || "N/A",
+            email: "N/A",
+            status: "active",
+            customer_type: "individual",
+            family_id: familyId,
+            rm_user_id: data.assigned_to,
+            entity_meta: {
+              dob: member.dob,
+              gender: member.gender,
+              notes: member.notes,
+            },
+            created_by: createdBy,
+            created_at: now,
+            updated_at: now,
+          })
+          .select()
+          .single();
+
+        if (subError) {
+          console.error("[customerService] Sub-profile creation failed:", subError);
+        } else {
+          memberCustomerId = subRecord.id;
+        }
+      }
+
+      // If we have a customer ID (either just created or existing? - existing not supported in this simple flow yet)
+      if (memberCustomerId) {
+        await (supabase.from("customer_family_members") as any).insert({
+          family_id: familyId,
+          customer_id: memberCustomerId,
+          relationship: member.relationship,
+        });
+      }
+    }
+  }
+
+  // 6. Handle Documents
+  if (data.documents.length > 0) {
+    for (const doc of data.documents) {
+      if (doc.url) {
+        await documentService.create({
+          customer_id: mainCustomer.id,
+          file_name: doc.name || "document",
+          file_path: doc.url,
+          file_url: doc.url,
+          document_type: doc.type,
+          uploaded_by: createdBy,
+        });
+      }
+    }
+  }
+
+  return mainCustomer as Customer;
 }
 
 // ── Backward-compatible wrapper ───────────────────────────────────
@@ -496,12 +675,14 @@ export const customerService = {
       results.push(c);
     };
 
+    const isDummy = (val: string) => !val || val.trim().toLowerCase() === "n/a" || val.trim().toLowerCase() === "unknown" || val.trim().length < 4;
+
     // Normalize phone: strip spaces, dashes, dots, and leading +91/0
     const normalizePhone = (p: string) =>
       p.replace(/[\s\-\.\(\)]/g, "").replace(/^(\+91|91|0)/, "");
 
     // 1. Phone match (exact + normalized)
-    if (phone) {
+    if (!isDummy(phone)) {
       const cleaned = normalizePhone(phone);
       const { data } = await supabase
         .from(TABLE).select("*")
@@ -518,48 +699,48 @@ export const customerService = {
           .limit(5);
         (likeData ?? []).forEach((d) => addUnique(d as Customer));
       }
+      // If we found a match by exact phone, it's a strong match.
       if (results.length > 0) return results;
     }
 
     // 2. Email match (case-insensitive)
-    if (email) {
+    if (!isDummy(email)) {
       const { data } = await supabase
         .from(TABLE).select("*")
         .ilike("email", email.trim())
         .neq("status", "inactive")
         .limit(5);
       (data ?? []).forEach((d) => addUnique(d as Customer));
+      // If we found a match by exact email, it's a strong match.
       if (results.length > 0) return results;
     }
 
     // 3. Name match (contains, not just prefix)
-    if (name) {
-      // Try contains match first (more flexible than prefix)
-      const { data: containsData } = await supabase
+    if (!isDummy(name)) {
+      // Try exact or very close match first
+      const { data: exactData } = await supabase
         .from(TABLE).select("*")
-        .ilike("name", `%${name}%`)
+        .ilike("name", name.trim())
         .neq("status", "inactive")
-        .order("name")
-        .limit(10);
-      (containsData ?? []).forEach((d) => addUnique(d as Customer));
+        .limit(5);
+      (exactData ?? []).forEach((d) => addUnique(d as Customer));
 
-      // Also try matching with first significant word (for long OCR names)
-      if (results.length === 0 && name.includes(" ")) {
-        const firstWord = name.split(/\s+/)[0];
-        if (firstWord.length >= 3) {
-          const { data: wordData } = await supabase
-            .from(TABLE).select("*")
-            .ilike("name", `%${firstWord}%`)
-            .neq("status", "inactive")
-            .order("name")
-            .limit(10);
-          (wordData ?? []).forEach((d) => addUnique(d as Customer));
-        }
+      if (results.length === 0) {
+        // Try contains match (more flexible)
+        const { data: containsData } = await supabase
+          .from(TABLE).select("*")
+          .ilike("name", `%${name.trim()}%`)
+          .neq("status", "inactive")
+          .order("name")
+          .limit(10);
+        (containsData ?? []).forEach((d) => addUnique(d as Customer));
       }
     }
 
     return results;
   },
+  createManualCustomer: (data: ManualCustomerFormData, createdBy: string) => 
+    createManualCustomer(data, createdBy),
   phoneExists: async (phone: string, excludeId?: string): Promise<boolean> => {
     const { data } = await supabase.from(TABLE).select("id").eq("phone", phone).limit(2);
     return (data ?? []).some((d) => d.id !== excludeId);
@@ -568,4 +749,5 @@ export const customerService = {
     const { data } = await supabase.from(TABLE).select("id").eq("email", email).limit(2);
     return (data ?? []).some((d) => d.id !== excludeId);
   },
+  getFamilyMembers: (familyId: string) => getFamilyMembers(familyId),
 };

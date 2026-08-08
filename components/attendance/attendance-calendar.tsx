@@ -102,7 +102,7 @@ export function AttendanceCalendar({
   };
 
   return (
-    <Card className="bg-card-elevated border-border-strong">
+    <Card className="bg-card border-border-strong">
       <CardHeader className="pb-3">
         <CardTitle className="text-foreground text-lg flex items-center gap-2">
           <CalendarDays className="h-5 w-5 text-primary" />

@@ -66,22 +66,22 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onMobileClose
   const sidebarContent = (
     <div className="flex flex-col h-full">
       {/* Logo */}
-      <div className={cn("flex items-center h-16 px-4 border-b border-sidebar-border shrink-0", collapsed && "justify-center px-2")}>
+      <div className={cn("flex h-16 items-center border-b border-sidebar-border px-4 shrink-0", collapsed && "justify-center px-2")}>
         {collapsed ? (
-          <div className="w-8 h-8 rounded-lg bg-primary/20 flex items-center justify-center">
-            <span className="text-primary font-cabin font-bold text-sm">{shortName}</span>
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-sidebar-accent">
+            <span className="font-cabin text-sm font-bold text-sidebar-accent-foreground">{shortName}</span>
           </div>
         ) : (
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-primary/20 flex items-center justify-center shrink-0">
-              <span className="text-primary font-cabin font-bold text-sm">{shortName}</span>
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-accent">
+              <span className="font-cabin text-sm font-bold text-sidebar-accent-foreground">{shortName}</span>
             </div>
             <div className="min-w-0">
-              <p className="text-sm font-cabin font-bold text-sidebar-foreground uppercase tracking-wider truncate">
+              <p className="truncate font-cabin text-sm font-bold uppercase tracking-wider text-sidebar-foreground">
                 {brandLine1}
               </p>
               {brandLine2 && (
-              <p className="text-[10px] text-sidebar-foreground/50 uppercase tracking-wider truncate">
+              <p className="truncate text-[10px] uppercase tracking-wider text-sidebar-foreground/70">
                 {brandLine2}
               </p>
               )}
@@ -108,12 +108,12 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onMobileClose
       </ScrollArea>
 
       {/* Collapse toggle (desktop only) */}
-      <div className="hidden lg:block border-t border-sidebar-border p-2">
+      <div className="hidden border-t border-sidebar-border p-2 lg:block">
         <Button
           variant="ghost"
           size="sm"
           onClick={onToggleCollapse}
-          className="w-full text-sidebar-foreground/50 hover:text-sidebar-foreground hover:bg-sidebar-accent/50"
+          className="w-full text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground"
         >
           <ChevronLeft className={cn("w-4 h-4 transition-transform", collapsed && "rotate-180")} />
           {!collapsed && <span className="ml-2 text-xs uppercase tracking-wider">Collapse</span>}
@@ -127,8 +127,8 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onMobileClose
       {/* Desktop sidebar */}
       <aside
         className={cn(
-          "hidden lg:flex flex-col fixed left-0 top-0 bottom-0 z-30 bg-sidebar border-r border-sidebar-border transition-all duration-300",
-          collapsed ? "w-[60px]" : "w-[250px]"
+          "fixed bottom-0 left-0 top-0 z-30 hidden flex-col border-r border-sidebar-border bg-sidebar/95 text-sidebar-foreground backdrop-blur-xl shadow-[0_10px_26px_rgba(47,62,64,0.05)] transition-all duration-300 lg:flex",
+          collapsed ? "w-15" : "w-62.5"
         )}
       >
         {sidebarContent}
@@ -142,7 +142,7 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onMobileClose
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="lg:hidden fixed inset-0 z-40 bg-black/60 backdrop-blur-sm"
+              className="fixed inset-0 z-40 bg-black/45 backdrop-blur-sm lg:hidden"
               onClick={onMobileClose}
             />
             <motion.aside
@@ -150,7 +150,7 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onMobileClose
               animate={{ x: 0 }}
               exit={{ x: -300 }}
               transition={{ type: "spring", damping: 25, stiffness: 300 }}
-              className="lg:hidden fixed left-0 top-0 bottom-0 z-50 w-[280px] bg-sidebar border-r border-sidebar-border"
+              className="fixed bottom-0 left-0 top-0 z-50 w-70 border-r border-sidebar-border bg-sidebar/95 text-sidebar-foreground backdrop-blur-xl lg:hidden"
             >
               {/* Close button */}
               <div className="absolute top-4 right-4">
@@ -158,7 +158,7 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onMobileClose
                   variant="ghost"
                   size="icon"
                   onClick={onMobileClose}
-                  className="text-sidebar-foreground/50 hover:text-sidebar-foreground"
+                  className="text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground"
                   aria-label="Close navigation"
                 >
                   <X className="w-4 h-4" />

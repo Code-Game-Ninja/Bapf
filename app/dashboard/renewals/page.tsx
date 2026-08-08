@@ -1,847 +1,393 @@
 "use client";
 
-import { useState, useMemo, useCallback } from "react";
+import { useState, useMemo } from "react";
 import { motion } from "framer-motion";
-import { toast } from "sonner";
 import { useRouter } from "next/navigation";
+import useSWR from "swr";
 import {
-  CalendarClock,
-  Search,
-  Plus,
-  Filter,
-  AlertCircle,
-  Phone,
-  CheckCircle2,
-  XCircle,
-  ChevronLeft,
-  ChevronRight,
-  Eye,
-  Send,
-  RefreshCw,
-  BarChart3,
-  Loader2,
-  Calendar,
-  List,
-  Trash2,
-  Mail,
+  RefreshCw, Search, Filter, List, LayoutGrid, Download,
+  AlertCircle, Phone, TrendingUp, CheckCircle2, XCircle,
+  IndianRupee, Eye, Loader2, X,
 } from "lucide-react";
+import { toast } from "sonner";
+import { format } from "date-fns";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-
-import { ExportButton } from "@/components/global";
-import { RenewalCalendar } from "@/components/renewals/renewal-calendar";
+  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
+} from "@/components/ui/table";
 import {
-  StatusUpdateDialog,
-  RenewalQuickActions,
-} from "@/components/renewals/renewal-actions";
-import {
-  useRenewals,
-  useRenewalStats,
-  useOverdueRenewals,
-  invalidateRenewals,
-} from "@/lib/hooks/use-renewals";
-import { renewalService } from "@/lib/services/renewal.service";
-import { customerService } from "@/lib/services/customer.service";
-import { auditLogService } from "@/lib/services/audit-log.service";
-
-
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
+import { pageTransition, staggerContainer, staggerItem } from "@/lib/helpers/animations";
 import { useAuth } from "@/lib/context/auth-context";
-import { useAppSettings } from "@/lib/context/app-settings-context";
-import { RENEWAL_STATUSES } from "@/lib/validations/renewal";
-import { sendWhatsAppReminder } from "@/lib/helpers/whatsapp";
-import { friendlyError } from "@/lib/helpers/friendly-error";
-import { staggerContainer, staggerItem } from "@/lib/helpers/animations";
-import type { Renewal, RenewalStatus } from "@/lib/types";
+import { RenewalRiskBadge } from "@/components/renewals/RenewalRiskBadge";
+import { RenewalStageSelector } from "@/components/renewals/RenewalStageSelector";
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 50;
 
-function getStatusColor(status: RenewalStatus): string {
-  return RENEWAL_STATUSES.find((s) => s.value === status)?.color || "#5D5D5D";
+const STAGE_COLORS: Record<string, string> = {
+  due: "bg-amber-500/10 text-amber-400 border-amber-500/20",
+  contacted: "bg-blue-500/10 text-blue-400 border-blue-500/20",
+  negotiating: "bg-purple-500/10 text-purple-400 border-purple-500/20",
+  renewed: "bg-green-500/10 text-green-400 border-green-500/20",
+  lost: "bg-red-500/10 text-red-400 border-red-500/20",
+};
+
+const KANBAN_STAGES = ["due", "contacted", "negotiating", "renewed", "lost"] as const;
+
+function fmt(n: number) {
+  if (n >= 10_00_000) return `₹${(n / 10_00_000).toFixed(1)}L`;
+  if (n >= 1_000) return `₹${(n / 1_000).toFixed(0)}K`;
+  return `₹${n.toLocaleString("en-IN")}`;
 }
 
-function getStatusIcon(status: RenewalStatus) {
-  switch (status) {
-    case "due":
-      return <AlertCircle className="h-3.5 w-3.5" />;
-    case "contacted":
-      return <Phone className="h-3.5 w-3.5" />;
-    case "renewed":
-      return <CheckCircle2 className="h-3.5 w-3.5" />;
-    case "lost":
-      return <XCircle className="h-3.5 w-3.5" />;
-  }
+async function fetcher(url: string, token: string) {
+  const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+  if (!res.ok) throw new Error("Failed to fetch");
+  return res.json();
 }
 
-function daysUntil(date: Date): number {
-  const now = new Date();
-  now.setHours(0, 0, 0, 0);
-  const d = new Date(date);
-  d.setHours(0, 0, 0, 0);
-  return Math.ceil((d.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-}
-
-export default function RenewalsPage() {
+export default function RenewalCockpitPage() {
   const router = useRouter();
-  const { user } = useAuth();
-  const { settings } = useAppSettings();
-  const isAdminOrManager = user?.role === "admin" || user?.role === "manager";
+  const { session, role } = useAuth();
+  const token = session?.access_token ?? "";
 
-  // View mode
-  const [viewMode, setViewMode] = useState<"list" | "calendar">("list");
-
-  // Filters
-  const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [viewMode, setViewMode] = useState<"list" | "kanban">("list");
+  const [search, setSearch] = useState("");
+  const [stageFilter, setStageFilter] = useState("all");
+  const [policyTypeFilter, setPolicyTypeFilter] = useState("all");
   const [page, setPage] = useState(1);
 
-  // Dialogs
-  const [selectedRenewal, setSelectedRenewal] = useState<Renewal | null>(null);
-  const [showStatusDialog, setShowStatusDialog] = useState(false);
-  const [isGenerating, setIsGenerating] = useState(false);
-  const [deleteTarget, setDeleteTarget] = useState<Renewal | null>(null);
-  const [sendingReminderId, setSendingReminderId] = useState<string | null>(null);
+  // Build query params
+  const params = new URLSearchParams();
+  if (stageFilter !== "all") params.set("stage", stageFilter);
+  if (policyTypeFilter !== "all") params.set("policy_type", policyTypeFilter);
+  if (search) params.set("search", search);
+  params.set("limit", "200"); // load more for kanban
 
-  // Data
-  const { data: allRenewals, isLoading } = useRenewals();
-  const { data: stats } = useRenewalStats();
-  const { data: overdueRenewals } = useOverdueRenewals();
+  const { data: pipelineData, isLoading, mutate } = useSWR(
+    token ? [`/api/renewals/pipeline?${params}`, token] : null,
+    ([url, t]) => fetcher(url, t),
+    { revalidateOnFocus: false }
+  );
 
-  // Filtered + paginated
-  const filtered = useMemo(() => {
-    if (!allRenewals) return [];
-    let result = [...allRenewals];
+  const { data: analytics } = useSWR(
+    token ? [`/api/renewals/analytics`, token] : null,
+    ([url, t]) => fetcher(url, t),
+    { revalidateOnFocus: false }
+  );
 
-    // Status filter
-    if (statusFilter !== "all") {
-      result = result.filter((r) => r.status === statusFilter);
+  const entries = pipelineData?.data ?? [];
+
+  // Paginate for list view
+  const totalPages = Math.ceil(entries.length / PAGE_SIZE);
+  const paginated = entries.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
+  // Kanban grouping
+  const kanbanGroups = useMemo(() => {
+    const groups: Record<string, any[]> = {};
+    for (const stage of KANBAN_STAGES) groups[stage] = [];
+    for (const entry of entries) {
+      if (groups[entry.stage]) groups[entry.stage].push(entry);
     }
+    return groups;
+  }, [entries]);
 
-    // Search
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      result = result.filter(
-        (r) =>
-          r.policy_number?.toLowerCase().includes(q) ||
-          r.customer_name?.toLowerCase().includes(q)
-      );
-    }
+  const handleExport = async () => {
+    if (!token) return;
+    const ids = entries.map((e: any) => e.id);
+    if (ids.length === 0) { toast.error("No renewals to export"); return; }
 
-    return result;
-  }, [allRenewals, statusFilter, searchQuery]);
-
-  const paginated = useMemo(() => {
-    const start = (page - 1) * PAGE_SIZE;
-    return filtered.slice(start, start + PAGE_SIZE);
-  }, [filtered, page]);
-
-  const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
-
-  // Auto-generate renewals from expiring policies
-  const handleAutoGenerate = useCallback(async () => {
-    if (!user || !isAdminOrManager) return;
-    setIsGenerating(true);
     try {
-      const now = new Date();
-      const reminderDaysOut = new Date(now);
-      reminderDaysOut.setDate(reminderDaysOut.getDate() + settings.renewal_reminder_days);
-
-      const { created, skipped } = await renewalService.bulkCreateFromExpiring(
-        now,
-        reminderDaysOut,
-        user.uid
-      );
-      toast.success(`Created ${created} renewal(s), skipped ${skipped} existing`);
-      invalidateRenewals();
-    } catch (err: any) {
-      toast.error(friendlyError(err, "Failed to generate renewals"));
-    } finally {
-      setIsGenerating(false);
+      const res = await fetch("/api/renewals/bulk", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ action: "export_csv", ids }),
+      });
+      if (!res.ok) throw new Error("Export failed");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `renewals-${Date.now()}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast.success("Exported successfully");
+    } catch {
+      toast.error("Export failed");
     }
-  }, [user]);
+  };
 
-  // WhatsApp shortcut
-  const handleWhatsApp = useCallback(
-    async (renewal: Renewal) => {
-      try {
-        // Need customer phone — fetch it
-        const customer = await customerService.getById(renewal.customer_id);
-        if (!customer?.phone) {
-          toast.error("Customer phone number not found");
-          return;
-        }
+  const stageCounts = analytics?.stageCounts ?? {};
+  const conversionRate = analytics?.conversionRate ?? 0;
+  const premiumAtRisk = analytics?.premiumAtRisk ?? 0;
 
-        const dueDate = renewal.due_date ? new Date(renewal.due_date) : undefined;
-        sendWhatsAppReminder({
-          customerName: renewal.customer_name || "Customer",
-          customerPhone: customer.phone,
-          policyNumber: renewal.policy_number || "N/A",
-          dueDate: dueDate
-            ? dueDate.toLocaleDateString("en-IN", {
-                day: "2-digit",
-                month: "short",
-                year: "numeric",
-              })
-            : "N/A",
-        });
-
-        // Mark as contacted if currently "due" (only admin/manager can update)
-        if (renewal.status === "due" && user && isAdminOrManager) {
-          await renewalService.markContacted(
-            renewal.id,
-            user.uid,
-            "WhatsApp reminder sent"
-          );
-          invalidateRenewals();
-          toast.success("Reminder sent & marked as contacted");
-          auditLogService.logAction(
-            user.uid, user.name || "", "update", "renewals",
-            `Sent WhatsApp reminder & marked renewal ${renewal.id} as contacted`
-          ).catch(() => {});
-        }
-      } catch (err: any) {
-        toast.error("Failed to send reminder");
-      }
-    },
-    [user]
-  );
-
-  // Calendar clicks
-  function handleCalendarDayClick(date: string, renewals: Renewal[]) {
-    // Switch to list view filtered for that day's renewals
-    // For simplicity, just show first renewal's dialog
-    if (renewals.length === 1) {
-      setSelectedRenewal(renewals[0]);
-      setShowStatusDialog(true);
-    }
-  }
-
-  // Send email reminder for a renewal
-  const handleEmailReminder = useCallback(
-    async (renewal: Renewal) => {
-      if (!user) return;
-      setSendingReminderId(renewal.id);
-      try {
-        const { supabase } = await import("@/lib/supabase/client");
-        const { data: { session } } = await supabase.auth.getSession();
-        const token = session?.access_token;
-        if (!token) {
-          toast.error("Not authenticated");
-          return;
-        }
-
-        const res = await fetch("/api/email/send-reminder", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            policy_id: renewal.policy_id,
-            renewal_id: renewal.id,
-            type: "payment_due",
-          }),
-        });
-
-        const data = await res.json();
-        if (!res.ok) {
-          toast.error(data.error || "Failed to send reminder");
-          return;
-        }
-
-        toast.success(`Payment reminder sent to ${data.sentTo}`);
-
-        // Auto-mark as contacted if currently "due"
-        if (renewal.status === "due" && isAdminOrManager) {
-          await renewalService.markContacted(
-            renewal.id,
-            user.uid,
-            "Email payment reminder sent"
-          );
-          invalidateRenewals();
-          auditLogService.logAction(
-            user.uid, user.name || "", "update", "renewals",
-            `Sent email reminder & marked renewal ${renewal.id} as contacted`
-          ).catch(() => {});
-        }
-      } catch (err: any) {
-        toast.error("Failed to send reminder email");
-      } finally {
-        setSendingReminderId(null);
-      }
-    },
-    [user]
-  );
-
-  function handleCalendarRenewalClick(renewal: Renewal) {
-    setSelectedRenewal(renewal);
-    setShowStatusDialog(true);
-  }
+  const metrics = [
+    { label: "Due", value: stageCounts.due ?? 0, color: "text-amber-400", icon: AlertCircle },
+    { label: "Contacted", value: stageCounts.contacted ?? 0, color: "text-blue-400", icon: Phone },
+    { label: "Negotiating", value: stageCounts.negotiating ?? 0, color: "text-purple-400", icon: TrendingUp },
+    { label: "Renewed", value: stageCounts.renewed ?? 0, color: "text-green-400", icon: CheckCircle2 },
+    { label: "Lost", value: stageCounts.lost ?? 0, color: "text-red-400", icon: XCircle },
+    { label: "Conversion", value: `${conversionRate}%`, color: "text-primary", icon: TrendingUp },
+    { label: "Premium at Risk", value: fmt(premiumAtRisk), color: "text-orange-400", icon: IndianRupee },
+  ];
 
   return (
-    <>
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="space-y-6"
-      >
-        {/* Page Header */}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="font-heading text-2xl font-bold text-foreground">
-              Renewals
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              Track policy renewals, send reminders, and manage follow-ups
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <ExportButton
-              data={filtered.map((r) => ({
-                policy_number: r.policy_number || "",
-                customer_name: r.customer_name || "",
-                due_date: r.due_date ? new Date(r.due_date).toLocaleDateString("en-IN") : "",
-                status: r.status,
-                notes: r.notes || "",
-              }))}
-              filename="renewals"
-              columns={{
-                policy_number: "Policy #",
-                customer_name: "Customer",
-                due_date: "Due Date",
-                status: "Status",
-                notes: "Notes",
-              }}
-            />
-            {isAdminOrManager && (
-              <Button
-                onClick={handleAutoGenerate}
-                disabled={isGenerating}
-                className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
-              >
-                {isGenerating ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <RefreshCw className="h-4 w-4" />
-                )}
-                Auto-Generate (30 days)
-              </Button>
-            )}
-          </div>
+    <motion.div {...pageTransition} className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-heading font-bold text-foreground uppercase tracking-wider flex items-center gap-2">
+            <RefreshCw className="w-6 h-6 text-primary" />
+            Renewal Cockpit
+          </h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            Manage your renewal pipeline — {entries.length} renewals
+          </p>
         </div>
-
-        {/* Stats Cards */}
-        <motion.div
-          variants={staggerContainer}
-          initial="initial"
-          animate="animate"
-          className="grid grid-cols-2 gap-3 sm:grid-cols-5"
-        >
-          {[
-            {
-              label: "Due",
-              value: stats?.totalDue || 0,
-              color: "#EEAE9D",
-              icon: AlertCircle,
-            },
-            {
-              label: "Contacted",
-              value: stats?.contacted || 0,
-              color: "#60a5fa",
-              icon: Phone,
-            },
-            {
-              label: "Renewed",
-              value: stats?.renewed || 0,
-              color: "#4ade80",
-              icon: CheckCircle2,
-            },
-            {
-              label: "Lost",
-              value: stats?.lost || 0,
-              color: "#f87171",
-              icon: XCircle,
-            },
-            {
-              label: "Overdue",
-              value: stats?.overdue || 0,
-              color: "#ef4444",
-              icon: AlertCircle,
-            },
-          ].map((stat) => (
-            <motion.div key={stat.label} variants={staggerItem}>
-              <Card className="border-muted-foreground/20 bg-card-elevated">
-                <CardContent className="flex items-center gap-3 p-3">
-                  <div
-                    className="rounded-lg p-2"
-                    style={{ backgroundColor: `${stat.color}15` }}
-                  >
-                    <stat.icon
-                      className="h-4 w-4"
-                      style={{ color: stat.color }}
-                    />
-                  </div>
-                  <div>
-                    <p className="text-xl font-bold text-foreground">
-                      {stat.value}
-                    </p>
-                    <p className="text-xs text-muted-foreground">{stat.label}</p>
-                  </div>
-                </CardContent>
-              </Card>
-            </motion.div>
-          ))}
-        </motion.div>
-
-        {/* View Toggle + Filters */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-2">
-            {/* View mode toggle */}
-            <Tabs
-              value={viewMode}
-              onValueChange={(v) => setViewMode(v as "list" | "calendar")}
-            >
-              <TabsList className="h-9">
-                <TabsTrigger value="list" className="gap-1 px-3 text-xs">
-                  <List className="h-3.5 w-3.5" /> List
-                </TabsTrigger>
-                <TabsTrigger value="calendar" className="gap-1 px-3 text-xs">
-                  <Calendar className="h-3.5 w-3.5" /> Calendar
-                </TabsTrigger>
-              </TabsList>
-            </Tabs>
-
-            {/* Status filter */}
-            <Select value={statusFilter} onValueChange={(v) => { setStatusFilter(v); setPage(1); }}>
-              <SelectTrigger className="w-[140px]">
-                <Filter className="mr-2 h-3.5 w-3.5 text-muted-foreground" />
-                <SelectValue placeholder="All status" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Status</SelectItem>
-                {RENEWAL_STATUSES.map((s) => (
-                  <SelectItem key={s.value} value={s.value}>
-                    {s.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* Search */}
-          <div className="relative w-full sm:w-64">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              placeholder="Search by policy # or customer..."
-              value={searchQuery}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-                setPage(1);
-              }}
-              className="pl-10"
-            />
-          </div>
+        <div className="flex gap-2">
+          <Button variant="outline" size="sm" onClick={handleExport} className="gap-2">
+            <Download className="w-4 h-4" /> Export
+          </Button>
+          {(role === "admin" || role === "manager") && (
+            <Button size="sm" onClick={() => router.push("/dashboard/renewals/new")} className="gap-2">
+              + Add Renewal
+            </Button>
+          )}
         </div>
+      </div>
 
-        {/* Calendar View */}
-        {viewMode === "calendar" && (
-          <RenewalCalendar
-            onDayClick={handleCalendarDayClick}
-            onRenewalClick={handleCalendarRenewalClick}
+      {/* Metrics Bar */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+        {metrics.map(({ label, value, color, icon: Icon }) => (
+          <div key={label} className="bg-card border border-border rounded-xl p-3 flex flex-col gap-1">
+            <div className="flex items-center gap-1.5">
+              <Icon className={`w-3.5 h-3.5 ${color}`} />
+              <p className="text-xs text-muted-foreground font-heading uppercase tracking-wider truncate">{label}</p>
+            </div>
+            <p className={`text-xl font-bold ${color}`}>{value}</p>
+          </div>
+        ))}
+      </div>
+
+      {/* Filters + View Toggle */}
+      <div className="flex flex-col sm:flex-row gap-3">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+          <Input
+            placeholder="Search customer, policy #, insurer..."
+            value={search}
+            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+            className="pl-9"
           />
-        )}
+          {search && (
+            <button onClick={() => setSearch("")} className="absolute right-3 top-1/2 -translate-y-1/2">
+              <X className="w-4 h-4 text-muted-foreground" />
+            </button>
+          )}
+        </div>
 
-        {/* List View */}
-        {viewMode === "list" && (
-          <>
-            {isLoading ? (
-              <div className="space-y-3">
-                {Array.from({ length: 5 }).map((_, i) => (
-                  <Skeleton key={i} className="h-16 w-full rounded-lg" />
+        <Select value={stageFilter} onValueChange={(v) => { setStageFilter(v); setPage(1); }}>
+          <SelectTrigger className="w-[140px]">
+            <Filter className="w-3.5 h-3.5 mr-2 text-muted-foreground" />
+            <SelectValue placeholder="Stage" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Stages</SelectItem>
+            {KANBAN_STAGES.map((s) => (
+              <SelectItem key={s} value={s} className="capitalize">{s}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select value={policyTypeFilter} onValueChange={(v) => { setPolicyTypeFilter(v); setPage(1); }}>
+          <SelectTrigger className="w-[150px]">
+            <SelectValue placeholder="Policy Type" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Types</SelectItem>
+            {["motor", "health", "life", "fire", "marine", "other"].map((t) => (
+              <SelectItem key={t} value={t} className="capitalize">{t}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <div className="flex gap-1 border border-border rounded-lg p-1">
+          <Button
+            size="sm"
+            variant={viewMode === "list" ? "default" : "ghost"}
+            className="h-7 px-2"
+            onClick={() => setViewMode("list")}
+          >
+            <List className="w-3.5 h-3.5" />
+          </Button>
+          <Button
+            size="sm"
+            variant={viewMode === "kanban" ? "default" : "ghost"}
+            className="h-7 px-2"
+            onClick={() => setViewMode("kanban")}
+          >
+            <LayoutGrid className="w-3.5 h-3.5" />
+          </Button>
+        </div>
+      </div>
+
+      {/* Content */}
+      {isLoading ? (
+        <div className="space-y-3">
+          {[...Array(5)].map((_, i) => <Skeleton key={i} className="h-14 w-full" />)}
+        </div>
+      ) : entries.length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-20 gap-4 bg-card border border-border rounded-xl">
+          <RefreshCw className="w-12 h-12 text-muted-foreground/40" />
+          <p className="text-muted-foreground">No renewals in pipeline.</p>
+        </div>
+      ) : viewMode === "list" ? (
+        <>
+          <div className="bg-card border border-border rounded-xl overflow-hidden">
+            <Table>
+              <TableHeader>
+                <TableRow className="border-border hover:bg-transparent">
+                  <TableHead className="text-xs uppercase tracking-wider font-heading">Customer</TableHead>
+                  <TableHead className="text-xs uppercase tracking-wider font-heading hidden md:table-cell">Policy #</TableHead>
+                  <TableHead className="text-xs uppercase tracking-wider font-heading hidden lg:table-cell">Type</TableHead>
+                  <TableHead className="text-xs uppercase tracking-wider font-heading">Expiry</TableHead>
+                  <TableHead className="text-xs uppercase tracking-wider font-heading hidden md:table-cell">Premium</TableHead>
+                  <TableHead className="text-xs uppercase tracking-wider font-heading">Risk</TableHead>
+                  <TableHead className="text-xs uppercase tracking-wider font-heading">Stage</TableHead>
+                  <TableHead className="text-xs uppercase tracking-wider font-heading hidden lg:table-cell">Last Contact</TableHead>
+                  <TableHead className="text-xs uppercase tracking-wider font-heading text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {paginated.map((entry: any) => (
+                  <TableRow
+                    key={entry.id}
+                    className="border-border hover:bg-muted/30 cursor-pointer"
+                    onClick={() => router.push(`/dashboard/renewals/${entry.id}`)}
+                  >
+                    <TableCell>
+                      <div>
+                        <p className="text-sm font-medium">{entry.customers?.name ?? "—"}</p>
+                        <p className="text-xs text-muted-foreground">{entry.customers?.phone ?? ""}</p>
+                      </div>
+                    </TableCell>
+                    <TableCell className="hidden md:table-cell font-mono text-xs">
+                      {entry.policies?.policy_number ?? "—"}
+                    </TableCell>
+                    <TableCell className="hidden lg:table-cell text-xs capitalize">
+                      {entry.policies?.policy_type?.replace(/_/g, " ") ?? "—"}
+                    </TableCell>
+                    <TableCell className="text-xs">
+                      {entry.policies?.end_date
+                        ? format(new Date(entry.policies.end_date), "dd MMM yyyy")
+                        : "—"}
+                    </TableCell>
+                    <TableCell className="hidden md:table-cell text-xs">
+                      {entry.policies?.premium_amount
+                        ? fmt(entry.policies.premium_amount)
+                        : "—"}
+                    </TableCell>
+                    <TableCell>
+                      <RenewalRiskBadge score={entry.risk_score ?? 0} />
+                    </TableCell>
+                    <TableCell>
+                      <Badge
+                        variant="outline"
+                        className={`text-xs capitalize ${STAGE_COLORS[entry.stage] ?? ""}`}
+                      >
+                        {entry.stage}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="hidden lg:table-cell text-xs text-muted-foreground">
+                      {entry.last_contact_date
+                        ? format(new Date(entry.last_contact_date), "dd MMM")
+                        : "Never"}
+                    </TableCell>
+                    <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 w-7 p-0"
+                        onClick={() => router.push(`/dashboard/renewals/${entry.id}`)}
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
                 ))}
+              </TableBody>
+            </Table>
+          </div>
+
+          {/* Pagination */}
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between">
+              <p className="text-sm text-muted-foreground">
+                Showing {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, entries.length)} of {entries.length}
+              </p>
+              <div className="flex gap-2">
+                <Button variant="outline" size="sm" disabled={page === 1} onClick={() => setPage((p) => p - 1)}>
+                  Previous
+                </Button>
+                <Button variant="outline" size="sm" disabled={page === totalPages} onClick={() => setPage((p) => p + 1)}>
+                  Next
+                </Button>
               </div>
-            ) : filtered.length === 0 ? (
-              <Card className="border-muted-foreground/20 bg-card-elevated">
-                <CardContent className="flex flex-col items-center gap-3 py-12">
-                  <CalendarClock className="h-12 w-12 text-muted-foreground/40" />
-                  <p className="text-sm text-muted-foreground">
-                    {searchQuery || statusFilter !== "all"
-                      ? "No renewals match your filters"
-                      : "No renewals yet. Click \"Auto-Generate\" to create from expiring policies."}
-                  </p>
-                </CardContent>
-              </Card>
-            ) : (
-              <>
-                {/* Desktop Table */}
-                <div className="hidden md:block">
-                  <Card className="border-muted-foreground/20 bg-card-elevated">
-                    <Table>
-                      <TableHeader>
-                        <TableRow className="border-muted-foreground/20">
-                          <TableHead className="text-muted-foreground">Policy #</TableHead>
-                          <TableHead className="text-muted-foreground">Customer</TableHead>
-                          <TableHead className="text-muted-foreground">Due Date</TableHead>
-                          <TableHead className="text-muted-foreground">Days Left</TableHead>
-                          <TableHead className="text-muted-foreground">Status</TableHead>
-                          <TableHead className="text-muted-foreground">Notes</TableHead>
-                          <TableHead className="text-right text-muted-foreground">
-                            Actions
-                          </TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {paginated.map((renewal) => {
-                          const dueDate = renewal.due_date ? new Date(renewal.due_date) : undefined;
-                          const days = dueDate ? daysUntil(dueDate) : null;
-                          const isOverdue = days !== null && days < 0;
-
-                          return (
-                            <TableRow
-                              key={renewal.id}
-                              className="cursor-pointer border-muted-foreground/10 transition-colors hover:bg-card"
-                              onClick={() => {
-                                setSelectedRenewal(renewal);
-                                setShowStatusDialog(true);
-                              }}
-                            >
-                              <TableCell className="font-mono text-sm text-foreground">
-                                {renewal.policy_number || "—"}
-                              </TableCell>
-                              <TableCell className="text-sm text-foreground">
-                                {renewal.customer_name || "—"}
-                              </TableCell>
-                              <TableCell className="text-sm text-muted-foreground">
-                                {dueDate?.toLocaleDateString("en-IN", {
-                                  day: "2-digit",
-                                  month: "short",
-                                  year: "numeric",
-                                }) || "—"}
-                              </TableCell>
-                              <TableCell>
-                                {days !== null && (
-                                  <Badge
-                                    variant={isOverdue ? "destructive" : "outline"}
-                                    className="text-xs"
-                                  >
-                                    {isOverdue
-                                      ? `${Math.abs(days)}d overdue`
-                                      : days === 0
-                                        ? "Today"
-                                        : `${days}d left`}
-                                  </Badge>
-                                )}
-                              </TableCell>
-                              <TableCell>
-                                <Badge
-                                  className="gap-1 text-xs"
-                                  style={{
-                                    backgroundColor: `${getStatusColor(renewal.status)}20`,
-                                    color: getStatusColor(renewal.status),
-                                  }}
-                                >
-                                  {getStatusIcon(renewal.status)}
-                                  {renewal.status}
-                                </Badge>
-                              </TableCell>
-                              <TableCell className="max-w-[200px] truncate text-xs text-muted-foreground">
-                                {renewal.notes || "—"}
-                              </TableCell>
-                              <TableCell>
-                                <div className="flex items-center justify-end gap-1">
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-7 w-7 text-amber-500 hover:text-amber-400 hover:bg-amber-500/10"
-                                    title="Send Email Reminder"
-                                    disabled={sendingReminderId === renewal.id}
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleEmailReminder(renewal);
-                                    }}
-                                  >
-                                    {sendingReminderId === renewal.id ? (
-                                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                    ) : (
-                                      <Mail className="h-3.5 w-3.5" />
-                                    )}
-                                  </Button>
-                                  {isAdminOrManager && (
-                                    <Button
-                                      variant="ghost"
-                                      size="icon"
-                                      className="h-7 w-7 text-green-500 hover:text-green-400"
-                                      title="Send WhatsApp Reminder"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        handleWhatsApp(renewal);
-                                      }}
-                                    >
-                                      <Send className="h-3.5 w-3.5" />
-                                    </Button>
-                                  )}
-                                  <RenewalQuickActions renewal={renewal} />
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-7 w-7"
-                                    title="Update Status"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setSelectedRenewal(renewal);
-                                      setShowStatusDialog(true);
-                                    }}
-                                  >
-                                    <Eye className="h-3.5 w-3.5" />
-                                  </Button>
-                                  {user?.role === "admin" && (
-                                    <Button
-                                      variant="ghost"
-                                      size="icon"
-                                      className="h-7 w-7 text-red-400 hover:text-red-300 hover:bg-red-500/10"
-                                      title="Delete Renewal"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        setDeleteTarget(renewal);
-                                      }}
-                                    >
-                                      <Trash2 className="h-3.5 w-3.5" />
-                                    </Button>
-                                  )}
-                                </div>
-                              </TableCell>
-                            </TableRow>
-                          );
-                        })}
-                      </TableBody>
-                    </Table>
-                  </Card>
-                </div>
-
-                {/* Mobile Cards */}
-                <div className="space-y-2 md:hidden">
-                  {paginated.map((renewal) => {
-                    const dueDate = renewal.due_date ? new Date(renewal.due_date) : undefined;
-                    const days = dueDate ? daysUntil(dueDate) : null;
-                    const isOverdue = days !== null && days < 0;
-
-                    return (
-                      <Card
-                        key={renewal.id}
-                        className="border-muted-foreground/20 bg-card-elevated"
-                      >
-                        <CardContent className="p-3">
-                          <div className="flex items-start justify-between">
-                            <div className="space-y-1">
-                              <p className="font-mono text-sm font-medium text-foreground">
-                                {renewal.policy_number || "—"}
-                              </p>
-                              <p className="text-xs text-muted-foreground">
-                                {renewal.customer_name}
-                              </p>
-                              <div className="flex items-center gap-2">
-                                <span className="text-xs text-muted-foreground">
-                                  Due:{" "}
-                                  {dueDate?.toLocaleDateString("en-IN", {
-                                    day: "2-digit",
-                                    month: "short",
-                                  })}
-                                </span>
-                                {days !== null && (
-                                  <Badge
-                                    variant={isOverdue ? "destructive" : "outline"}
-                                    className="text-[0.65rem]"
-                                  >
-                                    {isOverdue
-                                      ? `${Math.abs(days)}d overdue`
-                                      : days === 0
-                                        ? "Today"
-                                        : `${days}d`}
-                                  </Badge>
-                                )}
-                              </div>
-                            </div>
-                            <Badge
-                              className="gap-1 text-xs"
-                              style={{
-                                backgroundColor: `${getStatusColor(renewal.status)}20`,
-                                color: getStatusColor(renewal.status),
-                              }}
-                            >
-                              {getStatusIcon(renewal.status)}
-                              {renewal.status}
-                            </Badge>
-                          </div>
-                          <div className="mt-2 flex items-center justify-between border-t border-muted-foreground/10 pt-2">
-                            <RenewalQuickActions renewal={renewal} />
-                            <div className="flex items-center gap-1">
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-7 w-7 text-amber-500 hover:text-amber-400 hover:bg-amber-500/10"
-                                title="Send Email Reminder"
-                                disabled={sendingReminderId === renewal.id}
-                                onClick={() => handleEmailReminder(renewal)}
-                              >
-                                {sendingReminderId === renewal.id ? (
-                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                ) : (
-                                  <Mail className="h-3.5 w-3.5" />
-                                )}
-                              </Button>
-                              {isAdminOrManager && (
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-7 w-7 text-green-500"
-                                  onClick={() => handleWhatsApp(renewal)}
-                                >
-                                  <Send className="h-3.5 w-3.5" />
-                                </Button>
-                              )}
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-7 w-7"
-                                onClick={() => {
-                                  setSelectedRenewal(renewal);
-                                  setShowStatusDialog(true);
-                                }}
-                              >
-                                <Eye className="h-3.5 w-3.5" />
-                              </Button>
-                              {user?.role === "admin" && (
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-7 w-7 text-red-400 hover:text-red-300 hover:bg-red-500/10"
-                                  title="Delete Renewal"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setDeleteTarget(renewal);
-                                  }}
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </Button>
-                              )}
-                            </div>
-                          </div>
-                        </CardContent>
-                      </Card>
-                    );
-                  })}
-                </div>
-
-                {/* Pagination */}
-                {totalPages > 1 && (
-                  <div className="flex items-center justify-between">
-                    <p className="text-xs text-muted-foreground">
-                      Showing {(page - 1) * PAGE_SIZE + 1}—
-                      {Math.min(page * PAGE_SIZE, filtered.length)} of{" "}
-                      {filtered.length}
+            </div>
+          )}
+        </>
+      ) : (
+        /* Kanban View */
+        <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-5 gap-4 overflow-x-auto">
+          {KANBAN_STAGES.map((stage) => (
+            <div key={stage} className="min-w-[220px]">
+              <div className={`flex items-center justify-between mb-3 px-3 py-2 rounded-lg border ${STAGE_COLORS[stage]}`}>
+                <span className="text-xs font-heading font-bold uppercase tracking-wider capitalize">{stage}</span>
+                <Badge variant="outline" className={`text-xs ${STAGE_COLORS[stage]}`}>
+                  {kanbanGroups[stage]?.length ?? 0}
+                </Badge>
+              </div>
+              <div className="space-y-2">
+                {(kanbanGroups[stage] ?? []).map((entry: any) => (
+                  <button
+                    key={entry.id}
+                    onClick={() => router.push(`/dashboard/renewals/${entry.id}`)}
+                    className="w-full text-left p-3 rounded-xl bg-card border border-border hover:bg-muted/30 transition-colors"
+                  >
+                    <p className="text-sm font-medium truncate">{entry.customers?.name ?? "—"}</p>
+                    <p className="text-xs text-muted-foreground font-mono mt-0.5">
+                      {entry.policies?.policy_number ?? "—"}
                     </p>
-                    <div className="flex items-center gap-1">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8"
-                        disabled={page === 1}
-                        onClick={() => setPage((p) => p - 1)}
-                      >
-                        <ChevronLeft className="h-4 w-4" />
-                      </Button>
-                      <span className="px-2 text-xs text-muted-foreground">
-                        {page} / {totalPages}
+                    <div className="flex items-center justify-between mt-2">
+                      <RenewalRiskBadge score={entry.risk_score ?? 0} showScore={false} />
+                      <span className="text-xs text-muted-foreground">
+                        {entry.policies?.end_date
+                          ? format(new Date(entry.policies.end_date), "dd MMM")
+                          : "—"}
                       </span>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8"
-                        disabled={page >= totalPages}
-                        onClick={() => setPage((p) => p + 1)}
-                      >
-                        <ChevronRight className="h-4 w-4" />
-                      </Button>
                     </div>
+                    {entry.policies?.premium_amount && (
+                      <p className="text-xs text-muted-foreground mt-1">
+                        {fmt(entry.policies.premium_amount)}
+                      </p>
+                    )}
+                  </button>
+                ))}
+                {(kanbanGroups[stage] ?? []).length === 0 && (
+                  <div className="text-center py-6 text-xs text-muted-foreground border border-dashed border-border rounded-xl">
+                    No renewals
                   </div>
                 )}
-              </>
-            )}
-          </>
-        )}
-      </motion.div>
-
-      {/* Status Update Dialog */}
-      <StatusUpdateDialog
-        open={showStatusDialog}
-        onOpenChange={setShowStatusDialog}
-        renewal={selectedRenewal}
-        onSuccess={() => setSelectedRenewal(null)}
-      />
-
-      {/* Delete Confirmation Dialog */}
-      <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
-        <AlertDialogContent className="bg-card-elevated border-border-strong">
-          <AlertDialogHeader>
-            <AlertDialogTitle className="text-foreground">Delete Renewal</AlertDialogTitle>
-            <AlertDialogDescription className="text-muted-foreground">
-              Are you sure you want to delete this renewal{deleteTarget?.policy_number ? ` for ${deleteTarget.policy_number}` : ""}? This action cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel className="border-border-strong text-foreground">Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-red-600 text-white hover:bg-red-700"
-              onClick={async () => {
-                if (!deleteTarget || !user) return;
-                try {
-                  await renewalService.delete(deleteTarget.id);
-                  toast.success("Renewal deleted");
-                  invalidateRenewals();
-                  auditLogService.logAction(
-                    user.uid, user.name || "", "delete", "renewals",
-                    `Deleted renewal ${deleteTarget.id} (${deleteTarget.policy_number})`
-                  ).catch(() => {});
-                } catch {
-                  toast.error("Failed to delete renewal");
-                }
-                setDeleteTarget(null);
-              }}
-            >
-              Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </motion.div>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import { motion } from "framer-motion";
 import { useAuth } from "@/lib/context/auth-context";
 import { useAppSettings } from "@/lib/context/app-settings-context";
 import { useForm } from "react-hook-form";
@@ -9,8 +10,6 @@ import { toast } from "sonner";
 import {
   Card,
   CardContent,
-  CardHeader,
-  CardTitle,
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -61,10 +60,11 @@ import {
   UserPlus,
   Search,
   Loader2,
-  Users,
   Shield,
   UserCheck,
   UserX,
+  Sparkles,
+  Hash,
   ToggleLeft,
   ToggleRight,
   Pencil,
@@ -73,6 +73,7 @@ import {
   Upload,
 } from "lucide-react";
 import { UserBulkImport } from "@/components/users/user-bulk-import";
+import { pageTransition, staggerContainer, staggerItem, hoverLift } from "@/lib/helpers/animations";
 
 export default function UserManagementPage() {
   const { user: dbUser, loading: authLoading } = useAuth();
@@ -143,8 +144,8 @@ export default function UserManagementPage() {
 
   if (!dbUser || dbUser.role !== "admin") {
     return (
-      <div className="text-center py-20">
-        <Shield className="h-12 w-12 mx-auto text-border-strong mb-3" />
+      <div className="py-20 text-center">
+        <Shield className="mx-auto mb-3 h-12 w-12 text-muted-foreground" />
         <p className="text-muted-foreground">Admin access required</p>
       </div>
     );
@@ -169,16 +170,16 @@ export default function UserManagementPage() {
   const onCreateUser = async (data: CreateUserFormData) => {
     try {
       setCreating(true);
-      await userService.create({
+      const payload: Parameters<typeof userService.create>[0] = {
         name: data.name,
         email: data.email,
-        role: data.role as any,
+        role: data.role,
         phone: data.phone || "",
         password: data.password,
         status: "active",
-        uid: `uid-${Date.now()}`,
-        displayName: data.name,
-      } as any);
+      };
+
+      await userService.create(payload);
 
       toast.success(`User "${data.name}" created successfully`);
       invalidateUsers();
@@ -262,42 +263,50 @@ export default function UserManagementPage() {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground font-[family-name:var(--font-cabin)]">
-            User Management
-          </h1>
-          <p className="text-muted-foreground text-sm mt-1">
-            Manage team members and their access roles
-          </p>
-        </div>
+    <motion.div className="mx-auto max-w-7xl space-y-6" {...pageTransition}>
+      <section className="relative overflow-hidden rounded-3xl border border-border-strong/70 bg-card/95 p-5 shadow-[0_18px_42px_rgba(47,62,64,0.08)] sm:p-6">
+        <div className="pointer-events-none absolute -right-20 -top-20 h-48 w-48 rounded-full bg-primary/10 blur-3xl" />
+        <div className="pointer-events-none absolute -left-14 bottom-0 h-32 w-32 rounded-full bg-sky-500/10 blur-2xl" />
+        <div className="relative z-10 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="space-y-2">
+            <div className="inline-flex items-center gap-2 rounded-full border border-border/80 bg-card px-3 py-1 text-xs font-medium text-muted-foreground">
+              <Sparkles className="h-3.5 w-3.5 text-primary" />
+              Access control desk
+            </div>
+            <h1 className="text-2xl font-bold text-foreground font-heading uppercase tracking-[0.16em] sm:text-3xl">
+              User Management
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              Manage team members, access roles, and account activation.
+            </p>
+          </div>
 
-        {/* Action buttons */}
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setBulkImportOpen(true)}
-            className="gap-2"
-          >
-            <Upload className="h-4 w-4" />
-            Bulk Import
-          </Button>
-
-          {/* Create User Dialog */}
-          <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-            <DialogTrigger asChild>
+          <div className="flex items-center gap-2">
+            <motion.div {...hoverLift}>
               <Button
+                variant="outline"
                 size="sm"
-                className="bg-primary hover:bg-primary/90 text-primary-foreground"
+                onClick={() => setBulkImportOpen(true)}
+                className="gap-2 border-border bg-background/80 text-foreground hover:bg-muted/60"
               >
-                <UserPlus className="h-4 w-4 mr-1.5" />
-                Add User
+                <Upload className="h-4 w-4" />
+                Bulk Import
               </Button>
-            </DialogTrigger>
-          <DialogContent className="bg-card-elevated border-border-strong">
+            </motion.div>
+
+            <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+              <DialogTrigger asChild>
+                <motion.div {...hoverLift}>
+                  <Button
+                    size="sm"
+                    className="bg-primary text-primary-foreground hover:bg-primary/90"
+                  >
+                    <UserPlus className="mr-1.5 h-4 w-4" />
+                    Add User
+                  </Button>
+                </motion.div>
+              </DialogTrigger>
+          <DialogContent className="rounded-3xl border border-border-strong/70 bg-card">
             <DialogHeader>
               <DialogTitle className="text-foreground">
                 Create New User
@@ -315,7 +324,7 @@ export default function UserManagementPage() {
                 <Input
                   {...register("name")}
                   placeholder="Full name"
-                  className="bg-background border-border-strong text-foreground"
+                  className="border-border/80 bg-background/80 text-foreground"
                 />
                 {errors.name && (
                   <p className="text-red-400 text-sm mt-1">
@@ -330,7 +339,7 @@ export default function UserManagementPage() {
                   {...register("email")}
                   type="email"
                   placeholder="user@example.com"
-                  className="bg-background border-border-strong text-foreground"
+                  className="border-border/80 bg-background/80 text-foreground"
                 />
                 {errors.email && (
                   <p className="text-red-400 text-sm mt-1">
@@ -345,7 +354,7 @@ export default function UserManagementPage() {
                   {...register("password")}
                   type="password"
                   placeholder="Min 6 characters"
-                  className="bg-background border-border-strong text-foreground"
+                  className="border-border/80 bg-background/80 text-foreground"
                 />
                 {errors.password && (
                   <p className="text-red-400 text-sm mt-1">
@@ -362,10 +371,10 @@ export default function UserManagementPage() {
                     setValue("role", v as CreateUserFormData["role"])
                   }
                 >
-                  <SelectTrigger className="bg-background border-border-strong text-foreground">
+                  <SelectTrigger className="border-border/80 bg-background/80 text-foreground">
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent className="bg-card-elevated border-border-strong">
+                  <SelectContent className="border-border bg-popover">
                     {Object.entries(ROLE_CONFIG).map(([key, cfg]) => (
                       <SelectItem
                         key={key}
@@ -387,15 +396,15 @@ export default function UserManagementPage() {
                 <Input
                   {...register("phone")}
                   placeholder="+91 XXXXX XXXXX"
-                  className="bg-background border-border-strong text-foreground"
+                  className="border-border/80 bg-background/80 text-foreground"
                 />
               </div>
 
               <DialogFooter>
                 <Button
                   type="button"
-                  variant="ghost"
-                  className="text-muted-foreground"
+                  variant="outline"
+                  className="border-border/80 bg-background/80 text-muted-foreground"
                   onClick={() => setCreateOpen(false)}
                   disabled={creating}
                 >
@@ -417,73 +426,83 @@ export default function UserManagementPage() {
             </form>
           </DialogContent>
         </Dialog>
+          </div>
         </div>
-      </div>
+      </section>
 
       {/* Stats */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <Card className="bg-card-elevated border-border-strong">
-          <CardContent className="pt-4 pb-3 px-4">
-            <div className="flex items-center gap-2 text-muted-foreground">
-              <Users className="h-4 w-4" />
-              <span className="text-xs">Total Users</span>
-            </div>
-            <p className="text-2xl font-bold text-foreground mt-1">
-              {(users || []).length}
-            </p>
-          </CardContent>
-        </Card>
-        <Card className="bg-card-elevated border-border-strong">
-          <CardContent className="pt-4 pb-3 px-4">
-            <div className="flex items-center gap-2 text-muted-foreground">
-              <UserCheck className="h-4 w-4" />
-              <span className="text-xs">Active</span>
-            </div>
-            <p className="text-2xl font-bold text-green-400 mt-1">
-              {totalActive}
-            </p>
-          </CardContent>
-        </Card>
-        <Card className="bg-card-elevated border-border-strong">
-          <CardContent className="pt-4 pb-3 px-4">
-            <div className="flex items-center gap-2 text-muted-foreground">
-              <UserX className="h-4 w-4" />
-              <span className="text-xs">Inactive</span>
-            </div>
-            <p className="text-2xl font-bold text-muted-foreground mt-1">
-              {totalInactive}
-            </p>
-          </CardContent>
-        </Card>
-        <Card className="bg-card-elevated border-border-strong">
-          <CardContent className="pt-4 pb-3 px-4">
-            <div className="flex items-center gap-2 text-muted-foreground">
-              <Shield className="h-4 w-4" />
-              <span className="text-xs">Admins</span>
-            </div>
-            <p className="text-2xl font-bold text-red-400 mt-1">
-              {admins}
-            </p>
-          </CardContent>
-        </Card>
-      </div>
+      <motion.div
+        variants={staggerContainer}
+        initial="initial"
+        animate="animate"
+        className="grid grid-cols-2 gap-3 sm:grid-cols-4"
+      >
+        {[
+          {
+            icon: Hash,
+            label: "Total Users",
+            value: (users || []).length,
+            panel: "border-blue-500/30 bg-blue-500/10",
+            text: "text-blue-700 dark:text-blue-300",
+          },
+          {
+            icon: UserCheck,
+            label: "Active",
+            value: totalActive,
+            panel: "border-emerald-500/30 bg-emerald-500/10",
+            text: "text-emerald-700 dark:text-emerald-300",
+          },
+          {
+            icon: UserX,
+            label: "Inactive",
+            value: totalInactive,
+            panel: "border-zinc-500/30 bg-zinc-500/10",
+            text: "text-zinc-700 dark:text-zinc-300",
+          },
+          {
+            icon: Shield,
+            label: "Admins",
+            value: admins,
+            panel: "border-red-500/30 bg-red-500/10",
+            text: "text-red-700 dark:text-red-300",
+          },
+        ].map((item) => (
+          <motion.div key={item.label} variants={staggerItem} {...hoverLift}>
+            <Card className={item.panel}>
+              <CardContent className="px-4 py-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
+                      {item.label}
+                    </p>
+                    <p className={`mt-1 text-xl font-semibold tracking-tight ${item.text}`}>{item.value}</p>
+                  </div>
+                  <div className="rounded-lg border border-border/70 bg-card px-2 py-1 shadow-inner">
+                    <item.icon className={`h-4 w-4 ${item.text}`} />
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </motion.div>
+        ))}
+      </motion.div>
 
       {/* Filters */}
-      <div className="flex flex-col sm:flex-row gap-3">
+      <section className="flex flex-col gap-3 rounded-2xl border border-border-strong/70 bg-card/90 p-3 shadow-[0_10px_24px_rgba(47,62,64,0.06)] sm:flex-row">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             placeholder="Search by name or email..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="pl-10 bg-background border-border-strong text-foreground"
+            className="border-border/80 bg-background/80 pl-10 text-foreground"
           />
         </div>
         <Select value={roleFilter} onValueChange={setRoleFilter}>
-          <SelectTrigger className="w-[160px] bg-background border-border-strong text-foreground">
+          <SelectTrigger className="w-full border-border/80 bg-background/80 text-foreground sm:w-40">
             <SelectValue placeholder="All Roles" />
           </SelectTrigger>
-          <SelectContent className="bg-card-elevated border-border-strong">
+          <SelectContent className="border-border bg-popover">
             <SelectItem value="all" className="text-foreground">
               All Roles
             </SelectItem>
@@ -498,32 +517,32 @@ export default function UserManagementPage() {
             ))}
           </SelectContent>
         </Select>
-      </div>
+      </section>
 
       {/* Users Table */}
-      <Card className="bg-card-elevated border-border-strong">
+      <Card className="overflow-hidden rounded-2xl border border-border-strong/70 bg-card/95 shadow-[0_12px_28px_rgba(47,62,64,0.06)]">
         <CardContent className="p-0">
           {isLoading ? (
-            <div className="flex items-center justify-center py-16">
-              <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            <div className="flex items-center justify-center py-12">
+              <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
             </div>
           ) : !filtered.length ? (
-            <div className="text-center py-16">
-              <UserCog className="h-12 w-12 text-border-strong mx-auto mb-3" />
+            <div className="border-dashed border-border-strong/60 bg-card/85 py-14 text-center">
+              <UserCog className="mx-auto mb-3 h-12 w-12 text-muted-foreground" />
               <p className="text-muted-foreground">No users found</p>
             </div>
           ) : (
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
-                  <TableRow className="border-border-strong">
-                    <TableHead className="text-muted-foreground">Name</TableHead>
-                    <TableHead className="text-muted-foreground">Email</TableHead>
-                    <TableHead className="text-muted-foreground">Role</TableHead>
-                    <TableHead className="text-muted-foreground">Status</TableHead>
-                    <TableHead className="text-muted-foreground">Phone</TableHead>
-                    <TableHead className="text-muted-foreground">Last Login</TableHead>
-                    <TableHead className="text-muted-foreground">Actions</TableHead>
+                  <TableRow className="border-border/80 bg-muted/20">
+                    <TableHead className="font-heading text-[11px] uppercase tracking-[0.14em] text-muted-foreground">Name</TableHead>
+                    <TableHead className="font-heading text-[11px] uppercase tracking-[0.14em] text-muted-foreground">Email</TableHead>
+                    <TableHead className="font-heading text-[11px] uppercase tracking-[0.14em] text-muted-foreground">Role</TableHead>
+                    <TableHead className="font-heading text-[11px] uppercase tracking-[0.14em] text-muted-foreground">Status</TableHead>
+                    <TableHead className="font-heading text-[11px] uppercase tracking-[0.14em] text-muted-foreground">Phone</TableHead>
+                    <TableHead className="font-heading text-[11px] uppercase tracking-[0.14em] text-muted-foreground">Last Login</TableHead>
+                    <TableHead className="font-heading text-[11px] uppercase tracking-[0.14em] text-muted-foreground">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -536,7 +555,7 @@ export default function UserManagementPage() {
                       ];
 
                     return (
-                      <TableRow key={u.id} className="border-border-strong">
+                      <TableRow key={u.id} className="border-border/70 hover:bg-muted/35">
                         <TableCell className="text-foreground font-medium">
                           {u.name}
                         </TableCell>
@@ -568,7 +587,7 @@ export default function UserManagementPage() {
                           </Badge>
                         </TableCell>
                         <TableCell className="text-muted-foreground text-sm">
-                          {u.phone || "—"}
+                          {u.phone || "-"}
                         </TableCell>
                         <TableCell className="text-muted-foreground text-sm">
                           {u.lastLoginAt
@@ -577,7 +596,7 @@ export default function UserManagementPage() {
                                   day: "numeric",
                                   month: "short",
                                 })
-                            : "Never"}
+                            : "-"}
                         </TableCell>
                         <TableCell>
                           <div className="flex items-center gap-1">
@@ -586,7 +605,7 @@ export default function UserManagementPage() {
                                 <Button
                                   variant="ghost"
                                   size="sm"
-                                  className="text-muted-foreground hover:text-foreground"
+                                  className="text-muted-foreground hover:bg-muted/60 hover:text-foreground"
                                   onClick={() => openEditDialog(u)}
                                 >
                                   <Pencil className="h-4 w-4 mr-1" />
@@ -595,7 +614,7 @@ export default function UserManagementPage() {
                                 <Button
                                   variant="ghost"
                                   size="sm"
-                                  className="text-muted-foreground hover:text-foreground"
+                                  className="text-muted-foreground hover:bg-muted/60 hover:text-foreground"
                                   onClick={() =>
                                     toggleStatus(u.id, u.status)
                                   }
@@ -625,7 +644,7 @@ export default function UserManagementPage() {
 
       {/* Edit User Dialog */}
       <Dialog open={editOpen} onOpenChange={(open) => { setEditOpen(open); if (!open) setEditingUser(null); }}>
-        <DialogContent className="bg-card-elevated border-border-strong">
+        <DialogContent className="rounded-3xl border border-border-strong/70 bg-card">
           <DialogHeader>
             <DialogTitle className="text-foreground">
               Edit User
@@ -643,7 +662,7 @@ export default function UserManagementPage() {
               <Input
                 {...editRegister("name")}
                 placeholder="Full name"
-                className="bg-background border-border-strong text-foreground"
+                className="border-border/80 bg-background/80 text-foreground"
               />
               {editErrors.name && (
                 <p className="text-red-400 text-sm mt-1">
@@ -660,10 +679,10 @@ export default function UserManagementPage() {
                   setEditValue("role", v as EditUserFormData["role"])
                 }
               >
-                <SelectTrigger className="bg-background border-border-strong text-foreground">
+                <SelectTrigger className="border-border/80 bg-background/80 text-foreground">
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent className="bg-card-elevated border-border-strong">
+                <SelectContent className="border-border bg-popover">
                   {Object.entries(ROLE_CONFIG).map(([key, cfg]) => (
                     <SelectItem
                       key={key}
@@ -685,7 +704,7 @@ export default function UserManagementPage() {
               <Input
                 {...editRegister("phone")}
                 placeholder="+91 XXXXX XXXXX"
-                className="bg-background border-border-strong text-foreground"
+                className="border-border/80 bg-background/80 text-foreground"
               />
             </div>
 
@@ -699,7 +718,7 @@ export default function UserManagementPage() {
                 {...editRegister("password")}
                 type="password"
                 placeholder={`Min ${settings.password_min_length} characters`}
-                className="bg-background border-border-strong text-foreground"
+                className="border-border/80 bg-background/80 text-foreground"
               />
               {editErrors.password && (
                 <p className="text-red-400 text-sm mt-1">
@@ -711,8 +730,8 @@ export default function UserManagementPage() {
             <DialogFooter>
               <Button
                 type="button"
-                variant="ghost"
-                className="text-muted-foreground"
+                variant="outline"
+                className="border-border/80 bg-background/80 text-muted-foreground"
                 onClick={() => { setEditOpen(false); setEditingUser(null); }}
                 disabled={editing}
               >
@@ -737,6 +756,6 @@ export default function UserManagementPage() {
 
       {/* Bulk Import dialog */}
       <UserBulkImport open={bulkImportOpen} onOpenChange={setBulkImportOpen} />
-    </div>
+    </motion.div>
   );
 }

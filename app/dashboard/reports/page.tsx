@@ -1,14 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import { motion } from "framer-motion";
 import { useAuth } from "@/lib/context/auth-context";
 import { useAppSettings } from "@/lib/context/app-settings-context";
 import { formatCurrency } from "@/lib/utils";
 import {
   Card,
   CardContent,
-  CardHeader,
-  CardTitle,
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -49,7 +48,6 @@ import {
   REPORT_EXPORTS,
 } from "@/lib/helpers/export-report";
 import {
-  BarChart3,
   FileText,
   DollarSign,
   CalendarClock,
@@ -61,7 +59,9 @@ import {
   Target,
   Percent,
   Shield,
+  Sparkles,
 } from "lucide-react";
+import { hoverLift, pageTransition, staggerContainer, staggerItem } from "@/lib/helpers/animations";
 
 const REPORT_TABS = [
   { value: "policies", label: "Policies", icon: FileText },
@@ -111,8 +111,8 @@ export default function ReportsPage() {
   // ---- Role guard (after all hooks) ----
   if (!isAdminOrManager) {
     return (
-      <div className="text-center py-20">
-        <Shield className="h-12 w-12 mx-auto text-border-strong mb-3" />
+      <div className="py-20 text-center">
+        <Shield className="mx-auto mb-3 h-12 w-12 text-muted-foreground" />
         <p className="text-muted-foreground">Admin or Manager access required</p>
       </div>
     );
@@ -135,18 +135,29 @@ export default function ReportsPage() {
   })();
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground font-[family-name:var(--font-cabin)]">
-            Reports & Analytics
-          </h1>
-          <p className="text-muted-foreground text-sm mt-1">
-            Business intelligence across all modules · {fyLabel}
-          </p>
+    <motion.div
+      initial={pageTransition.initial}
+      animate={pageTransition.animate}
+      transition={pageTransition.transition}
+      className="mx-auto max-w-7xl space-y-5"
+    >
+      <section className="rounded-[2rem] border border-border bg-card/85 p-6 shadow-[0_12px_28px_rgba(47,62,64,0.05)] backdrop-blur">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Business Intelligence</p>
+            <h1 className="mt-2 text-3xl font-bold tracking-tight text-foreground font-heading">
+              Reports & Analytics
+            </h1>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Business intelligence across all modules · {fyLabel}
+            </p>
+            <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-primary">
+              <Sparkles className="h-3 w-3" />
+              Insights cockpit
+            </div>
+          </div>
         </div>
-      </div>
+      </section>
 
       {/* Executive KPI Cards */}
       {execLoading ? (
@@ -154,7 +165,12 @@ export default function ReportsPage() {
           <Loader2 className="h-8 w-8 animate-spin text-primary" />
         </div>
       ) : exec ? (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        <motion.div
+          variants={staggerContainer}
+          initial="initial"
+          animate="animate"
+          className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6"
+        >
           <KPICard
             label="Total Policies"
             value={exec.totalPolicies}
@@ -187,7 +203,7 @@ export default function ReportsPage() {
             value={`${exec.premiumCollectionRate}%`}
             icon={<TrendingUp className="h-4 w-4" />}
           />
-        </div>
+        </motion.div>
       ) : null}
 
       {/* Tabs */}
@@ -195,7 +211,7 @@ export default function ReportsPage() {
         {/* Mobile: Dropdown selector */}
         <div className="sm:hidden">
           <Select value={activeTab} onValueChange={setActiveTab}>
-            <SelectTrigger className="w-full bg-background border-border-strong">
+            <SelectTrigger className="w-full border-border bg-card text-foreground">
               <SelectValue>
                 {(() => {
                   const tab = REPORT_TABS.find((t) => t.value === activeTab);
@@ -209,7 +225,7 @@ export default function ReportsPage() {
                 })()}
               </SelectValue>
             </SelectTrigger>
-            <SelectContent className="bg-card-elevated border-border-strong">
+            <SelectContent className="border-border bg-popover">
               {REPORT_TABS.map((t) => {
                 const Icon = t.icon;
                 return (
@@ -226,7 +242,7 @@ export default function ReportsPage() {
         </div>
 
         {/* Desktop: Tab list */}
-        <TabsList className="hidden sm:flex bg-card-elevated border border-border-strong flex-wrap h-auto gap-1 p-1">
+        <TabsList className="hidden h-auto flex-wrap gap-1 rounded-2xl border border-border bg-card/90 p-1 sm:flex">
           {REPORT_TABS.map((t) => {
             const Icon = t.icon;
             return (
@@ -276,7 +292,7 @@ export default function ReportsPage() {
             <Button
               variant="outline"
               size="sm"
-              className="border-border-strong text-foreground hover:bg-skeleton"
+                className="border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground"
               onClick={async () => {
                 if (premiumCollection) {
                   await exportToExcel(
@@ -310,7 +326,7 @@ export default function ReportsPage() {
             <Button
               variant="outline"
               size="sm"
-              className="border-border-strong text-foreground hover:bg-skeleton"
+                className="border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground"
               onClick={async () => {
                 if (monthlyRenewals) {
                   await exportToExcel(
@@ -339,7 +355,7 @@ export default function ReportsPage() {
             <Button
               variant="outline"
               size="sm"
-              className="border-border-strong text-foreground hover:bg-skeleton"
+                className="border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground"
               onClick={async () => {
                 if (customerGrowth) {
                   await exportToExcel(
@@ -366,13 +382,13 @@ export default function ReportsPage() {
               value={String(attYear)}
               onValueChange={(v) => setAttYear(Number(v))}
             >
-              <SelectTrigger className="w-full sm:w-[100px] bg-background border-border-strong text-foreground">
+              <SelectTrigger className="w-full border-border bg-card text-foreground sm:w-25">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent className="bg-card-elevated border-border-strong">
+              <SelectContent className="border-border bg-popover">
                 {[now.getFullYear() - 1, now.getFullYear(), now.getFullYear() + 1].map(
                   (y) => (
-                    <SelectItem key={y} value={String(y)} className="text-foreground">
+                    <SelectItem key={y} value={String(y)}>
                       {y}
                     </SelectItem>
                   )
@@ -383,12 +399,12 @@ export default function ReportsPage() {
               value={String(attMonth)}
               onValueChange={(v) => setAttMonth(Number(v))}
             >
-              <SelectTrigger className="w-full sm:w-[130px] bg-background border-border-strong text-foreground">
+              <SelectTrigger className="w-full border-border bg-card text-foreground sm:w-32.5">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent className="bg-card-elevated border-border-strong">
+              <SelectContent className="border-border bg-popover">
                 {Array.from({ length: 12 }, (_, i) => (
-                  <SelectItem key={i + 1} value={String(i + 1)} className="text-foreground">
+                  <SelectItem key={i + 1} value={String(i + 1)}>
                     {new Date(new Date().getFullYear(), i).toLocaleString("en-IN", { month: "long" })}
                   </SelectItem>
                 ))}
@@ -408,7 +424,7 @@ export default function ReportsPage() {
           )}
         </TabsContent>
       </Tabs>
-    </div>
+    </motion.div>
   );
 }
 
@@ -426,21 +442,19 @@ function KPICard({
   accent?: boolean;
 }) {
   return (
-    <Card className="bg-card-elevated border-border-strong">
-      <CardContent className="pt-4 pb-3 px-4">
-        <div className="flex items-center gap-2 text-muted-foreground">
-          {icon}
-          <span className="text-xs truncate">{label}</span>
-        </div>
-        <p
-          className={`text-xl font-bold mt-1 ${
-            accent ? "text-primary" : "text-foreground"
-          }`}
-        >
-          {value}
-        </p>
-      </CardContent>
-    </Card>
+    <motion.div variants={staggerItem} {...hoverLift}>
+      <Card className="border-border bg-card/90 shadow-[0_8px_18px_rgba(47,62,64,0.04)]">
+        <CardContent className="px-4 pb-3 pt-4">
+          <div className="flex items-center gap-2 text-muted-foreground">
+            {icon}
+            <span className="truncate text-xs">{label}</span>
+          </div>
+          <p className={`mt-1 text-xl font-semibold tracking-tight ${accent ? "text-primary" : "text-foreground"}`}>
+            {value}
+          </p>
+        </CardContent>
+      </Card>
+    </motion.div>
   );
 }
 
@@ -456,18 +470,20 @@ function MiniStat({
   color?: string;
 }) {
   return (
-    <Card className="bg-background border-border-strong">
-      <CardContent className="pt-3 pb-2 px-3">
-        <p className="text-xs text-muted-foreground">{label}</p>
-        <p
-          className="text-lg font-bold mt-0.5"
-          style={{
-            color: color || (accent ? "#EEAE9D" : "#F5F4F4"),
-          }}
-        >
-          {value}
-        </p>
-      </CardContent>
-    </Card>
+    <motion.div {...hoverLift}>
+      <Card className="border-border bg-card/90 shadow-[0_8px_18px_rgba(47,62,64,0.04)]">
+        <CardContent className="px-3 pb-2 pt-3">
+          <p className="text-xs text-muted-foreground">{label}</p>
+          <p
+            className="mt-0.5 text-lg font-semibold tracking-tight"
+            style={{
+              color: color || (accent ? "var(--primary)" : "var(--foreground)"),
+            }}
+          >
+            {value}
+          </p>
+        </CardContent>
+      </Card>
+    </motion.div>
   );
 }

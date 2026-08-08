@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { motion } from "framer-motion";
 import { useAuth } from "@/lib/context/auth-context";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -9,8 +10,6 @@ import { formatCurrency } from "@/lib/utils";
 import {
   Card,
   CardContent,
-  CardHeader,
-  CardTitle,
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -77,8 +76,10 @@ import {
   TrendingUp,
   Hash,
   Percent,
+  Sparkles,
 } from "lucide-react";
 import { Campaign } from "@/lib/types";
+import { pageTransition, staggerContainer, staggerItem, hoverLift } from "@/lib/helpers/animations";
 
 export default function CampaignsPage() {
   const { user: dbUser } = useAuth();
@@ -97,8 +98,8 @@ export default function CampaignsPage() {
 
   if (!isAdminOrManager) {
     return (
-      <div className="text-center py-20">
-        <Shield className="h-12 w-12 mx-auto text-border-strong mb-3" />
+      <div className="py-20 text-center">
+        <Shield className="mx-auto mb-3 h-12 w-12 text-muted-foreground" />
         <p className="text-muted-foreground">Admin or Manager access required</p>
       </div>
     );
@@ -141,168 +142,170 @@ export default function CampaignsPage() {
     CAMPAIGN_CHANNELS.find((c) => c.value === ch)?.label || ch;
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground font-[family-name:var(--font-cabin)]">
-            Campaigns
-          </h1>
-          <p className="text-muted-foreground text-sm mt-1">
-            Manage marketing campaigns and track performance
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <ExportButton
-            data={filtered.map((c) => ({
-              name: c.name,
-              channel: c.channel,
-              status: c.status || "draft",
-              budget: c.budget || 0,
-              linked_policies_count: c.linked_policies_count || 0,
-              roi: c.roi !== undefined ? `${c.roi}%` : "",
-            }))}
-            filename="campaigns"
-            columns={{
-              name: "Name",
-              channel: "Channel",
-              status: "Status",
-              budget: "Budget (₹)",
-              linked_policies_count: "Linked Policies",
-              roi: "ROI",
-            }}
-          />
-          <Dialog open={addOpen} onOpenChange={setAddOpen}>
-            <DialogTrigger asChild>
-              <Button className="bg-primary text-primary-foreground hover:bg-primary/90">
-                <Plus className="h-4 w-4 mr-2" />
-                New Campaign
-              </Button>
-            </DialogTrigger>
-            <CampaignDialog
-              onClose={() => setAddOpen(false)}
-              userId={dbUser?.id || ""}
-              userName={dbUser?.name || ""}
+    <motion.div className="space-y-6" {...pageTransition}>
+      <section className="relative overflow-hidden rounded-3xl border border-border-strong/70 bg-card/95 p-5 shadow-[0_18px_42px_rgba(47,62,64,0.08)] sm:p-6">
+        <div className="pointer-events-none absolute -right-20 -top-20 h-48 w-48 rounded-full bg-primary/10 blur-3xl" />
+        <div className="pointer-events-none absolute -left-14 bottom-0 h-32 w-32 rounded-full bg-sky-500/10 blur-2xl" />
+        <div className="relative z-10 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <div className="space-y-2">
+            <div className="inline-flex items-center gap-2 rounded-full border border-border/80 bg-card px-3 py-1 text-xs font-medium text-muted-foreground">
+              <Sparkles className="h-3.5 w-3.5 text-primary" />
+              Live campaign desk
+            </div>
+            <h1 className="text-2xl font-bold text-foreground font-heading sm:text-3xl uppercase tracking-[0.16em]">
+              Campaigns Command Center
+            </h1>
+            <p className="text-muted-foreground text-sm max-w-2xl">
+              Manage marketing campaigns, monitor ROI, and optimize budget utilization across channels.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <ExportButton
+              data={filtered.map((c) => ({
+                name: c.name,
+                channel: c.channel,
+                status: c.status || "draft",
+                budget: c.budget || 0,
+                linked_policies_count: c.linked_policies_count || 0,
+                roi: c.roi !== undefined ? `${c.roi}%` : "",
+              }))}
+              filename="campaigns"
+              columns={{
+                name: "Name",
+                channel: "Channel",
+                status: "Status",
+                budget: "Budget (₹)",
+                linked_policies_count: "Linked Policies",
+                roi: "ROI",
+              }}
             />
-          </Dialog>
+            <Dialog open={addOpen} onOpenChange={setAddOpen}>
+              <DialogTrigger asChild>
+                <motion.div {...hoverLift}>
+                  <Button className="bg-primary text-primary-foreground hover:bg-primary/90">
+                    <Plus className="h-4 w-4 mr-2" />
+                    New Campaign
+                  </Button>
+                </motion.div>
+              </DialogTrigger>
+              <CampaignDialog
+                onClose={() => setAddOpen(false)}
+                userId={dbUser?.id || ""}
+                userName={dbUser?.name || ""}
+              />
+            </Dialog>
+          </div>
         </div>
-      </div>
+      </section>
 
       {/* Stats Cards */}
       {stats && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-                <Hash className="h-4 w-4" /> Total Campaigns
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-2xl font-bold">{stats.total}</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-                <DollarSign className="h-4 w-4" /> Total Budget
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-2xl font-bold">{formatCurrency(stats.totalBudget)}</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-                <TrendingUp className="h-4 w-4" /> Premium Generated
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-2xl font-bold">{formatCurrency(stats.totalPremiumGenerated)}</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-                <Percent className="h-4 w-4" /> Overall ROI
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-2xl font-bold">{stats.overallROI}%</p>
-            </CardContent>
-          </Card>
-        </div>
+        <motion.div
+          variants={staggerContainer}
+          initial="initial"
+          animate="animate"
+          className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
+        >
+          {[
+            { icon: Hash, label: "Total Campaigns", value: stats.total, panel: "border-blue-500/30 bg-blue-500/10", text: "text-blue-700 dark:text-blue-300" },
+            { icon: DollarSign, label: "Total Budget", value: formatCurrency(stats.totalBudget), panel: "border-indigo-500/30 bg-indigo-500/10", text: "text-indigo-700 dark:text-indigo-300" },
+            { icon: TrendingUp, label: "Premium Generated", value: formatCurrency(stats.totalPremiumGenerated), panel: "border-emerald-500/30 bg-emerald-500/10", text: "text-emerald-700 dark:text-emerald-300" },
+            { icon: Percent, label: "Overall ROI", value: `${stats.overallROI}%`, panel: "border-amber-500/30 bg-amber-500/10", text: "text-amber-700 dark:text-amber-300" },
+          ].map((item) => (
+            <motion.div key={item.label} variants={staggerItem} {...hoverLift}>
+              <Card className={item.panel}>
+                <CardContent className="px-4 py-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
+                        {item.label}
+                      </p>
+                      <p className={`mt-1 text-xl font-semibold tracking-tight ${item.text}`}>{item.value}</p>
+                    </div>
+                    <div className="rounded-lg border border-border/70 bg-card px-2 py-1 shadow-inner">
+                      <item.icon className={`h-4 w-4 ${item.text}`} />
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </motion.div>
+          ))}
+        </motion.div>
       )}
 
       {/* Filters */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            placeholder="Search campaigns..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-9 bg-background border-border-strong text-foreground"
-          />
+      <section className="rounded-2xl border border-border-strong/70 bg-card/90 p-3 shadow-[0_10px_24px_rgba(47,62,64,0.06)]">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              placeholder="Search campaigns..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-9 border-border/80 bg-background/80"
+            />
+          </div>
+          <Select value={statusFilter} onValueChange={setStatusFilter}>
+            <SelectTrigger className="w-full sm:w-37.5 border-border/80 bg-background/80 text-foreground">
+              <SelectValue placeholder="Status" />
+            </SelectTrigger>
+            <SelectContent className="border-border bg-popover">
+              <SelectItem value="all">All Status</SelectItem>
+              {CAMPAIGN_STATUSES.map((s) => (
+                <SelectItem key={s.value} value={s.value}>
+                  {s.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={channelFilter} onValueChange={setChannelFilter}>
+            <SelectTrigger className="w-full sm:w-42.5 border-border/80 bg-background/80 text-foreground">
+              <SelectValue placeholder="Channel" />
+            </SelectTrigger>
+            <SelectContent className="border-border bg-popover">
+              <SelectItem value="all">All Channels</SelectItem>
+              {CAMPAIGN_CHANNELS.map((c) => (
+                <SelectItem key={c.value} value={c.value}>
+                  {c.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
-        <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="w-[150px] bg-background border-border-strong text-foreground">
-            <SelectValue placeholder="Status" />
-          </SelectTrigger>
-          <SelectContent className="bg-card-elevated border-border-strong">
-            <SelectItem value="all" className="text-foreground">All Status</SelectItem>
-            {CAMPAIGN_STATUSES.map((s) => (
-              <SelectItem key={s.value} value={s.value} className="text-foreground">
-                {s.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select value={channelFilter} onValueChange={setChannelFilter}>
-          <SelectTrigger className="w-[150px] bg-background border-border-strong text-foreground">
-            <SelectValue placeholder="Channel" />
-          </SelectTrigger>
-          <SelectContent className="bg-card-elevated border-border-strong">
-            <SelectItem value="all" className="text-foreground">All Channels</SelectItem>
-            {CAMPAIGN_CHANNELS.map((c) => (
-              <SelectItem key={c.value} value={c.value} className="text-foreground">
-                {c.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+      </section>
 
       {/* Data Table */}
       {isLoading ? (
-        <div className="flex items-center justify-center py-12">
-          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+        <div className="rounded-2xl border border-border-strong/70 bg-card/90 p-6">
+          <div className="flex items-center justify-center py-6">
+            <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+          </div>
         </div>
       ) : filtered.length === 0 ? (
-        <div className="text-center py-12">
+        <div className="rounded-2xl border border-dashed border-border-strong/70 bg-card/80 text-center py-12">
           <Megaphone className="h-12 w-12 mx-auto text-muted-foreground mb-3" />
           <p className="text-muted-foreground">No campaigns found</p>
         </div>
       ) : (
-        <Card>
+        <Card className="overflow-hidden rounded-2xl border border-border-strong/70 bg-card/95 shadow-[0_12px_28px_rgba(47,62,64,0.06)]">
           <CardContent className="p-0">
             <Table>
               <TableHeader>
-                <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Channel</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Budget</TableHead>
-                  <TableHead className="text-right">Linked Policies</TableHead>
-                  <TableHead className="text-right">ROI</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
+                <TableRow className="border-border/80 bg-muted/20">
+                  <TableHead className="font-heading text-[11px] uppercase tracking-[0.14em] text-muted-foreground">Name</TableHead>
+                  <TableHead className="font-heading text-[11px] uppercase tracking-[0.14em] text-muted-foreground">Channel</TableHead>
+                  <TableHead className="font-heading text-[11px] uppercase tracking-[0.14em] text-muted-foreground">Status</TableHead>
+                  <TableHead className="text-right font-heading text-[11px] uppercase tracking-[0.14em] text-muted-foreground">Budget</TableHead>
+                  <TableHead className="text-right font-heading text-[11px] uppercase tracking-[0.14em] text-muted-foreground">Linked Policies</TableHead>
+                  <TableHead className="text-right font-heading text-[11px] uppercase tracking-[0.14em] text-muted-foreground">ROI</TableHead>
+                  <TableHead className="text-right font-heading text-[11px] uppercase tracking-[0.14em] text-muted-foreground">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {filtered.map((c) => {
                   const statusConfig = getCampaignStatusConfig(c.status || "draft");
                   return (
-                    <TableRow key={c.id}>
+                    <TableRow key={c.id} className="border-border/70 hover:bg-muted/35">
                       <TableCell className="font-medium">{c.name}</TableCell>
                       <TableCell>
                         <Badge variant="outline" className="text-xs capitalize">
@@ -337,7 +340,7 @@ export default function CampaignsPage() {
                             variant="ghost"
                             size="icon"
                             onClick={() => setEditCampaign(c)}
-                            className="h-8 w-8"
+                            className="h-8 w-8 hover:bg-muted"
                           >
                             <Pencil className="h-4 w-4" />
                           </Button>
@@ -347,7 +350,7 @@ export default function CampaignsPage() {
                               size="icon"
                               onClick={() => setDeleteTarget(c.id)}
                               disabled={deleting === c.id}
-                              className="h-8 w-8 text-red-400 hover:text-red-300"
+                              className="h-8 w-8 text-red-500 hover:text-red-400 hover:bg-red-500/10"
                             >
                               {deleting === c.id ? (
                                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -381,7 +384,7 @@ export default function CampaignsPage() {
 
       {/* Delete Confirmation Dialog */}
       <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
-        <AlertDialogContent className="bg-card-elevated border-border-strong">
+        <AlertDialogContent className="border-border bg-card">
           <AlertDialogHeader>
             <AlertDialogTitle className="text-foreground">Delete Campaign</AlertDialogTitle>
             <AlertDialogDescription className="text-muted-foreground">
@@ -389,7 +392,7 @@ export default function CampaignsPage() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel className="border-border-strong text-foreground">Cancel</AlertDialogCancel>
+            <AlertDialogCancel className="border-border text-foreground">Cancel</AlertDialogCancel>
             <AlertDialogAction
               className="bg-red-600 text-white hover:bg-red-700"
               onClick={() => {
@@ -402,7 +405,7 @@ export default function CampaignsPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </motion.div>
   );
 }
 
@@ -479,7 +482,7 @@ function CampaignDialog({
   };
 
   return (
-    <DialogContent className="bg-card-elevated border-border-strong text-foreground max-w-lg">
+    <DialogContent className="max-w-lg border-border bg-card text-foreground rounded-3xl">
       <DialogHeader>
         <DialogTitle className="text-foreground">
           {campaign ? "Edit Campaign" : "New Campaign"}
@@ -490,7 +493,7 @@ function CampaignDialog({
           <Label className="text-muted-foreground">Campaign Name</Label>
           <Input
             {...register("name")}
-            className="bg-background border-border-strong text-foreground"
+            className="bg-background border-border text-foreground"
             placeholder="e.g. Summer Health Insurance Drive"
           />
           {errors.name && (
@@ -505,12 +508,12 @@ function CampaignDialog({
               value={watch("channel") || ""}
               onValueChange={(v) => setValue("channel", v)}
             >
-              <SelectTrigger className="bg-background border-border-strong text-foreground">
+              <SelectTrigger className="bg-background border-border text-foreground">
                 <SelectValue placeholder="Select channel" />
               </SelectTrigger>
-              <SelectContent className="bg-card-elevated border-border-strong">
+              <SelectContent className="border-border bg-popover">
                 {CAMPAIGN_CHANNELS.map((c) => (
-                  <SelectItem key={c.value} value={c.value} className="text-foreground">
+                  <SelectItem key={c.value} value={c.value}>
                     {c.label}
                   </SelectItem>
                 ))}
@@ -529,12 +532,12 @@ function CampaignDialog({
                 setValue("status", v as "draft" | "active" | "completed")
               }
             >
-              <SelectTrigger className="bg-background border-border-strong text-foreground">
+              <SelectTrigger className="bg-background border-border text-foreground">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent className="bg-card-elevated border-border-strong">
+              <SelectContent className="border-border bg-popover">
                 {CAMPAIGN_STATUSES.map((s) => (
-                  <SelectItem key={s.value} value={s.value} className="text-foreground">
+                  <SelectItem key={s.value} value={s.value}>
                     {s.label}
                   </SelectItem>
                 ))}
@@ -548,7 +551,7 @@ function CampaignDialog({
           <Input
             type="number"
             {...register("budget", { valueAsNumber: true })}
-            className="bg-background border-border-strong text-foreground"
+            className="bg-background border-border text-foreground"
             placeholder="0"
           />
           {errors.budget && (
@@ -562,7 +565,7 @@ function CampaignDialog({
             <Input
               type="date"
               {...register("start_date")}
-              className="bg-background border-border-strong text-foreground"
+              className="bg-background border-border text-foreground"
             />
           </div>
           <div className="space-y-2">
@@ -570,7 +573,7 @@ function CampaignDialog({
             <Input
               type="date"
               {...register("end_date")}
-              className="bg-background border-border-strong text-foreground"
+              className="bg-background border-border text-foreground"
             />
           </div>
         </div>

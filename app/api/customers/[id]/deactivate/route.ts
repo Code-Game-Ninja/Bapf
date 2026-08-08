@@ -114,7 +114,25 @@ export async function POST(
       }
     }
 
-    // 3. Audit log (best-effort — don't fail the request if logging fails)
+    // 3. Deactivate Phase 3 GMC members and Fleet vehicles (data integrity cascade)
+    const db = supabaseAdmin as any;
+    try {
+      await db
+        .from("gmc_members")
+        .update({ status: "Inactive", deactivated_at: now, updated_at: now })
+        .eq("customer_id", customerId)
+        .eq("status", "Active");
+    } catch { /* non-critical — Phase 3 tables may not exist yet */ }
+
+    try {
+      await db
+        .from("fleet_vehicles")
+        .update({ status: "Inactive", deactivated_at: now, updated_at: now })
+        .eq("customer_id", customerId)
+        .eq("status", "Active");
+    } catch { /* non-critical — Phase 3 tables may not exist yet */ }
+
+    // 4. Audit log (best-effort — don't fail the request if logging fails)
     try {
       const { error: auditError } = await supabaseAdmin.from("audit_logs").insert({
         action: "deactivate",

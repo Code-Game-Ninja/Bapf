@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useMemo } from "react";
+import { motion } from "framer-motion";
 import { useAuth } from "@/lib/context/auth-context";
 import { toast } from "sonner";
 import {
@@ -47,7 +48,6 @@ import {
   FileText,
   CalendarDays,
   GitBranch,
-  Wallet,
   CalendarHeart,
   ListFilter,
   Stamp,
@@ -57,7 +57,10 @@ import {
   Stethoscope,
   Receipt,
   ShieldCheck,
+  Sparkles,
+  Hash,
 } from "lucide-react";
+import { pageTransition, staggerContainer, staggerItem, hoverLift } from "@/lib/helpers/animations";
 
 // ─── Field type definitions ────────────────────────────────────────
 type FieldType = "text" | "email" | "number" | "time" | "select" | "switch" | "textarea" | "multi-check";
@@ -329,7 +332,7 @@ function CategoryForm({
         <Button
           onClick={handleSave}
           disabled={saving || !dirty}
-          className="bg-primary hover:bg-primary/90 text-primary-foreground min-w-[120px]"
+          className="min-w-30 bg-primary text-primary-foreground hover:bg-primary/90"
         >
           {saving ? (
             <Loader2 className="h-4 w-4 mr-2 animate-spin" />
@@ -403,7 +406,7 @@ function FieldRenderer({
             type="time"
             value={value}
             onChange={(e) => onChange(e.target.value)}
-            className={`${inputCls} w-full sm:max-w-[180px]`}
+            className={`${inputCls} w-full sm:max-w-45`}
           />
         </div>
       );
@@ -417,7 +420,7 @@ function FieldRenderer({
             <SelectTrigger className={`${inputCls} w-full sm:max-w-md`}>
               <SelectValue placeholder="Select..." />
             </SelectTrigger>
-            <SelectContent className="bg-card-elevated border-border-strong">
+            <SelectContent className="bg-popover border-border">
               {(field.options || []).map((opt) => (
                 <SelectItem key={opt.value} value={opt.value} className="text-foreground">
                   {opt.label}
@@ -516,8 +519,8 @@ export default function SettingsPage() {
 
   if (!dbUser || dbUser.role !== "admin") {
     return (
-      <div className="text-center py-20">
-        <Shield className="h-12 w-12 mx-auto text-border-strong mb-3" />
+      <div className="py-20 text-center">
+        <Shield className="mx-auto mb-3 h-12 w-12 text-muted-foreground" />
         <p className="text-muted-foreground">Admin access required</p>
       </div>
     );
@@ -550,44 +553,117 @@ export default function SettingsPage() {
     catCounts[cat.value] = (settings || []).filter((s) => s.category === cat.value).length;
   }
 
-  return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground font-[family-name:var(--font-cabin)]">
-            Settings
-          </h1>
-          <p className="text-muted-foreground text-sm mt-1">
-            System configuration and preferences — changes apply to all users
-          </p>
-        </div>
+  const configuredCount = (settings || []).length;
+  const expectedDefaults = DEFAULT_SETTINGS.length;
+  const missingDefaults = Math.max(expectedDefaults - configuredCount, 0);
+  const coverage = expectedDefaults > 0
+    ? Math.min(Math.round((configuredCount / expectedDefaults) * 100), 100)
+    : 0;
+  const categoryCount = SETTINGS_CATEGORIES.length;
+  const showInitDefaults = !isLoading && configuredCount < expectedDefaults;
 
-        {/* Seed defaults button */}
-        {!isLoading && (settings || []).length < DEFAULT_SETTINGS.length && (
-          <Button
-            size="sm"
-            variant="outline"
-            className="border-border-strong text-foreground hover:bg-primary/10"
-            disabled={seeding}
-            onClick={onSeedDefaults}
-          >
-            {seeding ? (
-              <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
-            ) : (
-              <DatabaseZap className="h-4 w-4 mr-1.5" />
-            )}
-            Initialize Defaults
-          </Button>
-        )}
-      </div>
+  return (
+    <motion.div className="mx-auto max-w-7xl space-y-6" {...pageTransition}>
+      <section className="relative overflow-hidden rounded-3xl border border-border-strong/70 bg-card/95 p-5 shadow-[0_18px_42px_rgba(47,62,64,0.08)] sm:p-6">
+        <div className="pointer-events-none absolute -right-20 -top-20 h-48 w-48 rounded-full bg-primary/10 blur-3xl" />
+        <div className="pointer-events-none absolute -left-14 bottom-0 h-32 w-32 rounded-full bg-sky-500/10 blur-2xl" />
+        <div className="relative z-10 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="space-y-2">
+            <div className="inline-flex items-center gap-2 rounded-full border border-border/80 bg-card px-3 py-1 text-xs font-medium text-muted-foreground">
+              <Sparkles className="h-3.5 w-3.5 text-primary" />
+              Platform governance
+            </div>
+            <h1 className="text-2xl font-heading font-bold text-foreground uppercase tracking-[0.16em] sm:text-3xl">
+              Settings
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              System configuration and preferences that apply across all users and workflows.
+            </p>
+          </div>
+
+          {showInitDefaults && (
+            <motion.div {...hoverLift}>
+              <Button
+                size="sm"
+                variant="outline"
+                className="border-border/80 bg-background/80 text-foreground hover:bg-muted/60"
+                disabled={seeding}
+                onClick={onSeedDefaults}
+              >
+                {seeding ? (
+                  <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                ) : (
+                  <DatabaseZap className="mr-1.5 h-4 w-4" />
+                )}
+                Initialize Defaults
+              </Button>
+            </motion.div>
+          )}
+        </div>
+      </section>
+
+      <motion.div
+        variants={staggerContainer}
+        initial="initial"
+        animate="animate"
+        className="grid grid-cols-2 gap-3 sm:grid-cols-4"
+      >
+        {[
+          {
+            icon: Hash,
+            label: "Categories",
+            value: categoryCount,
+            panel: "border-blue-500/30 bg-blue-500/10",
+            text: "text-blue-700 dark:text-blue-300",
+          },
+          {
+            icon: Settings,
+            label: "Configured",
+            value: configuredCount,
+            panel: "border-emerald-500/30 bg-emerald-500/10",
+            text: "text-emerald-700 dark:text-emerald-300",
+          },
+          {
+            icon: DatabaseZap,
+            label: "Defaults Missing",
+            value: missingDefaults,
+            panel: "border-amber-500/30 bg-amber-500/10",
+            text: "text-amber-700 dark:text-amber-300",
+          },
+          {
+            icon: Shield,
+            label: "Coverage",
+            value: `${coverage}%`,
+            panel: "border-violet-500/30 bg-violet-500/10",
+            text: "text-violet-700 dark:text-violet-300",
+          },
+        ].map((item) => (
+          <motion.div key={item.label} variants={staggerItem} {...hoverLift}>
+            <Card className={item.panel}>
+              <CardContent className="px-4 py-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
+                      {item.label}
+                    </p>
+                    <p className={`mt-1 text-xl font-semibold tracking-tight ${item.text}`}>{item.value}</p>
+                  </div>
+                  <div className="rounded-lg border border-border/70 bg-card px-2 py-1 shadow-inner">
+                    <item.icon className={`h-4 w-4 ${item.text}`} />
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </motion.div>
+        ))}
+      </motion.div>
 
       {/* Tabs */}
       <Tabs value={tab} onValueChange={setTab}>
         {/* Mobile: Dropdown selector */}
         <div className="sm:hidden mb-4">
           <Select value={tab} onValueChange={setTab}>
-            <SelectTrigger className="w-full bg-background border-border-strong">
+            <SelectTrigger className="w-full rounded-2xl border-border-strong/70 bg-card">
               <SelectValue>
                 {(() => {
                   const Icon = CATEGORY_ICONS[tab] || Settings;
@@ -601,7 +677,7 @@ export default function SettingsPage() {
                 })()}
               </SelectValue>
             </SelectTrigger>
-            <SelectContent className="bg-card-elevated border-border-strong">
+            <SelectContent className="border-border bg-popover">
               {SETTINGS_CATEGORIES.map((c) => {
                 const Icon = CATEGORY_ICONS[c.value] || Settings;
                 return (
@@ -623,14 +699,14 @@ export default function SettingsPage() {
         </div>
 
         {/* Desktop: Tab list */}
-        <TabsList className="hidden sm:flex bg-background border border-border-strong flex-wrap h-auto gap-1 p-1">
+        <TabsList className="hidden sm:flex sm:!h-auto w-full flex-wrap content-start items-start justify-start gap-1 rounded-2xl border border-border-strong/70 bg-card p-1">
           {SETTINGS_CATEGORIES.map((c) => {
             const Icon = CATEGORY_ICONS[c.value] || Settings;
             return (
               <TabsTrigger
                 key={c.value}
                 value={c.value}
-                className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground text-muted-foreground"
+                className="h-9 flex-none px-3 text-muted-foreground data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
               >
                 <Icon className="h-4 w-4 mr-1.5" />
                 {c.label}
@@ -648,7 +724,7 @@ export default function SettingsPage() {
           const fields = CATEGORY_FIELDS[c.value] || [];
           return (
             <TabsContent key={c.value} value={c.value}>
-              <Card className="bg-card-elevated border-border-strong">
+              <Card className="rounded-2xl border border-border-strong/70 bg-card/95 shadow-[0_12px_28px_rgba(47,62,64,0.06)]">
                 <CardHeader>
                   <CardTitle className="text-foreground text-lg">
                     {c.label} Settings
@@ -660,11 +736,11 @@ export default function SettingsPage() {
                 <CardContent>
                   {isLoading ? (
                     <div className="flex items-center justify-center py-12">
-                      <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                      <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
                     </div>
                   ) : fields.length === 0 ? (
                     <div className="text-center py-12">
-                      <Settings className="h-10 w-10 text-border-strong mx-auto mb-3" />
+                      <Settings className="mx-auto mb-3 h-10 w-10 text-muted-foreground" />
                       <p className="text-muted-foreground">
                         No fields defined for {c.label.toLowerCase()}
                       </p>
@@ -683,6 +759,6 @@ export default function SettingsPage() {
           );
         })}
       </Tabs>
-    </div>
+    </motion.div>
   );
 }

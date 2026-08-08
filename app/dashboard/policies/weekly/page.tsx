@@ -15,6 +15,7 @@ import {
   Eye,
   CalendarDays,
   TrendingUp,
+  Loader2,
 } from "lucide-react";
 
 import dynamic from "next/dynamic";
@@ -29,7 +30,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Skeleton } from "@/components/ui/skeleton";
 
 import { usePolicies } from "@/lib/hooks/use-policies";
 import { useAuth } from "@/lib/context/auth-context";
@@ -39,7 +39,6 @@ import {
   getPoliciesExpiringInWeek,
   groupPoliciesByWeekday,
   formatPolicyForExport,
-  getDaysUntilExpiry,
 } from "@/lib/helpers/policy";
 import { exportToCSV, exportToExcel } from "@/lib/helpers/export-report";
 import { staggerContainer, staggerItem } from "@/lib/helpers/animations";
@@ -94,6 +93,7 @@ export default function PolicyWeeklyPage() {
     }
     return rawPolicies;
   }, [rawPolicies, isEmployee, dbUser]);
+  const isPoliciesLoading = isLoading && !allPolicies;
 
   // Current ISO week state
   const now = new Date();
@@ -152,11 +152,6 @@ export default function PolicyWeeklyPage() {
   const formatDate = (date: Date) =>
     date.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
 
-  const formatTimestamp = (ts: Date | string) => {
-    const d = ts instanceof Date ? ts : new Date(ts);
-    return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
-  };
-
   // Export
   const handleExport = async (format: "csv" | "xlsx") => {
     if (weekPolicies.length === 0) {
@@ -175,27 +170,12 @@ export default function PolicyWeeklyPage() {
     toast.success(`Exported ${weekPolicies.length} policies for Week ${weekNumber}`);
   };
 
-  if (isLoading) {
-    return (
-      <div className="space-y-6">
-        <Skeleton className="h-10 w-64" />
-        <div className="grid grid-cols-3 gap-4">
-          <Skeleton className="h-28" />
-          <Skeleton className="h-28" />
-          <Skeleton className="h-28" />
-        </div>
-        <Skeleton className="h-64" />
-        <Skeleton className="h-96" />
-      </div>
-    );
-  }
-
   return (
-    <motion.div {...staggerContainer} className="space-y-6">
+    <motion.div variants={staggerContainer} initial="initial" animate="animate" className="space-y-6">
       {/* Header with Week Navigator */}
-      <motion.div {...staggerItem} className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <motion.div variants={staggerItem} className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-cabin font-bold text-foreground uppercase tracking-wider">
+          <h1 className="text-2xl font-heading font-bold text-foreground uppercase tracking-wider">
             Weekly Expiry View
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
@@ -215,7 +195,7 @@ export default function PolicyWeeklyPage() {
           </Button>
           <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-muted-foreground/20 bg-background">
             <Calendar className="w-4 h-4 text-primary" />
-            <span className="text-sm font-cabin text-foreground font-medium">
+            <span className="text-sm font-heading text-foreground font-medium">
               W{weekNumber}, {year}
             </span>
             <span className="text-xs text-muted-foreground">
@@ -242,7 +222,7 @@ export default function PolicyWeeklyPage() {
       </motion.div>
 
       {/* Summary Cards */}
-      <motion.div {...staggerItem} className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <motion.div variants={staggerItem} className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <Card className="border-muted-foreground/20">
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
@@ -250,10 +230,10 @@ export default function PolicyWeeklyPage() {
                 <FileText className="w-5 h-5 text-blue-400" />
               </div>
               <div>
-                <p className="text-xs text-muted-foreground uppercase tracking-wider font-cabin">
+                <p className="text-xs text-muted-foreground uppercase tracking-wider font-heading">
                   Policies Expiring
                 </p>
-                <p className="text-2xl font-bold text-foreground font-cabin">
+                <p className="text-2xl font-bold text-foreground font-heading">
                   {weekPolicies.length}
                 </p>
               </div>
@@ -267,10 +247,10 @@ export default function PolicyWeeklyPage() {
                 <IndianRupee className="w-5 h-5 text-primary" />
               </div>
               <div>
-                <p className="text-xs text-muted-foreground uppercase tracking-wider font-cabin">
+                <p className="text-xs text-muted-foreground uppercase tracking-wider font-heading">
                   Total Premium
                 </p>
-                <p className="text-2xl font-bold text-foreground font-cabin">
+                <p className="text-2xl font-bold text-foreground font-heading">
                   {formatCurrency(totalPremium)}
                 </p>
               </div>
@@ -284,10 +264,10 @@ export default function PolicyWeeklyPage() {
                 <CalendarDays className="w-5 h-5 text-green-400" />
               </div>
               <div>
-                <p className="text-xs text-muted-foreground uppercase tracking-wider font-cabin">
+                <p className="text-xs text-muted-foreground uppercase tracking-wider font-heading">
                   Days with Expirations
                 </p>
-                <p className="text-2xl font-bold text-foreground font-cabin">
+                <p className="text-2xl font-bold text-foreground font-heading">
                   {daysWithExpiry} / 7
                 </p>
               </div>
@@ -298,11 +278,11 @@ export default function PolicyWeeklyPage() {
 
       {/* Bar Chart */}
       {weekPolicies.length > 0 && (
-        <motion.div {...staggerItem}>
+        <motion.div variants={staggerItem}>
           <Card className="border-muted-foreground/20">
             <CardHeader className="pb-2">
               <div className="flex items-center justify-between">
-                <CardTitle className="text-sm font-cabin text-foreground uppercase tracking-wider flex items-center gap-2">
+                <CardTitle className="text-sm font-heading text-foreground uppercase tracking-wider flex items-center gap-2">
                   <TrendingUp className="w-4 h-4 text-primary" />
                   Daily Breakdown
                 </CardTitle>
@@ -373,8 +353,15 @@ export default function PolicyWeeklyPage() {
       )}
 
       {/* Daily Breakdown Tables */}
-      <motion.div {...staggerItem}>
-        {weekPolicies.length === 0 ? (
+      <motion.div variants={staggerItem}>
+        {isPoliciesLoading ? (
+          <Card className="border-border-strong/60 bg-card/90">
+            <CardContent className="flex items-center justify-center gap-2 py-8 text-muted-foreground">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Loading weekly expiries...
+            </CardContent>
+          </Card>
+        ) : weekPolicies.length === 0 ? (
           <EmptyState
             icon={Calendar}
             title="No Expirations This Week"
@@ -388,14 +375,14 @@ export default function PolicyWeeklyPage() {
                 <Card key={dayData.day} className="border-muted-foreground/20">
                   <CardHeader className="pb-2">
                     <div className="flex items-center justify-between">
-                      <CardTitle className="text-sm font-cabin text-foreground uppercase tracking-wider">
+                      <CardTitle className="text-sm font-heading text-foreground uppercase tracking-wider">
                         {dayData.day} — {formatDate(dayData.date)}
                       </CardTitle>
                       <div className="flex items-center gap-3">
                         <Badge variant="outline" className="text-xs border-muted-foreground/30 text-foreground/70">
                           {dayData.policies.length} {dayData.policies.length === 1 ? "policy" : "policies"}
                         </Badge>
-                        <span className="text-xs text-primary font-cabin">
+                        <span className="text-xs text-primary font-heading">
                           {formatCurrency(dayData.totalPremium)}
                         </span>
                       </div>
@@ -405,12 +392,12 @@ export default function PolicyWeeklyPage() {
                     <Table>
                       <TableHeader>
                         <TableRow className="border-muted-foreground/20 hover:bg-transparent">
-                          <TableHead className="text-muted-foreground uppercase text-xs font-cabin">Policy #</TableHead>
-                          <TableHead className="text-muted-foreground uppercase text-xs font-cabin">Customer</TableHead>
-                          <TableHead className="text-muted-foreground uppercase text-xs font-cabin hidden sm:table-cell">Type</TableHead>
-                          <TableHead className="text-muted-foreground uppercase text-xs font-cabin hidden md:table-cell">Insurer</TableHead>
-                          <TableHead className="text-muted-foreground uppercase text-xs font-cabin">Premium</TableHead>
-                          <TableHead className="text-muted-foreground uppercase text-xs font-cabin text-right">View</TableHead>
+                          <TableHead className="text-muted-foreground uppercase text-xs font-heading">Policy #</TableHead>
+                          <TableHead className="text-muted-foreground uppercase text-xs font-heading">Customer</TableHead>
+                          <TableHead className="text-muted-foreground uppercase text-xs font-heading hidden sm:table-cell">Type</TableHead>
+                          <TableHead className="text-muted-foreground uppercase text-xs font-heading hidden md:table-cell">Insurer</TableHead>
+                          <TableHead className="text-muted-foreground uppercase text-xs font-heading">Premium</TableHead>
+                          <TableHead className="text-muted-foreground uppercase text-xs font-heading text-right">View</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
@@ -420,7 +407,7 @@ export default function PolicyWeeklyPage() {
                             className="border-muted-foreground/10 hover:bg-muted-foreground/5 cursor-pointer"
                             onClick={() => router.push(`/dashboard/policies/${policy.id}`)}
                           >
-                            <TableCell className="font-cabin text-foreground font-medium">
+                            <TableCell className="font-heading text-foreground font-medium">
                               {policy.policy_number}
                             </TableCell>
                             <TableCell className="text-foreground/80">
@@ -435,7 +422,7 @@ export default function PolicyWeeklyPage() {
                               {policy.insurer_name || "-"}
                             </TableCell>
                             <TableCell>
-                              <span className="text-primary font-cabin text-sm">
+                              <span className="text-primary font-heading text-sm">
                                 {formatCurrency(policy.premium_amount || 0)}
                               </span>
                             </TableCell>

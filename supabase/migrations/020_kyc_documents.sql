@@ -40,7 +40,7 @@ CREATE INDEX IF NOT EXISTS idx_kyc_status ON kyc_documents(status);
 DROP TRIGGER IF EXISTS trg_kyc_documents_updated_at ON kyc_documents;
 CREATE TRIGGER trg_kyc_documents_updated_at
   BEFORE UPDATE ON kyc_documents
-  FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+  FOR EACH ROW EXECUTE FUNCTION update_updated_at();
 
 -- Storage bucket for KYC documents
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)

@@ -2,9 +2,11 @@
 
 import { use } from "react";
 import { useRouter } from "next/navigation";
+import { motion } from "framer-motion";
 import { useAuth } from "@/lib/context/auth-context";
 import { useDocument } from "@/lib/hooks/use-documents";
 import { useStorageUrl } from "@/lib/hooks/use-storage-url";
+import { pageTransition, staggerContainer, staggerItem, hoverLift } from "@/lib/helpers/animations";
 import {
   Card,
   CardContent,
@@ -22,11 +24,13 @@ import {
 import {
   ArrowLeft,
   FileText,
-  User,
   Link2,
   Calendar,
   HardDrive,
   Loader2,
+  Sparkles,
+  Hash,
+  Shield,
 } from "lucide-react";
 
 // ---- Preview (isolated so its hook doesn't affect parent hook count) ----
@@ -57,12 +61,12 @@ function DocumentPreview({ filePath, fileName }: { filePath?: string; fileName: 
 
   if (isImage && hasFileUrl) {
     return (
-      <div className="rounded-lg overflow-hidden border border-border-strong">
+      <div className="overflow-hidden rounded-xl border border-border/70">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={resolvedUrl ?? undefined}
           alt={fileName}
-          className="w-full h-auto max-h-[600px] object-contain bg-background"
+          className="w-full h-auto max-h-150 object-contain bg-background"
         />
       </div>
     );
@@ -70,10 +74,10 @@ function DocumentPreview({ filePath, fileName }: { filePath?: string; fileName: 
 
   if (fileName.endsWith(".pdf") && hasFileUrl) {
     return (
-      <div className="rounded-lg overflow-hidden border border-border-strong">
+      <div className="overflow-hidden rounded-xl border border-border/70">
         <iframe
           src={resolvedUrl ?? undefined}
-          className="w-full h-[600px] bg-white"
+          className="w-full h-150 bg-white"
           title={fileName}
         />
       </div>
@@ -134,43 +138,113 @@ export default function DocumentDetailPage({
     );
   }
 
+  const linkedCount = [doc.policy_id, doc.customer_id].filter(Boolean).length;
+  const typeLabel = doc.document_type.replace(/_/g, " ");
+
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center gap-4">
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={() => router.push("/dashboard/documents")}
-          className="text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="h-5 w-5" />
-        </Button>
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2">
-            <FileTypeIcon fileName={doc.file_name} className="h-5 w-5" />
-            <h1 className="text-2xl font-bold text-foreground font-[family-name:var(--font-cabin)] truncate">
-              {doc.file_name}
-            </h1>
+    <motion.div className="mx-auto max-w-7xl space-y-6" {...pageTransition}>
+      <section className="relative overflow-hidden rounded-3xl border border-border-strong/70 bg-card/95 p-5 shadow-[0_18px_42px_rgba(47,62,64,0.08)] sm:p-6">
+        <div className="pointer-events-none absolute -right-20 -top-20 h-48 w-48 rounded-full bg-primary/10 blur-3xl" />
+        <div className="pointer-events-none absolute -left-14 bottom-0 h-32 w-32 rounded-full bg-sky-500/10 blur-2xl" />
+        <div className="relative z-10 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <div className="space-y-2 min-w-0">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => router.push("/dashboard/documents")}
+              className="border-border/80 bg-background/80 text-muted-foreground hover:bg-muted/60"
+            >
+              <ArrowLeft className="mr-2 h-4 w-4" /> Back to Documents
+            </Button>
+            <div className="inline-flex items-center gap-2 rounded-full border border-border/80 bg-card px-3 py-1 text-xs font-medium text-muted-foreground">
+              <Sparkles className="h-3.5 w-3.5 text-primary" />
+              Document control panel
+            </div>
+            <div className="flex items-center gap-2 min-w-0">
+              <FileTypeIcon fileName={doc.file_name} className="h-5 w-5 shrink-0" />
+              <h1 className="truncate text-2xl font-bold text-foreground font-heading uppercase tracking-[0.12em] sm:text-3xl">
+                {doc.file_name}
+              </h1>
+            </div>
+            <p className="text-sm text-muted-foreground">Document details, links, and preview.</p>
           </div>
-          <p className="text-muted-foreground text-sm mt-1">Document Details</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <DocumentTypeBadge type={doc.document_type} />
+            <DocActions filePath={doc.file_path} />
+            {isAdminOrManager && (
+              <DeleteDocButton
+                docId={doc.id}
+                onDeleted={() => router.push("/dashboard/documents")}
+              />
+            )}
+          </div>
         </div>
-        <DocumentTypeBadge type={doc.document_type} />
-        <DocActions filePath={doc.file_path} />
-        {isAdminOrManager && (
-          <DeleteDocButton
-            docId={doc.id}
-            onDeleted={() => router.push("/dashboard/documents")}
-          />
-        )}
-      </div>
+      </section>
+
+      <motion.div
+        variants={staggerContainer}
+        initial="initial"
+        animate="animate"
+        className="grid grid-cols-2 gap-3 sm:grid-cols-4"
+      >
+        {[
+          {
+            icon: Hash,
+            label: "Record ID",
+            value: doc.id.slice(0, 8),
+            panel: "border-blue-500/30 bg-blue-500/10",
+            text: "text-blue-700 dark:text-blue-300",
+          },
+          {
+            icon: FileText,
+            label: "Type",
+            value: typeLabel,
+            panel: "border-indigo-500/30 bg-indigo-500/10",
+            text: "text-indigo-700 dark:text-indigo-300",
+          },
+          {
+            icon: HardDrive,
+            label: "File Size",
+            value: formatFileSize(doc.file_size),
+            panel: "border-emerald-500/30 bg-emerald-500/10",
+            text: "text-emerald-700 dark:text-emerald-300",
+          },
+          {
+            icon: Shield,
+            label: "Linked Records",
+            value: linkedCount,
+            panel: "border-amber-500/30 bg-amber-500/10",
+            text: "text-amber-700 dark:text-amber-300",
+          },
+        ].map((item) => (
+          <motion.div key={item.label} variants={staggerItem} {...hoverLift}>
+            <Card className={item.panel}>
+              <CardContent className="px-4 py-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
+                      {item.label}
+                    </p>
+                    <p className={`mt-1 truncate text-sm font-semibold tracking-tight sm:text-base ${item.text}`}>
+                      {item.value}
+                    </p>
+                  </div>
+                  <div className="rounded-lg border border-border/70 bg-card px-2 py-1 shadow-inner">
+                    <item.icon className={`h-4 w-4 ${item.text}`} />
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </motion.div>
+        ))}
+      </motion.div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Preview */}
         <div className="lg:col-span-2">
-          <Card className="bg-card-elevated border-border-strong">
+          <Card className="rounded-2xl border border-border-strong/70 bg-card/95 shadow-[0_10px_24px_rgba(47,62,64,0.06)]">
             <CardHeader className="pb-2">
-              <CardTitle className="text-foreground text-lg">Preview</CardTitle>
+              <CardTitle className="text-foreground text-lg font-heading">Preview</CardTitle>
             </CardHeader>
             <CardContent>
               <DocumentPreview filePath={doc.file_path} fileName={doc.file_name} />
@@ -180,24 +254,24 @@ export default function DocumentDetailPage({
 
         {/* Info */}
         <div className="space-y-4">
-          <Card className="bg-card-elevated border-border-strong">
+          <Card className="rounded-2xl border border-border-strong/70 bg-card/95 shadow-[0_10px_24px_rgba(47,62,64,0.06)]">
             <CardHeader className="pb-3">
-              <CardTitle className="text-foreground text-lg flex items-center gap-2">
+              <CardTitle className="text-foreground text-lg flex items-center gap-2 font-heading">
                 <FileText className="h-5 w-5 text-primary" />
                 File Info
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
               <InfoRow label="File Name" value={doc.file_name} />
-              <InfoRow label="Type" value={doc.document_type} />
+              <InfoRow label="Type" value={typeLabel} />
               <InfoRow label="Size" value={formatFileSize(doc.file_size)} />
               <InfoRow label="Storage Path" value={doc.file_path} mono />
             </CardContent>
           </Card>
 
-          <Card className="bg-card-elevated border-border-strong">
+          <Card className="rounded-2xl border border-border-strong/70 bg-card/95 shadow-[0_10px_24px_rgba(47,62,64,0.06)]">
             <CardHeader className="pb-3">
-              <CardTitle className="text-foreground text-lg flex items-center gap-2">
+              <CardTitle className="text-foreground text-lg flex items-center gap-2 font-heading">
                 <Link2 className="h-5 w-5 text-primary" />
                 Links
               </CardTitle>
@@ -205,7 +279,7 @@ export default function DocumentDetailPage({
             <CardContent className="space-y-3">
               <InfoRow
                 label="Policy"
-                value={doc.policy_id || "—"}
+                value={doc.policy_id || "-"}
                 link={
                   doc.policy_id
                     ? `/dashboard/policies/${doc.policy_id}`
@@ -214,7 +288,7 @@ export default function DocumentDetailPage({
               />
               <InfoRow
                 label="Customer"
-                value={doc.customer_id || "—"}
+                value={doc.customer_id || "-"}
                 link={
                   doc.customer_id
                     ? `/dashboard/customers/${doc.customer_id}`
@@ -224,9 +298,9 @@ export default function DocumentDetailPage({
             </CardContent>
           </Card>
 
-          <Card className="bg-card-elevated border-border-strong">
+          <Card className="rounded-2xl border border-border-strong/70 bg-card/95 shadow-[0_10px_24px_rgba(47,62,64,0.06)]">
             <CardHeader className="pb-3">
-              <CardTitle className="text-foreground text-lg flex items-center gap-2">
+              <CardTitle className="text-foreground text-lg flex items-center gap-2 font-heading">
                 <Calendar className="h-5 w-5 text-primary" />
                 Metadata
               </CardTitle>
@@ -250,7 +324,7 @@ export default function DocumentDetailPage({
           </Card>
         </div>
       </div>
-    </div>
+    </motion.div>
   );
 }
 
@@ -270,18 +344,18 @@ function InfoRow({
   const router = useRouter();
 
   return (
-    <div className="flex items-start justify-between gap-3">
-      <span className="text-sm text-muted-foreground shrink-0">{label}</span>
+    <div className="flex items-start justify-between gap-3 rounded-lg border border-border/60 bg-background/60 px-3 py-2.5">
+      <span className="shrink-0 text-xs uppercase tracking-[0.08em] text-muted-foreground">{label}</span>
       {link ? (
         <button
-          className="text-sm text-primary hover:underline text-right truncate"
+          className="truncate text-sm text-primary text-right hover:underline"
           onClick={() => router.push(link)}
         >
           {value}
         </button>
       ) : (
         <span
-          className={`text-sm text-foreground text-right truncate ${
+          className={`truncate text-sm text-foreground text-right break-all ${
             mono ? "font-mono text-xs" : ""
           }`}
         >

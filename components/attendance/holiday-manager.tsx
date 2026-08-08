@@ -18,7 +18,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Holiday } from "@/lib/types";
 import { holidayService } from "@/lib/services/attendance.service";
 import { auditLogService } from "@/lib/services/audit-log.service";
 
@@ -106,7 +105,7 @@ export function HolidayManager({ year }: HolidayManagerProps) {
   };
 
   return (
-    <Card className="bg-card-elevated border-border-strong">
+    <Card className="bg-card border-border-strong">
       <CardHeader className="flex flex-row items-center justify-between pb-3">
         <CardTitle className="text-foreground text-lg flex items-center gap-2">
           <CalendarHeart className="h-5 w-5 text-primary" />
@@ -122,7 +121,7 @@ export function HolidayManager({ year }: HolidayManagerProps) {
               <Plus className="h-4 w-4 mr-1" /> Add
             </Button>
           </DialogTrigger>
-          <DialogContent className="bg-card-elevated border-border-strong">
+          <DialogContent className="bg-card border-border-strong">
             <DialogHeader>
               <DialogTitle className="text-foreground">
                 Add Holiday

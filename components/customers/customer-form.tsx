@@ -195,6 +195,9 @@ export function CustomerForm({
           // Non-critical — customer was still created in the database
           console.warn("[customer-form] Portal account creation failed");
         }
+
+        // Return to customer list immediately after creation so the new row is visible.
+        onOpenChange(false);
       }
     } catch (error: unknown) {
       toast.error(friendlyError(error, "Failed to save customer"));
@@ -221,7 +224,7 @@ export function CustomerForm({
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="sm:max-w-[520px] max-h-[90vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-130 max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="font-cabin uppercase tracking-wider">
             {isEdit ? "Edit Customer" : "Add New Customer"}

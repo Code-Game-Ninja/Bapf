@@ -325,6 +325,12 @@ export async function extractPolicyDataFromFile(
   const pd = response.structuredData.policyDetails;
   const cd = response.structuredData.customerDetails;
 
+  // Check if Gemini returned meaningful data - if not, use regex entirely
+  const hasMeaningfulGeminiData = pd?.policyNumber || cd?.customerName || pd?.premium || pd?.sumInsured;
+  if (!hasMeaningfulGeminiData) {
+    return { ...regexResult, rawText: response.text, confidence: regexResult.confidence };
+  }
+
   // Merge: prefer Gemini structured data, fall back to regex for missing fields
   return {
     policyNumber: pd?.policyNumber || regexResult.policyNumber,
@@ -426,13 +432,27 @@ function regexExtract(rawText: string): ExtractedPolicyData {
   // ---- Policy Number Extraction ----
   let policyNumber: string | null = null;
   const policyNumPatterns = [
+    // Quotation Number (Marine/Commercial - PRIORITY): "Quotation Number QU-26-1302-1005-00000076"
+    /quotation\s*(?:no|number)\s*[:\-]?\s*(QU-\d{2}-\d{4}-\d{4}-\d{8,12})/i,
+    // Quote Reference (CAR/EAR): "Quote Reference No. BAGIC-ENG-..."
+    /quote\s*reference\s*(?:no|number)\s*[:\-]?\s*([A-Z]{3,10}-[A-Z]{2,6}-[A-Z0-9\-]{5,30})/i,
+    // Reliance Personal Accident: "Policy No : 600422529570002075" (18 digits - PRIORITY)
+    /policy\s*no\s*:\s*(\d{18})\b/i,
+    // ICICI Lombard table-based format (PRIORITY): "Policy No OG-26-1502-1901-00002652"
+    /policy\s*no\.?\s*[:\t\-]?\s*(OG-\d{2}-\d{4}-\d{4}-\d{8,12})/i,
+    // Bare OG- format (ICICI Lombard 5-part hyphenated)
+    /\b(OG-\d{2}-\d{4}-\d{4}-\d{8,12})\b/,
+    // Bare QU- format (Quotation numbers)
+    /\b(QU-\d{2}-\d{4}-\d{4}-\d{8,12})\b/,
+    // Star Health format: "Policy No: 5542111906093398" (13-16 digits)
+    /policy\s*(?:no|number)\s*[:\-]?\s*(\d{13,16})\b/i,
     // Standard label: "Policy No. : AVO/2315/20053671" or "Policy Number: 42010011258700000070"
     /policy\s*(?:no|number|#)\s*[:\-.]?\s*([A-Z0-9\-\/\.]{6,30})/i,
     // Certificate number
     /certificate\s*(?:no|number)\s*[:\-.]?\s*([A-Z0-9\-\/\.]{6,30})/i,
     // Cover note
     /cover\s*note\s*(?:no|number)\s*[:\-.]?\s*([A-Z0-9\-\/\.]{6,30})/i,
-    // Proposal number
+    // Proposal number (fallback for quotations)
     /proposal\s*(?:no|number)\s*[:\-.]?\s*([A-Z0-9\-\/\.]{6,30})/i,
     // "Policy Number:" or "PolicyNumber:" (no space - PDF extraction artifact from Bajaj)
     /policy\s*number\s*[:\-]\s*([A-Z0-9\-\/\.\s]{6,30})/i,
@@ -440,8 +460,8 @@ function regexExtract(rawText: string): ExtractedPolicyData {
     /\b(OG[\-]\d{2}[\-]\d{4}[\-]\d{4}[\-]\d{8,11})\b/,
     // Format: AVO/2315/20053671 (Universal Sompo slash format)
     /\b([A-Z]{2,4}\/\d{4,5}\/\d{8,12})\b/,
-    // New India Assurance format: long numeric (18-22 digits)
-    /(?:policy\s*(?:no|number)\s*[:\-.]?\s*)(\d{18,22})/i,
+    // New India Assurance format: long numeric (18-22 digits) with "Policy No" label
+    /policy\s*(?:no|number)\s*[:\-.]?\s*(\d{18,22})/i,
     // SBI General zero-padded format: 0000000042196392 (16 digits)
     /(?:policy\s*(?:no|number)\s*[:\-.]?\s*)(0{5,}\d{8,12})/i,
     // Go Digit format: D246453460 (starts with D/letter + digits)
@@ -454,7 +474,7 @@ function regexExtract(rawText: string): ExtractedPolicyData {
     /([A-Z]{2,4}[\-\/]\d{2,4}[\-\/]\d{4,10}[\-\/]?\d{0,8})/,
     // Generic: "policy/certificate" then alphanumeric 8+ chars
     /(?:policy|certificate|ref)\s*(?:no\.?|number|#)?\s*[:\-.]?\s*([A-Z]\d{7,20})/i,
-    // Bare long numeric on its own line (NIA policy numbers)
+    // Bare long numeric on its own line (NIA policy numbers) - LAST RESORT
     /\b(\d{18,22})\b/,
   ];
   for (const pattern of policyNumPatterns) {
@@ -463,6 +483,16 @@ function regexExtract(rawText: string): ExtractedPolicyData {
       const candidate = match[1].trim();
       // Policy number must contain at least one digit and not be a common word
       if (/\d/.test(candidate) && !/^(insured|period|name|address|date|premium|the|of|from|to)$/i.test(candidate)) {
+        // Skip UIN values (format: V followed by digits, like V02202223)
+        if (/^V\d+$/i.test(candidate)) continue;
+        // Skip CIN values (Corporate Identity Number: U66010PN2000PLC015329)
+        if (/^[UL]\d{5}[A-Z]{2}\d{4}[A-Z]{3}\d{6}$/i.test(candidate)) continue;
+        // Skip intermediary codes (BA0000388292, SH36686)
+        if (/^[A-Z]{2}\d{10}$|^[A-Z]{2}\d{5}$/i.test(candidate)) continue;
+        // Skip Tax Invoice numbers (format: R200825169675 - starts with R followed by 12 digits)
+        if (/^R\d{12}$/i.test(candidate)) continue;
+        // Skip GST numbers (15 digits)
+        if (/^\d{15}$/i.test(candidate)) continue;
         policyNumber = candidate;
         confidence += 0.15;
         break;
@@ -474,6 +504,14 @@ function regexExtract(rawText: string): ExtractedPolicyData {
   // ---- Premium Amount ----
   let premium: number | null = null;
   const premiumPatterns = [
+    // Quotation/Quote: "Gross Premium(in INR) 5,19,201.00" (Marine - PRIORITY)
+    /gross\s*premium\s*\(in\s*inr\)\s*[:\-]?\s*([\d,]+(?:\.\d{1,2})?)/i,
+    // CAR/EAR: "Total Premium With GST 968,930" (table format)
+    /total\s*premium\s*with\s*gst\s*[:\-]?\s*([\d,]+(?:\.\d{1,2})?)/i,
+    // Fire: "Total premium including GST : 1,21,911"
+    /total\s*premium\s*including\s*(?:gst|tax)\s*[:\-]?\s*(?:rs\.?\s*|₹\s*|â‚¹\s*|inr\s*|`\s*)?([\d,]+(?:\.\d{1,2})?)/i,
+    // Health Renewal: "Total Renewal Premium 17,142"
+    /total\s*renewal\s*premium\s*[:\-]?\s*([\d,]+(?:\.\d{1,2})?)/i,
     // Total/gross/final premium (most specific — try first)
     /(?:total|gross|final|grand\s*total)\s*premium\s*(?:payable|amount|including\s*(?:gst|tax)|collected)?\s*[:\-]?\s*(?:rs\.?\s*|₹\s*|â‚¹\s*|inr\s*|`\s*)?([\d,]+(?:\.\d{1,2})?)/i,
     // "Total Policy Premium" (TATA AIG / Universal Sompo)
@@ -484,8 +522,6 @@ function regexExtract(rawText: string): ExtractedPolicyData {
     /total\s*payable\s*(?:in\s*rs|amount)?\s*[:\-]?\s*(?:rs\.?\s*|₹\s*|â‚¹\s*|`\s*)?([\d,]+(?:\.\d{1,2})?)/i,
     // "Final Premium ( Rupees ... )" (Bajaj - has amount in parentheses after)
     /final\s*premium\s*[:\-]?\s*(?:\(\s*rupees[^)]*\))?\s*(?:rs\.?\s*|₹\s*|â‚¹\s*|inr\s*|`\s*)?([\d,]+(?:\.\d{1,2})?)/i,
-    // "Total premium including GST:" (New India Fire)
-    /total\s*premium\s*including\s*(?:gst|tax)\s*[:\-]?\s*(?:rs\.?\s*|₹\s*|â‚¹\s*|inr\s*|`\s*)?([\d,]+(?:\.\d{1,2})?)/i,
     // Net premium
     /net\s*premium\s*[:\-]?\s*(?:rs\.?\s*|₹\s*|â‚¹\s*|inr\s*|`\s*)?([\d,]+(?:\.\d{1,2})?)/i,
     // Premium payable / amount
@@ -524,6 +560,23 @@ function regexExtract(rawText: string): ExtractedPolicyData {
   // ---- Sum Insured ----
   let sumInsured: number | null = null;
   const siPatterns = [
+    // Marine/Commercial: "Total Sum Insured(in INR) 5,000,000,000.00" (PRIORITY - handles large values)
+    /total\s*sum\s*insured\s*\(in\s*inr\)\s*[:\-]?\s*([\d,]+(?:\.\d{1,2})?)/i,
+    // Marine: "Domestic Transit 5,000,000,000.00" (table format)
+    /domestic\s*transit\s*[:\-]?\s*([\d,]+(?:\.\d{1,2})?)/i,
+    // Commercial policies: Project Sum Insured / Contract Value (PRIORITY)
+    /(?:project|contract)\s*(?:sum\s*insured|value|amount)\s*[:\-]?\s*(?:rs\.?\s*|₹\s*|â‚¹\s*|inr\s*|`\s*)?([\d,]+(?:\.\d{1,2})?)/i,
+    // CAR/EAR specific: "Section I (Material Damage) Completely Constructed/Erected Value * 1,207,539,494"
+    /section\s*I\s*\(material\s*damage\)\s*[\s\S]{0,100}?\s*([\d,]+(?:\.\d{1,2})?)/i,
+    // CAR/EAR: Total Contract Price
+    /(?:total\s*contract\s*(?:price|value)|contract\s*sum)\s*[:\-]?\s*(?:rs\.?\s*|₹\s*|â‚¹\s*|inr\s*|`\s*)?([\d,]+(?:\.\d{1,2})?)/i,
+    // Fire: "Total Sum Insured : 80,000,000"
+    /total\s*sum\s*insured\s*[:\-]?\s*(?:rs\.?\s*|₹\s*|â‚¹\s*|inr\s*|`\s*)?([\d,]+(?:\.\d{1,2})?)/i,
+    // Health: "Sum Insured(Rs.) 4,00,000" (table format)
+    /sum\s*insured\s*\(rs\.?\)\s*[:\-]?\s*([\d,]+(?:\.\d{1,2})?)/i,
+    // Personal Accident: "Base Sum Insured: 1000000"
+    /base\s*sum\s*insured\s*[:\-]?\s*(?:rs\.?\s*|₹\s*|â‚¹\s*|inr\s*|`\s*)?([\d,]+(?:\.\d{1,2})?)/i,
+    // Generic sum insured
     /sum\s*(?:insured|assured)\s*[:\-]?\s*(?:rs\.?\s*|₹\s*|â‚¹\s*|inr\s*|`\s*)?([\d,]+(?:\.\d{1,2})?)/i,
     // IDV (motor-specific — Insured Declared Value)
     /(?:idv|insured\s*declared\s*value)\s*[:\-]?\s*(?:rs\.?\s*|₹\s*|â‚¹\s*|inr\s*|`\s*)?([\d,]+(?:\.\d{1,2})?)/i,
@@ -557,6 +610,18 @@ function regexExtract(rawText: string): ExtractedPolicyData {
   let endDate: string | null = null;
 
   const datePatterns = [
+    // Quotation: "From: 11-NOV-2025 and To: 10-NOV-2026" (Marine - PRIORITY)
+    /from\s*[:\-]?\s*(\d{1,2}[\-\/]\w{3,9}[\-\/]\d{4})\s*and\s*to\s*[:\-]?\s*(\d{1,2}[\-\/]\w{3,9}[\-\/]\d{4})/i,
+    // CAR/EAR: "Project Start Date * 30/07/2025 Project End date 30/01/2027"
+    /project\s*start\s*date\s*[\*\s]*(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{4})\s*project\s*end\s*date\s*(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{4})/i,
+    // Fire: "Period of Insurance : From: 01/01/2026 12:00:01 AM To: 31/12/2026 11:59:59 PM"
+    /period\s*of\s*insurance\s*[:\-]?\s*from\s*[:\-]?\s*(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{4})\s*[\d:]+\s*(?:am|pm)?\s*to\s*[:\-]?\s*(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{4})/i,
+    // Health Renewal: "renewal on 12-Apr-2026"
+    /renewal\s*on\s*(\d{1,2}[\-\/]\w{3,9}[\-\/]\d{4})/i,
+    // "Contract Period: From DD/MM/YYYY To DD/MM/YYYY" (ICICI Lombard CAR format - PRIORITY)
+    /contract\s*period\s*[:\-]?\s*(?:from\s*[:\-]?\s*)(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{4})\s*(?:to\s*[:\-]?\s*)(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{4})/i,
+    // "Project Period: From DD/MM/YYYY To DD/MM/YYYY" (commercial policies)
+    /(?:project|work)\s*(?:period|duration)\s*[:\-]?\s*(?:from\s*[:\-]?\s*)(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{4})\s*(?:to\s*[:\-]?\s*)(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{4})/i,
     // "Period of Insurance: from DD/MM/YYYY to DD/MM/YYYY" (handles "Midnight of:" and "To:" with colon)
     /period\s*(?:of\s*)?insurance\s*[:\-]?\s*(?:from\s*[:\-]?\s*)?(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{4})\s*(?:\d{1,2}:\d{2}(?::\d{2})?\s*(?:am|pm|hours?)?)?\s*(?:to\s*[:\-]?|[-–]|upto|midnight\s*(?:of|on)?\s*[:\-]?)\s*(?:midnight\s*(?:of|on)?\s*[:\-]?\s*)?(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{4})/i,
     // "Period of cover DD/MM/YYYY HH:MM:SS AM to DD/MM/YYYY HH:MM:SS PM" (NIA motor)
@@ -603,6 +668,8 @@ function regexExtract(rawText: string): ExtractedPolicyData {
       /(?:risk\s*end|cover\s*(?:end|to|till))\s*(?:date)?\s*[:\-]?\s*(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{4})/i,
       // "Policy Expiry Date: Midnight on 17-JAN-2027" (Bajaj)
       /policy\s*expiry\s*(?:date)?\s*[:\-]?\s*(?:midnight\s*(?:of|on)?\s*[:\-]?\s*)?(\d{1,2}[\/\-\s]\w{3,9}[\/\-\s,]\d{2,4})/i,
+      // "Policy End Date 30/01 /2027"
+      /policy\s*end\s*date\s*(\d{1,2}[\/\-\.]\d{1,2}\s*[\/\-\.]\s*\d{4})/i,
     ];
     for (const pattern of endPatterns) {
       const match = text.match(pattern);
@@ -622,6 +689,8 @@ function regexExtract(rawText: string): ExtractedPolicyData {
       /policy\s*inception\s*date\s*[:\-]?\s*(?:from\s*)?(?:\d{1,2}:\d{2}\s*(?:o['']?\s*clock\s*)?(?:on)?\s*)?(\d{1,2}[\/\-\s]\w{3,9}[\/\-\s,]\d{2,4})/i,
       // "Inception Date: DD/MM/YYYY"
       /inception\s*date\s*[:\-]?\s*(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{4})/i,
+      // "Project Start Date * 30/07/2025"
+      /project\s*start\s*date\s*[\*\s]*(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{4})/i,
     ];
     for (const pattern of startPatterns) {
       const match = text.match(pattern);
@@ -635,11 +704,52 @@ function regexExtract(rawText: string): ExtractedPolicyData {
 
   // ---- Customer Name ----
   let customerName: string | null = null;
+
+  /**
+   * Sanitize extracted name to reject policy clause text and garbage.
+   * Returns null if the name is invalid.
+   */
+  function sanitizeName(name: string): string | null {
+    if (!name || name.length < 3) return null;
+    
+    // Reject if contains policy clause keywords (common in Gemini hallucinations)
+    const clauseKeywords = [
+      'third party', 'liability', 'claims arising', 'acts of god', 'perils',
+      'for third party', 'arising out of', 'subject to', 'provided that',
+      'notwithstanding', 'warranty', 'exclusion', 'condition', 'clause',
+      'insurance', 'policy', 'schedule', 'certificate', 'cover', 'premium',
+      'sum insured', 'period', 'renewal', 'expiry', 'commencement',
+      'made between', 'generation and', 'notice generation',
+    ];
+    const lowerName = name.toLowerCase();
+    for (const keyword of clauseKeywords) {
+      if (lowerName.includes(keyword)) return null;
+    }
+    
+    // Reject if mostly lowercase (names should be title/uppercase)
+    const uppercaseCount = (name.match(/[A-Z]/g) || []).length;
+    if (uppercaseCount < name.length * 0.3) return null;
+    
+    // Reject if contains numbers (except Roman numerals in company names)
+    if (/\d/.test(name) && !/\b(?:I|II|III|IV|V|VI|VII|VIII|IX|X)\b/.test(name)) return null;
+    
+    // Reject common non-name words
+    if (/^(insured|name|address|details|the|of|mr|mrs|ms|customer|policy|branch|office|sub|imd)$/i.test(name)) return null;
+    
+    return name;
+  }
+
   const namePatterns = [
+    // "Customer Name: SHWETDHARA MILK PRODUCER COMPANY LIMITED" (Marine/Commercial - PRIORITY)
+    /customer\s*name\s*[:\-]?\s*(?:mr\.?|mrs\.?|ms\.?|m\/s\.?|shri|smt\.?)?\s*([A-Z][A-Za-z\s\.&\(\)]{2,80})/i,
+    // "Proposer Name: TAROON GUPTA" (Health/Personal - PRIORITY)
+    /proposer\s*(?:'s\s*)?name\s*[:\-]?\s*(?:mr\.?|mrs\.?|ms\.?|m\/s\.?|shri|smt\.?)?\s*([A-Z][A-Za-z\s\.&\(\)]{2,60})/i,
+    // "Policyholder Name: Mr. Hari Kisan" (Personal Accident - PRIORITY)
+    /policyholder\s*name\s*[:\-]?\s*(?:mr\.?|mrs\.?|ms\.?|m\/s\.?|shri|smt\.?)?\s*([A-Z][A-Za-z\s\.&\(\)]{2,60})/i,
+    // "Contractor" / "Contractor Name" (ICICI Lombard CAR format)
+    /contractor\s*(?:name)?\s*[:\-]?\s*([A-Z][A-Za-z\s\.&\(\)]{2,80})/i,
     // "Insured Name: BABA ANANDESHWAR PLASTICS" or "Insured Name\nBABA..."
     /insured(?:'s)?\s*name\s*[:\-]?\s*(?:mr\.?|mrs\.?|ms\.?|m\/s\.?|shri|smt\.?)?\s*([A-Z][A-Za-z\s\.&\(\)]{2,60})/i,
-    // "Proposer Name: SUPER HOUSE LTD" (Bajaj transcript)
-    /proposer\s*(?:'s\s*)?name\s*[:\-]?\s*(?:mr\.?|mrs\.?|ms\.?|m\/s\.?|shri|smt\.?)?\s*([A-Z][A-Za-z\s\.&\(\)]{2,60})/i,
     // "Name of Insured: ..." or "Name & Address of Insured: ..."
     /name\s*(?:of|&)?\s*(?:the\s*)?(?:insured|policyholder|proposer|owner|assured|customer)\s*[:\-]?\s*(?:mr\.?|mrs\.?|ms\.?|m\/s\.?|shri|smt\.?)?\s*([A-Z][A-Za-z\s\.&\(\)]{2,60})/i,
     // "Name & Address of the Insured: RAJESH KUMAR" (common NIA format)
@@ -661,11 +771,13 @@ function regexExtract(rawText: string): ExtractedPolicyData {
       let name = match[1].trim().replace(/\s+/g, " ");
       // Clean trailing noise: remove words that are clearly labels/sections, not name parts
       name = name
-        .replace(/\s*(?:Customer\s*ID|Vehicle\s*Registration|Insured\s*Address|Customer|Policy|Address|Phone|Contact|Mobile|Email|GSTIN|PAN|Business\s*or\s*Profession|Business|Date|Period|Provided\s*that|Cover\s*Description|Registration\s*No|Vehicle|IDPOC|POC|Occupation|Profession)[\s\S]*$/i, '')
+        .replace(/\s*(?:Customer\s*ID|Vehicle\s*Registration|Insured\s*Address|Customer|Policy|Address|Phone|Contact|Mobile|Email|GSTIN|PAN|Business\s*or\s*Profession|Business|Date|Period|Provided\s*that|Cover\s*Description|Registration\s*No|Vehicle|IDPOC|POC|Occupation|Profession|Branch\s*Office|Sub\s*IMD|IMD\s*Code|IMD\s*Name)[\s\S]*$/i, '')
         .trim();
       // Also truncate at common sentence-ending patterns
       name = name.replace(/\s+(?:E|A|The|Is|Of|At|In|On|No|For|By|And|Or|To)\s*$/i, '').trim();
-      if (name.length > 2 && !/^(insured|name|address|details|the|of|mr|mrs|ms)$/i.test(name)) {
+      // Sanitize to reject garbage
+      name = sanitizeName(name) || '';
+      if (name.length > 2) {
         customerName = name;
         confidence += 0.1;
         break;
@@ -713,7 +825,7 @@ function regexExtract(rawText: string): ExtractedPolicyData {
     'nationalinsurance.nic.in', 'nicl.co.in',
     'royalsundaram.in', 'rsagroup.com',
     'godigit.com', 'digit.in',
-    'reliancegeneral.co.in',
+    'reliancegeneral.co.in', 'relianceada.com',
     'aborig.in',
     'cholams.murugappa.com', 'cholainsurance.com',
     'careinsurance.com',

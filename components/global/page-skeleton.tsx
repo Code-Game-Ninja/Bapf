@@ -30,7 +30,7 @@ export function PageSkeleton({
         className={`grid grid-cols-2 sm:grid-cols-${statCount} gap-3`}
       >
         {[...Array(statCount)].map((_, i) => (
-          <Card key={i} className="bg-card-elevated border-border-strong">
+          <Card key={i} className="bg-card border-border-strong">
             <CardContent className="pt-4 pb-3 px-4 space-y-2">
               <Skeleton className="h-3 w-20 bg-skeleton" />
               <Skeleton className="h-8 w-16 bg-skeleton" />
@@ -49,7 +49,7 @@ export function PageSkeleton({
       )}
 
       {/* Table skeleton */}
-      <Card className="bg-card-elevated border-border-strong">
+      <Card className="bg-card border-border-strong">
         <CardHeader className="pb-3">
           <div className="flex items-center justify-between">
             <Skeleton className="h-4 w-32 bg-skeleton" />
@@ -63,7 +63,7 @@ export function PageSkeleton({
               <Skeleton
                 key={i}
                 className="h-3 bg-skeleton"
-                style={{ width: `${80 + Math.random() * 60}px` }}
+                style={{ width: `${80 + ((i * 13) % 60)}px` }}
               />
             ))}
           </div>
@@ -74,7 +74,7 @@ export function PageSkeleton({
                 <Skeleton
                   key={j}
                   className="h-4 bg-skeleton"
-                  style={{ width: `${60 + Math.random() * 80}px` }}
+                  style={{ width: `${60 + (((i * 17) + (j * 11)) % 80)}px` }}
                 />
               ))}
             </div>
@@ -106,7 +106,7 @@ export function DetailSkeleton({ sections = 3 }: { sections?: number }) {
 
       {/* Sections */}
       {[...Array(sections)].map((_, i) => (
-        <Card key={i} className="bg-card-elevated border-border-strong">
+        <Card key={i} className="bg-card border-border-strong">
           <CardHeader>
             <Skeleton className="h-4 w-28 bg-skeleton" />
           </CardHeader>
@@ -135,15 +135,15 @@ export function InlineSkeleton({ lines = 3 }: { lines?: number }) {
       <span className="sr-only">Loading…</span>
       {[...Array(lines)].map((_, i) => (
         <div key={i} className="flex items-center gap-3">
-          <Skeleton className="h-8 w-8 rounded-lg bg-skeleton flex-shrink-0" />
+          <Skeleton className="h-8 w-8 rounded-lg bg-skeleton shrink-0" />
           <div className="flex-1 space-y-1.5">
             <Skeleton
               className="h-3.5 bg-skeleton"
-              style={{ width: `${60 + Math.random() * 30}%` }}
+              style={{ width: `${60 + ((i * 13) % 30)}%` }}
             />
             <Skeleton
               className="h-3 bg-skeleton"
-              style={{ width: `${40 + Math.random() * 20}%` }}
+              style={{ width: `${40 + ((i * 17) % 20)}%` }}
             />
           </div>
         </div>

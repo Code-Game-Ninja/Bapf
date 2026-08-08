@@ -1,14 +1,22 @@
 "use client";
 
 import { useMemo } from "react";
+import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
-import { BarChart3, TrendingUp, Users, ChevronRight } from "lucide-react";
+import { BarChart3, Users, ChevronRight } from "lucide-react";
 
 import { useAuth } from "@/lib/context/auth-context";
 import { useLeads } from "@/lib/hooks/use-leads";
 import { formatCurrency } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LEAD_STATUS_OPTIONS } from "@/lib/validations/lead";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { hoverLift, staggerContainer, staggerItem } from "@/lib/helpers/animations";
 
 const STATUS_COLORS: Record<string, string> = {
   new: "bg-blue-500",
@@ -25,7 +33,7 @@ const STATUS_COLORS: Record<string, string> = {
 
 export function LeadsPipelineWidget() {
   const router = useRouter();
-  const { user, role } = useAuth();
+  const { role } = useAuth();
   const isAdmin = role === "admin" || role === "manager";
   const { data: leads, isLoading } = useLeads();
 
@@ -74,11 +82,15 @@ export function LeadsPipelineWidget() {
 
   if (isLoading) {
     return (
-      <div className="bg-card border border-border rounded-xl p-4">
-        <Skeleton className="h-5 w-40 mb-3" />
-        <Skeleton className="h-16 w-full mb-2" />
-        <Skeleton className="h-24 w-full" />
-      </div>
+      <Card className="border border-border/70 bg-card shadow-sm">
+        <CardHeader className="pb-2">
+          <Skeleton className="h-5 w-36" />
+        </CardHeader>
+        <CardContent className="space-y-2 pt-0">
+          <Skeleton className="h-16 w-full" />
+          <Skeleton className="h-24 w-full" />
+        </CardContent>
+      </Card>
     );
   }
 
@@ -87,70 +99,73 @@ export function LeadsPipelineWidget() {
   const maxStatus = Math.max(...Object.values(stats.byStatus), 1);
 
   return (
-    <div className="bg-card border border-border rounded-xl p-4">
-      <button
-        onClick={() => router.push("/dashboard/sales-leads")}
-        className="w-full flex items-center justify-between mb-4"
-      >
-        <h3 className="font-cabin font-bold uppercase tracking-wider text-sm text-foreground flex items-center gap-2">
-          <BarChart3 className="w-4 h-4 text-primary" />
-          Lead Pipeline
-        </h3>
-        <ChevronRight className="w-4 h-4 text-muted-foreground" />
-      </button>
+    <Card className="border border-border/70 bg-card shadow-sm">
+      <CardHeader className="pb-2">
+        <button
+          onClick={() => router.push("/dashboard/sales-leads")}
+          className="flex w-full items-center justify-between"
+        >
+          <CardTitle className="flex items-center gap-2 text-sm font-semibold tracking-tight text-foreground">
+            <BarChart3 className="h-4 w-4 text-primary" />
+            Lead Pipeline
+          </CardTitle>
+          <ChevronRight className="h-4 w-4 text-muted-foreground" />
+        </button>
+      </CardHeader>
 
-      {/* Summary stats */}
-      <div className="grid grid-cols-3 gap-3 mb-4">
-        <div className="text-center">
-          <p className="text-lg font-bold text-foreground">{stats.active}</p>
-          <p className="text-xs text-muted-foreground">Active</p>
-        </div>
-        <div className="text-center">
-          <p className="text-lg font-bold text-emerald-500">{stats.conversionRate}%</p>
-          <p className="text-xs text-muted-foreground">Won Rate</p>
-        </div>
-        <div className="text-center">
-          <p className="text-lg font-bold text-primary">{formatCurrency(stats.pipelineValue)}</p>
-          <p className="text-xs text-muted-foreground">Pipeline</p>
-        </div>
-      </div>
+      <CardContent className="space-y-4 pt-0">
+        <motion.div variants={staggerContainer} initial="initial" animate="animate" className="grid grid-cols-3 gap-2 rounded-xl border border-border/70 bg-background/55 p-2">
+          <motion.div variants={staggerItem} {...hoverLift} className="rounded-lg bg-card px-2 py-1.5 text-center">
+            <p className="text-lg font-semibold text-foreground">{stats.active}</p>
+            <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Active</p>
+          </motion.div>
+          <motion.div variants={staggerItem} {...hoverLift} className="rounded-lg bg-card px-2 py-1.5 text-center">
+            <p className="text-lg font-semibold text-emerald-700 dark:text-emerald-300">{stats.conversionRate}%</p>
+            <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Won Rate</p>
+          </motion.div>
+          <motion.div variants={staggerItem} {...hoverLift} className="rounded-lg bg-card px-2 py-1.5 text-center">
+            <p className="text-lg font-semibold text-primary">{formatCurrency(stats.pipelineValue)}</p>
+            <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Pipeline</p>
+          </motion.div>
+        </motion.div>
 
-      {/* Status distribution */}
-      <div className="space-y-1.5 mb-4">
+        <div className="space-y-1.5">
         {LEAD_STATUS_OPTIONS.filter((s) => (stats.byStatus[s.value] ?? 0) > 0).map((s) => {
           const count = stats.byStatus[s.value] ?? 0;
           const pct = (count / maxStatus) * 100;
           return (
             <div key={s.value} className="flex items-center gap-2 text-xs">
-              <span className="w-[80px] text-muted-foreground truncate">{s.label}</span>
-              <div className="flex-1 h-3 bg-muted rounded-full overflow-hidden">
-                <div
+              <span className="w-21 truncate text-muted-foreground">{s.label}</span>
+              <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-muted/70">
+                <motion.div
+                  initial={{ width: 0 }}
+                  animate={{ width: `${pct}%` }}
+                  transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
                   className={`h-full rounded-full ${STATUS_COLORS[s.value] || "bg-gray-400"}`}
-                  style={{ width: `${pct}%` }}
                 />
               </div>
               <span className="w-6 text-right font-mono text-foreground">{count}</span>
             </div>
           );
         })}
-      </div>
+        </div>
 
-      {/* Top salespersons (admin/manager only) */}
-      {isAdmin && stats.topSalespersons.length > 0 && (
-        <>
-          <h4 className="font-cabin font-bold uppercase tracking-wider text-xs text-muted-foreground flex items-center gap-1.5 mb-2">
-            <Users className="w-3.5 h-3.5" /> Top Salespersons
-          </h4>
-          <div className="space-y-1">
-            {stats.topSalespersons.map((sp, i) => (
-              <div key={i} className="flex items-center justify-between text-xs px-2 py-1.5 rounded-md bg-muted/40">
-                <span className="text-foreground truncate">{sp.name}</span>
-                <span className="text-primary font-mono font-bold">{sp.count}</span>
-              </div>
-            ))}
-          </div>
-        </>
-      )}
-    </div>
+        {isAdmin && stats.topSalespersons.length > 0 && (
+          <>
+            <h4 className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
+              <Users className="h-3.5 w-3.5" /> Top Salespersons
+            </h4>
+            <motion.div variants={staggerContainer} initial="initial" animate="animate" className="space-y-1">
+              {stats.topSalespersons.map((sp, i) => (
+                <motion.div key={i} variants={staggerItem} {...hoverLift} className="flex items-center justify-between rounded-lg border border-border/60 bg-background/55 px-2.5 py-1.5 text-xs">
+                  <span className="truncate text-foreground">{sp.name}</span>
+                  <span className="font-mono font-semibold text-primary">{sp.count}</span>
+                </motion.div>
+              ))}
+            </motion.div>
+          </>
+        )}
+      </CardContent>
+    </Card>
   );
 }

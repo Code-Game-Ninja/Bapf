@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
 import {
   Search, Plus, GitBranch, Eye, Trash2, MoreHorizontal,
   Loader2, X, ArrowRight, CheckCircle2, Clock, ChevronsUpDown, Check,
+  Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
@@ -16,9 +17,8 @@ import { proposalService } from "@/lib/services/proposal.service";
 import { useSettings } from "@/lib/hooks/use-settings";
 import { useCustomers } from "@/lib/hooks/use-customers";
 import { usePolicies } from "@/lib/hooks/use-policies";
-import { MiniStat } from "@/components/dashboard/mini-stat";
 import type { Proposal, ProposalStatus, Customer, Policy } from "@/lib/types";
-import { staggerContainer, staggerItem } from "@/lib/helpers/animations";
+import { pageTransition, staggerContainer, staggerItem, hoverLift } from "@/lib/helpers/animations";
 import { useIsMobile } from "@/lib/hooks/use-media-query";
 import { formatCurrency, cn } from "@/lib/utils";
 
@@ -26,6 +26,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
@@ -224,68 +225,130 @@ export default function ProposalsPage() {
   };
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-cabin font-bold text-foreground uppercase tracking-wider">
-            Proposals
-          </h1>
-          <p className="text-muted-foreground text-sm mt-1">
-            {filtered.length} proposal{filtered.length !== 1 ? "s" : ""} — Track from creation to policy conversion
-          </p>
+    <motion.div className="mx-auto max-w-7xl space-y-6" {...pageTransition}>
+      <section className="relative overflow-hidden rounded-3xl border border-border-strong/70 bg-card/95 p-5 shadow-[0_18px_42px_rgba(47,62,64,0.08)] sm:p-6">
+        <div className="pointer-events-none absolute -right-20 -top-20 h-48 w-48 rounded-full bg-primary/10 blur-3xl" />
+        <div className="pointer-events-none absolute -left-14 bottom-0 h-32 w-32 rounded-full bg-sky-500/10 blur-2xl" />
+        <div className="relative z-10 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="space-y-2">
+            <div className="inline-flex items-center gap-2 rounded-full border border-border/80 bg-card px-3 py-1 text-xs font-medium text-muted-foreground">
+              <Sparkles className="h-3.5 w-3.5 text-primary" />
+              Proposal workflow desk
+            </div>
+            <h1 className="text-2xl font-bold text-foreground font-heading uppercase tracking-[0.16em] sm:text-3xl">
+              Proposals Pipeline
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              {filtered.length} proposal{filtered.length !== 1 ? "s" : ""} tracked from draft to conversion.
+            </p>
+          </div>
+          <motion.div {...hoverLift}>
+            <Button onClick={() => setFormOpen(true)} className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90">
+              <Plus className="h-4 w-4" />
+              New Proposal
+            </Button>
+          </motion.div>
         </div>
-        <Button onClick={() => setFormOpen(true)} className="gap-2">
-          <Plus className="w-4 h-4" /> New Proposal
-        </Button>
-      </div>
+      </section>
 
       {/* Stats */}
       {stats && isAdmin && (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <MiniStat icon={GitBranch} label="Total Proposals" value={stats.total} color="text-blue-400" />
-          <MiniStat icon={Clock} label="Pending Review" value={(stats.byStatus["submitted"] || 0) + (stats.byStatus["under_review"] || 0)} color="text-amber-400" />
-          <MiniStat icon={CheckCircle2} label="Conversion Rate" value={`${stats.conversionRate}%`} color="text-green-400" />
-          <MiniStat icon={ArrowRight} label="Total Quoted" value={formatCurrency(stats.totalQuoted)} color="text-indigo-400" />
-        </div>
+        <motion.div
+          variants={staggerContainer}
+          initial="initial"
+          animate="animate"
+          className="grid grid-cols-2 gap-3 sm:grid-cols-4"
+        >
+          {[
+            {
+              icon: GitBranch,
+              label: "Total Proposals",
+              value: stats.total,
+              panel: "border-blue-500/30 bg-blue-500/10",
+              text: "text-blue-700 dark:text-blue-300",
+            },
+            {
+              icon: Clock,
+              label: "Pending Review",
+              value: (stats.byStatus["submitted"] || 0) + (stats.byStatus["under_review"] || 0),
+              panel: "border-amber-500/30 bg-amber-500/10",
+              text: "text-amber-700 dark:text-amber-300",
+            },
+            {
+              icon: CheckCircle2,
+              label: "Conversion Rate",
+              value: `${stats.conversionRate}%`,
+              panel: "border-emerald-500/30 bg-emerald-500/10",
+              text: "text-emerald-700 dark:text-emerald-300",
+            },
+            {
+              icon: ArrowRight,
+              label: "Total Quoted",
+              value: formatCurrency(stats.totalQuoted),
+              panel: "border-indigo-500/30 bg-indigo-500/10",
+              text: "text-indigo-700 dark:text-indigo-300",
+            },
+          ].map((item) => (
+            <motion.div key={item.label} variants={staggerItem} {...hoverLift}>
+              <Card className={item.panel}>
+                <CardContent className="px-4 py-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
+                        {item.label}
+                      </p>
+                      <p className={`mt-1 text-xl font-semibold tracking-tight ${item.text}`}>{item.value}</p>
+                    </div>
+                    <div className="rounded-lg border border-border/70 bg-card px-2 py-1 shadow-inner">
+                      <item.icon className={`h-4 w-4 ${item.text}`} />
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </motion.div>
+          ))}
+        </motion.div>
       )}
 
       {/* Search + Filters */}
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1 sm:max-w-md">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <Input
-            placeholder="Search name, proposal #, insurer..."
-            value={searchQuery}
-            onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1); }}
-            className="pl-10"
-          />
+      <section className="rounded-2xl border border-border-strong/70 bg-card/90 p-3 shadow-[0_10px_24px_rgba(47,62,64,0.06)]">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="relative flex-1 sm:max-w-md">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              placeholder="Search name, proposal #, insurer..."
+              value={searchQuery}
+              onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1); }}
+              className="pl-10 border-border/80 bg-background/80"
+            />
+          </div>
+          <Select value={statusFilter} onValueChange={(v) => { setStatusFilter(v); setCurrentPage(1); }}>
+            <SelectTrigger className="w-full sm:w-40 border-border/80 bg-background/80">
+              <SelectValue placeholder="Status" />
+            </SelectTrigger>
+            <SelectContent className="border-border bg-popover">
+              <SelectItem value="all">All Status</SelectItem>
+              {Object.entries(STATUS_CONFIG).map(([val, cfg]) => (
+                <SelectItem key={val} value={val}>{cfg.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {(searchQuery || statusFilter !== "all") && (
+            <Button variant="ghost" size="sm" onClick={() => { setSearchQuery(""); setStatusFilter("all"); }} className="gap-1 hover:bg-muted">
+              <X className="h-3.5 w-3.5" />
+              Clear
+            </Button>
+          )}
         </div>
-        <Select value={statusFilter} onValueChange={(v) => { setStatusFilter(v); setCurrentPage(1); }}>
-          <SelectTrigger className="w-full sm:w-[160px]">
-            <SelectValue placeholder="Status" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All Status</SelectItem>
-            {Object.entries(STATUS_CONFIG).map(([val, cfg]) => (
-              <SelectItem key={val} value={val}>{cfg.label}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        {(searchQuery || statusFilter !== "all") && (
-          <Button variant="ghost" size="sm" onClick={() => { setSearchQuery(""); setStatusFilter("all"); }} className="gap-1">
-            <X className="w-3.5 h-3.5" /> Clear
-          </Button>
-        )}
-      </div>
+      </section>
 
       {/* Loading / Empty / Table */}
       {isLoading ? (
-        <div className="space-y-3">
+        <div className="rounded-2xl border border-border-strong/70 bg-card/90 p-4">
           {Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-16 w-full rounded-lg" />)}
         </div>
       ) : filtered.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-16 gap-4">
+        <div className="flex flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-border-strong/70 bg-card/80 py-16">
           <div className="w-16 h-16 rounded-full bg-muted/50 flex items-center justify-center">
             <GitBranch className="w-8 h-8 text-muted-foreground" />
           </div>
@@ -297,12 +360,12 @@ export default function ProposalsPage() {
         <motion.div variants={staggerContainer} initial="initial" animate="animate" className="space-y-3">
           {paginated.map((p) => (
             <motion.div key={p.id} variants={staggerItem}
-              className="bg-card border border-border rounded-xl p-4 space-y-3 cursor-pointer hover:border-primary/30"
+              className="cursor-pointer space-y-3 rounded-2xl border border-border-strong/70 bg-card/95 p-4 shadow-[0_8px_20px_rgba(47,62,64,0.05)] hover:border-primary/35"
               onClick={() => router.push(`/dashboard/proposals/${p.id}`)}
             >
               <div className="flex items-start justify-between">
                 <div>
-                  <p className="font-cabin font-bold text-foreground">{p.customer_name}</p>
+                  <p className="font-heading font-bold text-foreground">{p.customer_name}</p>
                   <p className="text-xs text-muted-foreground font-mono mt-0.5">{p.proposal_number}</p>
                 </div>
                 <Badge variant="outline" className={STATUS_CONFIG[p.status]?.color}>{STATUS_CONFIG[p.status]?.label}</Badge>
@@ -316,23 +379,23 @@ export default function ProposalsPage() {
           ))}
         </motion.div>
       ) : (
-        <div className="bg-card border border-border rounded-xl overflow-hidden">
+        <div className="overflow-hidden rounded-2xl border border-border-strong/70 bg-card/95 shadow-[0_12px_28px_rgba(47,62,64,0.06)]">
           <Table>
             <TableHeader>
-              <TableRow>
-                <TableHead className="font-cabin uppercase tracking-wider text-xs w-[110px]">Proposal #</TableHead>
-                <TableHead className="font-cabin uppercase tracking-wider text-xs">Customer</TableHead>
-                <TableHead className="font-cabin uppercase tracking-wider text-xs">Type</TableHead>
-                <TableHead className="font-cabin uppercase tracking-wider text-xs">Insurer</TableHead>
-                <TableHead className="font-cabin uppercase tracking-wider text-xs text-right">Premium</TableHead>
-                <TableHead className="font-cabin uppercase tracking-wider text-xs">Status</TableHead>
-                <TableHead className="font-cabin uppercase tracking-wider text-xs">Date</TableHead>
-                <TableHead className="font-cabin uppercase tracking-wider text-xs w-[80px]">Actions</TableHead>
+              <TableRow className="border-border/80 bg-muted/20">
+                <TableHead className="w-27.5 font-heading text-[11px] uppercase tracking-[0.14em] text-muted-foreground">Proposal #</TableHead>
+                <TableHead className="font-heading text-[11px] uppercase tracking-[0.14em] text-muted-foreground">Customer</TableHead>
+                <TableHead className="font-heading text-[11px] uppercase tracking-[0.14em] text-muted-foreground">Type</TableHead>
+                <TableHead className="font-heading text-[11px] uppercase tracking-[0.14em] text-muted-foreground">Insurer</TableHead>
+                <TableHead className="text-right font-heading text-[11px] uppercase tracking-[0.14em] text-muted-foreground">Premium</TableHead>
+                <TableHead className="font-heading text-[11px] uppercase tracking-[0.14em] text-muted-foreground">Status</TableHead>
+                <TableHead className="font-heading text-[11px] uppercase tracking-[0.14em] text-muted-foreground">Date</TableHead>
+                <TableHead className="w-20 font-heading text-[11px] uppercase tracking-[0.14em] text-muted-foreground">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {paginated.map((p) => (
-                <TableRow key={p.id} className="group cursor-pointer hover:bg-muted/30" onClick={() => router.push(`/dashboard/proposals/${p.id}`)}>
+                <TableRow key={p.id} className="group cursor-pointer border-border/70 hover:bg-muted/35" onClick={() => router.push(`/dashboard/proposals/${p.id}`)}>
                   <TableCell className="font-mono text-xs text-primary">{p.proposal_number}</TableCell>
                   <TableCell className="font-medium">{p.customer_name}</TableCell>
                   <TableCell className="capitalize text-muted-foreground">{p.policy_type.replace(/_/g, " ")}</TableCell>
@@ -362,27 +425,27 @@ export default function ProposalsPage() {
 
       {/* Pagination */}
       {totalPages > 1 && (
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between rounded-xl border border-border-strong/60 bg-card/80 p-3">
           <p className="text-xs text-muted-foreground">Page {currentPage} of {totalPages}</p>
           <div className="flex gap-2">
-            <Button variant="outline" size="sm" disabled={currentPage === 1} onClick={() => setCurrentPage((p) => p - 1)}>Previous</Button>
-            <Button variant="outline" size="sm" disabled={currentPage === totalPages} onClick={() => setCurrentPage((p) => p + 1)}>Next</Button>
+            <Button variant="outline" size="sm" className="border-border" disabled={currentPage === 1} onClick={() => setCurrentPage((p) => p - 1)}>Previous</Button>
+            <Button variant="outline" size="sm" className="border-border" disabled={currentPage === totalPages} onClick={() => setCurrentPage((p) => p + 1)}>Next</Button>
           </div>
         </div>
       )}
 
       {/* Create Dialog with Smart Customer & Policy Selection */}
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto rounded-3xl border border-border-strong/70 bg-card">
           <DialogHeader>
-            <DialogTitle className="font-cabin uppercase tracking-wider">New Proposal</DialogTitle>
+            <DialogTitle className="font-heading uppercase tracking-[0.14em]">New Proposal</DialogTitle>
             <DialogDescription>Fill in the proposal details</DialogDescription>
           </DialogHeader>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {/* Proposal Number */}
             <div className="space-y-2">
               <Label>Proposal Number</Label>
-              <Input value={formData.proposal_number} onChange={(e) => setFormData(d => ({ ...d, proposal_number: e.target.value }))} className="font-mono text-sm" />
+              <Input value={formData.proposal_number} onChange={(e) => setFormData(d => ({ ...d, proposal_number: e.target.value }))} className="font-mono text-sm border-border/80 bg-background/80" />
               <p className="text-xs text-muted-foreground">Auto-generated from prefix: <strong>{proposalPrefix}</strong></p>
             </div>
 
@@ -395,7 +458,7 @@ export default function ProposalsPage() {
                     variant="outline"
                     role="combobox"
                     aria-expanded={customerComboOpen}
-                    className="w-full justify-between font-normal"
+                    className="w-full justify-between border-border/80 bg-background/80 font-normal"
                   >
                     {selectedCustomer ? (
                       <span className="truncate">{selectedCustomer.name}</span>
@@ -405,14 +468,14 @@ export default function ProposalsPage() {
                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                   </Button>
                 </PopoverTrigger>
-                <PopoverContent className="w-full p-0" align="start">
+                <PopoverContent className="w-[--radix-popover-trigger-width] border-border bg-popover p-0" align="start">
                   <Command>
                     <CommandInput 
                       placeholder="Search customer by name, phone, email..." 
                       value={customerSearchQuery}
                       onValueChange={setCustomerSearchQuery}
                     />
-                    <CommandList className="max-h-[300px]">
+                    <CommandList className="max-h-75">
                       <CommandEmpty>No customer found.</CommandEmpty>
                       <CommandGroup>
                         {customers?.slice(0, 50).map((customer) => (
@@ -458,12 +521,13 @@ export default function ProposalsPage() {
                 value={formData.customer_name} 
                 onChange={(e) => setFormData(d => ({ ...d, customer_name: e.target.value }))}
                 placeholder="Select customer or type name"
+                className="border-border/80 bg-background/80"
               />
             </div>
 
             {/* Email & Phone (auto-filled) */}
-            <div className="space-y-2"><Label>Email</Label><Input type="email" value={formData.customer_email} onChange={(e) => setFormData(d => ({ ...d, customer_email: e.target.value }))} /></div>
-            <div className="space-y-2"><Label>Phone</Label><Input value={formData.customer_phone} onChange={(e) => setFormData(d => ({ ...d, customer_phone: e.target.value }))} /></div>
+            <div className="space-y-2"><Label>Email</Label><Input type="email" className="border-border/80 bg-background/80" value={formData.customer_email} onChange={(e) => setFormData(d => ({ ...d, customer_email: e.target.value }))} /></div>
+            <div className="space-y-2"><Label>Phone</Label><Input className="border-border/80 bg-background/80" value={formData.customer_phone} onChange={(e) => setFormData(d => ({ ...d, customer_phone: e.target.value }))} /></div>
 
             {/* Policy Selector (only if customer selected and has policies) */}
             {selectedCustomer && customerPolicies.length > 0 && (
@@ -475,7 +539,7 @@ export default function ProposalsPage() {
                       variant="outline"
                       role="combobox"
                       aria-expanded={policyComboOpen}
-                      className="w-full justify-between font-normal"
+                      className="w-full justify-between border-border/80 bg-background/80 font-normal"
                     >
                       {selectedPolicy ? (
                         <span className="truncate">
@@ -487,14 +551,14 @@ export default function ProposalsPage() {
                       <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                     </Button>
                   </PopoverTrigger>
-                  <PopoverContent className="w-full p-0" align="start">
+                  <PopoverContent className="w-[--radix-popover-trigger-width] border-border bg-popover p-0" align="start">
                     <Command>
                       <CommandInput 
                         placeholder="Search policy..." 
                         value={policySearchQuery}
                         onValueChange={setPolicySearchQuery}
                       />
-                      <CommandList className="max-h-[300px]">
+                      <CommandList className="max-h-75">
                         <CommandEmpty>No policies found for this customer.</CommandEmpty>
                         <CommandGroup>
                           {customerPolicies.map((policy) => (
@@ -534,26 +598,26 @@ export default function ProposalsPage() {
             {/* Policy Details (auto-filled if policy selected) */}
             <div className="space-y-2"><Label>Policy Type *</Label>
               <Select value={formData.policy_type} onValueChange={(v) => setFormData(d => ({ ...d, policy_type: v }))}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
+                <SelectTrigger className="border-border/80 bg-background/80"><SelectValue /></SelectTrigger>
+                <SelectContent className="border-border bg-popover">
                   {policyTypes.map(t => (<SelectItem key={t} value={t} className="capitalize">{t.replace(/_/g, " ")}</SelectItem>))}
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-2"><Label>Insurer</Label><Input value={formData.insurer_name} onChange={(e) => setFormData(d => ({ ...d, insurer_name: e.target.value }))} /></div>
-            <div className="space-y-2"><Label>Sum Insured</Label><Input type="number" value={formData.sum_insured} onChange={(e) => setFormData(d => ({ ...d, sum_insured: e.target.value }))} /></div>
-            <div className="space-y-2"><Label>Premium Quoted</Label><Input type="number" value={formData.premium_quoted} onChange={(e) => setFormData(d => ({ ...d, premium_quoted: e.target.value }))} /></div>
+            <div className="space-y-2"><Label>Insurer</Label><Input className="border-border/80 bg-background/80" value={formData.insurer_name} onChange={(e) => setFormData(d => ({ ...d, insurer_name: e.target.value }))} /></div>
+            <div className="space-y-2"><Label>Sum Insured</Label><Input type="number" className="border-border/80 bg-background/80" value={formData.sum_insured} onChange={(e) => setFormData(d => ({ ...d, sum_insured: e.target.value }))} /></div>
+            <div className="space-y-2"><Label>Premium Quoted</Label><Input type="number" className="border-border/80 bg-background/80" value={formData.premium_quoted} onChange={(e) => setFormData(d => ({ ...d, premium_quoted: e.target.value }))} /></div>
             <div className="space-y-2">
               <Label>Valid Until</Label>
-              <Input type="date" value={formData.valid_until} onChange={(e) => setFormData(d => ({ ...d, valid_until: e.target.value }))} />
+              <Input type="date" className="border-border/80 bg-background/80" value={formData.valid_until} onChange={(e) => setFormData(d => ({ ...d, valid_until: e.target.value }))} />
               <p className="text-xs text-muted-foreground">Default: {validityDays} days from today</p>
             </div>
-            <div className="space-y-2 col-span-full"><Label>Coverage Details</Label><Textarea value={formData.coverage_details} onChange={(e) => setFormData(d => ({ ...d, coverage_details: e.target.value }))} rows={3} /></div>
-            <div className="space-y-2 col-span-full"><Label>Notes</Label><Textarea value={formData.notes} onChange={(e) => setFormData(d => ({ ...d, notes: e.target.value }))} rows={2} /></div>
+            <div className="space-y-2 col-span-full"><Label>Coverage Details</Label><Textarea className="border-border/80 bg-background/80" value={formData.coverage_details} onChange={(e) => setFormData(d => ({ ...d, coverage_details: e.target.value }))} rows={3} /></div>
+            <div className="space-y-2 col-span-full"><Label>Notes</Label><Textarea className="border-border/80 bg-background/80" value={formData.notes} onChange={(e) => setFormData(d => ({ ...d, notes: e.target.value }))} rows={2} /></div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setFormOpen(false)}>Cancel</Button>
-            <Button onClick={handleCreate} disabled={saving || !formData.customer_name}>
+            <Button variant="outline" className="border-border" onClick={() => setFormOpen(false)}>Cancel</Button>
+            <Button onClick={handleCreate} disabled={saving || !formData.customer_name} className="bg-primary text-primary-foreground hover:bg-primary/90">
               {saving && <Loader2 className="w-4 h-4 animate-spin mr-2" />} Create Proposal
             </Button>
           </DialogFooter>
@@ -562,21 +626,21 @@ export default function ProposalsPage() {
 
       {/* Delete Confirmation */}
       <AlertDialog open={!!deletingItem} onOpenChange={() => setDeletingItem(null)}>
-        <AlertDialogContent>
+        <AlertDialogContent className="border-border bg-card">
           <AlertDialogHeader>
-            <AlertDialogTitle className="font-cabin uppercase">Delete Proposal</AlertDialogTitle>
+            <AlertDialogTitle className="font-heading uppercase tracking-[0.12em]">Delete Proposal</AlertDialogTitle>
             <AlertDialogDescription>
               Are you sure you want to delete <strong>{deletingItem?.proposal_number}</strong> — {deletingItem?.customer_name}?
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={deleting} className="border-border">Cancel</AlertDialogCancel>
             <AlertDialogAction onClick={handleDelete} disabled={deleting} className="bg-red-600 hover:bg-red-700">
               {deleting && <Loader2 className="w-4 h-4 animate-spin mr-2" />} Delete
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </motion.div>
   );
 }

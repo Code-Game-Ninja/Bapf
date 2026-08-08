@@ -8,7 +8,7 @@ export const pageTransition = {
   initial: { opacity: 0, y: 20 },
   animate: { opacity: 1, y: 0 },
   exit: { opacity: 0, y: -20 },
-  transition: { duration: 0.3, ease: [0.4, 0, 0.2, 1] } as Transition,
+  transition: { duration: 0.38, ease: [0.22, 1, 0.36, 1] } as Transition,
 };
 
 export const fadeIn = {
@@ -40,14 +40,38 @@ export const scaleIn = {
 };
 
 export const staggerContainer = {
+  initial: {},
+  hidden: {},
   animate: {
     transition: {
-      staggerChildren: 0.05,
+      delayChildren: 0.04,
+      staggerChildren: 0.06,
+    },
+  },
+  visible: {
+    transition: {
+      delayChildren: 0.04,
+      staggerChildren: 0.06,
     },
   },
 };
 
 export const staggerItem = {
-  initial: { opacity: 0, y: 10 },
-  animate: { opacity: 1, y: 0 },
+  initial: { opacity: 0, y: 14 },
+  hidden: { opacity: 0, y: 14 },
+  animate: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.34, ease: [0.22, 1, 0.36, 1] } as Transition,
+  },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.34, ease: [0.22, 1, 0.36, 1] } as Transition,
+  },
+};
+
+export const hoverLift = {
+  whileHover: { y: -2, transition: { duration: 0.2, ease: [0.22, 1, 0.36, 1] } as Transition },
+  whileTap: { scale: 0.995, transition: { duration: 0.12 } as Transition },
 };

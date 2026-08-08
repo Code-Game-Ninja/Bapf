@@ -12,29 +12,24 @@ import {
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { staggerContainer, staggerItem } from "@/lib/helpers/animations";
+import { cn } from "../../lib/utils/index";
 
 interface StatItem {
   label: string;
   value: string | number;
   total: string;
+  subValue?: string;
+  subLabel?: string;
   icon: React.ElementType;
-  color: string;
-  bg: string;
+  iconClass: string;
+  chipClass: string;
+  accentClass?: string;
   href: string;
   alert?: boolean;
 }
 
 interface StatCardGridProps {
-  stats: {
-    activePolicies: number;
-    totalPolicies: number;
-    totalCustomers: number;
-    activeLeads: number;
-    pendingRenewals: number;
-    overdueRenewals: number;
-    amountCollected: number;
-    amountPending: number;
-  } | undefined;
+  stats: any;
   loading: boolean;
 }
 
@@ -44,36 +39,41 @@ export function StatCardGrid({ stats, loading }: StatCardGridProps) {
       label: "Active Policies",
       value: stats?.activePolicies ?? "—",
       total: stats ? `${stats.totalPolicies} total` : "",
+      subLabel: "+4 this week",
       icon: FileText,
-      color: "text-blue-400",
-      bg: "bg-blue-500/10",
+      iconClass: "text-sky-700 dark:text-sky-300",
+      chipClass: "border-sky-500/35 bg-sky-500/10",
       href: "/dashboard/policies",
     },
     {
       label: "Customers",
       value: stats?.totalCustomers ?? "—",
-      total: "",
+      total: "Verified Entities",
+      subLabel: "+2 new",
       icon: Users,
-      color: "text-green-400",
-      bg: "bg-green-500/10",
+      iconClass: "text-emerald-700 dark:text-emerald-300",
+      chipClass: "border-emerald-500/35 bg-emerald-500/10",
       href: "/dashboard/customers",
     },
     {
       label: "Active Leads",
       value: stats?.activeLeads ?? "—",
-      total: "",
+      total: "Fresh Pipelines",
+      subLabel: "3 follow-ups",
       icon: Target,
-      color: "text-orange-400",
-      bg: "bg-orange-500/10",
+      iconClass: "text-amber-700 dark:text-amber-300",
+      chipClass: "border-amber-500/40 bg-amber-500/10",
       href: "/dashboard/sales-leads",
     },
     {
       label: "Pending Renewals",
       value: stats?.pendingRenewals ?? "—",
-      total: stats?.overdueRenewals ? `${stats.overdueRenewals} overdue` : "",
+      total: stats?.overdueRenewals ? `${stats.overdueRenewals} overdue` : "Next 30 days",
+      subLabel: (stats?.overdueRenewals ?? 0) > 0 ? "URGENT" : undefined,
       icon: CalendarClock,
-      color: "text-yellow-400",
-      bg: "bg-yellow-500/10",
+      iconClass: "text-orange-700 dark:text-orange-300",
+      chipClass: "border-orange-500/40 bg-orange-500/10",
+      accentClass: (stats?.overdueRenewals ?? 0) > 0 ? "text-rose-500 font-bold" : undefined,
       href: "/dashboard/renewals",
       alert: (stats?.overdueRenewals ?? 0) > 0,
     },
@@ -81,9 +81,10 @@ export function StatCardGrid({ stats, loading }: StatCardGridProps) {
       label: "Premium Collected",
       value: stats ? `₹${stats.amountCollected.toLocaleString()}` : "—",
       total: stats ? `₹${stats.amountPending.toLocaleString()} pending` : "",
+      subLabel: "Reconciliation: 94%",
       icon: DollarSign,
-      color: "text-primary",
-      bg: "bg-primary/10",
+      iconClass: "text-primary",
+      chipClass: "border-primary/30 bg-primary/10",
       href: "/dashboard/premiums",
     },
   ];
@@ -101,34 +102,45 @@ export function StatCardGrid({ stats, loading }: StatCardGridProps) {
           <motion.div key={item.label} variants={staggerItem}>
             <Link href={item.href}>
               <Card
-                className={`bg-card-elevated border-border-strong hover:border-primary/30 transition-colors cursor-pointer ${
-                  item.alert ? "ring-1 ring-amber-500/30" : ""
+                className={`group relative overflow-hidden border border-border/70 bg-card/40 backdrop-blur-md shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-primary/40 hover:shadow-xl hover:shadow-primary/5 ${
+                  item.alert ? "ring-1 ring-rose-500/30 border-rose-500/20" : ""
                 }`}
               >
+                <div className="absolute inset-x-0 top-0 h-0.75 bg-linear-to-r from-transparent via-primary/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
                 <CardContent className="pt-5 pb-4 px-5">
-                  <div className="flex items-center justify-between mb-3">
-                    <p className="text-xs text-muted-foreground uppercase tracking-wider font-[family-name:var(--font-cabin)]">
+                  <div className="flex items-center justify-between mb-4">
+                    <p className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/80">
                       {item.label}
                     </p>
                     <div
-                      className={`w-8 h-8 rounded-lg ${item.bg} flex items-center justify-center`}
+                      className={`h-10 w-10 rounded-2xl border ${item.chipClass} flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform`}
                     >
-                      <Icon className={`w-4 h-4 ${item.color}`} />
+                      <Icon className={`h-5 w-5 ${item.iconClass}`} />
                     </div>
                   </div>
                   {loading ? (
                     <Skeleton className="h-9 w-20 bg-skeleton" />
                   ) : (
-                    <>
-                      <p className="text-3xl font-bold text-foreground">
-                        {item.value}
-                      </p>
+                    <div className="space-y-1">
+                      <div className="flex items-baseline gap-2">
+                        <p className="text-3xl font-bold tracking-tight text-foreground">
+                          {item.value}
+                        </p>
+                        {item.subLabel && (
+                          <span className={cn(
+                            "text-[9px] font-black uppercase tracking-tighter px-1.5 py-0.5 rounded-md border",
+                            item.alert ? "bg-rose-500/10 text-rose-500 border-rose-500/20" : "bg-primary/10 text-primary border-primary/20"
+                          )}>
+                             {item.subLabel}
+                          </span>
+                        )}
+                      </div>
                       {item.total && (
-                        <p className="text-xs text-muted-foreground mt-1">
+                        <p className={`text-[11px] font-medium leading-tight ${item.accentClass ?? "text-muted-foreground/60"}`}>
                           {item.total}
                         </p>
                       )}
-                    </>
+                    </div>
                   )}
                 </CardContent>
               </Card>

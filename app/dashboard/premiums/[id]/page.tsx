@@ -10,9 +10,11 @@ import {
   DollarSign,
   CheckCircle2,
   Clock,
-  AlertCircle,
   FileText,
   Loader2,
+  Shield,
+  Sparkles,
+  Hash,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -40,9 +42,8 @@ import { auditLogService } from "@/lib/services/audit-log.service";
 import { useAuth } from "@/lib/context/auth-context";
 import { friendlyError } from "@/lib/helpers/friendly-error";
 import { PREMIUM_STATUSES } from "@/lib/validations/premium";
-import { staggerContainer, staggerItem } from "@/lib/helpers/animations";
+import { pageTransition, staggerContainer, staggerItem, hoverLift } from "@/lib/helpers/animations";
 import type { Policy, PremiumStatus } from "@/lib/types";
-import { Shield } from "lucide-react";
 
 export default function PremiumDetailPage({
   params,
@@ -73,11 +74,11 @@ export default function PremiumDetailPage({
   if (role === "employee") {
     return (
       <div className="flex flex-col items-center justify-center py-20 text-center">
-        <Shield className="h-12 w-12 mx-auto text-border-strong mb-3" />
+        <Shield className="mx-auto mb-3 h-12 w-12 text-muted-foreground" />
         <p className="text-muted-foreground">Admin or Manager access required</p>
         <Button
           variant="outline"
-          className="mt-4 border-secondary text-foreground"
+          className="mt-4 border-border/80 bg-background/80 text-foreground"
           onClick={() => router.push("/dashboard")}
         >
           Back to Dashboard
@@ -109,7 +110,7 @@ export default function PremiumDetailPage({
 
   if (isLoading) {
     return (
-      <div className="space-y-6">
+      <div className="mx-auto max-w-7xl space-y-6">
         <Skeleton className="h-8 w-48 bg-secondary" />
         <Skeleton className="h-64 w-full bg-secondary" />
       </div>
@@ -123,7 +124,7 @@ export default function PremiumDetailPage({
         <p className="text-muted-foreground">Premium record not found</p>
         <Button
           variant="outline"
-          className="mt-4 border-secondary text-foreground"
+          className="mt-4 border-border/80 bg-background/80 text-foreground"
           onClick={() => router.push("/dashboard/premiums")}
         >
           Back to Premiums
@@ -133,40 +134,104 @@ export default function PremiumDetailPage({
   }
 
   const isTerminal = premium.status === "collected";
+  const collectedLabel = premium.collected_date
+    ? new Date(premium.collected_date).toLocaleDateString("en-IN")
+    : "-";
+  const policyLabel = policy?.policy_number || premium.policy_number || premium.policy_id || "-";
+  const statusLabel = PREMIUM_STATUSES.find((s) => s.value === premium.status)?.label || premium.status;
 
   return (
-    <motion.div
-      initial="hidden"
-      animate="visible"
-      variants={staggerContainer}
-      className="space-y-6"
-    >
-      {/* Back + Header */}
-      <motion.div variants={staggerItem}>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => router.push("/dashboard/premiums")}
-          className="text-muted-foreground hover:text-foreground mb-2"
-        >
-          <ArrowLeft className="h-4 w-4 mr-1" />
-          Back to Premiums
-        </Button>
-
-        <div className="flex items-center gap-3">
-          <h1 className="text-2xl font-bold text-foreground">
-            {premium.period}
-          </h1>
+    <motion.div className="mx-auto max-w-7xl space-y-6" {...pageTransition}>
+      <section className="relative overflow-hidden rounded-3xl border border-border-strong/70 bg-card/95 p-5 shadow-[0_18px_42px_rgba(47,62,64,0.08)] sm:p-6">
+        <div className="pointer-events-none absolute -right-20 -top-20 h-48 w-48 rounded-full bg-primary/10 blur-3xl" />
+        <div className="pointer-events-none absolute -left-14 bottom-0 h-32 w-32 rounded-full bg-sky-500/10 blur-2xl" />
+        <div className="relative z-10 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <div className="space-y-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => router.push("/dashboard/premiums")}
+              className="border-border/80 bg-background/80 text-muted-foreground hover:bg-muted/60"
+            >
+              <ArrowLeft className="mr-2 h-4 w-4" /> Back to Premiums
+            </Button>
+            <div className="inline-flex items-center gap-2 rounded-full border border-border/80 bg-card px-3 py-1 text-xs font-medium text-muted-foreground">
+              <Sparkles className="h-3.5 w-3.5 text-primary" />
+              Collection record
+            </div>
+            <h1 className="text-2xl font-bold text-foreground font-heading uppercase tracking-[0.16em] sm:text-3xl">
+              Premium Detail
+            </h1>
+            <p className="text-sm text-muted-foreground">{premium.period}</p>
+          </div>
           <PremiumStatusBadge status={premium.status} />
         </div>
+      </section>
+
+      <motion.div
+        variants={staggerContainer}
+        initial="initial"
+        animate="animate"
+        className="grid grid-cols-2 gap-3 sm:grid-cols-4"
+      >
+        {[
+          {
+            icon: Hash,
+            label: "Record ID",
+            value: premium.id.slice(0, 8),
+            panel: "border-blue-500/30 bg-blue-500/10",
+            text: "text-blue-700 dark:text-blue-300",
+          },
+          {
+            icon: DollarSign,
+            label: "Amount",
+            value: formatCurrency(premium.amount ?? 0),
+            panel: "border-emerald-500/30 bg-emerald-500/10",
+            text: "text-emerald-700 dark:text-emerald-300",
+          },
+          {
+            icon: FileText,
+            label: "Policy",
+            value: policyLabel,
+            panel: "border-indigo-500/30 bg-indigo-500/10",
+            text: "text-indigo-700 dark:text-indigo-300",
+          },
+          {
+            icon: Clock,
+            label: "Collected",
+            value: premium.status === "collected" ? collectedLabel : statusLabel,
+            panel: "border-amber-500/30 bg-amber-500/10",
+            text: "text-amber-700 dark:text-amber-300",
+          },
+        ].map((item) => (
+          <motion.div key={item.label} variants={staggerItem} {...hoverLift}>
+            <Card className={item.panel}>
+              <CardContent className="px-4 py-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
+                      {item.label}
+                    </p>
+                    <p className={`mt-1 truncate text-sm font-semibold tracking-tight sm:text-base ${item.text}`}>
+                      {item.value}
+                    </p>
+                  </div>
+                  <div className="rounded-lg border border-border/70 bg-card px-2 py-1 shadow-inner">
+                    <item.icon className={`h-4 w-4 ${item.text}`} />
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </motion.div>
+        ))}
       </motion.div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left: Premium Details */}
         <motion.div variants={staggerItem} className="lg:col-span-2 space-y-6">
-          <Card className="bg-card-elevated border-secondary">
+          <Card className="rounded-2xl border border-border-strong/70 bg-card/95 shadow-[0_10px_24px_rgba(47,62,64,0.06)]">
             <CardHeader>
-              <CardTitle className="text-foreground text-base">
+              <CardTitle className="text-foreground text-base font-heading">
                 Premium Details
               </CardTitle>
             </CardHeader>
@@ -191,9 +256,7 @@ export default function PremiumDetailPage({
                 <div>
                   <p className="text-xs text-muted-foreground">Collected Date</p>
                   <p className="text-foreground">
-                    {premium.collected_date
-                      ? new Date(premium.collected_date).toLocaleDateString("en-IN")
-                      : "—"}
+                    {collectedLabel}
                   </p>
                 </div>
                 {premium.notes && (
@@ -208,9 +271,9 @@ export default function PremiumDetailPage({
 
           {/* Linked Policy */}
           {policy && (
-            <Card className="bg-card-elevated border-secondary">
+            <Card className="rounded-2xl border border-border-strong/70 bg-card/95 shadow-[0_10px_24px_rgba(47,62,64,0.06)]">
               <CardHeader>
-                <CardTitle className="text-foreground text-base flex items-center gap-2">
+                <CardTitle className="text-foreground text-base flex items-center gap-2 font-heading">
                   <FileText className="h-4 w-4 text-primary" />
                   Linked Policy
                 </CardTitle>
@@ -242,7 +305,7 @@ export default function PremiumDetailPage({
                   <div>
                     <p className="text-xs text-muted-foreground">Insurer</p>
                     <p className="text-foreground">
-                      {policy.insurer_name || "—"}
+                      {policy.insurer_name || "-"}
                     </p>
                   </div>
                   <div>
@@ -256,7 +319,7 @@ export default function PremiumDetailPage({
                 <Button
                   variant="outline"
                   size="sm"
-                  className="mt-4 border-secondary text-primary"
+                  className="mt-4 border-border/80 bg-background/80 text-primary"
                   onClick={() =>
                     router.push(`/dashboard/policies/${policy.id}`)
                   }
@@ -271,9 +334,9 @@ export default function PremiumDetailPage({
         {/* Right: Status Update */}
         <motion.div variants={staggerItem}>
           {!isTerminal ? (
-            <Card className="bg-card-elevated border-secondary">
+            <Card className="rounded-2xl border border-border-strong/70 bg-card/95 shadow-[0_10px_24px_rgba(47,62,64,0.06)]">
               <CardHeader>
-                <CardTitle className="text-foreground text-base">
+                <CardTitle className="text-foreground text-base font-heading">
                   Update Status
                 </CardTitle>
               </CardHeader>
@@ -284,10 +347,10 @@ export default function PremiumDetailPage({
                     value={status}
                     onValueChange={(v) => setStatus(v as PremiumStatus)}
                   >
-                    <SelectTrigger className="bg-background border-secondary text-foreground">
+                    <SelectTrigger className="border-border/80 bg-background/80 text-foreground">
                       <SelectValue />
                     </SelectTrigger>
-                    <SelectContent className="bg-card-elevated border-secondary">
+                    <SelectContent className="border-border bg-popover">
                       {PREMIUM_STATUSES.map((s) => (
                         <SelectItem key={s.value} value={s.value}>
                           <span style={{ color: s.color }}>{s.label}</span>
@@ -303,7 +366,7 @@ export default function PremiumDetailPage({
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                     placeholder="Add notes..."
-                    className="bg-background border-secondary text-foreground min-h-[100px]"
+                    className="min-h-25 border-border/80 bg-background/80 text-foreground"
                     maxLength={500}
                   />
                 </div>
@@ -321,9 +384,9 @@ export default function PremiumDetailPage({
               </CardContent>
             </Card>
           ) : (
-            <Card className="bg-card-elevated border-secondary">
+            <Card className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 shadow-[0_10px_24px_rgba(47,62,64,0.06)]">
               <CardContent className="p-6 text-center">
-                <CheckCircle2 className="h-10 w-10 text-green-400 mx-auto mb-3" />
+                <CheckCircle2 className="h-10 w-10 text-emerald-700 dark:text-emerald-300 mx-auto mb-3" />
                 <p className="text-foreground font-medium">
                   Premium Collected
                 </p>

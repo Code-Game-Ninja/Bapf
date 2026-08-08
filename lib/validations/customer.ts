@@ -13,11 +13,13 @@ export const customerSchema = z.object({
     .string()
     .email("Invalid email address")
     .max(200, "Email must be under 200 characters")
+    .or(z.literal("").or(z.literal("N/A"))) // Allow N/A or empty
     .transform((v) => v.toLowerCase().trim()),
   phone: z
     .string()
+    .trim()
     .regex(/^[6-9]\d{9}$/, "Phone must be a valid 10-digit Indian mobile number")
-    .trim(),
+    .or(z.literal("N/A")), // Allow N/A
   address: z
     .string()
     .max(300, "Address must be under 300 characters")
@@ -41,6 +43,96 @@ export const customerSchema = z.object({
 });
 
 export type CustomerFormData = z.infer<typeof customerSchema>;
+
+// ---- Manual Customer Schema (Phase 2) ----
+
+const documentSchema = z.object({
+  type: z.string().min(1, "Document type is required"),
+  file: z.any().optional(), // File object in browser
+  url: z.string().optional(),
+  name: z.string().optional(),
+});
+
+const corporateMemberSchema = z.object({
+  name: z.string().min(2, "Name is required"),
+  designation: z.string().optional(),
+  department: z.string().optional(),
+  email: z.string().email().optional().or(z.literal("")),
+  mobile: z.string().regex(/^[6-9]\d{9}$/).optional().or(z.literal("")),
+  role: z.string().optional(),
+  branch_location: z.string().optional(),
+  notes: z.string().optional(),
+});
+
+const familyMemberSchema = z.object({
+  name: z.string().min(2, "Name is required"),
+  relationship: z.string().min(1, "Relationship is required"),
+  dob: z.string().optional().or(z.literal("")),
+  gender: z.string().optional(),
+  mobile: z.string().optional().or(z.literal("")),
+  notes: z.string().optional(),
+  create_profile: z.boolean().default(false),
+});
+
+export const manualCustomerValidationSchema = z.discriminatedUnion("type", [
+  // Individual
+  z.object({
+    type: z.literal("individual"),
+    name: z.string().min(2, "Full Name is required").max(100),
+    email: z.string().email().or(z.literal("")),
+    phone: z.string().regex(/^[6-9]\d{9}$/, "Invalid mobile number"),
+    assigned_to: z.string().min(1, "Please assign an RM/Sub Agent"),
+    profile_image_url: z.string().optional(),
+    
+    // Metadata
+    dob: z.string().min(1, "Date of Birth is required"),
+    gender: z.enum(["male", "female", "other"]),
+    birth_place: z.string().optional(),
+    height: z.string().optional(),
+    weight: z.string().optional(),
+    education: z.string().optional(),
+    marital_status: z.string().optional(),
+    business_job_type: z.string().optional(),
+    business_name: z.string().optional(),
+    occupation_nature: z.string().optional(), // Type of Duty
+    annual_income: z.string().optional(),
+    pan_number: z.string().optional(),
+    gst_number: z.string().optional(),
+    state: z.string().optional(),
+    city: z.string().optional(),
+    address: z.string().optional(),
+    notes: z.string().optional(),
+
+    // Nested
+    family_members: z.array(familyMemberSchema).default([]),
+    documents: z.array(documentSchema).default([]),
+  }),
+  
+  // Corporate
+  z.object({
+    type: z.literal("corporate"),
+    name: z.string().min(2, "Company Name is required").max(100),
+    email: z.string().email().or(z.literal("")),
+    phone: z.string().regex(/^[6-9]\d{9}$/, "Invalid contact number"),
+    assigned_to: z.string().min(1, "Please assign an RM/Sub Agent"),
+    profile_image_url: z.string().optional(),
+
+    // Metadata
+    turnover: z.string().optional(),
+    pan_number: z.string().optional(),
+    gst_number: z.string().optional(),
+    state: z.string().optional(),
+    city: z.string().optional(),
+    address: z.string().optional(),
+    notes: z.string().optional(),
+
+    // Nested
+    corporate_members: z.array(corporateMemberSchema).default([]),
+    documents: z.array(documentSchema).default([]),
+  }),
+]);
+
+export type ManualCustomerFormData = z.infer<typeof manualCustomerValidationSchema>;
 
 /**
  * Indian states for dropdown

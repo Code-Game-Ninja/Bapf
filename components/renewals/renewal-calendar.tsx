@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import {
   ChevronLeft,
   ChevronRight,
@@ -52,7 +52,7 @@ export function RenewalCalendar({
   onDayClick,
   onRenewalClick,
 }: RenewalCalendarProps) {
-  const today = new Date();
+  const today = useMemo(() => new Date(), []);
   const [year, setYear] = useState(today.getFullYear());
   const [month, setMonth] = useState(today.getMonth());
 
@@ -154,7 +154,7 @@ export function RenewalCalendar({
   }, [calendarData]);
 
   return (
-    <Card className="border-muted-foreground/20 bg-card-elevated">
+    <Card className="border-muted-foreground/20 bg-card">
       <CardContent className="p-4">
         {/* Header */}
         <div className="mb-4 flex items-center justify-between">
@@ -223,7 +223,7 @@ export function RenewalCalendar({
                 tabIndex={0}
                 whileHover={{ scale: 1.03 }}
                 whileTap={{ scale: 0.97 }}
-                className={`relative flex min-h-[4rem] cursor-pointer flex-col items-start rounded-md border p-1 text-left transition-colors ${
+                className={`relative flex min-h-16 cursor-pointer flex-col items-start rounded-md border p-1 text-left transition-colors ${
                   cell.isCurrentMonth
                     ? "border-muted-foreground/20 bg-card hover:border-primary/40"
                     : "border-transparent bg-background/50 text-muted-foreground/50"

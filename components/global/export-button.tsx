@@ -194,7 +194,7 @@ export function ExportButton({
           {label}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent className="bg-card-elevated border-border-strong">
+      <DropdownMenuContent className="bg-card border-border-strong">
         {formats.includes("csv") && (
           <DropdownMenuItem
             className="text-foreground focus:bg-muted"

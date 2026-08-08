@@ -1,58 +1,225 @@
-# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+# =============================================================================
+# DEPENDENCIES
+# =============================================================================
+node_modules/
+jspm_packages/
+bower_components/
+web_modules/
 
-# dependencies
-/node_modules
-/.pnp
-.pnp.*
-.yarn/*
-!.yarn/patches
-!.yarn/plugins
-!.yarn/releases
-!.yarn/versions
+# =============================================================================
+# NEXT.JS
+# =============================================================================
+.next/
+out/
+next-env.d.ts
 
-# testing
-/coverage
-/playwright-report/
-/test-results/
+# =============================================================================
+# BUILD & DIST
+# =============================================================================
+build/
+build/Release
+dist/
+.nuxt/
+.docusaurus/
+.serverless/
+.fusebox/
+.dynamodb/
 
-# next.js
-/.next/
-/out/
-
-# production
-/build
-
-# misc
-.DS_Store
+# =============================================================================
+# ENVIRONMENT & SECRETS
+# =============================================================================
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+.env*.local
+secrets/
+*.key
 *.pem
+*.cert
+*.crt
 
-# debug
+# =============================================================================
+# TESTING & COVERAGE
+# =============================================================================
+coverage/
+*.lcov
+.nyc_output/
+test-results/
+playwright-report/
+e2e-results/
+
+# =============================================================================
+# LOGS
+# =============================================================================
+logs/
+*.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+lerna-debug.log*
 .pnpm-debug.log*
+build.log
+deploy.log
+deployment.log
+*.deploy.log
+dev.log
 
-# env files (can opt-in for committing if needed)
-.env*
-!.env.example
-.env.local
-.env.testing
-.env.production
-.env*.local
+# =============================================================================
+# CACHE & TEMP
+# =============================================================================
+.cache/
+.parcel-cache/
+.rpt2_cache/
+.rts2_cache_cjs/
+.rts2_cache_es/
+.rts2_cache_umd/
+.temp/
+.tmp/
+temp/
+tmp/
+scratch/
+graphify-out/
 
-# test pdf files
-/pdf
-
-# vercel
-.vercel
-
-# typescript
+# =============================================================================
+# TYPESCRIPT
+# =============================================================================
 *.tsbuildinfo
-next-env.d.ts
+tsconfig.tsbuildinfo
 
-# agent
-.agent
-.agent/*
+# =============================================================================
+# PACKAGE MANAGERS
+# =============================================================================
+.npm/
+.yarn/cache
+.yarn/unplugged
+.yarn/build-state.yml
+.yarn/install-state.gz
+.pnp.*
+.pnp.js
+.yarn-integrity
+*.tgz
 
-# supabase
+# =============================================================================
+# PYTHON / VENV
+# =============================================================================
+.venv/
+venv/
+ENV/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+.Python
+
+# =============================================================================
+# SUPABASE
+# =============================================================================
+.supabase/
 supabase/.temp/
+
+# =============================================================================
+# VERCEL
+# =============================================================================
+.vercel/
+
+# =============================================================================
+# IDE & EDITORS
+# =============================================================================
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+.vscode-test/
+*.swp
+*.swo
+*~
+
+# =============================================================================
+# OS FILES
+# =============================================================================
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# =============================================================================
+# RUNTIME & DIAGNOSTIC
+# =============================================================================
+pids/
+*.pid
+*.seed
+*.pid.lock
+report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
+.node_repl_history
+lib-cov/
+.grunt/
+.lock-wscript
+
+# =============================================================================
+# LINTING & FORMATTING CACHE
+# =============================================================================
+.eslintcache
+.stylelintcache
+
+# =============================================================================
+# MISC BUILD TOOLS
+# =============================================================================
+.vuepress/dist
+.nuxt/
+.docusaurus/
+
+# =============================================================================
+# TEMPORARY / GENERATED FILES
+# =============================================================================
+*.tmp
+*.temp
+*.bak
+*.backup
+-w
+
+# Temporary JSON from PDF extraction
+tmp_*.json
+extraction_result.json
+*_extraction.json
+
+# Debug/test one-off scripts
+debug-*.mjs
+test-*.mjs
+check_buckets.js
+test_upload.js
+
+# =============================================================================
+# GENERATED DOCS (auto-created status/summary files)
+# =============================================================================
+*_SUMMARY.md
+*_STATUS.md
+*_COMPLETE.md
+*_FIXES*.md
+CLEANUP_SUMMARY.md
+CODE_REVIEW_FIXES.md
+COMPLETE_FIXES_SUMMARY.md
+FIXES_SUMMARY.md
+MONITORING_*.md
+OPTIMIZATION_*.md
+PROJECT_COMPLETION_STATUS.md
+PROJECT_STATUS.md
+REORGANIZATION_SUMMARY.md
+
+# =============================================================================
+# DATABASE
+# =============================================================================
+*.db
+*.sqlite
+*.sqlite3
+
+# =============================================================================
+# YARN V2
+# =============================================================================
+.yarn/cache
+.yarn/unplugged
+.yarn/build-state.yml
+.yarn/install-state.gz
+.pnp.*

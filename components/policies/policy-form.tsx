@@ -344,8 +344,8 @@ export function PolicyForm({
         },
         body: JSON.stringify({
           name: extractedData.customerName || "Unknown Customer",
-          phone: extractedData.customerPhone || undefined,
-          email: extractedData.customerEmail || undefined,
+          phone: extractedData.customerPhone || "N/A",
+          email: extractedData.customerEmail || "N/A",
           address: extractedData.customerAddress || undefined,
           city: extractedData.customerCity || undefined,
           state: extractedData.customerState || undefined,

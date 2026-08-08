@@ -125,7 +125,7 @@ export function PremiumStatusDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="bg-card-elevated border-secondary">
+      <DialogContent className="bg-card border-secondary">
         <DialogHeader>
           <DialogTitle className="text-foreground">
             Update Premium Status
@@ -147,7 +147,7 @@ export function PremiumStatusDialog({
               <SelectTrigger className="bg-background border-secondary text-foreground">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent className="bg-card-elevated border-secondary">
+              <SelectContent className="bg-card border-secondary">
                 {PREMIUM_STATUSES.map((s) => (
                   <SelectItem key={s.value} value={s.value}>
                     <span style={{ color: s.color }}>{s.label}</span>

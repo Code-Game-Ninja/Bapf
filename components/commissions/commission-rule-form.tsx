@@ -116,7 +116,7 @@ export function CommissionRuleFormDialog({
       setOpen(false);
       reset();
       onSaved?.();
-    } catch (err) {
+    } catch {
       toast.error(isEdit ? "Failed to update rule" : "Failed to create rule");
     } finally {
       setSaving(false);
@@ -141,7 +141,7 @@ export function CommissionRuleFormDialog({
           </Button>
         )}
       </DialogTrigger>
-      <DialogContent className="bg-card-elevated border-secondary max-w-md">
+      <DialogContent className="bg-card border-secondary max-w-md">
         <DialogHeader>
           <DialogTitle className="text-foreground">
             {isEdit ? "Edit Commission Rule" : "New Commission Rule"}
@@ -163,7 +163,7 @@ export function CommissionRuleFormDialog({
               <SelectTrigger className="bg-background border-secondary text-foreground">
                 <SelectValue placeholder="Select type..." />
               </SelectTrigger>
-              <SelectContent className="bg-card-elevated border-secondary">
+              <SelectContent className="bg-card border-secondary">
                 {policyTypes.map((t) => (
                   <SelectItem key={t.value} value={t.value}>
                     {t.label}
@@ -192,7 +192,7 @@ export function CommissionRuleFormDialog({
               <SelectTrigger className="bg-background border-secondary text-foreground">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent className="bg-card-elevated border-secondary">
+              <SelectContent className="bg-card border-secondary">
                 {COMMISSION_TYPES.map((t) => (
                   <SelectItem key={t.value} value={t.value}>
                     {t.label}

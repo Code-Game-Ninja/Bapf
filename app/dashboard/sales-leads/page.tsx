@@ -16,6 +16,7 @@ import {
   CalendarClock,
   X,
   MessageCircle,
+  Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
@@ -26,8 +27,8 @@ import { useLeads, invalidateLeads } from "@/lib/hooks/use-leads";
 import { useActiveUsers } from "@/lib/hooks/use-settings";
 import { deleteLead } from "@/lib/services/lead.service";
 import { auditLogService } from "@/lib/services/audit-log.service";
-import { SalesLead, LeadStatus, LeadSource, LeadPriority, ClientType } from "@/lib/types";
-import { staggerContainer, staggerItem } from "@/lib/helpers/animations";
+import { SalesLead } from "@/lib/types";
+import { hoverLift, pageTransition, staggerContainer, staggerItem } from "@/lib/helpers/animations";
 import { useIsMobile } from "@/lib/hooks/use-media-query";
 import {
   LEAD_STATUS_OPTIONS,
@@ -141,7 +142,17 @@ export default function SalesLeadsPage() {
     });
   }, [leads, searchQuery, statusFilter, sourceFilter, priorityFilter, clientTypeFilter, salespersonFilter, dateFrom, dateTo, estValueMin, estValueMax]);
 
-  const hasActiveFilters = statusFilter !== "all" || sourceFilter !== "all" || priorityFilter !== "all" || clientTypeFilter !== "all" || salespersonFilter !== "all" || dateFrom || dateTo || estValueMin || estValueMax;
+  const hasSearch = searchQuery.trim().length > 0;
+  const hasActiveFilters =
+    statusFilter !== "all" ||
+    sourceFilter !== "all" ||
+    priorityFilter !== "all" ||
+    clientTypeFilter !== "all" ||
+    salespersonFilter !== "all" ||
+    dateFrom ||
+    dateTo ||
+    estValueMin ||
+    estValueMax;
 
   const clearAllFilters = () => {
     setStatusFilter("all");
@@ -163,6 +174,31 @@ export default function SalesLeadsPage() {
     (currentPage - 1) * PAGE_SIZE,
     currentPage * PAGE_SIZE
   );
+
+  const activePipelineCount = useMemo(
+    () =>
+      filtered.filter(
+        (lead) => !["converted", "lost", "not_interested"].includes(lead.status)
+      ).length,
+    [filtered]
+  );
+
+  const hotLeadsCount = useMemo(
+    () => filtered.filter((lead) => lead.priority === "high" || lead.priority === "urgent").length,
+    [filtered]
+  );
+
+  const followUpDueCount = useMemo(() => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return filtered.filter((lead) => {
+      if (!lead.follow_up_date) return false;
+      if (["converted", "lost", "not_interested"].includes(lead.status)) return false;
+      const followUpDate = new Date(lead.follow_up_date);
+      followUpDate.setHours(0, 0, 0, 0);
+      return followUpDate <= today;
+    }).length;
+  }, [filtered]);
 
   const handleDelete = async () => {
     if (!deletingLead || !user) return;
@@ -200,34 +236,59 @@ export default function SalesLeadsPage() {
   const canDelete = role === "admin";
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-cabin font-bold text-foreground uppercase tracking-wider">
-            Sales Leads
-          </h1>
-          <p className="text-muted-foreground text-sm mt-1">
-            {filtered.length} lead{filtered.length !== 1 ? "s" : ""}{" "}
-            {searchQuery && "found"}
-          </p>
+    <motion.div
+      className="max-w-7xl mx-auto space-y-5"
+      initial={pageTransition.initial}
+      animate={pageTransition.animate}
+      transition={pageTransition.transition}
+    >
+      <section className="rounded-[2rem] border border-border bg-card/85 p-6 shadow-[0_12px_28px_rgba(47,62,64,0.05)] backdrop-blur">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground">
+              Pipeline Desk
+            </p>
+            <h1 className="mt-2 text-3xl font-heading font-bold tracking-tight text-foreground">
+              Sales Leads
+            </h1>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {filtered.length} lead{filtered.length !== 1 ? "s" : ""}{" "}
+              {hasSearch ? "matched search" : hasActiveFilters ? "after filters" : "in your workspace"}
+            </p>
+            <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-primary">
+              <Sparkles className="h-3 w-3" />
+              Premium pipeline view
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            {(hasSearch || hasActiveFilters) && (
+              <motion.div {...hoverLift}>
+                <Button
+                  variant="outline"
+                  onClick={clearAllFilters}
+                  className="gap-2 border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground"
+                >
+                  <X className="h-4 w-4" />
+                  Clear filters
+                </Button>
+              </motion.div>
+            )}
+            {canEdit && (
+              <motion.div {...hoverLift}>
+                <Button onClick={handleAddNew} className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90">
+                  <Plus className="h-4 w-4" />
+                  Add Lead
+                </Button>
+              </motion.div>
+            )}
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          {canEdit && (
-            <Button onClick={handleAddNew} className="gap-2">
-              <Plus className="w-4 h-4" />
-              Add Lead
-            </Button>
-          )}
-        </div>
-      </div>
+      </section>
 
-      {/* Search + Filters */}
-      <div className="space-y-3">
-        {/* Row 1: Search + primary filters */}
-        <div className="flex flex-col sm:flex-row gap-3">
-          <div className="relative flex-1 sm:max-w-md">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+      <section className="space-y-3 rounded-2xl border border-border bg-card/90 p-4 shadow-[0_8px_18px_rgba(47,62,64,0.04)]">
+        <div className="flex flex-col gap-3 lg:flex-row">
+          <div className="relative flex-1 lg:max-w-md">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               placeholder="Search name, lead #, phone, POC, location..."
               value={searchQuery}
@@ -235,280 +296,388 @@ export default function SalesLeadsPage() {
                 setSearchQuery(e.target.value);
                 setCurrentPage(1);
               }}
-              className="pl-10"
+              className="border-border bg-muted/35 pl-10"
             />
           </div>
-          <Select value={statusFilter} onValueChange={(v) => { setStatusFilter(v); setCurrentPage(1); }}>
-            <SelectTrigger className="w-full sm:w-[150px]">
+          <Select
+            value={statusFilter}
+            onValueChange={(v) => {
+              setStatusFilter(v);
+              setCurrentPage(1);
+            }}
+          >
+            <SelectTrigger className="w-full border-border bg-card lg:w-42.5">
               <SelectValue placeholder="Status" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Status</SelectItem>
-              {LEAD_STATUS_OPTIONS.map((o) => (
-                <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+              {LEAD_STATUS_OPTIONS.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
               ))}
             </SelectContent>
           </Select>
-          <Select value={sourceFilter} onValueChange={(v) => { setSourceFilter(v); setCurrentPage(1); }}>
-            <SelectTrigger className="w-full sm:w-[150px]">
+          <Select
+            value={sourceFilter}
+            onValueChange={(v) => {
+              setSourceFilter(v);
+              setCurrentPage(1);
+            }}
+          >
+            <SelectTrigger className="w-full border-border bg-card lg:w-42.5">
               <SelectValue placeholder="Source" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Sources</SelectItem>
-              {LEAD_SOURCE_OPTIONS.map((o) => (
-                <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+              {LEAD_SOURCE_OPTIONS.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
               ))}
             </SelectContent>
           </Select>
-          <Select value={priorityFilter} onValueChange={(v) => { setPriorityFilter(v); setCurrentPage(1); }}>
-            <SelectTrigger className="w-full sm:w-[140px]">
+          <Select
+            value={priorityFilter}
+            onValueChange={(v) => {
+              setPriorityFilter(v);
+              setCurrentPage(1);
+            }}
+          >
+            <SelectTrigger className="w-full border-border bg-card lg:w-42.5">
               <SelectValue placeholder="Priority" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Priority</SelectItem>
-              {LEAD_PRIORITY_OPTIONS.map((o) => (
-                <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+              {LEAD_PRIORITY_OPTIONS.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
               ))}
             </SelectContent>
           </Select>
         </div>
 
-        {/* Row 2: Additional filters */}
-        <div className="flex flex-col sm:flex-row gap-3">
-          <Select value={clientTypeFilter} onValueChange={(v) => { setClientTypeFilter(v); setCurrentPage(1); }}>
-            <SelectTrigger className="w-full sm:w-[150px]">
+        <div className="flex flex-col gap-3 xl:flex-row">
+          <Select
+            value={clientTypeFilter}
+            onValueChange={(v) => {
+              setClientTypeFilter(v);
+              setCurrentPage(1);
+            }}
+          >
+            <SelectTrigger className="w-full border-border bg-card xl:w-42.5">
               <SelectValue placeholder="Client Type" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Types</SelectItem>
-              {CLIENT_TYPE_OPTIONS.map((o) => (
-                <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+              {CLIENT_TYPE_OPTIONS.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
               ))}
             </SelectContent>
           </Select>
+
           {role !== "employee" && users && (
-            <Select value={salespersonFilter} onValueChange={(v) => { setSalespersonFilter(v); setCurrentPage(1); }}>
-              <SelectTrigger className="w-full sm:w-[170px]">
+            <Select
+              value={salespersonFilter}
+              onValueChange={(v) => {
+                setSalespersonFilter(v);
+                setCurrentPage(1);
+              }}
+            >
+              <SelectTrigger className="w-full border-border bg-card xl:w-55">
                 <SelectValue placeholder="Salesperson" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Salespersons</SelectItem>
-                {users.map((u) => (
-                  <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>
+                {users.map((currentUser) => (
+                  <SelectItem key={currentUser.id} value={currentUser.id}>
+                    {currentUser.name}
+                  </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           )}
-          <div className="flex items-center gap-2 flex-1 sm:flex-none">
+
+          <div className="flex flex-1 items-center gap-2 xl:flex-none">
             <Input
               type="date"
               value={dateFrom}
-              onChange={(e) => { setDateFrom(e.target.value); setCurrentPage(1); }}
-              className="flex-1 sm:w-[150px]"
+              onChange={(e) => {
+                setDateFrom(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="flex-1 border-border bg-card text-sm xl:w-40"
               placeholder="From"
             />
-            <span className="text-muted-foreground text-xs">to</span>
+            <span className="text-xs text-muted-foreground">to</span>
             <Input
               type="date"
               value={dateTo}
-              onChange={(e) => { setDateTo(e.target.value); setCurrentPage(1); }}
-              className="flex-1 sm:w-[150px]"
+              onChange={(e) => {
+                setDateTo(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="flex-1 border-border bg-card text-sm xl:w-40"
               placeholder="To"
             />
           </div>
-          {hasActiveFilters && (
-            <Button variant="ghost" size="sm" onClick={clearAllFilters} className="gap-1 text-muted-foreground hover:text-foreground">
-              <X className="w-3.5 h-3.5" /> Clear filters
-            </Button>
-          )}
-        </div>
 
-        {/* Row 3: Estimated Value range */}
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-xs text-muted-foreground font-medium whitespace-nowrap">Est. Value:</span>
-          <Input
-            type="number"
-            min={0}
-            value={estValueMin}
-            onChange={(e) => { setEstValueMin(e.target.value); setCurrentPage(1); }}
-            className="w-[100px] sm:w-[120px] text-xs"
-            placeholder="Min ₹"
-          />
-          <span className="text-muted-foreground text-xs">–</span>
-          <Input
-            type="number"
-            min={0}
-            value={estValueMax}
-            onChange={(e) => { setEstValueMax(e.target.value); setCurrentPage(1); }}
-            className="w-[100px] sm:w-[120px] text-xs"
-            placeholder="Max ₹"
-          />
+          <div className="flex flex-1 items-center gap-2 xl:flex-none">
+            <Input
+              type="number"
+              min={0}
+              value={estValueMin}
+              onChange={(e) => {
+                setEstValueMin(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="w-full border-border bg-card text-sm xl:w-35"
+              placeholder="Min value"
+            />
+            <span className="text-xs text-muted-foreground">-</span>
+            <Input
+              type="number"
+              min={0}
+              value={estValueMax}
+              onChange={(e) => {
+                setEstValueMax(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="w-full border-border bg-card text-sm xl:w-35"
+              placeholder="Max value"
+            />
+          </div>
         </div>
-      </div>
+      </section>
 
-      {/* Loading skeleton */}
+      <motion.div
+        variants={staggerContainer}
+        initial="initial"
+        animate="animate"
+        className="grid grid-cols-2 gap-3 lg:grid-cols-4"
+      >
+        <motion.div variants={staggerItem} {...hoverLift} className="rounded-xl border border-border bg-card/85 px-3 py-2">
+          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Visible Leads</p>
+          <p className="mt-1 text-xl font-semibold tracking-tight text-foreground">{filtered.length}</p>
+        </motion.div>
+        <motion.div variants={staggerItem} {...hoverLift} className="rounded-xl border border-primary/30 bg-primary/10 px-3 py-2">
+          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-primary">Active Pipeline</p>
+          <p className="mt-1 text-xl font-semibold tracking-tight text-primary">{activePipelineCount}</p>
+        </motion.div>
+        <motion.div
+          variants={staggerItem}
+          {...hoverLift}
+          className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 py-2"
+        >
+          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-amber-700 dark:text-amber-300">High Priority</p>
+          <p className="mt-1 text-xl font-semibold tracking-tight text-amber-700 dark:text-amber-300">{hotLeadsCount}</p>
+        </motion.div>
+        <motion.div
+          variants={staggerItem}
+          {...hoverLift}
+          className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-3 py-2"
+        >
+          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-rose-700 dark:text-rose-300">Follow-Up Due</p>
+          <p className="mt-1 text-xl font-semibold tracking-tight text-rose-700 dark:text-rose-300">{followUpDueCount}</p>
+        </motion.div>
+      </motion.div>
+
       {isLoading ? (
         <div className="space-y-3">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <Skeleton key={i} className="h-16 w-full rounded-lg" />
+          {Array.from({ length: 5 }).map((_, index) => (
+            <Skeleton key={index} className="h-16 w-full rounded-2xl bg-skeleton" />
           ))}
         </div>
       ) : filtered.length === 0 ? (
-        /* Empty state */
-        <div className="flex flex-col items-center justify-center py-16 gap-4">
-          <div className="w-16 h-16 rounded-full bg-muted/50 flex items-center justify-center">
-            <Target className="w-8 h-8 text-muted-foreground" />
+        <div className="flex flex-col items-center justify-center gap-4 rounded-[2rem] border border-border bg-card/90 py-16">
+          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-muted">
+            <Target className="h-8 w-8 text-muted-foreground" />
           </div>
-          <p className="text-muted-foreground text-sm">
-            {searchQuery || statusFilter !== "all" || sourceFilter !== "all" || priorityFilter !== "all"
+          <p className="text-sm text-muted-foreground">
+            {hasSearch || hasActiveFilters
               ? "No leads match your filters."
               : "No leads yet. Add your first lead!"}
           </p>
-          {canEdit && !searchQuery && statusFilter === "all" && (
+          {canEdit && !hasSearch && !hasActiveFilters && (
             <Button onClick={handleAddNew} variant="outline" className="gap-2">
-              <Plus className="w-4 h-4" /> Add Lead
+              <Plus className="h-4 w-4" />
+              Add Lead
             </Button>
           )}
         </div>
       ) : isMobile ? (
-        /* Mobile: Card view */
         <motion.div variants={staggerContainer} initial="initial" animate="animate" className="space-y-3">
           {paginated.map((lead) => (
-            <motion.div
+            <motion.article
               key={lead.id}
               variants={staggerItem}
-              className="bg-card border border-border rounded-xl p-4 space-y-3"
+              {...hoverLift}
+              className="space-y-3 rounded-2xl border border-border bg-card/90 p-4 shadow-[0_8px_18px_rgba(47,62,64,0.04)]"
             >
               <div className="flex items-start justify-between">
                 <div>
-                  <p className="font-cabin font-bold text-foreground">{lead.customer_name}</p>
-                  <p className="text-xs text-muted-foreground font-mono mt-0.5">{lead.lead_number}</p>
+                  <p className="font-heading font-bold text-foreground">{lead.customer_name}</p>
+                  <p className="mt-0.5 font-mono text-xs text-primary">{lead.lead_number}</p>
                 </div>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Lead actions">
-                      <MoreHorizontal className="w-4 h-4" />
+                      <MoreHorizontal className="h-4 w-4" />
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
                     <DropdownMenuItem onClick={() => router.push(`/dashboard/sales-leads/${lead.id}`)}>
-                      <Eye className="w-4 h-4 mr-2" /> View
+                      <Eye className="mr-2 h-4 w-4" /> View
                     </DropdownMenuItem>
                     {canEdit && (
                       <DropdownMenuItem onClick={() => handleEdit(lead)}>
-                        <Pencil className="w-4 h-4 mr-2" /> Edit
+                        <Pencil className="mr-2 h-4 w-4" /> Edit
                       </DropdownMenuItem>
                     )}
                     {canDelete && (
                       <>
                         <DropdownMenuSeparator />
-                        <DropdownMenuItem onClick={() => setDeletingLead(lead)} className="text-red-400 focus:text-red-400">
-                          <Trash2 className="w-4 h-4 mr-2" /> Delete
+                        <DropdownMenuItem
+                          onClick={() => setDeletingLead(lead)}
+                          className="text-red-500 focus:text-red-500"
+                        >
+                          <Trash2 className="mr-2 h-4 w-4" /> Delete
                         </DropdownMenuItem>
                       </>
                     )}
                   </DropdownMenuContent>
                 </DropdownMenu>
               </div>
+
               <div className="flex flex-wrap gap-2">
                 <LeadStatusBadge status={lead.status} />
                 <LeadPriorityBadge priority={lead.priority} />
                 <LeadSourceBadge source={lead.source} />
               </div>
+
               <div className="grid grid-cols-1 gap-1.5 text-sm text-muted-foreground">
-                <a href={`tel:${lead.mobile}`} className="flex items-center gap-2 text-primary">
-                  <Phone className="w-3.5 h-3.5" /> {lead.mobile}
+                <a href={`tel:${lead.mobile}`} className="flex items-center gap-2 text-primary hover:underline">
+                  <Phone className="h-3.5 w-3.5" /> {lead.mobile}
                 </a>
                 <div className="flex items-center gap-2">
-                  <UserCheck className="w-3.5 h-3.5" /> {lead.assigned_to_name || "Unassigned"}
+                  <UserCheck className="h-3.5 w-3.5" /> {lead.assigned_to_name || "Unassigned"}
                 </div>
                 {lead.follow_up_date && (
                   <div className="flex items-center gap-2">
-                    <CalendarClock className="w-3.5 h-3.5" />
+                    <CalendarClock className="h-3.5 w-3.5" />
                     {format(new Date(lead.follow_up_date), "dd MMM yyyy")}
                   </div>
                 )}
               </div>
-              {/* Quick action buttons */}
+
               <div className="flex gap-2 pt-1">
                 <a
-                  href={generateLeadWhatsAppLink({ customerName: lead.customer_name, customerPhone: lead.mobile, messageType: "thank_you" })}
+                  href={generateLeadWhatsAppLink({
+                    customerName: lead.customer_name,
+                    customerPhone: lead.mobile,
+                    messageType: "thank_you",
+                  })}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 text-xs text-green-500 bg-green-500/10 px-2.5 py-1.5 rounded-md"
+                  className="inline-flex items-center gap-1.5 rounded-md bg-emerald-500/10 px-2.5 py-1.5 text-xs text-emerald-700 dark:text-emerald-300"
                 >
-                  <MessageCircle className="w-3.5 h-3.5" /> WhatsApp
+                  <MessageCircle className="h-3.5 w-3.5" /> WhatsApp
                 </a>
                 <a
                   href={`tel:${lead.mobile}`}
-                  className="inline-flex items-center gap-1.5 text-xs text-blue-500 bg-blue-500/10 px-2.5 py-1.5 rounded-md"
+                  className="inline-flex items-center gap-1.5 rounded-md bg-blue-500/10 px-2.5 py-1.5 text-xs text-blue-700 dark:text-blue-300"
                 >
-                  <Phone className="w-3.5 h-3.5" /> Call
+                  <Phone className="h-3.5 w-3.5" /> Call
                 </a>
               </div>
-            </motion.div>
+            </motion.article>
           ))}
         </motion.div>
       ) : (
-        /* Desktop: Table view */
-        <div className="bg-card border border-border rounded-xl overflow-hidden">
+        <div className="overflow-hidden rounded-2xl border border-border bg-card/90 shadow-[0_8px_18px_rgba(47,62,64,0.04)]">
           <Table>
             <TableHeader>
-              <TableRow>
-                <TableHead className="font-cabin uppercase tracking-wider text-xs w-[100px]">Lead #</TableHead>
-                <TableHead className="font-cabin uppercase tracking-wider text-xs">Customer</TableHead>
-                <TableHead className="font-cabin uppercase tracking-wider text-xs">Mobile</TableHead>
-                <TableHead className="font-cabin uppercase tracking-wider text-xs">Source</TableHead>
-                <TableHead className="font-cabin uppercase tracking-wider text-xs">Assigned To</TableHead>
-                <TableHead className="font-cabin uppercase tracking-wider text-xs">Priority</TableHead>
-                <TableHead className="font-cabin uppercase tracking-wider text-xs">Status</TableHead>
-                <TableHead className="font-cabin uppercase tracking-wider text-xs">Follow-Up</TableHead>
-                <TableHead className="font-cabin uppercase tracking-wider text-xs w-[80px]">Actions</TableHead>
+              <TableRow className="bg-muted/40 hover:bg-muted/40">
+                <TableHead className="w-27.5 font-heading text-[11px] uppercase tracking-[0.14em] text-muted-foreground">Lead #</TableHead>
+                <TableHead className="font-heading text-[11px] uppercase tracking-[0.14em] text-muted-foreground">Customer</TableHead>
+                <TableHead className="font-heading text-[11px] uppercase tracking-[0.14em] text-muted-foreground">Mobile</TableHead>
+                <TableHead className="font-heading text-[11px] uppercase tracking-[0.14em] text-muted-foreground">Source</TableHead>
+                <TableHead className="font-heading text-[11px] uppercase tracking-[0.14em] text-muted-foreground">Assigned To</TableHead>
+                <TableHead className="font-heading text-[11px] uppercase tracking-[0.14em] text-muted-foreground">Priority</TableHead>
+                <TableHead className="font-heading text-[11px] uppercase tracking-[0.14em] text-muted-foreground">Status</TableHead>
+                <TableHead className="font-heading text-[11px] uppercase tracking-[0.14em] text-muted-foreground">Follow-Up</TableHead>
+                <TableHead className="w-20 font-heading text-[11px] uppercase tracking-[0.14em] text-muted-foreground">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {paginated.map((lead) => (
                 <TableRow
                   key={lead.id}
-                  className="group cursor-pointer hover:bg-muted/30"
+                  className="cursor-pointer border-border/70 hover:bg-muted/35"
                   onClick={() => router.push(`/dashboard/sales-leads/${lead.id}`)}
                 >
                   <TableCell className="font-mono text-xs text-primary">{lead.lead_number}</TableCell>
-                  <TableCell className="font-medium">{lead.customer_name}</TableCell>
+                  <TableCell className="font-medium text-foreground">{lead.customer_name}</TableCell>
                   <TableCell>{lead.mobile}</TableCell>
-                  <TableCell><LeadSourceBadge source={lead.source} /></TableCell>
-                  <TableCell className="text-muted-foreground">{lead.assigned_to_name || "—"}</TableCell>
-                  <TableCell><LeadPriorityBadge priority={lead.priority} /></TableCell>
-                  <TableCell><LeadStatusBadge status={lead.status} /></TableCell>
-                  <TableCell className="text-muted-foreground text-xs">
-                    {lead.follow_up_date
-                      ? format(new Date(lead.follow_up_date), "dd MMM yyyy")
-                      : "—"}
+                  <TableCell>
+                    <LeadSourceBadge source={lead.source} />
+                  </TableCell>
+                  <TableCell className="text-muted-foreground">{lead.assigned_to_name || "-"}</TableCell>
+                  <TableCell>
+                    <LeadPriorityBadge priority={lead.priority} />
+                  </TableCell>
+                  <TableCell>
+                    <LeadStatusBadge status={lead.status} />
+                  </TableCell>
+                  <TableCell className="text-xs text-muted-foreground">
+                    {lead.follow_up_date ? format(new Date(lead.follow_up_date), "dd MMM yyyy") : "-"}
                   </TableCell>
                   <TableCell>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={(e) => e.stopPropagation()} aria-label="Lead actions">
-                          <MoreHorizontal className="w-4 h-4" />
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8"
+                          onClick={(event) => event.stopPropagation()}
+                          aria-label="Lead actions"
+                        >
+                          <MoreHorizontal className="h-4 w-4" />
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={(e) => { e.stopPropagation(); router.push(`/dashboard/sales-leads/${lead.id}`); }}>
-                          <Eye className="w-4 h-4 mr-2" /> View
+                        <DropdownMenuItem
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            router.push(`/dashboard/sales-leads/${lead.id}`);
+                          }}
+                        >
+                          <Eye className="mr-2 h-4 w-4" /> View
                         </DropdownMenuItem>
                         {canEdit && (
-                          <DropdownMenuItem onClick={(e) => { e.stopPropagation(); handleEdit(lead); }}>
-                            <Pencil className="w-4 h-4 mr-2" /> Edit
+                          <DropdownMenuItem
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              handleEdit(lead);
+                            }}
+                          >
+                            <Pencil className="mr-2 h-4 w-4" /> Edit
                           </DropdownMenuItem>
                         )}
                         {canDelete && (
                           <>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem
-                              onClick={(e) => { e.stopPropagation(); setDeletingLead(lead); }}
-                              className="text-red-400 focus:text-red-400"
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                setDeletingLead(lead);
+                              }}
+                              className="text-red-500 focus:text-red-500"
                             >
-                              <Trash2 className="w-4 h-4 mr-2" /> Delete
+                              <Trash2 className="mr-2 h-4 w-4" /> Delete
                             </DropdownMenuItem>
                           </>
                         )}
@@ -522,46 +691,52 @@ export default function SalesLeadsPage() {
         </div>
       )}
 
-      {/* Pagination */}
       {totalPages > 1 && (
-        <div className="flex items-center justify-between">
+        <section className="flex items-center justify-between rounded-xl border border-border bg-card/80 px-4 py-3">
           <p className="text-xs text-muted-foreground">
             Page {currentPage} of {totalPages}
           </p>
           <div className="flex gap-2">
-            <Button variant="outline" size="sm" disabled={currentPage === 1} onClick={() => setCurrentPage((p) => p - 1)}>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={currentPage === 1}
+              onClick={() => setCurrentPage((page) => page - 1)}
+            >
               Previous
             </Button>
-            <Button variant="outline" size="sm" disabled={currentPage === totalPages} onClick={() => setCurrentPage((p) => p + 1)}>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={currentPage === totalPages}
+              onClick={() => setCurrentPage((page) => page + 1)}
+            >
               Next
             </Button>
           </div>
-        </div>
+        </section>
       )}
 
-      {/* Lead form dialog */}
       <LeadForm open={formOpen} onOpenChange={setFormOpen} editData={editLead} />
 
-      {/* Delete confirmation */}
       <AlertDialog open={!!deletingLead} onOpenChange={() => setDeletingLead(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle className="font-cabin uppercase tracking-wider">Delete Lead</AlertDialogTitle>
+            <AlertDialogTitle className="font-heading uppercase tracking-wider">Delete Lead</AlertDialogTitle>
             <AlertDialogDescription>
-              Are you sure you want to delete{" "}
-              <strong>{deletingLead?.lead_number}</strong> — {deletingLead?.customer_name}?
+              Are you sure you want to delete <strong>{deletingLead?.lead_number}</strong> - {deletingLead?.customer_name}?
               This action can be undone by an administrator.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
             <AlertDialogAction onClick={handleDelete} disabled={deleting} className="bg-red-600 hover:bg-red-700">
-              {deleting ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+              {deleting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
               Delete
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </motion.div>
   );
 }

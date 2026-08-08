@@ -1,7 +1,21 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { MessageSquare, Plus, Send, Loader2, Clock, CheckCircle2, XCircle, Mail, MessageCircle, ChevronsUpDown, Check } from "lucide-react";
+import { motion } from "framer-motion";
+import {
+  MessageSquare,
+  Plus,
+  Send,
+  Loader2,
+  Clock,
+  CheckCircle2,
+  XCircle,
+  Mail,
+  MessageCircle,
+  ChevronsUpDown,
+  Check,
+  Sparkles,
+} from "lucide-react";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { useAuth } from "@/lib/context/auth-context";
@@ -10,6 +24,7 @@ import { useCustomers } from "@/lib/hooks/use-customers";
 import { communicationService } from "@/lib/services/communication.service";
 import { MiniStat } from "@/components/dashboard/mini-stat";
 import type { CommunicationTemplate, CommChannel } from "@/lib/types";
+import { pageTransition, staggerContainer, staggerItem, hoverLift } from "@/lib/helpers/animations";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -270,68 +285,111 @@ export default function CommunicationsPage() {
   };
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-cabin font-bold text-foreground uppercase tracking-wider">Communications</h1>
-          <p className="text-muted-foreground text-sm mt-1">Templates and communication logs</p>
+    <motion.div className="mx-auto max-w-7xl space-y-6" {...pageTransition}>
+      <section className="relative overflow-hidden rounded-3xl border border-border-strong/70 bg-card/95 p-5 shadow-[0_18px_42px_rgba(47,62,64,0.08)] sm:p-6">
+        <div className="pointer-events-none absolute -right-20 -top-20 h-48 w-48 rounded-full bg-primary/10 blur-3xl" />
+        <div className="pointer-events-none absolute -left-14 bottom-0 h-32 w-32 rounded-full bg-sky-500/10 blur-2xl" />
+        <div className="relative z-10 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <div className="space-y-2">
+            <div className="inline-flex items-center gap-2 rounded-full border border-border/80 bg-card px-3 py-1 text-xs font-medium text-muted-foreground">
+              <Sparkles className="h-3.5 w-3.5 text-primary" />
+              Live communication desk
+            </div>
+            <h1 className="font-heading text-2xl font-bold uppercase tracking-[0.16em] text-foreground sm:text-3xl">
+              Communications Hub
+            </h1>
+            <p className="max-w-2xl text-sm text-muted-foreground">
+              Manage outbound templates, dispatch reminders, and audit customer conversations from one queue.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={handleOpenSendDialog} className="gap-2">
+              <MessageCircle className="h-4 w-4" />
+              Send to Customer
+            </Button>
+            <Button variant="outline" onClick={handleSendRenewalReminders} disabled={sendingReminders} className="gap-2">
+              {sendingReminders ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+              Send Renewal Reminders
+            </Button>
+            <Button onClick={handleOpenCreate} className="gap-2"><Plus className="h-4 w-4" /> New Template</Button>
+          </div>
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={handleOpenSendDialog} className="gap-2">
-            <MessageCircle className="w-4 h-4" />
-            Send to Customer
-          </Button>
-          <Button variant="outline" onClick={handleSendRenewalReminders} disabled={sendingReminders} className="gap-2">
-            {sendingReminders ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-            Send Renewal Reminders
-          </Button>
-          <Button onClick={handleOpenCreate} className="gap-2"><Plus className="w-4 h-4" /> New Template</Button>
-        </div>
-      </div>
+      </section>
 
       {stats && (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <MiniStat icon={MessageSquare} label="Total Sent" value={stats.total} color="text-blue-400" />
-          <MiniStat icon={CheckCircle2} label="Delivered" value={stats.sent} color="text-green-400" />
-          <MiniStat icon={XCircle} label="Failed" value={stats.failed} color="text-red-400" />
-          <MiniStat icon={Mail} label="Delivery Rate" value={`${stats.deliveryRate}%`} color="text-indigo-400" />
-        </div>
+        <motion.div
+          variants={staggerContainer}
+          initial="initial"
+          animate="animate"
+          className="grid grid-cols-2 gap-3 sm:grid-cols-4"
+        >
+          {[
+            { icon: MessageSquare, label: "Total Sent", value: stats.total, color: "text-blue-500" },
+            { icon: CheckCircle2, label: "Delivered", value: stats.sent, color: "text-emerald-500" },
+            { icon: XCircle, label: "Failed", value: stats.failed, color: "text-rose-500" },
+            { icon: Mail, label: "Delivery Rate", value: `${stats.deliveryRate}%`, color: "text-indigo-500" },
+          ].map((item) => (
+            <motion.div key={item.label} variants={staggerItem} {...hoverLift}>
+              <MiniStat icon={item.icon} label={item.label} value={item.value} color={item.color} />
+            </motion.div>
+          ))}
+        </motion.div>
       )}
 
       <Tabs defaultValue="templates" className="w-full">
-        <TabsList className="grid w-full grid-cols-2 max-w-md">
-          <TabsTrigger value="templates">Templates</TabsTrigger>
-          <TabsTrigger value="logs">Logs</TabsTrigger>
+        <TabsList className="h-auto w-full max-w-md grid-cols-2 rounded-2xl border border-border bg-card/90 p-1">
+          <TabsTrigger value="templates" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">Templates</TabsTrigger>
+          <TabsTrigger value="logs" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">Logs</TabsTrigger>
         </TabsList>
 
         <TabsContent value="templates" className="mt-4">
           {templatesLoading ? (
-            <div className="space-y-3">{Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-20 w-full rounded-lg" />)}</div>
+            <div className="space-y-3 rounded-2xl border border-border-strong/70 bg-card/90 p-3">{Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-20 w-full rounded-xl" />)}</div>
           ) : !templates?.length ? (
-            <div className="flex flex-col items-center justify-center py-16 gap-4">
-              <div className="w-16 h-16 rounded-full bg-muted/50 flex items-center justify-center"><MessageSquare className="w-8 h-8 text-muted-foreground" /></div>
+            <div className="flex flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-border-strong/70 bg-card/80 py-16">
+              <div className="flex h-16 w-16 items-center justify-center rounded-full border border-border/80 bg-muted/50"><MessageSquare className="h-8 w-8 text-muted-foreground" /></div>
               <p className="text-muted-foreground text-sm">No templates yet.</p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <motion.div
+              variants={staggerContainer}
+              initial="initial"
+              animate="animate"
+              className="grid grid-cols-1 gap-4 md:grid-cols-2"
+            >
               {templates.map(t => (
-                <div key={t.id} className="bg-card border border-border rounded-xl p-5 hover:border-primary/30 transition-colors space-y-3">
+                <motion.div
+                  key={t.id}
+                  variants={staggerItem}
+                  {...hoverLift}
+                  className="space-y-3 rounded-2xl border border-border-strong/70 bg-card/95 p-5 shadow-[0_10px_24px_rgba(47,62,64,0.06)]"
+                >
                   <div className="flex items-start justify-between gap-3">
-                    <h3 className="font-cabin font-bold text-foreground text-lg leading-tight">{t.name}</h3>
+                    <h3 className="font-heading font-bold text-foreground text-lg leading-tight">{t.name}</h3>
                     <div className="flex gap-2 flex-wrap justify-end">
                       <Badge variant="outline" className="capitalize text-xs">{t.channel}</Badge>
-                      <Badge variant="outline" className={`text-xs ${t.is_active ? "bg-green-500/10 text-green-400" : "bg-gray-500/10 text-gray-400"}`}>{t.is_active ? "Active" : "Inactive"}</Badge>
+                      <Badge
+                        variant="outline"
+                        className={cn(
+                          "text-xs",
+                          t.is_active
+                            ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                            : "border-zinc-500/30 bg-zinc-500/10 text-zinc-700 dark:text-zinc-300"
+                        )}
+                      >
+                        {t.is_active ? "Active" : "Inactive"}
+                      </Badge>
                     </div>
                   </div>
 
                   <div className="space-y-1">
                     <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Subject</p>
-                    <p className="text-sm text-foreground/90 break-words leading-relaxed">{t.subject?.trim() || "—"}</p>
+                    <p className="text-sm text-foreground/90 wrap-break-word leading-relaxed">{t.subject?.trim() || "—"}</p>
                   </div>
 
                   <div className="space-y-1">
                     <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Message Preview</p>
-                    <p className="text-sm text-muted-foreground leading-relaxed break-words line-clamp-3">{previewBody(t.body_template)}</p>
+                    <p className="text-sm text-muted-foreground leading-relaxed wrap-break-word line-clamp-3">{previewBody(t.body_template)}</p>
                   </div>
 
                   <div className="pt-1">
@@ -340,44 +398,56 @@ export default function CommunicationsPage() {
 
                   {isAdmin && (
                     <div className="flex flex-wrap gap-2 pt-1">
-                      <Button size="sm" variant="outline" onClick={() => handleOpenEdit(t)}>Edit</Button>
-                      <Button size="sm" variant="outline" onClick={() => handleDuplicateTemplate(t)}>Duplicate</Button>
-                      <Button size="sm" variant="outline" onClick={() => handleToggleTemplateStatus(t)}>
+                      <Button size="sm" variant="outline" className="border-border/80 bg-background/80" onClick={() => handleOpenEdit(t)}>Edit</Button>
+                      <Button size="sm" variant="outline" className="border-border/80 bg-background/80" onClick={() => handleDuplicateTemplate(t)}>Duplicate</Button>
+                      <Button size="sm" variant="outline" className="border-border/80 bg-background/80" onClick={() => handleToggleTemplateStatus(t)}>
                         {t.is_active ? "Deactivate" : "Activate"}
                       </Button>
                     </div>
                   )}
-                </div>
+                </motion.div>
               ))}
-            </div>
+            </motion.div>
           )}
         </TabsContent>
 
         <TabsContent value="logs" className="mt-4">
           {logsLoading ? (
-            <div className="space-y-3">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-12 w-full rounded-lg" />)}</div>
+            <div className="space-y-3 rounded-2xl border border-border-strong/70 bg-card/90 p-3">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-12 w-full rounded-xl" />)}</div>
           ) : !logs?.length ? (
-            <div className="flex flex-col items-center justify-center py-16 gap-4">
-              <div className="w-16 h-16 rounded-full bg-muted/50 flex items-center justify-center"><Clock className="w-8 h-8 text-muted-foreground" /></div>
+            <div className="flex flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-border-strong/70 bg-card/80 py-16">
+              <div className="flex h-16 w-16 items-center justify-center rounded-full border border-border/80 bg-muted/50"><Clock className="h-8 w-8 text-muted-foreground" /></div>
               <p className="text-muted-foreground text-sm">No communication logs yet.</p>
             </div>
           ) : (
-            <div className="bg-card border border-border rounded-xl overflow-hidden">
+            <div className="overflow-hidden rounded-2xl border border-border-strong/70 bg-card/95 shadow-[0_12px_28px_rgba(47,62,64,0.06)]">
               <Table>
-                <TableHeader><TableRow>
-                  <TableHead className="font-cabin uppercase tracking-wider text-xs">Channel</TableHead>
-                  <TableHead className="font-cabin uppercase tracking-wider text-xs">Recipient</TableHead>
-                  <TableHead className="font-cabin uppercase tracking-wider text-xs">Subject</TableHead>
-                  <TableHead className="font-cabin uppercase tracking-wider text-xs">Status</TableHead>
-                  <TableHead className="font-cabin uppercase tracking-wider text-xs">Date</TableHead>
+                <TableHeader><TableRow className="border-border/80 bg-muted/20">
+                  <TableHead className="font-heading uppercase tracking-wider text-xs">Channel</TableHead>
+                  <TableHead className="font-heading uppercase tracking-wider text-xs">Recipient</TableHead>
+                  <TableHead className="font-heading uppercase tracking-wider text-xs">Subject</TableHead>
+                  <TableHead className="font-heading uppercase tracking-wider text-xs">Status</TableHead>
+                  <TableHead className="font-heading uppercase tracking-wider text-xs">Date</TableHead>
                 </TableRow></TableHeader>
                 <TableBody>
                   {logs.slice(0, 50).map(log => (
-                    <TableRow key={log.id}>
+                    <TableRow key={log.id} className="border-border/70 hover:bg-muted/35">
                       <TableCell className="capitalize"><Badge variant="outline" className="text-xs">{log.channel}</Badge></TableCell>
                       <TableCell className="font-medium">{log.customer_name || log.recipient}</TableCell>
-                      <TableCell className="text-muted-foreground text-sm truncate max-w-[200px]">{log.subject || "—"}</TableCell>
-                      <TableCell><Badge variant="outline" className={`text-xs ${log.status === "sent" || log.status === "delivered" ? "bg-green-500/10 text-green-400" : "bg-red-500/10 text-red-400"}`}>{log.status}</Badge></TableCell>
+                      <TableCell className="max-w-50 truncate text-sm text-muted-foreground">{log.subject || "—"}</TableCell>
+                      <TableCell>
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            "text-xs",
+                            log.status === "sent" || log.status === "delivered"
+                              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                              : "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300"
+                          )}
+                        >
+                          {log.status}
+                        </Badge>
+                      </TableCell>
                       <TableCell className="text-muted-foreground text-xs">{formatLogDate(log.createdAt)}</TableCell>
                     </TableRow>
                   ))}
@@ -389,9 +459,9 @@ export default function CommunicationsPage() {
       </Tabs>
 
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto rounded-3xl border border-border-strong/70 bg-card/95">
           <DialogHeader>
-            <DialogTitle className="font-cabin uppercase tracking-wider">
+            <DialogTitle className="font-heading uppercase tracking-wider">
               {dialogMode === "edit" ? "Edit Template" : "New Template"}
             </DialogTitle>
             <DialogDescription>
@@ -432,9 +502,9 @@ export default function CommunicationsPage() {
       </Dialog>
 
       <Dialog open={sendDialogOpen} onOpenChange={setSendDialogOpen}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto rounded-3xl border border-border-strong/70 bg-card/95">
           <DialogHeader>
-            <DialogTitle className="font-cabin uppercase tracking-wider">Send to Customer</DialogTitle>
+            <DialogTitle className="font-heading uppercase tracking-wider">Send to Customer</DialogTitle>
             <DialogDescription>Select customer and optional template, then send a personal message.</DialogDescription>
           </DialogHeader>
 
@@ -443,15 +513,15 @@ export default function CommunicationsPage() {
               <Label>Customer *</Label>
               <Popover open={customerPickerOpen} onOpenChange={setCustomerPickerOpen}>
                 <PopoverTrigger asChild>
-                  <Button variant="outline" role="combobox" aria-expanded={customerPickerOpen} className="w-full justify-between">
+                  <Button variant="outline" role="combobox" aria-expanded={customerPickerOpen} className="w-full justify-between border-border/80 bg-background/80">
                     {selectedCustomer ? `${selectedCustomer.name} - ${selectedCustomer.email}` : "Select customer"}
                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                   </Button>
                 </PopoverTrigger>
-                <PopoverContent className="w-full p-0" align="start">
+                <PopoverContent className="w-(--radix-popover-trigger-width) border-border bg-popover p-0" align="start">
                   <Command>
                     <CommandInput placeholder="Search customer..." />
-                    <CommandList className="max-h-[300px]">
+                    <CommandList className="max-h-75">
                       <CommandEmpty>No customer found.</CommandEmpty>
                       <CommandGroup>
                         {(customers ?? []).map((customer) => (
@@ -478,15 +548,15 @@ export default function CommunicationsPage() {
               <Label>Template (Optional)</Label>
               <Popover open={templatePickerOpen} onOpenChange={setTemplatePickerOpen}>
                 <PopoverTrigger asChild>
-                  <Button variant="outline" role="combobox" aria-expanded={templatePickerOpen} className="w-full justify-between">
+                  <Button variant="outline" role="combobox" aria-expanded={templatePickerOpen} className="w-full justify-between border-border/80 bg-background/80">
                     {selectedTemplate ? `${selectedTemplate.name} (${selectedTemplate.channel})` : "Select active template or write custom"}
                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                   </Button>
                 </PopoverTrigger>
-                <PopoverContent className="w-full p-0" align="start">
+                <PopoverContent className="w-(--radix-popover-trigger-width) border-border bg-popover p-0" align="start">
                   <Command>
                     <CommandInput placeholder="Search template..." />
-                    <CommandList className="max-h-[300px]">
+                    <CommandList className="max-h-75">
                       <CommandEmpty>No active template found.</CommandEmpty>
                       <CommandGroup>
                         {activeTemplates.map((template) => (
@@ -562,6 +632,6 @@ export default function CommunicationsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </motion.div>
   );
 }

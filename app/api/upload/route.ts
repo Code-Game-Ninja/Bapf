@@ -32,11 +32,17 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAuth, isAuthError, authError } from "@/lib/api/auth-middleware";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { protect } from "@/lib/api/protect";
+import { trackAPIError, trackUserAction } from "@/lib/monitoring/error-tracker";
 
 // ── Config ────────────────────────────────────────────────────────────────────
 
 const ALLOWED_MIME_TYPES = new Set([
   "application/pdf",
+  "application/x-pdf",
+  "application/acrobat",
+  "applications/vnd.pdf",
+  "text/pdf",
+  "text/x-pdf",
   "image/jpeg",
   "image/jpg",
   "image/png",
@@ -65,7 +71,7 @@ const ALLOWED_PATH_PREFIXES = [
  */
 function getBucketAndPath(storagePath: string): { bucket: string; path: string } {
   if (storagePath.startsWith("policies/")) {
-    return { bucket: "policy-documents", path: storagePath.slice("policies/".length) };
+    return { bucket: "documents", path: storagePath };
   }
   if (storagePath.startsWith("documents/")) {
     return { bucket: "documents", path: storagePath.slice("documents/".length) };
@@ -96,7 +102,9 @@ export async function POST(req: NextRequest) {
   let body: { path?: string; mimeType?: string; size?: number };
   try {
     body = await req.json();
-  } catch {
+  } catch (error) {
+    const err = error instanceof Error ? error : new Error('Invalid JSON');
+    trackAPIError('/api/upload', err, { method: 'POST' }, { status: 400 });
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
 
@@ -109,6 +117,9 @@ export async function POST(req: NextRequest) {
 
   // Prevent path traversal
   if (storagePath.includes("..") || storagePath.startsWith("/")) {
+    trackUserAction('upload-path-traversal-attempt', caller.uid, {
+      attemptedPath: storagePath
+    });
     return NextResponse.json({ error: "Invalid storage path." }, { status: 422 });
   }
 
@@ -140,35 +151,74 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // Map path to bucket and relative path
-  const { bucket, path: relativePath } = getBucketAndPath(storagePath);
+  try {
+    // Map path to bucket and relative path
+    const { bucket, path: relativePath } = getBucketAndPath(storagePath);
 
-  // Generate signed upload URL (Supabase signed URLs expire in 2 hours by default)
-  const { data: uploadData, error: uploadError } = await supabaseAdmin.storage
-    .from(bucket)
-    .createSignedUploadUrl(relativePath);
+    // Track upload initiation
+    trackUserAction('file-upload-initiated', caller.uid, {
+      storagePath,
+      bucket,
+      mimeType,
+      size
+    });
 
-  if (uploadError || !uploadData) {
-    console.error("[upload] Failed to create signed upload URL:", uploadError);
+    // Generate signed upload URL (Supabase signed URLs expire in 2 hours by default)
+    const { data: uploadData, error: uploadError } = await supabaseAdmin.storage
+      .from(bucket)
+      .createSignedUploadUrl(relativePath);
+
+    if (uploadError || !uploadData) {
+      const error = new Error(uploadError?.message || 'Failed to generate upload URL');
+      trackAPIError('/api/upload', error, {
+        method: 'POST',
+        body: { storagePath, bucket, mimeType, size }
+      }, {
+        status: 500,
+        body: uploadError
+      });
+      
+      console.error("[upload] Failed to create signed upload URL:", uploadError);
+      return NextResponse.json(
+        { error: uploadError?.message || "Failed to generate upload URL" },
+        { status: 500 }
+      );
+    }
+
+    const expiresAt = new Date(Date.now() + 2 * 60 * 60 * 1000); // 2 hours for upload URL
+
+    // Generate a signed download URL (valid 1 hour) — path will exist once client uploads
+    const { data: downloadData } = await supabaseAdmin.storage
+      .from(bucket)
+      .createSignedUrl(relativePath, 3600);
+
+    // Track successful URL generation
+    trackUserAction('file-upload-url-generated', caller.uid, {
+      storagePath,
+      bucket
+    });
+
+    return NextResponse.json({
+      uploadUrl: uploadData.signedUrl,
+      downloadUrl: downloadData?.signedUrl ?? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/${bucket}/${relativePath}`,
+      token: uploadData.token, // Supabase requires this token for the upload
+      storagePath,
+      bucket,
+      expiresAt: expiresAt.toISOString(),
+    });
+  } catch (error) {
+    const err = error instanceof Error ? error : new Error('Unknown upload error');
+    trackAPIError('/api/upload', err, {
+      method: 'POST',
+      body: { storagePath, mimeType, size }
+    }, {
+      status: 500
+    });
+    
+    console.error("[upload] Unexpected error:", err);
     return NextResponse.json(
-      { error: uploadError?.message || "Failed to generate upload URL" },
+      { error: "Internal server error during upload URL generation" },
       { status: 500 }
     );
   }
-
-  const expiresAt = new Date(Date.now() + 2 * 60 * 60 * 1000); // 2 hours for upload URL
-
-  // Generate a signed download URL (valid 1 hour) — path will exist once client uploads
-  const { data: downloadData } = await supabaseAdmin.storage
-    .from(bucket)
-    .createSignedUrl(relativePath, 3600);
-
-  return NextResponse.json({
-    uploadUrl: uploadData.signedUrl,
-    downloadUrl: downloadData?.signedUrl ?? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/${bucket}/${relativePath}`,
-    token: uploadData.token, // Supabase requires this token for the upload
-    storagePath,
-    bucket,
-    expiresAt: expiresAt.toISOString(),
-  });
 }
